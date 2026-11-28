@@ -1,0 +1,25 @@
+name: Verify ricochet combinations with King Kong
+on:
+  push:
+    branches:
+      - 'verify/ricochet-20261129'
+permissions:
+  contents: read
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        puzzle: [1,2,3,4,5,6,7,8,9,10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: gcc -O3 -w -o engine/bridge.bin engine/bridge.c -lm
+      - run: node test/prove-ricochet.js ${{ matrix.puzzle }}
+        env:
+          KK_NOBOOK: '1'
+          DB_FILE: /tmp/ricochet-test.json
