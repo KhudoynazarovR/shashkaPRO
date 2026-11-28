@@ -116,7 +116,7 @@
       '<div class="taBar"><button class="n" data-a="me" title="Meni top">🔍</button><button class="n" data-a="first">⏮</button><button class="n" data-a="prev">◀</button><span class="taPg" id="taPg"></span><button class="n" data-a="next">▶</button><button class="n" data-a="last">⏭</button><span id="taJw" class="taJwIn"></span></div><div id="taMenu" style="display:none"></div>' +
       '<div id="taWt"></div><div id="taRows"></div>' +
       '<div class="taCard" id="taInfo"></div>' +
-      '<div class="taCard"><details><summary>ℹ️ Arena qoidalari</summary><div class="taRl" style="margin-top:10px">' + RULES + '</div></details></div>' +
+      '<div class="taCard"><details><summary>ℹ️ Arena qoidalari</summary><div class="taRl" id="taRules" style="margin-top:10px">' + RULES + '</div></details></div>' +
       '<div class="taCard" id="taFeatC" style="display:none"><h4>📺 Yetakchi o‘yin</h4><div id="taFeat"></div></div>' +
       '<div class="taCard" id="taTopC" style="display:none"><h4>⭐ TOP o‘yinlar</h4><div id="taTop"></div></div>' +
       '<div class="taCard" id="taChC"><h4 class="cHd">💬 Chat <span id="taChN"></span><label class="cSw" title="Chatni yoqish/o‘chirish"><input type="checkbox" id="taChX" checked><i></i></label></h4><div class="taCh" id="taCh"></div><div id="taRp" class="cRp" style="display:none"></div><div class="taCi"><input id="taTx" maxlength="200" placeholder="Xabar yozing…"><button id="taSd">➤</button></div><div class="cFt">Chatda odob saqlang!</div></div>' +
@@ -201,6 +201,11 @@
     if (t.status === 'reg') { cd = t.startAt ? fmt(t.startAt - now) : ''; sub = t.startAt ? 'Boshlanishiga' : 'Ro‘yxat ochiq'; }
     else if (t.status === 'running') { if (t.ending) { sub = '⌛ Yakunlanmoqda — natija 1 daqiqagacha e‘lon qilinadi'; } else { cd = fmt(t.endAt - now); sub = 'Tugashiga'; } }
     else sub = '🏁 Arena tugadi';
+    if (t.mixArena && t.status === 'running') {
+      var names = ['Xotira', 'Shashka', 'Ugolki', 'Gomoku', 'Go 9×9'];
+      var phase = Math.min(4, Math.max(0, Math.floor(5 * (now - t.startAt) / (t.endAt - t.startAt))));
+      sub = t.ending ? 'Oxirgi partiyalar tugashi kutilmoqda' : names[phase] + ' · Tugashiga';
+    }
     g('taCd').textContent = cd; g('taSub').textContent = sub + ' · ' + (t.players || []).length + ' o‘yinchi';
     var sig = JSON.stringify([t.status, t.ending, t.players, t.boards, page, me(), t.minGames, t.prize, t.clubs, t.awards, t.pay, !!(t.endAt && t.endAt - now < 60000)]);
     if (sig !== sigMain) { sigMain = sig; renderMain(t); }
@@ -372,7 +377,8 @@
     if (t.status === 'running' && mp && mp.withdrawn && !t.ending) wt = '⏸ <b>Siz pauzadasiz.</b> Yangi o‘yinga juftlanmaysiz, ochkolaringiz saqlanadi. Qaytish uchun «Qatnashish»ni bosing.';
     else if (t.status === 'running' && mp && !mp.withdrawn && !mp.busy) {
       var free = ps.filter(function (p) { return String(p.uid) !== u && !p.withdrawn && !p.busy && p.on; }).length;
-      if (t.ending || (t.endAt && t.endAt - Date.now() < 60000)) wt = '⌛ <b>Oxirgi daqiqa</b> — yangi o‘yinlar boshlanmaydi.';
+      if (t.mixArena && t.ending) wt = 'Oxirgi partiyalar tugashi kutilmoqda';
+      else if (!t.mixArena && (t.ending || (t.endAt && t.endAt - Date.now() < 60000))) wt = '⌛ <b>Oxirgi daqiqa</b> — yangi o‘yinlar boshlanmaydi.';
       else if (!free) wt = '⏳ <b>Raqib kutilmoqda.</b> Hozir bo‘sh raqib yo‘q: qolganlar o‘ynayapti, pauzada yoki ilovada emas. Kimdir bo‘shashi bilan o‘yin o‘zi boshlanadi — sahifani yopmang.';
       else wt = '⏳ <b>Raqib qidirilmoqda…</b> Bir necha soniyada o‘yin boshlanadi.';
     }
@@ -392,7 +398,8 @@
       inf += '<div class="taLn' + (ok === false ? ' bad' : ok ? ' ok' : '') + '">' + (ok === false ? '✖' : '✔') + ' Ishtirok sharti: kamida ' + t.minGames + ' ta reytingli o‘yin' + (mg != null && !mp ? ' (sizda ' + mg + ')' : '') + '</div>';
     }
     if (t.creatorName) inf += '<div class="taLn">👤 Tashkilotchi: ' + nm(t.creatorName) + '</div>';
-    g('taInfo').innerHTML = inf;
+    g('taRules').innerHTML = t.mixArena ? 'Vaqt beshta teng bo‘lakka bo‘linadi. Partiyadan keyin navbat avtomatik. Boshqa raqib bo‘shamasa, 15 soniyadan keyin avvalgi raqib bilan juftlanishingiz mumkin. Pauza ochkolarni saqlaydi. Har bir g‘alaba 2, durang 1 ochko. Vaqt tugaganda boshlangan partiyalar oxirigacha o‘ynaladi.' : RULES;
+    g('taInfo').innerHTML = t.mixArena ? '<b>Miks Arena · ' + t.durationMin + ' daqiqa</b><div>Xotira → Shashka → Ugolki → Gomoku → Go 9×9</div>' + (t.desc ? '<div>' + esc(t.desc) + '</div>' : '') : inf;
     // TOP o'yinlar (eng yuqori o'rinlar bo'yicha)
     var rk = {}; ps.forEach(function (p, i) { rk[String(p.uid)] = i + 1; });
     var live = (t.boards || []).filter(function (b) { return !b.done; }).map(function (b) { return { b: b, r: Math.min(rk[String(b.white)] || 999, rk[String(b.black)] || 999) }; }).sort(function (a, b) { return (a.b.bb ? 1 : 0) - (b.b.bb ? 1 : 0) || a.r - b.r; });
@@ -436,7 +443,7 @@
     ws.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (!m || m.type !== 'roomPeek') return; peek = (m.games || [])[0] || null; peekAt = Date.now(); sigFeat = ''; renderFeat(); };
     ws.onclose = function () { ws = null; };
   }
-  function askPeek() { if (!feat || !cur) return; if (!ws) return conn(); if (ws.readyState === 1) try { ws.send(JSON.stringify({ type: 'roomPeek', ids: [feat.roomId] })); } catch (e) {} }
+  function askPeek() { if (!feat || !cur || feat.g && feat.g !== 'sh') return; if (!ws) return conn(); if (ws.readyState === 1) try { ws.send(JSON.stringify({ type: 'roomPeek', ids: [feat.roomId] })); } catch (e) {} }
   function boardOf(x) {
     if (typeof window.initialBoard !== 'function' || typeof window.applyStep !== 'function') return null;
     var b = window.initialBoard();
@@ -446,6 +453,14 @@
   }
   function renderFeat() {
     if (!feat) { g('taFeat').innerHTML = ''; return; }
+    if (feat.g && feat.g !== 'sh') {
+      if (sigFeat !== feat.roomId) {
+        sigFeat = feat.roomId;
+        var label = ({mm:'Xotira', ug:'Ugolki', gomoku:'Gomoku', go:'Go 9×9'})[feat.g] || feat.g;
+        g('taFeat').innerHTML = '<b>' + esc(label) + '</b><div>' + nm(feat.whiteName) + ' · ' + nm(feat.blackName) + '</div><button class="taW" data-a="watch" data-room="' + esc(feat.roomId) + '">Tomosha qilish</button>';
+      }
+      return;
+    }
     var pk = peek && peek.id === feat.roomId ? peek : null;
     var sig = feat.roomId + ':' + (pk ? (pk.moves || []).length + ':' + JSON.stringify(pk.clock) : '-');
     if (sig === sigFeat) return; sigFeat = sig;

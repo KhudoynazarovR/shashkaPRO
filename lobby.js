@@ -74,6 +74,16 @@ const ARENA_DURATIONS = [10, 20, 25, 30, 40, 45, 50, 60, 70, 80, 90, 100, 120]; 
 const ARENA_STARTS = [0, 2, 5, 10, 30];
 // 🔀 Miks turnir o'yinlari va vaqti
 const MIX_NOSHOW_MS = Number(process.env.MIX_NOSHOW_MS) || 30000;
+const MIX_ARENA_GAMES = ['mm', 'sh', 'ug', 'gomoku', 'go'];
+function mixArenaDuration(minutes) {
+  const n = Number(minutes);
+  return Number.isSafeInteger(n) && n > 0 && Date.now() + n * 60000 < 8640000000000000 ? n : 0;
+}
+function arenaGameAt(t, now) {
+  if (!t.mixArena) return t.game || 'sh';
+  const phase = Math.floor((now - t.startAt) * MIX_ARENA_GAMES.length / (t.endAt - t.startAt));
+  return MIX_ARENA_GAMES[Math.min(4, Math.max(0, phase))];
+}
 const MIX_G = {
   mm: { ic: '🧠', t: 'Xotira', tc: '-120', tcTxt: '⚡ 2 daq' }, sh: { ic: '⚫', t: 'Shashka', tc: '3+2' }, ug: { ic: '🏁', t: 'Ugolki', tc: '3+2' },
   chess: { ic: '♟', t: 'Shaxmat', tc: '3+2' }, go: { ic: '⚪', t: 'Go 9×9', tc: '5+3' }, gomoku: { ic: '⭕', t: 'Gomoku', tc: '3+2' }, pod: { ic: '🔄', t: 'Poddavki', tc: '3+2' }
@@ -331,7 +341,7 @@ function createLobby({ send, clients, roomsApi }) {
   function arenaStandings(t) {
     const arr = [...t.players.values()].map(p => ({
       uid: p.uid, name: p.name, score: p.score, buch: 0, withdrawn: p.withdrawn, bot: !!p.bot,
-      games: p.games, wins: p.wins, fire: p.streak >= ARENA_FIRE_AFTER, busy: p.busy, at: p.lastScoreAt, on: !!(p.bot || connsOf(p.uid).length),   // on: ilovada (juftlash mumkin)
+      games: p.games, wins: p.wins, fire: !t.mixArena && p.streak >= ARENA_FIRE_AFTER, busy: p.busy, at: p.lastScoreAt, on: !!(p.bot || connsOf(p.uid).length),   // on: ilovada (juftlash mumkin)
       elo: olyElo(p.uid), d: p.elo0 ? olyElo(p.uid) - p.elo0 : 0, sheet: (p.sheet || '').slice(-40), perf: arenaPerf(p), bh: bhN(p.uid)
     }));
     // lidraughts: ochko, teng bo'lsa turnirdagi samaradorlik (performance), keyin shu ochkoga birinchi yetgan
@@ -366,7 +376,7 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function pubT(t) {
     return {
-      id: t.id, name: t.name, tc: t.tc, status: t.status, pos: t.pos || 'std', game: t.game || 'sh',
+      id: t.id, name: t.name, tc: t.tc, status: t.status, pos: t.pos || 'std', game: t.game || 'sh', mixArena: !!t.mixArena,
       roundsWanted: t.roundsWanted || 0, interval: t.interval || 0,
       // 🪙 tanga taqsimoti — faqat turnir tugagach (ilovada ham ko'rinsin, nafaqat Telegramdagi posterda)
       pay: t.status === 'finished' ? { grp: t.payRegSum || [], top: t.payTop || [], mem: (t.payReg || []).filter(x => x.amt > 0).slice(0, 40) } : null,
@@ -917,6 +927,12 @@ function createLobby({ send, clients, roomsApi }) {
 
   // 🏆 turnir yaratish (qo'lda va 🔁 doimiy andozadan). Xato bo'lsa — matn qaytadi
   function makeT(me, m, sys) {
+    const mixArena = m.kind === 'mixArena';
+    if (mixArena) {
+      if (!sys && !economy.isAdmin(me.uid)) return 'Miks Arenani faqat admin ochadi';
+      if (!mixArenaDuration(m.duration)) return 'Davomiylikni musbat butun daqiqada kiriting';
+      m = Object.assign({}, m, { kind: 'arena', game: 'sh', tc: '3+2', flag: false, berserk: false, botIds: [], pos: 'std', rated: false });
+    }
     // Explicit game identifier; legacy tournaments remain draughts.
     const game = String(m.game || 'sh');
     if (!['sh', 'ug', 'mm', 'go', 'gomoku'].includes(game)) return 'Noma’lum o‘yin turi';
@@ -928,7 +944,7 @@ function createLobby({ send, clients, roomsApi }) {
 
     const adm0 = !!sys || economy.isAdmin(me.uid);
     const cl = clubsApi.check(me.uid, m.clubIds); if (cl.error) return cl.error;
-    if (game !== 'sh' && cl.ids.includes(clubsApi.SYS)) return 'Bu Arena botlarni qo‘llamaydi';
+    if ((mixArena || game !== 'sh') && cl.ids.includes(clubsApi.SYS)) return 'Bu Arena botlarni qo‘llamaydi';
     if (cl.ids.includes(clubsApi.SYS) && m.kind !== 'arena') return 'Botlar klubi faqat arenada ishlaydi';
     if (!adm0 && [...tournaments.values()].filter(x => x.status !== 'finished').length >= MAX_TOURNAMENTS) return 'Turnirlar soni limitga yetdi';   // tugaganlar (24 soat saqlanadi) hisobga kirmaydi; admin va doimiy turnirlarga limit yo'q
     // (bir vaqtda bitta ochiq turnir cheklovi olib tashlandi)
@@ -938,11 +954,11 @@ function createLobby({ send, clients, roomsApi }) {
       announce: adm && !!m.announce, rec: m._rec || null
     };
     if (m.kind === 'arena') {
-      const dur = ARENA_DURATIONS.includes(Number(m.duration)) ? Number(m.duration) : 30;
+      const dur = mixArena ? Number(m.duration) : ARENA_DURATIONS.includes(Number(m.duration)) ? Number(m.duration) : 30;
       const delay = ARENA_STARTS.includes(Number(m.startIn)) ? Number(m.startIn) : 5;
       const startAt = sys ? Number(m.startAt) : (validStart(m.startAt) || (Date.now() + delay * 60000));
       const at = Object.assign({
-        id: hex(3), type: 'arena', game, name: cleanTitle(m.name) || ('Arena ' + me.name),
+        id: hex(3), type: 'arena', game, mixArena, name: cleanTitle(m.name) || ((mixArena ? 'Miks Arena ' : 'Arena ') + me.name),
         tc: tcOf(m.tc),
         creatorUid: me.uid, creatorName: me.name, status: 'reg', created: Date.now(),
         players: new Map(), round: 0, rounds: 0, cur: [], curBye: null, nextAt: 0,
@@ -1158,36 +1174,38 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   function startArenaGame(t, a, b) {
+    const game = arenaGameAt(t, Date.now());
+    const tc = t.mixArena ? MIX_G[game].tc : t.tc;
     const da = a.colors.w - a.colors.b, db = b.colors.w - b.colors.b;
     let w = a, k = b;
     if (db < da || (da === db && Math.random() < 0.5)) { w = b; k = a; }
     const roomId = 'A' + t.id + 'G' + (++t.gameNo);
     w.colors.w++; k.colors.b++;
     w.busy = true; k.busy = true;
-    if (t.game && t.game !== 'sh') {
-      const board = { board: t.gameNo, roomId: '', white: w.uid, black: k.uid, done: false, winner: null, g: t.game };
-      const xid = mixRoom(t.game, w, k, (res, info) => {
+    if (game !== 'sh') {
+      const board = { board: t.gameNo, roomId: '', white: w.uid, black: k.uid, done: false, winner: null, g: game };
+      const xid = mixRoom(game, w, k, (res, info) => {
         if (board.done) return;
         info = info || {};
-        arenaGameDone(t, board, { id: board.roomId, winner: res === 1 ? 'white' : res === 2 ? 'black' : 'draw', plies: info.plies || 0, reason: info.noshow ? 'noshow' : (info.why || ''), noshowBoth: !!info.noshowBoth, unrated: true, tc: t.tc });
-      }, { tc: t.tc, noshowMs: 15000 });
+        arenaGameDone(t, board, { id: board.roomId, winner: res === 1 ? 'white' : res === 2 ? 'black' : 'draw', plies: info.plies || 0, reason: info.noshow ? 'noshow' : (info.why || ''), noshowBoth: !!info.noshowBoth, unrated: true, tc });
+      }, { tc, noshowMs: 15000, waitForBoth: t.mixArena });
       if (!xid) { w.busy = k.busy = false; w.colors.w--; k.colors.b--; w.waitingSince = k.waitingSince = Date.now(); return; }
       board.roomId = xid; t.cur.push(board);
-      for (const [p, opp, color] of [[w,k,'white'],[k,w,'black']]) sendUid(p.uid, { type: 'lbGo', roomId: xid, reason: 'arena', tname: t.name, round: 0, color, opponent: opp.name, tc: t.tc });
+      for (const [p, opp, color] of [[w,k,'white'],[k,w,'black']]) sendUid(p.uid, { type: 'lbGo', roomId: xid, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color, opponent: opp.name, tc });
       return;
     }
     if (w.bot || k.bot) {
       const bt = botAny((w.bot ? w : k).uid), op = t.pos === 'idf' ? pickOpening() : null;
       const side = x => x.bot ? { uid: x.uid, name: x.name, clientId: 'ai_' + x.uid } : { uid: x.uid, name: x.name };
-      roomsApi.create(roomId, { tc: t.tc, arena: true, noBerserk: true, vsBot: true, opening: op, botCfg: Object.assign({ id: bt.uid, ponder: !!bt.ponder }, botPow(bt)), white: side(w), black: side(k) });
-    } else openRoom(roomId, t.tc, w, k, true, t.pos === 'idf' ? pickOpening() : null, t.berserk === false);
+      roomsApi.create(roomId, { tc, arena: true, noBerserk: true, vsBot: true, opening: op, botCfg: Object.assign({ id: bt.uid, ponder: !!bt.ponder }, botPow(bt)), white: side(w), black: side(k) });
+    } else openRoom(roomId, tc, w, k, true, t.pos === 'idf' ? pickOpening() : null, t.berserk === false);
     const board = { board: t.gameNo, roomId, white: w.uid, black: k.uid, done: false, winner: null };
     t.cur.push(board);
     roomToBoard.set(roomId, { t, b: board });
     const initialRoom = roomsApi.get(roomId);
     if (initialRoom) initialRoom.arenaFirstDeadline = Date.now() + 15000;
-    if (!w.bot) sendUid(w.uid, { type: 'lbGo', roomId, reason: 'arena', tname: t.name, round: 0, color: 'white', opponent: k.name, tc: t.tc });
-    if (!k.bot) sendUid(k.uid, { type: 'lbGo', roomId, reason: 'arena', tname: t.name, round: 0, color: 'black', opponent: w.name, tc: t.tc });
+    if (!w.bot) sendUid(w.uid, { type: 'lbGo', roomId, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color: 'white', opponent: k.name, tc });
+    if (!k.bot) sendUid(k.uid, { type: 'lbGo', roomId, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color: 'black', opponent: w.name, tc });
     // Arena: absolute 15s deadline per first move, even if a seat disconnects.
     let ply = 0, deadline = initialRoom ? initialRoom.arenaFirstDeadline : Date.now() + 15000;
     const timer = setInterval(() => {
@@ -1215,10 +1233,10 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function arenaPair(t) {
     const now = Date.now();
-    if (t.endAt && t.endAt - now < 60000) return;   // oxirgi daqiqada yangi juftlik yo'q (lidraughts kabi)
+    if (t.endAt && (t.mixArena ? now >= t.endAt : t.endAt - now < 60000)) return;   // oxirgi daqiqada yangi juftlik yo'q (lidraughts kabi)
     const avail = shuffle([...t.players.values()].filter(p =>
-      !p.withdrawn && !p.busy && now - p.waitingSince >= ARENA_PAIR_DELAY_MS && (p.bot || connsOf(p.uid).length)
-    )).sort((a, b) => b.score - a.score || (!a.games && !b.games ? olyElo(b.uid) - olyElo(a.uid) : 0));   // lichess: birinchi tur — reytingi yaqinlar, keyin — turnirdagi o'rni yaqinlar
+      !p.withdrawn && !p.busy && (t.mixArena || now - p.waitingSince >= ARENA_PAIR_DELAY_MS) && (t.mixArena ? !p.bot && connsOf(p.uid).some(c => c.ws.readyState === 1) : p.bot || connsOf(p.uid).length)
+    )).sort((a, b) => (t.mixArena ? a.waitingSince - b.waitingSince : 0) || b.score - a.score || (!a.games && !b.games ? olyElo(b.uid) - olyElo(a.uid) : 0));   // lichess: birinchi tur — reytingi yaqinlar, keyin — turnirdagi o'rni yaqinlar
     const used = new Set();
     let made = false;
     // 🏳️ viloyatlar kubogi: bir viloyat o'yinchilari o'zaro umuman o'ynamaydi
@@ -1233,6 +1251,10 @@ function createLobby({ send, clients, roomsApi }) {
         if (used.has(b)) continue;
       if (a.bot && b.bot) continue;   // bot–bot keyingi bosqichda (odamlar birinchi juftlanadi)
       const rematch = a.lastOpp === b.uid || b.lastOpp === a.uid;
+        if (t.mixArena && rematch) {
+          if (!pick && now - Math.max(a.waitingSince, b.waitingSince) >= ARENA_REMATCH_WAIT_MS) pick = b;
+          continue;
+        }
         if (rematch && !(now - a.waitingSince >= ARENA_REMATCH_WAIT_MS && now - b.waitingSince >= ARENA_REMATCH_WAIT_MS)) continue;
         if (regOf && ra && regOf(b.uid) === ra) continue;   // bir viloyat — hech qachon juftlanmaydi
         pick = b; break;
@@ -1296,16 +1318,16 @@ function createLobby({ send, clients, roomsApi }) {
     // Berserk qilgan o'yinchi g'alaba qozonsa +1 ochko (kamida ARENA_BERSERK_MIN_PLIES yurishdan keyin).
     const eW = olyElo(b.white), eB = olyElo(b.black);
     const award = (p, kind, color) => {
-      const fire = p.streak >= ARENA_FIRE_AFTER;
+      const fire = !t.mixArena && p.streak >= ARENA_FIRE_AFTER;
       p.oppSum = (p.oppSum || 0) + (color === 'white' ? eB : eW);
       let pts = 0;
       if (kind === 'win') {
         pts = fire ? 4 : 2; p.streak++; p.wins++;
         const bz = room.berserk && room.berserk[color];
-        if (bz && room.plies >= ARENA_BERSERK_MIN_PLIES) pts += 1;
+        if (!t.mixArena && bz && room.plies >= ARENA_BERSERK_MIN_PLIES) pts += 1;
       }
       else if (kind === 'draw') {
-        pts = (room.plies < ARENA_MIN_DRAW_PLIES) ? 0 : (fire ? 2 : 1);
+        pts = (!t.mixArena && room.plies < ARENA_MIN_DRAW_PLIES) ? 0 : (fire ? 2 : 1);
         p.streak = 0; p.draws++;
       } else { p.streak = 0; p.losses++; }
       if (pts) { p.score += pts; p.lastScoreAt = now; }
@@ -1350,7 +1372,7 @@ function createLobby({ send, clients, roomsApi }) {
       // ⏱ vaqt tugadi: boshlangan o'yinlar tugashini kutamiz, lekin ko'pi bilan ARENA_END_GRACE_MS.
       // Shundan keyin natija e'lon qilinadi — bitta cho'zilgan o'yin butun turnirni ushlab turmasin.
       if (t.ending) {
-        if (!t.cur.length || now - (t.endingAt || now) >= ARENA_END_GRACE_MS) {
+        if (!t.cur.length || (!t.mixArena && now - (t.endingAt || now) >= ARENA_END_GRACE_MS)) {
           if (t.cur.length) console.log('[arena] ' + t.name + ': ' + t.cur.length + ' o‘yin tugamadi, natija kutilmasdan e‘lon qilindi');
           finishT(t);
         }
@@ -1925,6 +1947,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (!(process.env.ADMIN_IDS || '').split(',').map(x => x.trim()).includes(String(me.uid))) return err(c, 'Faqat admin'), true;
         const t = tournaments.get(String(m.tid));
         if (!t || t.type !== 'arena' || t.status === 'finished') return err(c, 'Arena topilmadi yoki tugagan'), true;
+        if (t.mixArena) return err(c, 'Miks Arenada faqat onlayn ishtirokchilar juftlanadi'), true;
         let ids = Array.isArray(m.botIds) ? m.botIds.map(String) : [];
         if (m.club) { ids = ids.concat(clubsApi.sysBots()); if (t.clubIds && t.clubIds.length && !t.clubIds.includes(clubsApi.SYS)) t.clubIds.push(clubsApi.SYS); }
         ids = [...new Set(ids)].filter(id => botAny(id));
@@ -1985,6 +2008,7 @@ function createLobby({ send, clients, roomsApi }) {
             else {
               p.withdrawn = true;
               for (const b of t.cur.slice()) {
+                if (t.mixArena) break; // Pause applies after the assigned game.
                 if (b.done || (b.white !== p.uid && b.black !== p.uid)) continue;
                 const room = roomsApi.get(b.roomId);
                 if (room && !room.finished && room.plies === 0) roomsApi.forfeit(b.roomId, 'draw', 'arena_cancel');
@@ -2179,7 +2203,7 @@ function createLobby({ send, clients, roomsApi }) {
           t.prize = np;
         }
         if (typeof m.name === 'string' && m.name.trim()) t.name = m.name.trim().slice(0, 30);
-        if (m.duration != null && t.status === 'reg') t.durationMin = Math.max(5, Math.min(600, Math.floor(Number(m.duration) || 0)));
+        if (m.duration != null && t.status === 'reg') t.durationMin = t.mixArena ? (mixArenaDuration(m.duration) || t.durationMin) : Math.max(5, Math.min(600, Math.floor(Number(m.duration) || 0)));
         // 🔧 boshqa sozlamalar — faqat ro'yxat ochiq paytda
         if (t.status === 'reg') {
           if (typeof m.tc === 'string' && m.tc) t.tc = tcOf(m.tc);

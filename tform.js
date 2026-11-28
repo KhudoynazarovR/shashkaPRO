@@ -24,6 +24,10 @@
       if (g('tfRec') && g('tfRec').checked) { o.rec = true; o.recDays = days.slice(); }
     }
     if (g('lbTk') && g('lbTk').value === 'mix') o.mix = MIX.slice();
+    if (g('lbTk') && g('lbTk').value === 'mixArena') {
+      o.duration = Number((g('tfMixMinutes') || {}).value);
+      o.game = 'sh';
+    }
     return o;
   };
   // 🔀 Miks turnir (admin): har tur — boshqa o'yin. Tanlash tartibi = turlar tartibi
@@ -32,6 +36,20 @@
   function mixUi(on) {
     var k = g('lbTk'); if (!k) return;
     if (window.__isAdmin && !k.querySelector('option[value="mix"]')) { var op = document.createElement('option'); op.value = 'mix'; op.textContent = '🔀 Miks'; k.appendChild(op); }
+    if (window.__isAdmin && !k.querySelector('option[value="mixArena"]')) {
+      var option = document.createElement('option');
+      option.value = 'mixArena'; option.textContent = '🔀 Miks Arena';
+      k.appendChild(option);
+    }
+    var arena = k.value === 'mixArena', field = g('tfMixDuration');
+    if (arena && !field) {
+      field = document.createElement('label'); field.id = 'tfMixDuration';
+      field.innerHTML = 'Davomiylik (daqiqa) <input id="tfMixMinutes" type="number" inputmode="numeric" min="1" step="1" value="40"><small>Xotira → Shashka → Ugolki → Gomoku → Go 9×9. Har biriga vaqtning beshdan biri.</small>';
+      var anchorRow = k.closest('.row') || k;
+      anchorRow.parentNode.insertBefore(field, anchorRow.nextSibling);
+    }
+    if (field) field.style.display = arena ? 'block' : 'none';
+    if (arena && g('lbTinfo')) g('lbTinfo').textContent = 'O‘yin tugashi bilan bo‘sh raqib avtomatik beriladi. Har bir natija hisoblanadi.';
     var hideRow = function (id, h) { var el = g(id); if (!el) return; var r = el.closest('.row') || el; if (h) { if (r.style.display !== 'none') { r.__mxPrev = r.style.display; r.style.display = 'none'; } } else if (r.__mxPrev !== undefined) { r.style.display = r.__mxPrev; delete r.__mxPrev; } };
     var hideSel = function (id, h) { var el = g(id); if (!el) return; if (h) { if (el.style.display !== 'none') { el.__mxPrev = el.style.display; el.style.display = 'none'; } } else if (el.__mxPrev !== undefined) { el.style.display = el.__mxPrev; delete el.__mxPrev; } };
     if (on || wasMix) {
@@ -91,7 +109,7 @@
       bz.hidden = hideBz;
       if (hideBz) bz.checked = false;
     }
-    if (gameBox && gameBox.dataset.game !== 'sh' && kind && kind.value !== 'arena') { kind.value = 'arena'; kind.dispatchEvent(new Event('change', {bubbles:true})); }
+    if (gameBox && gameBox.dataset.game !== 'sh' && kind && kind.value !== 'mixArena' && kind.value !== 'arena') { kind.value = 'arena'; kind.dispatchEvent(new Event('change', {bubbles:true})); }
     try { mixUi(!!(g('lbTk') && g('lbTk').value === 'mix')); } catch (e) {}
     // vaqt natijasi va toifa
     var tb = g('lbTtb'), ti = g('lbTti'), inf = g('lbTtcI');

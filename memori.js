@@ -678,6 +678,7 @@
     } else if (NET) NET.paid = 0;
   }
 
+  window.spMemoriClose = function () { if (ov) close(); };
   window.spMemori = function (o) {
     if (!window.MemCore) { var sc = document.createElement('script'); sc.src = '/memcore.js?v=1'; sc.onload = function () { window.spMemori(o); }; document.head.appendChild(sc); return; }
     opts = o || {};

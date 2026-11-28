@@ -257,7 +257,7 @@
     function onMsg(m) {
       if (m.type === "lbState") {
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs;   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
-        S = m; if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen) renderAll(); renderIncoming(); updateSimulBtn();
+        S = m; syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen) renderAll(); renderIncoming(); updateSimulBtn();
         if (linkTid && !inRoom) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
@@ -303,8 +303,35 @@
       }
     }
 
+    function syncMixPause(state) {
+      if (EMB || !state.me) return;
+      var uid = String(state.me.uid), activePlayer;
+      var tour = (state.tournaments || []).find(function (t) {
+        if (!t.mixArena || t.status !== 'running' || t.ending) return false;
+        activePlayer = (t.players || []).find(function (p) { return String(p.uid) === uid && p.busy; });
+        return !!activePlayer;
+      });
+      var button = $('mixArenaPause');
+      if (!tour) { if (button) button.remove(); return; }
+      if (!button) {
+        button = document.createElement('button'); button.id = 'mixArenaPause'; button.type = 'button';
+        button.style.cssText = 'position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:8px;z-index:2147483646;background:#302519;color:white;border:1px solid #897158;border-radius:10px;padding:8px';
+        document.body.appendChild(button);
+      }
+      button.textContent = activePlayer.withdrawn ? '▶ Navbatga qaytish' : '⏸ Partiyadan keyin pauza';
+      button.onclick = function () { sendMsg({type: activePlayer.withdrawn ? 'lbTJoin' : 'lbTLeave', tid: tour.id}); };
+    }
     function onGo(m) {
       if (m.roomId === curRoom) return;
+      if (m.mixArena) {
+        if (EMB) return;
+        if (window.spMemoriClose) window.spMemoriClose();
+        var previous = document.getElementById('mxOv');
+        if (previous && previous.dataset.room !== m.roomId) previous.remove();
+        if (/^mx:/.test(m.roomId) && $("rcFrameOv") && window.rcClose) window.rcClose();
+        go(m.roomId);
+        return;
+      }
       if (!inRoom && $("rcFrameOv")) return;   // 🪟 o'yin oynasi ochiq: o'tishni oyna ichidagi zal boshqaradi
       if (m.reason === "series" && m.series) {
         var stx = "🔁 Seriya: " + m.series.game + "/" + m.series.total + "-o‘yin<br>" + esc(m.series.score) + "<br>Raqib: <b>" + esc(m.opponent) + "</b> (" + (m.color === "white" ? "oq" : "qora") + ")";
@@ -3914,7 +3941,7 @@ it.appendChild(ar);
 })();
 
 /* TARENA — arena turniri lidraughts uslubidagi sahifada (tarena.js) */
-;(function(){var s=document.createElement("script");s.src="/tarena.js?v=6";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tarena.js?v=7";document.head.appendChild(s)})();
 
 ;(function () {
   if (window.__tvAddBots) return; window.__tvAddBots = 1;
@@ -4006,7 +4033,7 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
 ;(function(){var s=document.createElement("script");s.src="/tlist.js";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
-;(function(){var s=document.createElement("script");s.src="/tform.js?v=1";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tform.js?v=2";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
 ;(function(){var s=document.createElement("script");s.src="/homex.js?v=2";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */
