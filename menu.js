@@ -734,14 +734,14 @@
   }
 
   function open() {
-    hub = !pending; view = '';
+    activeTopic = null; curBook = null; hub = !pending; view = '';
     var old = document.getElementById('spPz'); if (old) old.remove();
     ov = document.createElement('div'); ov.id = 'spPz';
     ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;background:#0b0e1a;color:#fff;overflow-y:auto;padding:14px;box-sizing:border-box;font-family:inherit;text-align:center';
     document.body.appendChild(ov);
     load();
   }
-  function close() { curLv = 0; curFo = ''; curLv = 0; MG.on = false; MG.sel = []; var _mb = document.getElementById('pzMgBar'); if (_mb) _mb.remove(); if (ov) ov.remove(); }
+  function close() { activeTopic = null; window.__pzTok = (window.__pzTok || 0) + 1; curLv = 0; curFo = ''; curLv = 0; MG.on = false; MG.sel = []; var _mb = document.getElementById('pzMgBar'); if (_mb) _mb.remove(); if (ov) ov.remove(); }
   function load() {
     ov.innerHTML = head('🧩 Masalalar') + '<div style="padding:30px;opacity:.7">Yuklanmoqda…</div>';
     on('#pzBack', close);
@@ -754,6 +754,80 @@
   var curLv = 0, curFo = '', edLv = 0, edFolder = '';
   var shelf = 's', curBook = null; try { shelf = localStorage.getItem('pzShelf') || 's'; } catch (e) {}   // 📚 kutubxona: tanlangan javon (s/m/e/f) va ochiq kitob
   var hub = 0, view = '';
+  // Thematic lessons reuse the existing puzzle player and persistent solved IDs.
+  var activeTopic = null;
+  function topicArr(t) {
+    var by = byId();
+    return (t.ids || []).map(function(id) { return by[id]; }).filter(Boolean);
+  }
+  function topicCancel() {
+    window.__pzTok = (window.__pzTok || 0) + 1;
+    window.__advRet = null; window.__pzMapKey = undefined;
+    curBook = null; curLv = 0; curFo = ''; dayIds = null; hub = 0; shelf = ''; view = '';
+  }
+  function topicDiagram(s) {
+    var b = blank();
+    String(s).split(/\s+/).forEach(function(x) { if (/^[a-h][1-8]$/.test(x)) b[8-Number(x[1])][x.charCodeAt(0)-97]=1; });
+    return '<div style="min-width:0;flex:1;max-width:180px">' + pzMini(b, 0) + '</div>';
+  }
+  function topicList() {
+    topicCancel(); activeTopic = null; pzCss();
+    var ts=S.topics || [], h=head('Kombinatsiyalar');
+    h+='<div style="text-align:left;margin:8px 0 18px;opacity:.78">Mavzular bo‘yicha nazariya va amaliy mashqlar</div>';
+    ts.forEach(function(t,i){var a=topicArr(t), d=nDone(a), n=t.ids.length, pc=n?Math.round(100*d/n):0;
+      h+='<button data-topic="'+i+'" style="width:100%;text-align:left;border:1px solid #343965;background:#161a3a;color:#fff;border-radius:16px;padding:15px;margin:0 0 12px;font:inherit"><b style="display:block;font-size:17px">'+esc(t.title)+'</b><small style="display:block;margin:7px 0;opacity:.8">'+n+' ta masala · '+d+'/'+n+' yechildi'+(d===n&&n?' · ✓ Tugatildi':'')+'</small><span style="display:block;height:5px;background:#343965;border-radius:6px;overflow:hidden"><i style="display:block;height:100%;background:#59bd69;width:'+pc+'%"></i></span></button>';
+    });
+    if(!ts.length)h+='<p>Hozircha mavzu yo‘q.</p>';
+    if(S.admin&&!userView())h+='<button id="pzTopicNew" style="'+BS+'">+ Yangi mavzu</button>';
+    ov.innerHTML=h;ov.scrollTop=0;
+    on('#pzBack',function(){activeTopic=null;list();});
+    on('#pzTopicNew',function(){topicEditor(null);});
+    Array.prototype.forEach.call(ov.querySelectorAll('[data-topic]'),function(e){e.onclick=function(){topicView(ts[Number(e.getAttribute('data-topic'))]);};});
+  }
+  function topicView(t) {
+    if(!t)return topicList();
+    topicCancel(); activeTopic=t; pzCss();
+    var arr=topicArr(t), n=t.ids.length, d=nDone(arr), missing=arr.length!==n;
+    var h=head('Mavzu')+'<div style="max-width:520px;margin:auto;text-align:left;padding:6px 0 26px"><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:14px 0 22px">'+(t.diagrams||[]).map(topicDiagram).join('')+'</div>';
+    h+='<h2 style="font-size:25px;line-height:1.25;margin:0 0 16px">'+esc(t.title)+'</h2><p style="font-size:16px;line-height:1.65;white-space:pre-wrap;opacity:.9">'+esc(t.description)+'</p>';
+    h+='<div style="display:flex;justify-content:space-between;margin:20px 0 7px"><b>'+n+' ta masala</b><span>'+d+'/'+n+' bajarildi</span></div><div style="height:7px;background:#343965;border-radius:7px;overflow:hidden"><i style="display:block;height:100%;width:'+(n?Math.round(100*d/n):0)+'%;background:#59bd69"></i></div>';
+    if(missing)h+='<p style="color:#fbbf24">Ayrim masalalar mavjud emas. Admin mavzuni tahrirlashi kerak.</p>';
+    else if(n)h+='<button id="pzTopicStart" style="'+BS+';display:block;width:100%;margin:20px 0 16px;padding:14px;background:#218844;font-weight:bold">'+(d===n?'QAYTA MASHQ QILISH':d?'DAVOM ETTIRISH':'BOSHLASH')+'</button>';
+    if(d===n&&n&&!missing)h+='<p style="color:#86efac;font-weight:bold">✓ Mavzu tugatildi!</p>';
+    h+='<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">';
+    t.ids.forEach(function(id,i){var p=byId()[id], ok=(S.solved||[]).indexOf(id)>=0;h+='<button '+(p&&!missing?'data-topic-p="'+i+'"':'disabled')+' style="'+BG+';margin:0;padding:12px 2px'+(ok?';background:#218844':'')+'">'+(ok?'✓ ':'')+(i+1)+'</button>';});
+    h+='</div>';
+    if(S.admin&&!userView())h+='<button id="pzTopicEdit" style="'+BG+';margin-top:18px">Mavzuni tahrirlash</button>';
+    ov.innerHTML=h+'</div>';ov.scrollTop=0;
+    on('#pzBack',topicList);
+    on('#pzTopicStart',function(){var p=arr.find(function(x){return (S.solved||[]).indexOf(x.id)<0;})||arr[0];if(p)play(p);});
+    on('#pzTopicEdit',function(){topicEditor(t);});
+    Array.prototype.forEach.call(ov.querySelectorAll('[data-topic-p]'),function(e){e.onclick=function(){var p=byId()[t.ids[Number(e.getAttribute('data-topic-p'))]];if(p)play(p);};});
+  }
+  function topicEditor(t) {
+    if(!S.admin||userView())return topicList();
+    topicCancel();activeTopic=null;
+    var ids=t?t.ids.slice():[], h=head(t?'Mavzuni tahrirlash':'Yangi mavzu')+
+      '<div style="text-align:left;max-width:520px;margin:auto"><label>Mavzu nomi<input id="pzTTitle" maxlength="100" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;font:inherit" value="'+esc(t?t.title:'')+'"></label>'+
+      '<label>Nazariy tushuntirish<textarea id="pzTDesc" maxlength="1500" rows="4" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;font:inherit">'+esc(t?t.description:'')+'</textarea></label>'+
+      '<label>Diagrammalar (har qatorda oq donalar: a1 b2 c3)<textarea id="pzTDiag" rows="3" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;font:inherit">'+esc(t?(t.diagrams||[]).join('\n'):'')+'</textarea></label>'+
+      '<b>Tanlangan masalalar (tartib bo‘yicha)</b><div id="pzTSelected" style="margin:8px 0"></div><label>Masalani ID yoki nomi bo‘yicha topish<input id="pzTSearch" style="display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px;font:inherit"></label><div id="pzTResults"></div><p id="pzTErr" role="status"></p><button id="pzTSave" style="'+BS+';width:100%">Saqlash</button></div>';
+    ov.innerHTML=h;ov.scrollTop=0;
+    function selected(){
+      var a=ov.querySelector('#pzTSelected');a.innerHTML=ids.map(function(id,i){var p=byId()[id];return '<div style="display:flex;align-items:center;gap:4px;margin:4px 0"><span style="flex:1">'+(i+1)+'. '+esc(p?p.title:id)+'</span><button data-tu="'+i+'" '+(i?'':'disabled')+'>↑</button><button data-td="'+i+'" '+(i<ids.length-1?'':'disabled')+'>↓</button><button data-tr="'+i+'">×</button></div>';}).join('')||'Hali tanlanmagan';
+      ['tu','td','tr'].forEach(function(k){Array.prototype.forEach.call(a.querySelectorAll('[data-'+k+']'),function(e){e.onclick=function(){var i=Number(e.getAttribute('data-'+k));if(k==='tr')ids.splice(i,1);else {var j=i+(k==='tu'?-1:1);if(j>=0&&j<ids.length){var tmp=ids[i];ids[i]=ids[j];ids[j]=tmp;}}selected();search();};});});
+    }
+    function search(){var q=ov.querySelector('#pzTSearch').value.trim().toLowerCase(), a=ov.querySelector('#pzTResults');if(!q){a.innerHTML='';return;}
+      var ps=S.list.filter(function(p){return ids.indexOf(p.id)<0&&(String(p.id).toLowerCase().indexOf(q)>=0||String(p.title).toLowerCase().indexOf(q)>=0);}).slice(0,30);
+      a.innerHTML=ps.map(function(p,i){return '<button data-ta="'+i+'" style="'+BG+';display:block;text-align:left;width:100%">'+esc(p.title)+' · '+esc(p.folder||'')+' · '+esc(p.id)+'</button>';}).join('')||'Topilmadi';
+      Array.prototype.forEach.call(a.querySelectorAll('[data-ta]'),function(e){e.onclick=function(){if(ids.length<100)ids.push(ps[Number(e.getAttribute('data-ta'))].id);selected();search();};});
+    }
+    ov.querySelector('#pzTSearch').oninput=search;selected();
+    on('#pzBack',function(){if(t)topicView(t);else topicList();});
+    on('#pzTSave',function(){var btn=ov.querySelector('#pzTSave'),err=ov.querySelector('#pzTErr');btn.disabled=true;
+      api('/api/puzzle/topic',{id:t?t.id:'',title:ov.querySelector('#pzTTitle').value,description:ov.querySelector('#pzTDesc').value,diagrams:ov.querySelector('#pzTDiag').value.split(/\n/),ids:ids.slice()}).then(function(d){if(!document.body.contains(btn))return;if(!d||!d.ok){err.textContent=(d&&d.error)||'Saqlanmadi';btn.disabled=false;return;}S.topics=d.topics;topicList();}).catch(function(){if(document.body.contains(btn)){err.textContent='Server bilan aloqa yo‘q';btn.disabled=false;}});
+    });
+  }
   function hubSoon(n) { var t = '🚧 ' + n + ' tez orada qo‘shiladi!'; if (tg && tg.showAlert) tg.showAlert(t); else alert(t); }
   function dailyPz() { var L = S.list || []; if (!L.length) return null; if (S.dayPz) { var x = L.filter(function (p) { return p.id === S.dayPz; })[0]; if (x) return x; } return L[Math.floor((Date.now() + 18e6) / 864e5) % L.length]; }   // kunini server tanlaydi (tanga tartibdan ozod)
   function hubView() {
@@ -908,6 +982,7 @@
         h += '<div class="pzNs"><span>DARAJALAR</span><span>' + RR.length + ' ta daraja · ' + fmtN(tot) + ' ta</span></div><div class="rkL">' + RR.map(function (r) { return rkCard(r); }).join('') + '</div>';
         h += '<div class="pzNs" style="margin-top:18px"><span>ALOHIDA BO‘LIMLAR</span><span></span></div><div class="rkL">' +
           (DR.arr.length ? rkCard(DR) : '') +
+          linkCard('deb', 'Kombinatsiyalar', 'Mavzular bo‘yicha o‘rganish', String((S.topics || []).length) + ' ta mavzu', 'data-go="topics"') +
           linkCard('deb', 'Debyutlar', 'Ochilishlarni ko‘ring va yod oling', '37 ta', 'data-go="deb"') +
           linkCard('trp', 'Debyut tuzoqlari', 'Xatoni jazolang · Kozirev kitobi', '208 ta', 'data-go="trap"') +
           (AD ? sideCard('fo', 'To‘plamlar', 'Papkalar · faqat admin', S.list, 'data-shv="f"') : '') + '</div>';
@@ -940,6 +1015,7 @@
       e.onclick = function () {
         var k = e.getAttribute('data-go');
         var run = function (fn, src) { if (window[fn]) window[fn](); else { var sc = document.createElement('script'); sc.src = src; sc.onload = function () { window[fn](); }; document.head.appendChild(sc); } };
+        if (k === 'topics') return topicList();
         if (k === 'deb') run('spDebut', '/debyut.js?v=3'); else if (k === 'trap') run('spTraps', '/tuzoq.js?v=3');
       };
     });
@@ -1637,6 +1713,7 @@
         return;
       }
     }
+    var lesson = activeTopic && activeTopic.ids.indexOf(p.id)>=0 ? activeTopic : null;
     window.__pzLast = p && p.id; /*PZBACKPOS*/
     p = Object.assign({}, p);
     var lines = ((p.sols && p.sols.length) ? p.sols : [p.sol]).map(function (l) { return l.slice(); });
@@ -1746,7 +1823,7 @@
       if (sel) tg2 = legal(g.b, g.side, g.forced).filter(function (s) { return s.f[0] === sel[0] && s.f[1] === sel[1]; }).map(function (s) { return s.t; });
       if (!document.getElementById('pzCss')) { var _st = document.createElement('style'); _st.id = 'pzCss'; _st.textContent = '.pzWrap{position:relative;display:inline-block;margin:18px 0 10px}.pzBig{position:relative;font-size:21px!important;padding:18px 38px!important;border-radius:18px!important;font-weight:700;animation:pzGlow 1.5s ease-in-out infinite}.pzO{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;transform:scaleY(.5)}.pzO i{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#ffd86b;box-shadow:0 0 8px #ffd86b;animation:pzOrb 3s linear infinite}@keyframes pzOrb{from{transform:rotate(0deg) translateX(125px)}to{transform:rotate(360deg) translateX(125px)}}@keyframes pzGlow{0%,100%{box-shadow:0 0 14px #6b5cf0}50%{box-shadow:0 0 34px #a99bff}}'; document.head.appendChild(_st); }
       var _bi = curBook ? curBook.arr.findIndex(function (x) { return x.id === p.id; }) : -1;   // kitobda: nom ham kitob raqami bilan
-      var h = head('🧩 ' + (_bi >= 0 ? (curBook.kind === 'e' || curBook.kind === 'r' ? esc(curBook.title) : curBook.n + '-kitob') + ' · ' + ((curBook.kind === 'r' ? (curBook.from || 1) : 1) + _bi) + '-masala' : esc(p.title)));
+      var h = head('🧩 ' + (lesson ? esc(lesson.title) + ' · ' + (lesson.ids.indexOf(p.id)+1) + '-masala' : _bi >= 0 ? (curBook.kind === 'e' || curBook.kind === 'r' ? esc(curBook.title) : curBook.n + '-kitob') + ' · ' + ((curBook.kind === 'r' ? (curBook.from || 1) : 1) + _bi) + '-masala' : esc(p.title)));
       h += '<div style="margin-bottom:8px">' + (p.side === 'w' ? '⚪ Oq yuradi' : '⚫ Qora yuradi') + ' · ' + (_bi >= 0 && curBook.kind === 'r' ? esc(curBook.title) : _bi >= 0 && curBook.kind !== 'e' ? (curBook.kind === 's' ? 'Sodda' : 'Murakkab') : LV[p.level]) + (multi ? ' · 🔀 ' + nDone() + ' / ' + lines.length + ' variant' : '') + '</div>' + '<div id="pzTm" style="font-size:20px;font-weight:bold;margin-bottom:6px">' + tmText() + '</div>';
       h += boardHtml(g.b, { sel: sel, hl: tg2 });
       h += '<div style="min-height:28px;margin:10px 0;font-size:16px">' + msg + '</div>';
@@ -1757,12 +1834,14 @@
         if (_dn >= _a.length && done) h += '<div style="margin:6px auto 10px;max-width:420px;padding:14px;border-radius:16px;background:linear-gradient(90deg,#16a34a,#0f8a63);font-weight:800;font-size:16px">🎉 Bugungi ' + _a.length + ' ta masala tugadi!<br><small style="font-weight:600;opacity:.9">Ertaga Petrova kitobidan yangi masalalar</small></div><button id="pzDayEnd" style="' + BS + '">📋 Vazifalarga qaytish</button>';
       } else
       h += '<div style="margin:4px 0 8px;opacity:.75">' + (_i + 1) + ' / ' + _a.length + '</div>';
-      if (_a.length > 1 && !(_day && _i >= _a.length - 1) && window.__pzMapKey !== '') h += done ? ('<div style="text-align:center"><span class="pzWrap"><span class="pzO">' + [0,1,2,3,4,5,6,7].map(function (k) { return '<i style="animation-delay:-' + (k * 0.375) + 's"></i>'; }).join('') + '</span><button id="pzNext" class="pzBig" style="' + BS + '">➡️ Keyingi masala</button></span></div>') : '<button id="pzNext" style="' + BG + '">➡️ Keyingi</button>';
+      if (lesson && done && _i === _a.length-1) h += '<button id="pzLessonEnd" style="'+BS+'">Mavzuga qaytish</button>';
+      if (_a.length > 1 && !(lesson && _i >= _a.length-1) && !(_day && _i >= _a.length - 1) && window.__pzMapKey !== '') h += done ? ('<div style="text-align:center"><span class="pzWrap"><span class="pzO">' + [0,1,2,3,4,5,6,7].map(function (k) { return '<i style="animation-delay:-' + (k * 0.375) + 's"></i>'; }).join('') + '</span><button id="pzNext" class="pzBig" style="' + BS + '">➡️ Keyingi masala</button></span></div>') : '<button id="pzNext" style="' + BG + '">➡️ Keyingi</button>';
       if (_i > 0) h += '<button id="pzPrev" style="' + BG + '">⬅️ Oldingi</button>';
       h += '<button id="pzR" style="' + BG + '">🔄 Qayta</button><button id="pzH" style="' + BS + '">💡 Ko‘rsatma</button><button id="pzXR" style="' + BG + '">Xato bor</button>';
       if (S.link) h += '<button id="pzS" style="' + BS + '">📤 Yuborish</button>'; if (S.admin && !p.et) h += '<button id="pzE" style="' + BS + '">🛠 Tahrirlash</button>'; if (S.admin && !p.et) h += '<button id="pzN" style="' + BG + '">✏️ Nomi</button>'; if (S.admin && !p.et) h += '<button id="pzD" style="' + BG + '">🗑 O‘chirish</button>'; if (S.admin && !p.et) h += '<button id="pzQz" style="' + BG + (qzIn(p.id) ? ';background:#2b8a3e' : '') + '">' + (qzIn(p.id) ? 'Viktorinada' : 'Viktorinaga') + '</button>'; if (S.admin) h += '<button id="pzRl" style="' + BG + '">🎬 Reel' + ((S.reels || []).indexOf(p.id) >= 0 ? ' ✓' : '') + '</button>';
       ov.innerHTML = h; try { pzSkin(ov); } catch (e) {}
-      on('#pzBack', function () { dayIds = null; if (window.__advRet) { var _ar = window.__advRet; window.__advRet = null; return advOpen({ k: _ar.k }); } if (window.__pzChkBack) { window.__pzChkBack = 0; return pzChkView(); } if (curBook && curBook.arr.some(function (x) { return x.id === p.id; })) { if (curBook.kind === 'r') { var _rb = curBook.land ? rankByKey(curBook.rk) : curBook; if (_rb) return rankView(_rb); } return bookView(curBook); } list(); });
+      on('#pzLessonEnd', function(){topicView(lesson);});
+      on('#pzBack', function () { if(lesson)return topicView(lesson); dayIds = null; if (window.__advRet) { var _ar = window.__advRet; window.__advRet = null; return advOpen({ k: _ar.k }); } if (window.__pzChkBack) { window.__pzChkBack = 0; return pzChkView(); } if (curBook && curBook.arr.some(function (x) { return x.id === p.id; })) { if (curBook.kind === 'r') { var _rb = curBook.land ? rankByKey(curBook.rk) : curBook; if (_rb) return rankView(_rb); } return bookView(curBook); } list(); });
       on('#pzDayEnd', function () { dayIds = null; close(); if (window.dqOpen) window.dqOpen(); });
       on('#pzXR', function () { pzReport(p); });
       on('#pzPrev', function () { var a = sibs(), i = a.findIndex(function (x) { return x.id === p.id; }); if (i > 0) play(a[i - 1]); });
@@ -1800,13 +1879,14 @@
       bindBoard(tap);
     }
     function isDay() { return !!(dayIds && dayIds.indexOf(p.id) >= 0); }
-    function sibs() { if (window.__advRet && window.__advRet.arr && window.__advRet.arr.some(function (x) { return x.id === p.id; })) return window.__advRet.arr.slice(); if (curBook && curBook.arr.some(function (x) { return x.id === p.id; })) return curBook.arr.slice(); if (isDay()) return dayIds.map(function (id) { return S.list.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean); var f = foOf(p); return S.list.filter(function (x) { return foOf(x) === f; }).sort(function (x, y) { return (x.no || 0) - (y.no || 0); }); }
+    function sibs() { if(lesson)return topicArr(lesson); if (window.__advRet && window.__advRet.arr && window.__advRet.arr.some(function (x) { return x.id === p.id; })) return window.__advRet.arr.slice(); if (curBook && curBook.arr.some(function (x) { return x.id === p.id; })) return curBook.arr.slice(); if (isDay()) return dayIds.map(function (id) { return S.list.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean); var f = foOf(p); return S.list.filter(function (x) { return foOf(x) === f; }).sort(function (x, y) { return (x.no || 0) - (y.no || 0); }); }
     function goNext() { if (_fs.lock && !done && !S.admin && (S.solved || []).indexOf(p.id) < 0) { msg = '🔒 Avval shu masalani yeching'; draw(); return; }
       var inBk = !S.admin && (S.solved || []).indexOf(p.id) < 0 && ((curBook && curBook.arr.some(function (x) { return x.id === p.id; })) || (window.__advRet && window.__advRet.arr && window.__advRet.arr.some(function (x) { return x.id === p.id; })));
       if (inBk) { msg = '🔒 Avval shu masalani yeching'; draw(); return; }
       var a = sibs(), i = a.findIndex(function (x) { return x.id === p.id; }), sv = S.solved || [], n = a.length, j, k;
       
       if (i < n - 1) return play(a[i + 1]);
+      if(lesson)return topicView(lesson);
       msg = isDay() ? '📗 Bu bugungi oxirgi masala — qolganlari ertaga' : '🏁 Bu papkadagi oxirgi masala'; draw();
     }
     window.pzFan = window.pzFan || (function () {
@@ -1826,7 +1906,8 @@
         if (d && d.gain) msg += ' +' + d.gain + ' 🪙'; else if (d && d.noCoin) msg += '<div style="font-size:13px;opacity:.8;margin-top:4px">' + (d.order === false ? 'Tartib buzilgan: tanga berilmadi, yulduz yoziladi' : 'Xato yoki ko‘rsatma bo‘lgani uchun tanga berilmadi') + '</div>';
         msg += ' · ⏱ ' + _el + ' s · xato: ' + _er;
         if (d && d.best) { S.best = S.best || {}; S.best[p.id] = d.best; msg += ' · 🏅 eng yaxshi: ' + d.best + ' s'; }
-        if ((S.solved || []).indexOf(p.id) < 0) S.solved.push(p.id);
+        if (d && d.ok && (S.solved || []).indexOf(p.id) < 0) S.solved.push(p.id);
+        if (myT !== window.__pzTok) return;
         if (window.__advRet && window.spAdv) { var _ar2 = window.__advRet; try { window.spAdv.solved(p, d, _ar2, function (x) { msg += x; draw(); }, function () { return myT === window.__pzTok && ov && document.body.contains(ov) && done && window.__advRet === _ar2; }); } catch (e) {} }
         if (window.__pzMapKey === '' && !isDay()) msg += '<div style="margin-top:8px;font-size:14px;opacity:.85">🗺 Xaritaga qaytilmoqda — qahramon keyingi masalaga yo‘l oladi…</div>';
         draw();

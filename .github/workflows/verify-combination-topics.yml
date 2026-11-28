@@ -1,0 +1,17 @@
+name: Combination topics tests
+on:
+  push:
+    branches:
+      - 'verify/combination-topics-20261129'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check menu.js && node --check economy.js && node --check pztopics.js
+      - run: node --test test/combos10.test.js test/pztopics.test.js
