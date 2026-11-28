@@ -19,6 +19,10 @@ function ensure(store) {
   if(!topics.some(t=>t.id==='opposition')&&Array.isArray(opp)&&opp.length===10&&new Set(opp).size===10&&opp.every(id=>arr.some(p=>p.id===id))){
     topics.push({id:'opposition',title:'Oppozitsiya',description:'Oppozitsiya — oq va qora shashka donalarining bir vertikal chiziqda qarama-qarshi joylashuvi.\n\nDiagrammada oppozitsiyaga misol keltirilgan. Ushbu pozitsiyada kim birinchi yursa, o‘sha yutqazadi.',diagrams:['w:c3 b:c5'],ids:opp.slice()});changed=true;
   }
+  const rog=db.pzRogatka20261129V1;
+  if(!topics.some(t=>t.id==='rogatka')&&Array.isArray(rog)&&rog.length===10&&new Set(rog).size===10&&rog.every(id=>arr.some(p=>p.id===id))){
+    topics.push({id:'rogatka',title:'Rogatka kombinatsiyasi',description:'Rogatka — to‘rtta shashka donasining ayri shaklini eslatuvchi maxsus joylashuvi.\n\nDiagrammalarda rogatka shaklining namunalari ko‘rsatilgan.',diagrams:['a1 b2 a3 c3','f4 h4 g3 h2'],ids:rog.slice()});changed=true;
+  }
   if(changed){db.pzTopics=topics;store.save();}return topics;
 }
 function list(store) {
