@@ -32,8 +32,8 @@ async function run(n){
   if(value!==null&&value<=-300){const f=P.firstMove(p,sol);console.log('RESULT '+JSON.stringify({n,board,sol,initial,final:{value,material:mat(cur)},legal:true,first:sq(f.from[0]*8+f.from[1])+'-'+sq(f.to[0]*8+f.to[1]),source:'existing'}));return;}
  }
  let depth=0,target=Number(process.env.TARGET)||2;
- for(let d=1;d<=15;d+=2){if(prove(b,1,d,target)){depth=d;break;}console.log('depth',d,'nodes',nodes);}
- if(!depth)throw Error('No tactical proof');
+ for(let d=1;d<=19;d+=2){if(prove(b,1,d,target)){depth=d;break;}console.log('depth',d,'nodes',nodes);}
+ if(!depth)throw Error('No tactical proof '+JSON.stringify(initial));
  let cur=b.slice(),s=1,d=depth,sol=[],line=[];
  while(d>0){
   const ms=R.moves(cur,s);if(!ms.length||(s===-1&&!ms[0].caps.length&&mat(cur)>=target))break;
