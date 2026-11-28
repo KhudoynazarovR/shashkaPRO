@@ -31,6 +31,10 @@ function ensure(store) {
   if(!topics.some(t=>t.id==='ricochet')&&Array.isArray(ric)&&ric.length===10&&new Set(ric).size===10&&ric.every(id=>arr.some(p=>p.id===id))){
     topics.push({id:'ricochet',title:'Rikoshet zarbasi',description:'Rikoshet zarbasi — ketma-ket urishlardan iborat kombinatsiya. Dastlabki urishdan keyin raqib donasi javoban uradi va navbatdagi hal qiluvchi urish uchun qulay katakka kelib qoladi. Diagrammada oq h4 donasi oldinga uradi; qora g7 donasi javob urishidan keyin hal qiluvchi zarba ostida qoladi.',diagrams:['w:h4 w:h2 b:h8 b:c7 b:g7 b:h6 b:g5 bk:g3'],ids:ric.slice()});changed=true;
   }
+  const hook=db.pzHook20261129V1;
+  if(!topics.some(t=>t.id==='hook-strike')&&Array.isArray(hook)&&hook.length===10&&new Set(hook).size===10&&hook.every(id=>arr.some(p=>p.id===id))){
+    topics.push({id:'hook-strike',title:'Ilgak zarbasi',description:'Ilgak zarbasi — raqib donasi ketma-ket urish davomida yo‘nalishini o‘zgartirib, ilgakka o‘xshash yo‘l bo‘ylab harakat qiladigan kombinatsiya. Diagrammada 1. d2–c3 yurishidan so‘ng qora b4 donasi ilgaksimon urishni bajaradi.',diagrams:['w:d4 w:e3 w:d2 w:g1 b:f6 b:b4 b:f2'],ids:hook.slice()});changed=true;
+  }
   if(changed){db.pzTopics=topics;store.save();}return topics;
 }
 function list(store) {
