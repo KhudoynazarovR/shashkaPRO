@@ -23,6 +23,10 @@ function ensure(store) {
   if(!topics.some(t=>t.id==='rogatka')&&Array.isArray(rog)&&rog.length===10&&new Set(rog).size===10&&rog.every(id=>arr.some(p=>p.id===id))){
     topics.push({id:'rogatka',title:'Rogatka kombinatsiyasi',description:'Rogatka — to‘rtta shashka donasining ayri shaklini eslatuvchi maxsus joylashuvi.\n\nDiagrammalarda rogatka shaklining namunalari ko‘rsatilgan.',diagrams:['a1 b2 a3 c3','f4 h4 g3 h2'],ids:rog.slice()});changed=true;
   }
+  const heel=db.pzHeel20261129V1;
+  if(!topics.some(t=>t.id==='heel-strike')&&Array.isArray(heel)&&heel.length===10&&new Set(heel).size===10&&heel.every(id=>arr.some(p=>p.id===id))){
+    topics.push({id:'heel-strike',title:'Tovon zarbasi',description:'Tovon zarbasi — yakuniy urishdan oldin donaning kutilmaganda orqaga urishi bilan bajariladigan kombinatsiya. Diagrammada a1–b2–c3–b4 kataklaridagi oq donalar etik shaklini hosil qiladi. c3 donasi tovon vazifasini bajaradi. Uni orqaga almashish orqali yo‘l ochiladi.\n\n6- va 10-masalalarda berilgan kombinatsion variant mashq qilinadi; barcha himoya javoblariga qarshi majburiy yutuq tasdiqlanmagan.',diagrams:['w:a1 w:b2 w:c3 w:b4 w:f2 b:e7 b:a5 b:e5 b:f4'],ids:heel.slice()});changed=true;
+  }
   if(changed){db.pzTopics=topics;store.save();}return topics;
 }
 function list(store) {
