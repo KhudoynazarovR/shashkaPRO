@@ -35,6 +35,10 @@ function ensure(store) {
   if(!topics.some(t=>t.id==='hook-strike')&&Array.isArray(hook)&&hook.length===10&&new Set(hook).size===10&&hook.every(id=>arr.some(p=>p.id===id))){
     topics.push({id:'hook-strike',title:'Ilgak zarbasi',description:'Ilgak zarbasi — raqib donasi ketma-ket urish davomida yo‘nalishini o‘zgartirib, ilgakka o‘xshash yo‘l bo‘ylab harakat qiladigan kombinatsiya. Diagrammada 1. d2–c3 yurishidan so‘ng qora b4 donasi ilgaksimon urishni bajaradi.',diagrams:['w:d4 w:e3 w:d2 w:g1 b:f6 b:b4 b:f2'],ids:hook.slice()});changed=true;
   }
+  const arrow=db.pzArrow20261129V1;
+  if(!topics.some(t=>t.id==='arrow-strike')&&Array.isArray(arrow)&&arrow.length===10&&new Set(arrow).size===10&&arrow.every(id=>arr.some(p=>p.id===id))){
+    topics.push({id:'arrow-strike',title:'O‘q zarbasi',description:'O‘q zarbasi — bir diagonal bo‘ylab joylashgan uchta raqib donasini yakuniy yurishda ketma-ket urib olish kombinatsiyasi. Diagrammalarda ushbu diagonal urishning ikki ko‘rinishi tasvirlangan.',diagrams:['w:a1 w:b2 b:c3 b:e5 b:g7','w:g1 b:f2 b:d4 b:b6'],ids:arrow.slice()});changed=true;
+  }
   if(changed){db.pzTopics=topics;store.save();}return topics;
 }
 function list(store) {
