@@ -27,6 +27,10 @@ function ensure(store) {
   if(!topics.some(t=>t.id==='heel-strike')&&Array.isArray(heel)&&heel.length===10&&new Set(heel).size===10&&heel.every(id=>arr.some(p=>p.id===id))){
     topics.push({id:'heel-strike',title:'Tovon zarbasi',description:'Tovon zarbasi — yakuniy urishdan oldin donaning kutilmaganda orqaga urishi bilan bajariladigan kombinatsiya. Diagrammada a1–b2–c3–b4 kataklaridagi oq donalar etik shaklini hosil qiladi. c3 donasi tovon vazifasini bajaradi. Uni orqaga almashish orqali yo‘l ochiladi.\n\n6- va 10-masalalarda berilgan kombinatsion variant mashq qilinadi; barcha himoya javoblariga qarshi majburiy yutuq tasdiqlanmagan.',diagrams:['w:a1 w:b2 w:c3 w:b4 w:f2 b:e7 b:a5 b:e5 b:f4'],ids:heel.slice()});changed=true;
   }
+  const ric=db.pzRicochet20261129V1;
+  if(!topics.some(t=>t.id==='ricochet')&&Array.isArray(ric)&&ric.length===10&&new Set(ric).size===10&&ric.every(id=>arr.some(p=>p.id===id))){
+    topics.push({id:'ricochet',title:'Rikoshet zarbasi',description:'Rikoshet zarbasi — ketma-ket urishlardan iborat kombinatsiya. Dastlabki urishdan keyin raqib donasi javoban uradi va navbatdagi hal qiluvchi urish uchun qulay katakka kelib qoladi. Diagrammada oq h4 donasi oldinga uradi; qora g7 donasi javob urishidan keyin hal qiluvchi zarba ostida qoladi.',diagrams:['w:h4 w:h2 b:h8 b:c7 b:g7 b:h6 b:g5 bk:g3'],ids:ric.slice()});changed=true;
+  }
   if(changed){db.pzTopics=topics;store.save();}return topics;
 }
 function list(store) {
@@ -41,7 +45,7 @@ function save(store,j) {
   const arr=store.db.puzzles||[], exist=new Set(arr.map(p=>p.id));
   if(ids.some(id=>!exist.has(id))) throw Error('Masala topilmadi');
   const diagrams=Array.isArray(j.diagrams)?j.diagrams.map(x=>String(x).trim().toLowerCase()).filter(Boolean):[];
-  if(diagrams.length>4||diagrams.some(d=>{const tokens=d.split(/\s+/),sq=tokens.map(s=>s.replace(/^[wb]:/,''));return sq.length>12||new Set(sq).size!==sq.length||tokens.some(s=>!(/^(?:[wb]:)?[a-h][1-8]$/.test(s)))||sq.some(s=>((s.charCodeAt(0)-97+8-Number(s[1]))%2!==1));})) throw Error('Diagramma uchun qora kataklar yozing: a1 b2 c3');
+  if(diagrams.length>4||diagrams.some(d=>{const tokens=d.split(/\s+/),sq=tokens.map(s=>s.replace(/^[wb]k?:/,''));return sq.length>12||new Set(sq).size!==sq.length||tokens.some(s=>!(/^(?:[wb]k?:)?[a-h][1-8]$/.test(s)))||sq.some(s=>((s.charCodeAt(0)-97+8-Number(s[1]))%2!==1));})) throw Error('Diagramma uchun qora kataklar yozing: a1 b2 c3');
   const topics=ensure(store), id=j.id==null||j.id===''?'':String(j.id);
   const i=topics.findIndex(t=>t.id===id);
   if(id&&i<0) throw Error('Mavzu topilmadi');
