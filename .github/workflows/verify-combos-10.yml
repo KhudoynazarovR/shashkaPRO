@@ -24,4 +24,4 @@ jobs:
         env:
           KK_NOBOOK: '1'
           DB_FILE: /tmp/king-kong-puzzle-test.json
-        run: node test/verify-combos-10.js ${{ matrix.puzzle }}
+        run: node test/verify-combos-candidates.js ${{ matrix.puzzle }}
