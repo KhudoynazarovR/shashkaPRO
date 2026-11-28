@@ -149,7 +149,9 @@
       var h = "<div class='tb" + (mine ? " my" : "") + "' style='background:linear-gradient(135deg," + _c + "cc," + _c + "55);border-color:" + (mine ? "#fbbf24" : _c) + "'><div class='tt'><b style='color:#fff'>Stol #" + t.no + "</b>" + (t.stake ? "<span class='st'>💰 " + t.stake + " 🪙</span>" : "<span>tikishsiz</span>") + "<span>⏱ " + esc(t.tc) + "</span>" + (t.pos === "idf" ? "<span>IDF 780</span>" : "") + (t.minElo ? "<span>⭐ " + t.minElo + "+</span>" : "") + (t.playing ? "<span style='color:#4ade80'>● o‘ynalmoqda</span>" : "") + "</div>" +
         "<div class='sx'><div class='p'>👑 " + who(t.host) + "</div><b style='opacity:.6'>vs</b><div class='p" + (t.guest ? "" : " e") + "'>" + (t.guest ? who(t.guest) : "bo‘sh joy") + "</div></div>";
       if (t.stake) h += "<div class='lb'>G‘olibga " + Math.floor(t.stake * 1.8) + " 🪙 · durangda tanga qaytadi</div>";
-      if (mine) {
+      if (t.waitingOnline) {
+      ban = '<div class="lzBan">Juftlash uchun kamida ikki onlayn o‘yinchi kutilmoqda</div>';
+    } else if (mine) {
         if (t.playing) h += "<button class='bt g' data-w='" + t.roomId + "'>▶ O‘yinga qaytish</button>";
         else if (!t.guest) h += "<div class='lb'>⏳ Raqib kutilmoqda — bu vaqtda boshqa ishlar bilan shug‘ullanavering</div><button class='bt r' data-l='" + t.id + "'>🚪 Stolni yopish</button>";
         else {
@@ -2280,7 +2282,7 @@ document.head.appendChild(_as); }
     // ---- Jadval: raqib/vaqt paneli, shohsupa, sahifalash, tur ustunlari, «sizning o‘rningiz» ----
     var me = meUid(), M = ['🥇', '🥈', '🥉'], ps = t.players || [];
     var R = Math.max(1, t.rounds || 1), PER = 10, fin = t.status === 'finished';
-    var pod = !fin && ps.length >= 3 && (t.round || 0) >= 1 && (ps[0].score || 0) > 0, off = pod ? 3 : 0, list = ps.slice(off);
+    var pod = !t.mix && !fin && ps.length >= 3 && (t.round || 0) >= 1 && (ps[0].score || 0) > 0, off = pod ? 3 : 0, list = ps.slice(off);
     var np = Math.max(1, Math.ceil(list.length / PER));
     var myIdx = -1, byU = {}; ps.forEach(function(p, i){ byU[String(p.uid)] = p; if (String(p.uid) === me) myIdx = i; });
     var mePg = myIdx >= off ? Math.floor((myIdx - off) / PER) : 0;
@@ -2297,7 +2299,7 @@ document.head.appendChild(_as); }
     (t.boards || []).forEach(function(b){ if (!b.done && b.roomId && (String(b.white) === me || String(b.black) === me)) mine = b; });
     if (mine) {
       var iw = String(mine.white) === me, ou = iw ? mine.black : mine.white, on = iw ? mine.blackName : mine.whiteName, op = byU[String(ou)] || { uid: ou, name: on };
-      ban = '<div class="lzBan"><div class="lzCap2">' + (t.round || 0) + '-tur · raqibingiz</div><div class="bw">' + tvAvS(op, 40) + '<div class="tx"><b>' + esc(on) + '</b><small>' + (op.elo ? op.elo + ' · ' : '') + 'siz ' + (iw ? 'oq' : 'qora') + ' bilan</small></div><button class="go" data-tv="watch" data-room="' + esc(mine.roomId) + '">O‘yinga o‘tish</button></div></div>';
+      ban = '<div class="lzBan"><div class="lzCap2">' + (t.round || 0) + '-tur · raqibingiz</div><div class="bw">' + tvAvS(op, 40) + '<div class="tx"><b>' + esc(on) + '</b><small>' + (op.elo ? op.elo + ' · ' : '') + 'siz ' + ((mine.g === 'go' || mine.g === 'gomoku' ? !iw : iw) ? 'oq' : 'qora') + ' bilan</small></div><button class="go" data-tv="watch" data-room="' + esc(mine.roomId) + '">O‘yinga o‘tish</button></div></div>';
     } else if (t.status === 'reg' && t.startAt) {
       ban = '<div class="lzBan"><div class="bw"><div class="tx"><div class="lzCap2">Turnir boshlanishiga</div><small>' + ps.length + ' o‘yinchi yozildi</small></div><b class="cd" data-cd="' + t.startAt + '"></b></div></div>';
     } else if (t.status === 'running' && t.nextAt) {
@@ -3188,6 +3190,12 @@ document.head.appendChild(_as); }
     if (k === 'l') peek();
   }
 
+  function mixLabel(b) {
+    return ({ mm: 'Xotira', ug: 'Ugolki', go: 'Go 9×9', gomoku: 'Gomoku', chess: 'Shaxmat', pod: 'Poddavki' })[b.g] || '';
+  }
+  function mixCard(b) {
+    return '<button type="button" class="rs" data-tv="watch" data-room="' + esc(b.roomId) + '">' + esc(mixLabel(b)) + ' · Kuzatish</button>';
+  }
   function liveBoards(t){ return (t.boards || []).filter(function(b){ return !b.done; }); }
 
   function renderPairs(t){
@@ -3200,10 +3208,11 @@ document.head.appendChild(_as); }
     function row(no, b, live){
       var res = live
         ? '<button class="rs" data-tv="watch" data-room="' + esc(b.roomId) + '">👁 Kuzatish</button>'
+        : b.noShow ? '<span class="rs d">' + (b.noShow === 'both' ? 'Ikkalasi kelmadi · 0–0' : 'Texnik g‘alaba') + '</span>'
         : (b.winner === 'draw' || (!b.winner && b.done) ? '<span class="rs d">Durang</span>' : '');
       return '<div class="tvPr"><div class="no">' + no + '</div><div class="pl">' +
-        line(b.white, '⚪ ' + b.whiteName, !live && b.winner === 'white') +
-        line(b.black, '⚫ ' + b.blackName, !live && b.winner === 'black') + '</div>' + res + '</div>';
+        line(b.white, (b.g === 'go' || b.g === 'gomoku' ? '⚫ ' : '⚪ ') + b.whiteName, !live && b.winner === 'white') +
+        line(b.black, (b.g === 'go' || b.g === 'gomoku' ? '⚪ ' : '⚫ ') + b.blackName, !live && b.winner === 'black') + '</div>' + res + '</div>';
     }
     var h = '', bs = t.boards || [], ar = t.type === 'arena';
     if (ar) {
@@ -3246,7 +3255,7 @@ document.head.appendChild(_as); }
   function drop(){ try { if (ws) ws.close(); } catch(e){} ws = null; }
   function peek(){
     var t = findT(window.__tvCur); if (!t) return;
-    var ids = liveBoards(t).map(function(b){ return b.roomId; });
+    var ids = liveBoards(t).filter(function(b){ return !mixLabel(b); }).map(function(b){ return b.roomId; });
     if (!ids.length) { peekData = {}; return; }
     if (!ws) return conn();
     if (ws.readyState === 1) { try { ws.send(JSON.stringify({ type: 'roomPeek', ids: ids })); } catch(e){} }
@@ -3333,6 +3342,13 @@ document.head.appendChild(_as); }
     if (L.parentNode !== host || host.lastElementChild !== L) host.appendChild(L);
     var lb = leaderBoard(t, lv || []);
     if (!lb) { if (leadSig !== '-') { leadSig = '-'; L.innerHTML = '<div class="lzCap">Lider o‘yini</div><div class="lzNo">Hozir jonli o‘yin yo‘q</div>'; } return; }
+    if (mixLabel(lb)) {
+      if (leadSig !== lb.roomId) {
+        leadSig = lb.roomId;
+        L.innerHTML = '<div class="lzCap">Lider o‘yini</div><div class="lzPl">' + esc(lb.whiteName) + ' · ' + esc(lb.blackName) + '</div>' + mixCard(lb);
+      }
+      return;
+    }
     var lx = peekData[lb.roomId], ps = t.players || [];
     function pl(uid, name, elo, col){
       var rk = 0; for (var i = 0; i < ps.length; i++) if (String(ps[i].uid) === String(uid)) { rk = i + 1; break; }
@@ -3391,6 +3407,10 @@ document.head.appendChild(_as); }
     }
     var h = '<div class="tvLg">';
     lv.forEach(function(b){
+      if (mixLabel(b)) {
+        h += '<div class="tvLc"><div class="ln">' + esc(b.whiteName) + '</div>' + mixCard(b) + '<div class="ln">' + esc(b.blackName) + '</div></div>';
+        return;
+      }
       var x = peekData[b.roomId];
       var cb = clk(x, 'black'), cw = clk(x, 'white');
       h += '<div class="tvLc" data-room="' + esc(b.roomId) + '">' +

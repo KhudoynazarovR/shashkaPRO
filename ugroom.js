@@ -119,9 +119,10 @@ function handle(c, m) {
   if (m.type === 'ugMove') {
     if (r.status !== 'play' || S.turn !== me.side) return true;
     const now = Date.now();
-    if (r.tc) { r.clk[me.side - 1] -= now - r.runAt; if (r.clk[me.side - 1] <= 0) { r.clk[me.side - 1] = 0; end(r, me.side === 1 ? 2 : 1, 'time'); return true; } }
+    const remaining = r.tc ? r.clk[me.side - 1] - (now - r.runAt) : 0;
+    if (r.tc && remaining <= 0) { r.clk[me.side - 1] = 0; end(r, me.side === 1 ? 2 : 1, 'time'); return true; }
     if (!U.play(S, +m.from, +m.to)) { send(c.ws, view(r, me.uid)); return true; }
-    if (r.tc) { r.clk[me.side - 1] += r.inc * 1000; r.runAt = now; }
+    if (r.tc) { r.clk[me.side - 1] = remaining + r.inc * 1000; r.runAt = now; }
     r.draw = 0; r.at = now;
     if (S.over) { end(r, S.res, S.why); return true; }
     arenaFirst(r); arm(r); push(r);
@@ -168,7 +169,7 @@ setInterval(() => {
 }, 1000).unref();
 // 🔀 Miks turnir: ikkala o'rin oldindan band (a — birinchi yuradi), natija onEnd(res 1|2|0, {why, plies, noshow, noshowBoth}) bilan qaytadi.
 // noshowMs ichida o'yin boshlanmasa: kirgan yutadi, hech kim kirmasa — ikkalasi ham kelmadi.
-function createPair(a, b, tcK, onEnd, noshowMs, g) {
+function createPair(a, b, tcK, onEnd, noshowMs, g, waitForBoth) {
   const tm = /^(\d{1,2}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(tcK));
   if (tm && +tm[1] >= 0.25 && +tm[1] <= 60 && +tm[2] <= 30) {
     tcK = String(tcK);
@@ -179,7 +180,9 @@ function createPair(a, b, tcK, onEnd, noshowMs, g) {
   if (g) r.g = g;
   r.nsT = setTimeout(() => {   // ⏱ 30 s: kirmagan — texnik mag'lubiyat (ikkalasi ham kirmasa — ikkalasiga ham)
     if (r.reported || r.status === 'over') return;
-    const j = r.p.map(x => !!x.j); if (j[0] && j[1]) return;
+    const j = r.p.map(x => waitForBoth && !r.S ? !!x.ws : !!x.j);
+    if (j[0] && j[1]) return;
+    if (!r.S) begin(r);
     r.reported = 1; clearTimeout(r.tmr); r.status = 'over'; r.at = Date.now();
     const res = j[0] ? 1 : j[1] ? 2 : 0;
     if (r.S && !r.S.over) { r.S.over = true; r.S.res = res; r.S.why = 'noshow'; }
@@ -187,7 +190,8 @@ function createPair(a, b, tcK, onEnd, noshowMs, g) {
     push(r);
   }, noshowMs || 30000);
   if (r.nsT.unref) r.nsT.unref();
-  rooms.set(k, r); begin(r);   // 🔀 turnirda o'yin darhol boshlanadi — soat yuradi
+  rooms.set(k, r);
+  if (!waitForBoth) begin(r);
   return r;
 }
 // ================= 📣 GURUH KARTASI (inline): yuboruvchining o'rni band, guruhdan birinchi bosgan — raqib, ikkalasi kirganda boshlanadi.

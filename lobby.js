@@ -372,7 +372,7 @@ function createLobby({ send, clients, roomsApi }) {
       pay: t.status === 'finished' ? { grp: t.payRegSum || [], top: t.payTop || [], mem: (t.payReg || []).filter(x => x.amt > 0).slice(0, 40) } : null,
       type: t.type || 'swiss', durationMin: t.durationMin || 0, awards: t.awards || [], prize: t.prize || 0, places: t.places || 0, berserk: t.berserk !== false, rated: t.rated !== false, tc: t.tc || "", pos: t.pos || "std", startAt: t.startAt || 0, endAt: t.endAt || 0, ending: !!t.ending,
       creatorUid: t.creatorUid, creatorName: t.creatorName, created: t.created || 0, sponsors: (t.sponsors || []).slice(-10), clubIds: t.clubIds || [], clubs: clubStandings(t),
-      round: t.round, rounds: t.rounds, nextAt: t.nextAt || 0,
+      round: t.round, rounds: t.rounds, waitingOnline: t.status === 'running' && !!t.mixWaitUntil, nextAt: t.nextAt || 0,
       players: t.flag ? arenaStandings(t).map(p => Object.assign({}, p, require('./flags.js').badge(p.uid) || {})) : (t.type === 'arena' ? arenaStandings(t) : standings(t)),
       flag: !!t.flag, desc: t.desc || '', rec: t.rec || null, regs: t.flag ? require('./flags.js').regStandings(arenaStandings(t)).map(r => ({ r: r.r, k: r.k, c: r.c, n: r.n, score: r.score, rsum: r.rsum, best: r.best, cap: r.cap, top: (r.all || r.top || []).slice(0, 40).map(x => ({ uid: x.uid, name: x.name, score: x.score, elo: x.elo, av: !!x.av })) })) : [],   // hamma a'zo (dastlabki 5 tasi hisobga kiradi)
       minGames: t.minGames || 0, mix: t.mix || null,
@@ -380,7 +380,7 @@ function createLobby({ send, clients, roomsApi }) {
         board: b.board, roomId: b.roomId, white: b.white, black: b.black,
         whiteName: t.players.get(b.white).name, blackName: t.players.get(b.black).name,
         whiteElo: t.type === 'arena' ? olyElo(b.white) : 0, blackElo: t.type === 'arena' ? olyElo(b.black) : 0, bb: !!b.bb,
-        done: b.done, winner: b.winner || null, g: b.g || null
+        done: b.done, winner: b.winner || null, g: b.g || null, noShow: b.noShow || null
       })),
       bye: t.curBye || null, hist: (t.hist || []).slice(-40), chat: (t.chat || []).slice(-60), pin: t.pin || null, remind: t.remind || [], chatOff: !!t.chatOff
     };
@@ -770,8 +770,8 @@ function createLobby({ send, clients, roomsApi }) {
     const A = { uid: w.uid, name: w.name }, B = { uid: b.uid, name: b.name }, NS = opts.noshowMs || MIX_NOSHOW_MS;   // 30 s ichida kirmagan — texnik mag'lubiyat
     try {
       if (g === 'mm') return 'mx:mm:' + require('./memroom.js').createTour(A, B, '4x6', -120, cb, NS).code;
-      if (g === 'ug') return 'mx:ug:' + require('./ugroom.js').createPair(A, B, opts.tc || MIX_G.ug.tc, cb, NS).code;
-      return 'mx:' + g + ':' + require('./duoroom.js').createPair(A, B, opts.tc || MIX_G[g].tc, cb, NS, g).code;
+      if (g === 'ug') return 'mx:ug:' + require('./ugroom.js').createPair(A, B, opts.tc || MIX_G.ug.tc, cb, NS, g, opts.waitForBoth).code;
+      return 'mx:' + g + ':' + require('./duoroom.js').createPair(A, B, opts.tc || MIX_G[g].tc, cb, NS, g, opts.waitForBoth).code;
     } catch (e) { console.log('[mix] xona:', e.message); return ''; }
   }
   function mixDone(t, b, res, info) {
@@ -788,8 +788,23 @@ function createLobby({ send, clients, roomsApi }) {
   function startRound(t) {
     t.round++;
     if (t.type === 'olympic') return olyStartRound(t);
-    const active = [...t.players.values()].filter(p => !p.withdrawn);
-    if (active.length < 2) return finishT(t);
+    const registered = [...t.players.values()].filter(p => !p.withdrawn);
+    if (registered.length < 2) return finishT(t);
+    const active = t.mix ? registered.filter(p => connsOf(p.uid).some(c => c.ws.readyState === 1)) : registered;
+    if (active.length < 2) {
+      t.round--;
+      if (!t.mixWaitUntil) t.mixWaitUntil = Date.now() + NOSHOW_MS;
+      if (Date.now() >= t.mixWaitUntil) {
+        sysChat(t, { sys: 'round', text: 'Juftlash uchun ikki onlayn o‘yinchi yig‘ilmadi' });
+        return finishT(t);
+      }
+      t.nextAt = Math.min(t.mixWaitUntil, Date.now() + 5000);
+      t.timer = setTimeout(() => { if (t.status === 'running') startRound(t); }, t.nextAt - Date.now());
+      t.timer.unref();
+      push();
+      return;
+    }
+    t.mixWaitUntil = 0;
     const { pairs, bye } = swissPair(active);
     if (!pairs.length) {   // juftlik topilmadi: turni qayta urinamiz, jim o'tib ketmaymiz
       t.round--;
@@ -813,7 +828,7 @@ function createLobby({ send, clients, roomsApi }) {
       const mg = t.mix ? t.mix[t.round - 1] : null;
       if (mg && mg !== 'sh') {   // 🔀 miks: boshqa o'yin xonasi (Xotira / Ugolki / Shaxmat / Go / Gomoku / Poddavki)
         const board = { board: i + 1, roomId: '', white: w.uid, black: b.uid, done: false, winner: null, g: mg };
-        const xid = mixRoom(mg, w, b, (res, info) => mixDone(t, board, res, info));
+        const xid = mixRoom(mg, w, b, (res, info) => mixDone(t, board, res, info), { waitForBoth: true });
         if (!xid) { board.done = true; return; }
         board.roomId = xid; t.cur.push(board);
         const gt = MIX_G[mg];
@@ -869,6 +884,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (t.type === 'olympic') return olyGameDone(t, b, room);
     b.done = true;
     b.winner = room.winner;
+    b.noShow = room.noshowBoth ? 'both' : room.reason === 'noshow' ? 'one' : null;
     const pw = t.players.get(b.white), pb = t.players.get(b.black);
     let sw = 0, sb = 0;
     if (room.noshowBoth) { sw = 0; sb = 0; }
