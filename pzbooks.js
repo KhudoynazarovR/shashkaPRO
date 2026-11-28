@@ -28,6 +28,7 @@ function odd(b) {
 const SRC = f => /Oson/.test(f) ? 0 : /Qiyin/.test(f) ? 2 : 1;   // manba qiyinligi (Damki · Oson/O‘rta/Qiyin) — daraja ichida tartib uchun
 // masala turi: 'c' — kombinatsiya (yutish), 'd' — durang; null — kirmaydi
 function classify(p, bad) {
+  if(p.topicOnly) return null; // positional lesson-only puzzles are not tactical rank exercises
   if (bad[p.id] && bad[p.id].st === 'err') return null;
   const f = p.folder || '';
   if (/Tahlil|lektsiyalari 2: Endshpil/i.test(f)) return null;   // darslik pozitsiyalari — masala emas

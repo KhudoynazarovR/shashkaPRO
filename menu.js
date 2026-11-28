@@ -767,7 +767,7 @@
   }
   function topicDiagram(s) {
     var b = blank();
-    String(s).split(/\s+/).forEach(function(x) { if (/^[a-h][1-8]$/.test(x)) b[8-Number(x[1])][x.charCodeAt(0)-97]=1; });
+    String(s).split(/\s+/).forEach(function(x) { var m=/^(?:([wb]):)?([a-h])([1-8])$/.exec(x); if(m)b[8-Number(m[3])][m[2].charCodeAt(0)-97]=m[1]==='b'?2:1; });
     return '<div style="min-width:0;flex:1;max-width:180px">' + pzMini(b, 0) + '</div>';
   }
   function topicList() {
@@ -810,7 +810,7 @@
     var ids=t?t.ids.slice():[], h=head(t?'Mavzuni tahrirlash':'Yangi mavzu')+
       '<div style="text-align:left;max-width:520px;margin:auto"><label>Mavzu nomi<input id="pzTTitle" maxlength="100" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;font:inherit" value="'+esc(t?t.title:'')+'"></label>'+
       '<label>Nazariy tushuntirish<textarea id="pzTDesc" maxlength="1500" rows="4" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;font:inherit">'+esc(t?t.description:'')+'</textarea></label>'+
-      '<label>Diagrammalar (har qatorda oq donalar: a1 b2 c3)<textarea id="pzTDiag" rows="3" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;font:inherit">'+esc(t?(t.diagrams||[]).join('\n'):'')+'</textarea></label>'+
+      '<label>Diagrammalar (har qatorda: a1 b2 c3 yoki w:c3 b:c5)<textarea id="pzTDiag" rows="3" style="display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:10px;font:inherit">'+esc(t?(t.diagrams||[]).join('\n'):'')+'</textarea></label>'+
       '<b>Tanlangan masalalar (tartib bo‘yicha)</b><div id="pzTSelected" style="margin:8px 0"></div><label>Masalani ID yoki nomi bo‘yicha topish<input id="pzTSearch" style="display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px;font:inherit"></label><div id="pzTResults"></div><p id="pzTErr" role="status"></p><button id="pzTSave" style="'+BS+';width:100%">Saqlash</button></div>';
     ov.innerHTML=h;ov.scrollTop=0;
     function selected(){

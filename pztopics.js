@@ -7,14 +7,19 @@ const own = (obj,k) => Object.prototype.hasOwnProperty.call(obj,k);
 function ensure(store) {
   const db=store.db, arr=db.puzzles || [];
   const topics=Array.isArray(db.pzTopics)?db.pzTopics:[];
-  if (topics.some(t=>t.id===DEFAULT)) return topics;
+  let changed=false;
+  if (!topics.some(t=>t.id===DEFAULT)) {
   const by=new Map(arr.filter(p=>p.folder==='Kombinatsiyalar').map(p=>[key(p),p.id]));
   const ids=seed.map(p=>by.get(key(p)));
-  if (ids.length!==10 || ids.some(id=>!id) || new Set(ids).size!==10) return topics;
-  topics.unshift({id:DEFAULT,title:'Uch donali ustun kombinatsiyalari',
+  if (ids.length===10 && ids.every(Boolean) && new Set(ids).size===10) { topics.unshift({id:DEFAULT,title:'Uch donali ustun kombinatsiyalari',
     description:'Kombinatsiya va ustun tushunchalarini oldingi darsdan bilasiz. Diagrammalarda uchta shashka donasi bir diagonal bo‘ylab ketma-ket joylashgan ustunlar ko‘rsatilgan. Ushbu usulni 10 ta masala yordamida mashq qiling.',
     diagrams:['a1 b2 c3','f4 g3 h2'],ids});
-  db.pzTopics=topics;store.save();return topics;
+  changed=true; } }
+  const opp=db.pzOpposition20261129V1;
+  if(!topics.some(t=>t.id==='opposition')&&Array.isArray(opp)&&opp.length===10&&new Set(opp).size===10&&opp.every(id=>arr.some(p=>p.id===id))){
+    topics.push({id:'opposition',title:'Oppozitsiya',description:'Oppozitsiya — oq va qora shashka donalarining bir vertikal chiziqda qarama-qarshi joylashuvi.\n\nDiagrammada oppozitsiyaga misol keltirilgan. Ushbu pozitsiyada kim birinchi yursa, o‘sha yutqazadi.',diagrams:['w:c3 b:c5'],ids:opp.slice()});changed=true;
+  }
+  if(changed){db.pzTopics=topics;store.save();}return topics;
 }
 function list(store) {
   const arr=store.db.puzzles||[], exists=new Set(arr.map(p=>p.id));
@@ -28,7 +33,7 @@ function save(store,j) {
   const arr=store.db.puzzles||[], exist=new Set(arr.map(p=>p.id));
   if(ids.some(id=>!exist.has(id))) throw Error('Masala topilmadi');
   const diagrams=Array.isArray(j.diagrams)?j.diagrams.map(x=>String(x).trim().toLowerCase()).filter(Boolean):[];
-  if(diagrams.length>4||diagrams.some(d=>{const sq=d.split(/\s+/);return sq.length>12||new Set(sq).size!==sq.length||sq.some(s=>!(/^[a-h][1-8]$/.test(s))||((s.charCodeAt(0)-97+8-Number(s[1]))%2!==1));})) throw Error('Diagramma uchun qora kataklar yozing: a1 b2 c3');
+  if(diagrams.length>4||diagrams.some(d=>{const tokens=d.split(/\s+/),sq=tokens.map(s=>s.replace(/^[wb]:/,''));return sq.length>12||new Set(sq).size!==sq.length||tokens.some(s=>!(/^(?:[wb]:)?[a-h][1-8]$/.test(s)))||sq.some(s=>((s.charCodeAt(0)-97+8-Number(s[1]))%2!==1));})) throw Error('Diagramma uchun qora kataklar yozing: a1 b2 c3');
   const topics=ensure(store), id=j.id==null||j.id===''?'':String(j.id);
   const i=topics.findIndex(t=>t.id===id);
   if(id&&i<0) throw Error('Mavzu topilmadi');
