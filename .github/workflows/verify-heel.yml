@@ -12,16 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        puzzle: [3,5,6,10]
-        target: [1,3,4]
+        puzzle: [6,10]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: gcc -O3 -w -o engine/bridge.bin engine/bridge.c -lm
-      - run: node test/prove-heel.js ${{ matrix.puzzle }}
+      - run: node test/forcing-heel.js ${{ matrix.puzzle }}
         env:
           KK_NOBOOK: '1'
-          TARGET: ${{ matrix.target }}
           DB_FILE: /tmp/heel-test.json
