@@ -1,4 +1,4 @@
-name: Verify 10 combinations with King Kong
+name: Test verified combination import
 on:
   push:
     branches:
@@ -6,22 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  solve:
+  import:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
-    strategy:
-      fail-fast: false
-      matrix:
-        puzzle: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Compile King Kong engine
-        run: gcc -O3 -w -o engine/bridge.bin engine/bridge.c -lm
-      - name: Solve and check
-        env:
-          KK_NOBOOK: '1'
-          DB_FILE: /tmp/king-kong-puzzle-test.json
-        run: node test/verify-combos-candidates.js ${{ matrix.puzzle }}
+      - run: node --check economy.js
+      - run: node --check pzimport9.js
+      - run: node --test test/combos10.test.js
