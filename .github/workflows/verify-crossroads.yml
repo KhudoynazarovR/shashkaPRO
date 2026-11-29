@@ -1,4 +1,4 @@
-name: Verify crossroads with King Kong
+name: Test crossroads import and topics
 on:
   push:
     branches:
@@ -6,20 +6,12 @@ on:
 permissions:
   contents: read
 jobs:
-  solve:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        puzzle: [1,2,3,4,5,6,7,8,9,10]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: gcc -O3 -w -o engine/bridge.bin engine/bridge.c -lm
-      - run: node test/prove-crossroads.js ${{ matrix.puzzle }}
-        env:
-          KK_NOBOOK: '1'
-          DB_FILE: /tmp/crossroads-test.json
+      - run: node --check economy.js && node --check pztopics.js && node --check pzimport17.js
+      - run: node --test test/combos10.test.js test/pztopics.test.js test/opposition.test.js test/rogatka.test.js test/heel.test.js test/ricochet.test.js test/hook.test.js test/arrow.test.js test/ladder.test.js test/crossroads.test.js
