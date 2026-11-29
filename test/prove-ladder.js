@@ -17,7 +17,7 @@ function prove(b,s,d,target,kings=0){
  if(s===-1&&!ms[0].caps.length&&mat(b)>=target&&kings>=2)return true;
  if(!d)return false;
  const k=b.join(',')+'|'+s+'|'+d+'|'+target+'|'+kings;if(memo.has(k))return memo.get(k);
- if(++nodes>2500000)throw Error('node budget');
+ if(++nodes>3500000)throw Error('node budget');
  ms.sort((x,y)=>s*(mat(y.board)-mat(x.board)));
  let ok=s===1?ms.some(m=>prove(m.board,-s,d-1,target,kings+kingLoss(b,m,s))):ms.every(m=>prove(m.board,-s,d-1,target,kings+kingLoss(b,m,s)));
  memo.set(k,ok);return ok;
@@ -32,8 +32,8 @@ async function run(n){
   const cur=q.b.flat().map(v=>[0,1,-1,2,-2][v]), value=await evaluate(cur,-1,4);
   if(value!==null&&value<=-300){const f=P.firstMove(p,sol);console.log('RESULT '+JSON.stringify({n,board,sol,initial,final:{value,material:mat(cur)},legal:true,first:sq(f.from[0]*8+f.from[1])+'-'+sq(f.to[0]*8+f.to[1]),source:'existing'}));return;}
  }
- let depth=0,target=Number(process.env.TARGET)||1;
- for(let d=1;d<=15;d+=2){if(prove(b,1,d,target)){depth=d;break;}console.log('depth',d,'nodes',nodes);}
+ let depth=0,target=Number(process.env.TARGET ?? 1);
+ for(let d=1;d<=21;d+=2){if(prove(b,1,d,target)){depth=d;break;}console.log('depth',d,'nodes',nodes);}
  if(!depth)throw Error('No tactical proof '+JSON.stringify(initial));
  let cur=b.slice(),s=1,d=depth,sol=[],line=[],kings=0;
  while(d>0){
