@@ -43,6 +43,10 @@ function ensure(store) {
   if(!topics.some(t=>t.id==='ladder-strike')&&Array.isArray(ladder)&&ladder.length===10&&new Set(ladder).size===10&&ladder.every(id=>arr.some(p=>p.id===id))){
     topics.push({id:'ladder-strike',title:'Zinapoya zarbasi',description:'Zinapoya zarbasi — raqib damkalarini pog‘onama-pog‘ona urib olish kombinatsiyasi. Donalarni qurbon qilish orqali raqib donalari damkaga chiqishga undaladi, so‘ng damkalar tuzoqqa tushiriladi. Diagrammada qora tomon yuradi.',diagrams:['w:h4 w:f2 w:h2 b:h6 bk:c1 bk:e1'],ids:ladder.slice()});changed=true;
   }
+  const crossroads=db.pzCrossroads20261129V1;
+  if(!topics.some(t=>t.id==='crossroads')&&Array.isArray(crossroads)&&crossroads.length===10&&new Set(crossroads).size===10&&crossroads.every(id=>arr.some(p=>p.id===id))){
+    topics.push({id:'crossroads',title:'Chorraha',description:'Chorraha — damkaga chiqish arafasidagi dona ikki yo‘ldan birini tanlay oladigan, ammo har ikkala yo‘lda ham yangi damka tuzoqqa tushadigan vaziyat. Diagrammada qora tomon yuradi: b2 donasi a1 yoki c1 katagiga chiqishi mumkin, lekin oq tomon har ikkala holda ham uni tutadi.',diagrams:['wk:g7 w:e3 b:b2'],ids:crossroads.slice()});changed=true;
+  }
   if(changed){db.pzTopics=topics;store.save();}return topics;
 }
 function list(store) {
