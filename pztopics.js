@@ -39,6 +39,10 @@ function ensure(store) {
   if(!topics.some(t=>t.id==='arrow-strike')&&Array.isArray(arrow)&&arrow.length===10&&new Set(arrow).size===10&&arrow.every(id=>arr.some(p=>p.id===id))){
     topics.push({id:'arrow-strike',title:'O‘q zarbasi',description:'O‘q zarbasi — bir diagonal bo‘ylab joylashgan uchta raqib donasini yakuniy yurishda ketma-ket urib olish kombinatsiyasi. Diagrammalarda ushbu diagonal urishning ikki ko‘rinishi tasvirlangan.',diagrams:['w:a1 w:b2 b:c3 b:e5 b:g7','w:g1 b:f2 b:d4 b:b6'],ids:arrow.slice()});changed=true;
   }
+  const ladder=db.pzLadder20261129V1;
+  if(!topics.some(t=>t.id==='ladder-strike')&&Array.isArray(ladder)&&ladder.length===10&&new Set(ladder).size===10&&ladder.every(id=>arr.some(p=>p.id===id))){
+    topics.push({id:'ladder-strike',title:'Zinapoya zarbasi',description:'Zinapoya zarbasi — raqib damkalarini pog‘onama-pog‘ona urib olish kombinatsiyasi. Donalarni qurbon qilish orqali raqib donalari damkaga chiqishga undaladi, so‘ng damkalar tuzoqqa tushiriladi. Diagrammada qora tomon yuradi.',diagrams:['w:h4 w:f2 w:h2 b:h6 bk:c1 bk:e1'],ids:ladder.slice()});changed=true;
+  }
   if(changed){db.pzTopics=topics;store.save();}return topics;
 }
 function list(store) {
