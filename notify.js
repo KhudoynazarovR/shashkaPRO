@@ -24,6 +24,8 @@ async function onCallback(q) {
   const d = String(q.data || '').split(':'); if (d[0] !== 'nf') return false;
   const tg = (m, p) => require('./gcard.js').tg(m, p);
   const u = store.getOrCreate(q.from), cat = d[2];
+  if (!CATS[cat] || !['on','off'].includes(d[1])) return false;
+  if (d[1]==='on' && cat==='weekly' && (u.ntfOff || u.ntfOn===false)) { await tg('answerCallbackQuery',{callback_query_id:q.id,text:'Umumiy bot xabarlari o‘chirilgan. Ilovadagi sozlamalardan yoqing.',show_alert:true}); return true; }
   if (d[1] === 'off' && CATS[cat]) { u.nf = u.nf || {}; u.nf[cat] = false; store.save(); }
   if (d[1] === 'on' && CATS[cat]) { u.nf = u.nf || {}; if(cat==='weekly')u.nf[cat]=true;else delete u.nf[cat]; store.save(); }
   if (q.message) {
@@ -39,7 +41,7 @@ function handle(req, res, p, h) {
   if (p !== '/api/notify') return false;
   const t = h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
   if (!t) { h.send(res, 401, { error: 'auth' }); return true; }
-  const u = store.getOrCreate(t), view = () => ({ cats: Object.entries(CATS).map(([k, n]) => ({ k, n, on: k==='weekly' ? !!(u.nf&&u.nf[k]===true) : !(u.nf && u.nf[k] === false) })), all: !(u.ntfOff || u.ntfOn === false) });
+  const u = store.getOrCreate(t), view = () => ({ cats: Object.entries(CATS).map(([k, n]) => ({ k, n, on: k==='weekly' ? !!(u.nf&&u.nf[k]===true) : !(u.nf && u.nf[k] === false), ...(k==='weekly'?{declined:!!(u.nf&&u.nf[k]===false)}:{}) })), all: !(u.ntfOff || u.ntfOn === false) });
   if (req.method === 'GET') { h.send(res, 200, view()); return true; }
   h.readBody(req, 500, body => {
     let j = {}; try { j = JSON.parse(body); } catch (e) {}
