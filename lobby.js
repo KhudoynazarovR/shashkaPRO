@@ -2211,12 +2211,13 @@ function createLobby({ send, clients, roomsApi }) {
         const sm = simuls.get(String(m.sid));
         if (!sm || sm.status !== 'reg') return err(c, 'Simulga qo‘shilib bo‘lmaydi'), true;
         if(sm.test)return err(c,'Bu yopiq sinov'),true;
-        if (sm.hostUid === me.uid) return err(c, 'Mezbon o‘z simuliga qo‘shila olmaydi'), true;
+        if (String(sm.hostUid) === String(me.uid)) return err(c, 'Mezbon o‘z simuliga qo‘shila olmaydi'), true;
         if (sm.players.has(me.uid)) break;
         if (sm.players.size >= sm.max) return err(c, 'Simul to‘lgan'), true;
         const elo = eloOf(me.uid);
         if ((sm.minElo && elo < sm.minElo) || (sm.maxElo && elo > sm.maxElo)) return err(c, 'Reyting talabga mos emas'), true;
         sm.players.set(me.uid,{uid:me.uid,name:me.name,elo});
+        toast(me.uid,'✓ '+sm.name+' — ro‘yxatdan o‘tdingiz');
         saveSimuls(); push();
         break;
       }

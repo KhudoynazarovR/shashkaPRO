@@ -843,6 +843,21 @@
       var st=document.createElement("style");st.id="smBoardStyle";st.textContent='#lbSs .smGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}#lbSs .smBoardCard{display:flex!important;flex-direction:column;gap:4px;width:100%;min-width:0!important;max-width:none!important;padding:7px!important;box-sizing:border-box;text-align:left;border-radius:11px!important;background:#171e2b!important;color:#fff!important;border:2px solid #646a75!important;box-shadow:none!important;white-space:normal!important}#lbSs .smBoardCard.ready,#lbSs .smBoardCard.win{border-color:#81b64c!important}#lbSs .smBoardCard.loss{border-color:#d65b5b!important}#lbSs .smBoardCard.draw{border-color:#a8a8a8!important}#lbSs .smBoardCard:disabled{opacity:1!important}#lbSs .smCardHead{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:12px;min-width:0}#lbSs .smCardHead b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lbSs .smCardHead small{flex:none;font-size:10px}#lbSs .smMini{position:relative;width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));overflow:hidden;border-radius:3px}#lbSs .smSq{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}#lbSs .smSq.light{background:#e9e1c4}#lbSs .smSq.dark{background:#76954e}#lbSs .smSq.last{background:#e2c45b}#lbSs .smPiece{display:flex;align-items:center;justify-content:center;border-radius:50%;width:78%;height:78%;box-sizing:border-box;border:1px solid #777;box-shadow:0 1px 1px #0007,inset 0 0 0 1px #7775;font-style:normal;font-size:clamp(7px,2.4vw,15px);line-height:1}#lbSs .smPiece.white{background:#fff9e8;color:#42321c}#lbSs .smPiece.black{background:#232323;color:#efcf79}#lbSs .smPiece.king{border:1px solid #d6b15d}#lbSs .smBoardClock{display:flex;justify-content:space-between;font-size:11px;align-items:center}#lbSs .smClock{font-variant-numeric:tabular-nums;font-weight:bold}#lbSs .smClock.ticking{background:#c7e7a0;color:#18270c;padding:1px 4px;border-radius:3px}#lbSs .smBoardStatus{font-size:11px;color:#ddd}#lbSs .smBoardCard.ready .smBoardStatus{color:#a8e67b}#lbSs .smBoardFoot{font-size:10px;color:#c7c7c7}#lbSs .smUnavailable{grid-area:1/1/9/9;display:grid;place-items:center;background:#303849;font-size:11px;padding:5px;text-align:center}@media(min-width:620px){#lbSs .smGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1000px){#lbSs .smGrid{grid-template-columns:repeat(5,minmax(0,1fr))}}';document.head.appendChild(st);
     }
     setInterval(function(){if(document.hidden||curTab!=="s")return;var box=$("lbSs");if(!box)return;box.querySelectorAll(".smClock.ticking[data-ms]").forEach(function(el){if(el.dataset.ms!=="")el.textContent=fmtMs(Math.max(0,Number(el.dataset.ms)-(Date.now()-Number(el.dataset.at))));});},250);
+    function masterJoinState(sm,uid){
+      if(!sm||sm.test||sm.status!=="reg")return "closed";
+      if(!uid)return "closed";
+      if(String(sm.hostUid)===String(uid))return "host";
+      if((sm.players||[]).some(p=>String(p.uid)===String(uid)))return "joined";
+      if((sm.players||[]).length>=sm.max)return "full";
+      return "join";
+    }
+    window.lbMasterJoinState=masterJoinState;
+    window.lbMasterOpen=function(id,join){
+      var sm=(S.simuls||[]).find(x=>String(x.id)===String(id));
+      if(join&&masterJoinState(sm,S.me&&S.me.uid)==="join")sendMsg({type:"lbSJoin",sid:id});
+      if(window.lbNav)window.lbNav.open("s");
+      setTimeout(function(){var el=$("lbsc_"+id);if(el)el.scrollIntoView({block:"start",behavior:"smooth"});},80);
+    };
     function renderSimuls() {
       var box = $("lbSs");
       if (!box) return;
@@ -856,7 +871,7 @@
       var h = "";
       ss.forEach(function (s) {
         var host = String(s.hostUid) === me;
-        var joined = s.players.some(function (p) { return p.uid === me; });
+        var joined = s.players.some(function (p) { return String(p.uid) === me; });
         var stTxt = s.status === "reg" ? "Ro‘yxat ochiq" : (s.status === "running" ? "🔴 JONLI" : s.status === "cancelled" ? "Bekor qilingan" : s.interrupted ? "Uzilish bilan tugagan" : "Tugagan");
         var colTxt = s.color === "w" ? "mezbon oq" : (s.color === "b" ? "mezbon qora" : "ranglar navbat bilan");
         h += "<div class=\"card\" id=\"lbsc_" + esc(s.id) + "\"><div><b>🎭 " + esc(s.name) + "</b></div><div class=\"muted\">" + esc(s.tc) +
@@ -868,8 +883,16 @@
         if(!s.test)h += "<button class=\"sec\" data-a=\"slink\" data-id=\"" + esc(s.id) + "\" data-n=\"" + esc(s.name) + "\">🔗 Havola</button>";
         if (s.status === "reg") {
           if (host || (s.master && window.__isAdmin)) h += "<button class=\"grn\" data-a=\"ss\" data-id=\"" + s.id + "\">▶ Boshlash</button><button class=\"red\" data-a=\"sc\" data-id=\"" + s.id + "\">Bekor qilish</button>";
-          else if (joined) h += "<button class=\"sec\" data-a=\"sl\" data-id=\"" + s.id + "\">Chiqish</button>";
-          else h += "<button data-a=\"sj\" data-id=\"" + s.id + "\">Qo‘shilish</button>";
+          if(s.master){
+            var js=masterJoinState(s,me);
+            if(js==="host")h+='<span class="muted" style="width:100%">Siz mezbonsiz · Ishtirokchilar: '+s.players.length+'/'+s.max+'</span>';
+            else if(js==="joined")h+='<span style="color:#a8e67b">✓ Ro‘yxatdan o‘tdingiz</span><button class="sec" data-a="sl" data-id="'+esc(s.id)+'">Chiqish</button>';
+            else if(js==="join")h+='<button class="grn" style="width:100%;font-weight:700" data-a="sj" data-id="'+esc(s.id)+'">＋ Qo‘shilish</button>';
+            else if(js==="full")h+='<button disabled>Joylar to‘lgan</button>';
+          }else if(!host){
+            if(joined)h+="<button class=\"sec\" data-a=\"sl\" data-id=\""+s.id+"\">Chiqish</button>";
+            else h+="<button data-a=\"sj\" data-id=\""+s.id+"\">Qo‘shilish</button>";
+          }
         }
         h += "</div>";
         if (s.status === "reg") {
@@ -4112,11 +4135,11 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=master4";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=master5";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
 ;(function(){var s=document.createElement("script");s.src="/tform.js?v=master2";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
-;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master4";document.head.appendChild(s)})();
+;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master5";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */
 ;(function(){var s=document.createElement("script");s.src="/dragon.js?v=2";document.head.appendChild(s)})();
 /* CHIN — kelgan o'yin taklifi: bosh sahifada katta karta, boshqa joyda oyna o'rtada; 60 soniya chiziqcha, ovoz, tebranish */

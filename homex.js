@@ -309,9 +309,12 @@
     masterList.sort(function(a,b){var r={running:0,reg:1,finished:2};return r[a.status]-r[b.status]||(a.status==='finished'?(b.finishedAt||0)-(a.finishedAt||0):(a.startAt||0)-(b.startAt||0));});
     var ms=masterList[0], mc=$('hxMaster');
     if(ms){
-      if(!mc){mc=mk('hxMaster','button');mc.type='button';mc.style.cssText='display:block;width:100%;box-sizing:border-box;text-align:left;background:linear-gradient(120deg,#2e2115,#604925);border:1px solid #d6ae64;border-radius:13px;color:#ffe4a0;padding:12px;margin:6px 0;';mc.onclick=function(){if(window.lbNav)window.lbNav.open('s');};}
+      if(!mc){mc=mk('hxMaster','button');mc.type='button';mc.style.cssText='display:block;width:100%;box-sizing:border-box;text-align:left;background:linear-gradient(120deg,#2e2115,#604925);border:1px solid #d6ae64;border-radius:13px;color:#ffe4a0;padding:12px;margin:6px 0;';mc.onclick=function(){if(window.lbMasterOpen)window.lbMasterOpen(mc.__sid,mc.__join);else if(window.lbNav)window.lbNav.open('s');};}
       var left=ms?Math.max(0,Math.ceil((ms.startAt-Date.now())/60000)):0;
       var mh=(ms.coverUrl?'<img src="'+esc(ms.coverUrl)+'" alt="" style="display:block;width:100%;max-height:210px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')+'<b>♛ MASTER-KLASS</b><br>'+(ms?esc(ms.name)+' · '+esc(ms.hostName)+'<br>'+(ms.status==='running'?'🔴 JONLI':ms.status==='finished'?'Natijalar':left?Math.floor(left/1440)+' kun '+Math.floor(left%1440/60)+' soat '+left%60+' daqiqa':'Ro‘yxat ochiq')+' · '+ms.players.length+'/'+ms.max+'<br>🏆 '+ms.winReward+' 🪙 · 🤝 '+ms.drawReward+' 🪙':'');
+      var me=(snap()||{}).me,js=window.lbMasterJoinState?window.lbMasterJoinState(ms,me&&me.uid):'closed';
+      var cta=js==='join'?'＋ Qo‘shilish':js==='host'?'♛ Siz mezbonsiz · Boshqarish':js==='joined'?'✓ Ro‘yxatdan o‘tdingiz':js==='full'?'Joylar to‘lgan · Batafsil':ms.status==='running'?'👁 Jonli kuzatish':'Natijalarni ko‘rish';
+      mc.__sid=ms.id;mc.__join=js==='join';mh+='<span style="display:block;text-align:center;border-radius:9px;padding:10px;margin-top:10px;font-weight:700;background:'+(js==='join'?'#81b64c;color:#fff':'#ffffff16;color:#ffe4a0')+'">'+cta+'</span>';
       if(mc.__h!==mh){mc.innerHTML=mh;mc.__h=mh;}
       if(mc.parentNode!==hero)hero.appendChild(mc);
     }else if(mc)mc.remove();
