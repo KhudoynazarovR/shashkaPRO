@@ -2322,7 +2322,7 @@ window.spShop = open;
 ;(function () {
   if (window.spBoardOpen) return;
   window.spBoardOpen = function (g) {
-    var fallback = function () { if (window.spAnalyze) window.spAnalyze(g); };
+    var fallback = function () { if(g&&g.weekly){if(g.onError)g.onError();return;} if (window.spAnalyze) window.spAnalyze(g); };
     try {
       if (window.spBoard) { window.spBoard(g); return; }
       var s = document.createElement("script");
