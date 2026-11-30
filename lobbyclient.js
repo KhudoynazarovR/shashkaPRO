@@ -911,9 +911,10 @@
       return "join";
     }
     window.lbMasterJoinState=masterJoinState;
-    window.lbMasterOpen=function(id,join){
+    window.lbMasterOpen=function(id,join,watch){
       var sm=(S.simuls||[]).find(x=>String(x.id)===String(id));
-      if(join&&masterJoinState(sm,S.me&&S.me.uid)==="join")sendMsg({type:"lbSJoin",sid:id});
+      if(!watch&&join&&masterJoinState(sm,S.me&&S.me.uid)==="join")sendMsg({type:"lbSJoin",sid:id});
+      if(watch)smListMode[String(id)]="boards";
       smSelected=String(id);smHistory=false;
       if(window.lbNav)window.lbNav.open("s");
       setTimeout(function(){var el=$("lbsc_"+id);if(el)el.scrollIntoView({block:"start"});},80);
@@ -4260,7 +4261,7 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
 ;(function(){var s=document.createElement("script");s.src="/tform.js?v=master2";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
-;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master10";document.head.appendChild(s)})();
+;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master11";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */
 ;(function(){var s=document.createElement("script");s.src="/dragon.js?v=2";document.head.appendChild(s)})();
 /* CHIN — kelgan o'yin taklifi: bosh sahifada katta karta, boshqa joyda oyna o'rtada; 60 soniya chiziqcha, ovoz, tebranish */
