@@ -109,7 +109,7 @@
       bz.hidden = hideBz;
       if (hideBz) bz.checked = false;
     }
-    if (gameBox && gameBox.dataset.game !== 'sh' && kind && kind.value !== 'mixArena' && kind.value !== 'arena') { kind.value = 'arena'; kind.dispatchEvent(new Event('change', {bubbles:true})); }
+    if (gameBox && gameBox.dataset.game !== 'sh' && kind && kind.value !== 'master' && kind.value !== 'mixArena' && kind.value !== 'arena') { kind.value = 'arena'; kind.dispatchEvent(new Event('change', {bubbles:true})); }
     try { mixUi(!!(g('lbTk') && g('lbTk').value === 'mix')); } catch (e) {}
     // vaqt natijasi va toifa
     var tb = g('lbTtb'), ti = g('lbTti'), inf = g('lbTtcI');

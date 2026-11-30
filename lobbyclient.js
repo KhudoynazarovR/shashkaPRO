@@ -264,6 +264,7 @@
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
         if (linkFid && !inRoom) { var _fid = linkFid; linkFid = ""; sendMsg({ type: "lbFriendJoin", id: _fid }); }
+      } else if(m.type==="lbSMCreated"){var ff=$("lbTform");if(ff)ff.style.display="none";if($("lbTn"))$("lbTn").value="";toast("♛ Master-klass yaratildi",null,2500);
       } else if(m.type==="lbSMStats"){masterStatsData=m.data;if(panelOpen&&curTab==="s")renderSimuls();
       } else if (m.type === "lbShareReady" || m.type === "lbShareFail") {
         var ps = pendingShare; pendingShare = null;
@@ -561,7 +562,6 @@
         "<select id=\"lbSb\"><option value=\"0\">Qo‘shimcha vaqt yo‘q</option><option value=\"1\">Mezbonga +1 daq</option><option value=\"2\">Mezbonga +2 daq</option><option value=\"3\" selected>Mezbonga +3 daq</option><option value=\"5\">Mezbonga +5 daq</option><option value=\"10\">Mezbonga +10 daq</option><option value=\"15\">Mezbonga +15 daq</option><option value=\"20\">Mezbonga +20 daq</option><option value=\"30\">Mezbonga +30 daq</option><option value=\"60\">Mezbonga +60 daq</option></select></div>" +
         "<div class=\"row\"><select id=\"lbSc\"><option value=\"alt\">Ranglar navbat bilan</option><option value=\"w\">Mezbon oq</option><option value=\"b\">Mezbon qora</option></select>" +
         "<select id=\"lbSp\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option></select></div>" +
-        "<div id=\"lbMasterSet\" style=\"display:none\"><details open><summary>♛ Master-klass sozlamalari</summary><label><input id=\"lbSmaster\" type=\"checkbox\" checked> Master-klass</label><div class=\"row\"><label>G‘alaba 🪙 <input id=\"lbSwin\" type=\"number\" min=\"0\" max=\"10000\" value=\"500\" style=\"width:85px\"></label><label>Durrang 🪙 <input id=\"lbSdraw\" type=\"number\" min=\"0\" max=\"10000\" value=\"50\" style=\"width:85px\"></label></div><label>Mezbon ID (bo‘sh: o‘zingiz) <input id=\"lbShost\" inputmode=\"numeric\"></label><div class=\"row\"><label>Min reyting <input id=\"lbSmin\" type=\"number\" min=\"0\" value=\"0\" style=\"width:70px\"></label><label>Max reyting <input id=\"lbSmax\" type=\"number\" min=\"0\" value=\"0\" style=\"width:70px\"></label></div><label>Vaqt nazorati <select id=\"lbStc\"><option>3+2</option><option>5+3</option><option selected>10+5</option><option>15+10</option><option>20+10</option><option>30+10</option></select></label><label>Boshlanish (Toshkent) <input id=\"lbSat\" type=\"datetime-local\"></label><label><input id=\"lbSweek\" type=\"checkbox\"> Har hafta takrorlash</label><label><input id=\"lbSann\" type=\"checkbox\"> Telegram guruhlariga e’lon</label></details></div>" +
         "<div class=\"muted\">Simul: siz bir vaqtning o‘zida ko‘p o‘yinchi bilan o‘ynaysiz. Vaqt rejimi yuqoridagi tanlovdan olinadi; mezbonga har taxtada qo‘shimcha vaqt beriladi.</div></div>" +
         "<div id=\"lbSs\"></div></div>" +
         "<div id=\"lbT\" style=\"display:none\">" +
@@ -594,9 +594,7 @@
 
       $("lbClose").onclick = closePanel;
       $("lbSCreate").onclick = function () {
-        var master = !!window.__isAdmin && $("lbSmaster").checked;
-        var at = $("lbSat").value;
-        sendMsg({type:"lbSCreate",name:$("lbSn").value,tc:master?$("lbStc").value:$("lbTc").value,max:Number($("lbSm").value),bonus:Number($("lbSb").value),color:$("lbSc").value,pos:$("lbSp").value,master:master,startAt:at?Date.parse(at+":00+05:00"):0,weekly:$("lbSweek").checked,announce:$("lbSann").checked,winReward:Number($("lbSwin").value),drawReward:Number($("lbSdraw").value),hostUid:$("lbShost").value.trim(),minElo:Number($("lbSmin").value),maxElo:Number($("lbSmax").value)});
+        sendMsg({type:"lbSCreate",name:$("lbSn").value,tc:$("lbTc").value,max:Number($("lbSm").value),bonus:Number($("lbSb").value),color:$("lbSc").value,pos:$("lbSp").value});
         $("lbSn").value = "";
       };
       $("lbSnd").onclick = function () { if (window.SPSound) window.SPSound.openSettings(); };
@@ -626,6 +624,7 @@
       $("lbTpz").oninput = _pzc; $("lbTpl").onchange = _pzc; _pzc();
       (function () { var _f0 = $("lbTform"); if (_f0) _f0.style.display = "none"; })();
       $("lbTCreate").onclick = function () {
+        if($("lbTk").value==="master"){if(window.lbMasterCreate)window.lbMasterCreate();return;}
         var _okc = window.lbAtOk(); _okc && sendMsg(Object.assign({ type: "lbTCreate", startAt: window.lbAt(), clubIds: lbClubIds(), kind: $("lbTk").value, pos: $("lbTp").value, duration: Number($("lbTdur").value), startIn: Number($($("lbTk").value === "arena" ? "lbTin" : "lbTsin").value), rounds: Number($("lbTr").value), interval: Number($("lbTiv").value), name: $("lbTn").value, tc: (window.__tfTc ? window.__tfTc() : $("lbTtc").value), berserk: $("lbTbz").checked, rated: !($("lbTrated") && $("lbTrated").value === "0"), chat: !($("lbTchat") && $("lbTchat").value === "0"), botIds: [].map.call(document.getElementsByClassName("lbTbot"), function (x) { return x.checked ? x.value : null; }).filter(Boolean), prize: Number($("lbTpz").value)||0, places: Number($("lbTpl").value)||3, minGames: $("lbTmg") ? Number($("lbTmg").value) || 0 : 0 }, window.__tfx ? window.__tfx() : {}));
         $("lbTn").value = ""; if (_okc) { var _tf = $("lbTform"); if (_tf) _tf.style.display = "none"; } try { var _d = $("lbTclD"); if (_d) _d.open = false; var _cb = document.querySelectorAll("#lbTclD input[type=checkbox]"); for (var _i = 0; _i < _cb.length; _i++) _cb[_i].checked = false; } catch (e) {}
       };
@@ -823,7 +822,6 @@
       var box = $("lbSs");
       if (!box) return;
       var me = S.me ? S.me.uid : "";
-      if ($("lbMasterSet")) $("lbMasterSet").style.display = window.__isAdmin ? "block" : "none";
       var ss = S.simuls || [];
       if(Date.now()-masterStatsAt>15000){masterStatsAt=Date.now();sendMsg({type:"lbSMStats",period:masterPeriod});}
       if (!ss.length) { box.innerHTML = masterStatsHtml()+"<div class=\"card muted\">Hozircha simul yo‘q. Birinchi bo‘lib oching!</div>"; return; }
@@ -4085,11 +4083,11 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=master2";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
-;(function(){var s=document.createElement("script");s.src="/tform.js?v=2";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tform.js?v=master2";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
-;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=2";document.head.appendChild(s)})();
+;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master2";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */
 ;(function(){var s=document.createElement("script");s.src="/dragon.js?v=2";document.head.appendChild(s)})();
 /* CHIN — kelgan o'yin taklifi: bosh sahifada katta karta, boshqa joyda oyna o'rtada; 60 soniya chiziqcha, ovoz, tebranish */

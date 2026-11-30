@@ -522,6 +522,7 @@
       tb.onclick = function (e) { var b = e.target.closest('[data-tb]'); if (!b) return; tab = b.getAttribute('data-tb'); [].forEach.call(tb.children, function (x) { x.classList.toggle('on', x === b); }); sig = ''; render(); };
       tb.__set = function (k) { tab = k; [].forEach.call(tb.children, function (x) { x.classList.toggle('on', x.getAttribute('data-tb') === k); }); };
       ls.onclick = function (e) {
+        var masterCard=e.target.closest('[data-master]');if(masterCard){if(window.lbNav)window.lbNav.open('s');return;}
         var spb = e.target.closest('[data-spn]'); if (spb) { e.preventDefault(); sponsor(spb.getAttribute('data-spn')); return; }
         var acb = e.target.closest('[data-act]'); if (acb) { e.preventDefault(); actions(acb.getAttribute('data-act')); return; }
         var tkc = e.target.closest('[data-tk]'); if (tkc) { e.preventDefault(); tkBuy(); return; } var bl = e.target.closest('[data-bell]'); if (bl) { var bid = bl.getAttribute('data-bell'), k = 'tBell_' + bid, on = true; try { on = localStorage.getItem(k) !== '1'; if (on) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (x) {} bl.classList.toggle('on', on); bl.textContent = on ? '🔔✓' : '🔔'; if (window.lbSend) window.lbSend({ type: 'lbTNotify', tid: bid, on: on }); return; } var sh = e.target.closest('[data-share]'); if (sh) { var rr = sh.closest('[data-tid]'); var tid = sh.getAttribute('data-share'); var nm = ((rr && rr.querySelector('.nm')) || {}).textContent || 'Turnir'; var sb = ((rr && rr.querySelector('.sbar')) || {}).textContent || ''; var base = window.TG_APP_LINK || 'https://t.me/DraughtsPRObot/play'; var _tw = window.Telegram && window.Telegram.WebApp, _uid = _tw && _tw.initDataUnsafe && _tw.initDataUnsafe.user && _tw.initDataUnsafe.user.id; var url = base + '?startapp=lbt_' + encodeURIComponent(tid) + (_uid ? '_r' + _uid : ''); var txt = '🏆 ' + nm + '\n' + sb.replace('⏳', '').trim() + '\nShashkaPRO turniriga qo‘shiling!'; var su = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(txt); try { var tgw = window.Telegram && window.Telegram.WebApp; if (tgw && tgw.openTelegramLink) tgw.openTelegramLink(su); else window.open(su, '_blank'); } catch (x) { window.open(su, '_blank'); } return; } var jb2 = e.target.closest('.cta[data-join]'); if (jb2) { e.preventDefault(); if (window.lbSend) window.lbSend({ type: 'lbTJoin', tid: jb2.getAttribute('data-join') }); return; } var r = e.target.closest('[data-tid]'); if (!r) return; var id = r.getAttribute('data-tid'); if (window.tvOpen) window.tvOpen(id); };
@@ -535,6 +536,8 @@
     var s = St(), T = (s && s.tournaments) || [], u = me(), now = Date.now();
     try { annCheck(T, u); } catch (e) {}
     var key = JSON.stringify([tab, u, Math.floor(now / 30000), T.map(function (t) { return [t.id, t.status, t.ending, t.startAt, t.endAt, (t.players || []).length, t.round, t.name, t.prize, (t.players || []).some(function (p) { return String(p.uid) === u && !p.withdrawn; })]; })]);
+    var masters=((s&&s.simuls)||[]).filter(function(x){return x.master&&(tab==='fin'?x.status==='finished':x.status==='reg'||x.status==='running');});
+    key+=JSON.stringify(masters.map(function(x){return [x.id,x.status,x.startAt,x.players.length,x.winReward,x.drawReward,x.score];}));
     if (key === sig) return; sig = key;
     var h = '';
     if (tab === 'live') {
@@ -547,6 +550,7 @@
       var fin = T.filter(function (t) { return t.status === 'finished'; }).sort(function (a, b) { return (b.endAt || b.startAt || 0) - (a.endAt || a.startAt || 0); });
       h = fin.length ? fin.map(function (t) { return rowOf(t, u); }).join('') : '<div class="e">Tugagan turnirlar hali yo‘q.</div>';
     }
+    if(masters.length){var mh='<h5>♛ MASTER-KLASS</h5>'+masters.map(function(x){return '<div class="r" data-master="'+esc(x.id)+'" style="--ac:#d6ae64;border-color:#8e7044"><b>♛ '+esc(x.name)+'</b><div>'+esc(x.hostName)+' · '+esc(x.tc)+' · '+x.players.length+'/'+x.max+'</div><small>'+ (x.status==='running'?'🔴 JONLI':x.status==='finished'?'Natijalar':x.startAt?esc(new Date(x.startAt+18000000).toISOString().slice(0,16).replace('T',' '))+' (Toshkent)':'Ro‘yxat ochiq')+' · 🏆 '+x.winReward+' · 🤝 '+x.drawReward+'</small></div>';}).join('');h=mh+(T.some(function(q){return tab==='fin'?q.status==='finished':q.status!=='finished';})?h:'');}
     g('tlList').innerHTML = h;
   }
   // ---- ➕ Turnir yaratish formasi: ochiladigan ro'yxatlar o'rniga bosiladigan tugmalar (select'lar joyida qoladi — eski mantiq ishlaydi)
@@ -560,7 +564,29 @@
     '.tlCh>div{display:flex;flex-wrap:wrap;gap:6px}.tlCh button{border:1px solid rgba(255,255,255,.14)!important;background:rgba(0,0,0,.3)!important;color:#e2d9cc!important;border-radius:10px!important;padding:9px 12px!important;font-size:14px!important;font-weight:600;min-height:0;box-shadow:none!important}' +
     '.tlCh button.on{background:#81b64c!important;border-color:#81b64c!important;color:#fff!important}';
   fcss.textContent += '#lbTform .tlCh>label{display:block;margin:8px 0 4px;font-weight:600}#lbTform .tlCh>select{display:block;width:100%;box-sizing:border-box}#lbTform>details{margin:10px 0;padding:10px;border:1px solid #ffffff26;border-radius:12px}#lbTform>details>summary{cursor:pointer;font-weight:700}';
+  fcss.textContent += '#lbTform.tlMaster>:not(#tlFC):not(#lbTCreate):not(.tmNameRow){display:none!important}#lbTform.tlMaster #tlFC>:not(.tmType):not(#tmFields){display:none!important}#tmFields{width:100%;box-sizing:border-box}#tmFields label{display:block;margin:12px 0 5px;font-weight:600}#tmFields input:not([type=checkbox]),#tmFields select{display:block;width:100%;min-width:0;box-sizing:border-box}#tmFields .tmPair{display:grid;grid-template-columns:1fr 1fr;gap:8px}#tmFields label.tmCheck{display:flex;gap:10px;align-items:center}#tmFields small{display:block;margin:7px 0;color:#d6c29b}';
   document.head.appendChild(fcss);
+  function masterFields(main){
+    var el=g('tmFields');if(el)return el;
+    el=document.createElement('div');el.id='tmFields';el.innerHTML="<label>Mezbon ID (bo‘sh bo‘lsa — o‘zingiz)</label><input id=\"tmHost\" inputmode=\"numeric\" placeholder=\"O‘yinchi ID\"><label>Ishtirokchilar soni</label><select id=\"tmMax\"><option value=\"5\">5 kishi</option><option value=\"10\">10 kishi</option><option value=\"15\">15 kishi</option><option value=\"20\">20 kishi</option><option value=\"25\">25 kishi</option><option value=\"30\" selected>30 kishi</option><option value=\"40\">40 kishi</option><option value=\"50\">50 kishi</option></select><label>Vaqt nazorati</label><div class=\"tmPair\"><select id=\"tmBase\"><option value=\"0\">0 daq</option><option value=\"1\">1 daq</option><option value=\"2\">2 daq</option><option value=\"3\">3 daq</option><option value=\"5\">5 daq</option><option value=\"7\">7 daq</option><option value=\"10\" selected>10 daq</option><option value=\"15\">15 daq</option><option value=\"20\">20 daq</option><option value=\"30\">30 daq</option><option value=\"60\">60 daq</option></select><select id=\"tmInc\"><option value=\"0\">0 s</option><option value=\"1\">1 s</option><option value=\"2\">2 s</option><option value=\"3\">3 s</option><option value=\"4\">4 s</option><option value=\"5\" selected>5 s</option><option value=\"7\">7 s</option><option value=\"10\">10 s</option><option value=\"15\">15 s</option><option value=\"20\">20 s</option><option value=\"30\">30 s</option></select></div><label>Mezbonga qo‘shimcha vaqt</label><select id=\"tmBonus\"><option value=\"0\">0 daq</option><option value=\"1\">1 daq</option><option value=\"2\">2 daq</option><option value=\"3\">3 daq</option><option value=\"5\">5 daq</option><option value=\"10\">10 daq</option><option value=\"15\">15 daq</option><option value=\"20\" selected>20 daq</option><option value=\"30\">30 daq</option><option value=\"60\">60 daq</option></select><label>Ranglar</label><select id=\"tmColor\"><option value=\"alt\">Navbat bilan</option><option value=\"w\">Mezbon oq</option><option value=\"b\">Mezbon qora</option></select><label>Pozitsiya</label><select id=\"tmPos\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option></select><label>🏆 G‘alaba uchun tanga</label><input type=\"number\" id=\"tmWin\" min=\"0\" max=\"10000\" value=\"500\"><label>🤝 Durrang uchun tanga</label><input type=\"number\" id=\"tmDraw\" min=\"0\" max=\"10000\" value=\"50\"><small id=\"tmTotal\"></small><label>Reyting chegarasi (0 — shartsiz)</label><div class=\"tmPair\"><input type=\"number\" id=\"tmMin\" min=\"0\" max=\"10000\" value=\"0\" aria-label=\"Minimal reyting\"><input type=\"number\" id=\"tmMaxElo\" min=\"0\" max=\"10000\" value=\"0\" aria-label=\"Maksimal reyting\"></div><label>Boshlanish (Toshkent vaqti)</label><input id=\"tmAt\" type=\"datetime-local\"><label class=\"tmCheck\"><input id=\"tmWeek\" type=\"checkbox\"> Har hafta takrorlash</label><label class=\"tmCheck\"><input id=\"tmAnn\" type=\"checkbox\" checked> Telegram guruhlariga e’lon</label><small>Bo‘sh sana — qo‘lda boshlash. Mukofotlar tekshiruvdan so‘ng beriladi.</small><small id=\"tmErr\" role=\"alert\" style=\"color:#ff9090\"></small>";main.appendChild(el);
+    var upd=function(){if(g('tmBase').value==='0'&&g('tmInc').value==='0')g('tmInc').value='1';g('tmTotal').textContent='Maksimal mukofot: '+Math.max(Number(g('tmWin').value)||0,Number(g('tmDraw').value)||0)*Number(g('tmMax').value)+' 🪙';};
+    el.addEventListener('input',upd);el.addEventListener('change',upd);upd();return el;
+  }
+  function masterPayload(v){
+    var at=v.at?Date.parse(v.at+':00+05:00'):0;
+    if(v.at&&(!Number.isFinite(at)||at<=Date.now()||at>Date.now()+90*86400000))throw Error('Kelajakdagi sana va vaqtni tanlang (90 kungacha).');
+    if(v.weekly&&!at)throw Error('Haftalik sians uchun sana tanlang.');
+    for(var k of ['winReward','drawReward','minElo','maxElo'])if(!Number.isInteger(v[k])||v[k]<0||v[k]>10000)throw Error('Tanga va reyting: 0–10000 butun son.');
+    if(v.maxElo&&v.minElo>v.maxElo)throw Error('Reyting oralig‘i noto‘g‘ri.');
+    if(v.hostUid&&!/^\d+$/.test(v.hostUid))throw Error('Mezbon ID raqam bo‘lishi kerak.');
+    if(v.base==='0'&&v.inc==='0')throw Error('0+0 mumkin emas.');
+    return {type:'lbSCreate',master:true,name:v.name,tc:v.base+'+'+v.inc,max:v.max,bonus:v.bonus,color:v.color,pos:v.pos,hostUid:v.hostUid,winReward:v.winReward,drawReward:v.drawReward,minElo:v.minElo,maxElo:v.maxElo,startAt:at,weekly:v.weekly,announce:v.announce};
+  }
+  window.lbMasterCreate=function(){
+    if(!window.__isAdmin||!g('tmFields'))return;
+    var val=id=>g(id).value, num=id=>Number(val(id)),err=g('tmErr');
+    try{var msg=masterPayload({name:val('lbTn'),base:val('tmBase'),inc:val('tmInc'),max:num('tmMax'),bonus:num('tmBonus'),color:val('tmColor'),pos:val('tmPos'),hostUid:val('tmHost').trim(),winReward:num('tmWin'),drawReward:num('tmDraw'),minElo:num('tmMin'),maxElo:num('tmMaxElo'),at:val('tmAt'),weekly:g('tmWeek').checked,announce:g('tmAnn').checked});err.textContent='';if(window.lbSend)window.lbSend(msg);}catch(e){err.textContent=e.message;}
+  };
   function enhanceForm() {
     var f = g('lbTform'); if (!f) return;
     f.classList.add('tlF');
@@ -572,6 +598,10 @@
     }
     var main = section('tlFC',''), adv = section('tlAdvanced','⚙ Qo‘shimcha sozlamalar','details'), adm = section('tlAdmin','🛡 Admin sozlamalari','details'), rules = section('tlRules','ℹ Turnir qoidalari','details');
     function move(el, target) { if (el && el.parentNode !== target) target.appendChild(el); }
+    var kind=g('lbTk');if(kind&&window.__isAdmin&&!kind.querySelector('option[value="master"]')){var op=document.createElement('option');op.value='master';op.textContent='♛ Master-klass (Sians)';kind.appendChild(op);}
+    if(kind&&!window.__isAdmin){var old=kind.querySelector('option[value="master"]');if(old){if(kind.value==='master')kind.value='arena';old.remove();}}
+    var isMaster=!!(kind&&kind.value==='master'&&window.__isAdmin);f.classList.toggle('tlMaster',isMaster);
+    var name=g('lbTn');if(name&&name.closest('.row'))name.closest('.row').classList.add('tmNameRow');
     var order = ['lbTk','lbTrated','lbTp','lbTtb','lbTti','lbTdur','lbTsin','lbTr','lbTiv','lbTflag','lbTmg','lbTpl'];
     order.forEach(function(id) {
       var sel = g(id); if (!sel) return;
@@ -590,6 +620,7 @@
       if (proxy.__sig !== sig) { proxy.__sig=sig; proxy.innerHTML=''; Array.from(sel.options).forEach(function(o){var p=document.createElement('option');p.value=o.value;p.textContent=o.textContent;proxy.appendChild(p);}); }
       if(id==='lbTti' && proxy.options.length) proxy.options[0].disabled = g('lbTtb').value==='0';
       proxy.value=sel.value;
+      if(id==='lbTk')box.classList.add('tmType');
       box.style.display = sel.style.display==='none' || (sel.closest('.row') && sel.closest('.row').style.display==='none') ? 'none':'';
       move(box, ['lbTflag','lbTmg','lbTpl'].includes(id)?adv:main);
     });
@@ -603,7 +634,8 @@
     adm.style.display=window.__isAdmin?'':'none';
     move(g('lbTinfo'),rules);
     var bz=g('lbTbz'), tb=g('lbTtb'); if(bz&&tb){bz.disabled=tb.value==='0';if(bz.disabled)bz.checked=false;}
-    var btn=g('lbTCreate'); if(btn){move(btn,f);btn.style.width='100%';if(!g('tfRec')||!g('tfRec').checked)btn.textContent='🏆 Turnir yaratish';}
+    if(window.__isAdmin){var mf=masterFields(main);mf.style.display=isMaster?'':'none';move(mf,main);}
+    var btn=g('lbTCreate'); if(btn){move(btn,f);btn.style.width='100%';if(isMaster)btn.textContent='♛ Master-klass yaratish';else if(!g('tfRec')||!g('tfRec').checked)btn.textContent='🏆 Turnir yaratish';}
   }
   // ⚙️ admin «Bot kuchi» tugmasi faqat Menyu sahifasida (boshqa sahifalarda tugmalar ustida suzib turmasin)
   function gear() { var bp = g('bpBtn'); if (!bp) return; var on = document.querySelector('#nvBar button.on'), m = !!(on && /Menyu|Меню|Menu/i.test(on.textContent || '')); bp.style.setProperty('display', 'none', 'important'); }   // endi Menyu → ADMIN → «Bot kuchi» kartasidan ochiladi

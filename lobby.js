@@ -2177,6 +2177,7 @@ function createLobby({ send, clients, roomsApi }) {
         };
         if (sm.maxElo && sm.minElo > sm.maxElo) return err(c, 'Reyting oralig‘i noto‘g‘ri'), true;
         simuls.set(sm.id,sm); saveSimuls();
+        if(master) send(c.ws,{type:'lbSMCreated',sid:sm.id});
         if(master) smNotify(sm,'♛ '+sm.name+' · '+sm.hostName+' · '+sm.tc+' · G‘alaba: '+sm.winReward+' / Durrang: '+sm.drawReward+' tanga'+(startAt?' · '+new Date(startAt+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent)':''),true);
         push();
         break;
