@@ -60,7 +60,19 @@ async function discoverChats(force=false,api=telegram){
  })().finally(()=>{discoverTask=null;});
  return discoverTask;
 }
-async function broadcastChats(k,ids,mode='photo'){if(!valid(k)||!['photo','reel'].includes(mode)||!Array.isArray(ids)||ids.length>1000)return null;const report=await discoverChats(true),verified=new Set(report.found.map(x=>x.id));return run(async()=>{if(!await get(k,''))return null;if(mode==='reel'){const g=await A.find(k),i=C.preparation(state,k,C.info(g));if(!require('./weeklyreel').info(g,i,k))return null;}const n=clone(state),d=C.chatQueue(n,k,ids.map(String).filter(x=>verified.has(x)),Date.now(),mode);if(!d)return null;if(mode==='reel'&&d.added&&!n.reelJobs[k].audio)n.reelJobs[k].audio=audioChoice(n,k);await save(n);return d;});}
+function queueReelBatch(C,n,k,ids,now,audio,resend,pumping){
+ const old=n.reelJobs[k];
+ if(pumping||(old&&!old.cancelled&&old.pos<old.ids.length))return {error:'audio_busy'};
+ const approved=new Set(C.chatIds(n)),targets=[...new Set(ids)].filter(id=>approved.has(id)),known=new Set(old?.ids||[]);
+ const d=C.chatQueue(n,k,targets,now,'reel');
+ if(!d)return null;
+ const j=n.reelJobs[k],again=resend?targets.filter(id=>known.has(id)):[];
+ if(again.length){j.ids.push(...again);delete j.cancelled;}
+ const added=d.added+again.length;
+ if(added){j.audio=audio;delete j.fileId;delete j.renderError;delete j.retryAt;}
+ return {...C.delivery({...n,jobs:n.reelJobs},k,targets),added};
+}
+async function broadcastChats(k,ids,mode='photo',resend=false){if(!valid(k)||!['photo','reel'].includes(mode)||!Array.isArray(ids)||ids.length>1000)return null;const report=await discoverChats(true),verified=new Set(report.found.map(x=>x.id));return run(async()=>{if(!await get(k,''))return null;if(mode==='reel'){const g=await A.find(k),i=C.preparation(state,k,C.info(g));if(!require('./weeklyreel').info(g,i,k))return null;}const n=clone(state),targets=ids.map(String).filter(x=>verified.has(x)),now=Date.now(),d=mode==='reel'?queueReelBatch(C,n,k,targets,now,audioChoice(n,k),resend===true,busy):C.chatQueue(n,k,targets,now,mode);if(!d||d.error)return d;await save(n);return d;});}
 function audioChoice(s,k){return M.resolve(s.musicSettings[k],M.tracks(s).map(x=>x.id),k);}
 function musicView(s,k){const list=M.tracks(s);return {tracks:list,settings:M.settings(s.musicSettings[k],list.map(x=>x.id)),locked:s.reelJobs[k]?.audio||null,preview:s.reelPreviewJobs[k]?{pending:s.reelPreviewJobs[k].ids.length>s.reelPreviewJobs[k].pos,sent:s.reelPreviewJobs[k].sent,error:s.reelPreviewJobs[k].renderError||null,failed:s.reelPreviewJobs[k].failed}:null};}
 async function addMusic(name,bytes){const b=await M.normalize(bytes);return run(async()=>{const n=clone(state);if(Object.keys(n.musicTracks).length>=M.LIMIT)throw Error('audio_limit');const id=M.newId();await M.put(id,b);n.musicTracks[id]={name:M.title(name),at:Date.now()};await save(n);return {ok:true,id};});}
@@ -112,7 +124,7 @@ function handle(req,res,url,h){if(!url.pathname.startsWith('/api/weekly'))return
  if(req.method==='POST'&&p==='/api/weekly/preparation'){if(!adm){h.send(res,403,{error:'admin'});return true;}h.readBody(req,2048,b=>{let j;try{j=JSON.parse(b);}catch(e){return h.send(res,400,{error:'bad'});}out(setPrep(j.key,j.ply));});return true;}
  if(req.method==='POST'&&p==='/api/weekly/comments'){h.readBody(req,4096,b=>{let j;try{j=JSON.parse(b);}catch(e){return h.send(res,400,{error:'bad'});}commentPost(j.key,u,adm,j).then(d=>h.send(res,d.ok?200:d.error==='forbidden'?403:400,d)).catch(e=>h.send(res,503,{error:'weekly_unavailable'}));});return true;}
  if(req.method==='POST'&&p==='/api/weekly/preview'){if(!adm){h.send(res,403,{error:'admin'});return true;}h.readBody(req,2048,b=>{let j;try{j=JSON.parse(b);}catch(e){return h.send(res,400,{error:'bad'});}preview(j.key,u).then(d=>h.send(res,d.ok?200:d.error==='slow_down'?429:400,d)).catch(e=>h.send(res,503,{error:'send_failed'}));});return true;}
- if(req.method==='POST'&&p==='/api/weekly/broadcast-chats'){if(!adm){h.send(res,403,{error:'admin'});return true;}h.readBody(req,64000,b=>{let j;try{j=JSON.parse(b);}catch(e){return h.send(res,400,{error:'bad'});}out(broadcastChats(j.key,j.ids,j.mode||'photo'));});return true;}
+ if(req.method==='POST'&&p==='/api/weekly/broadcast-chats'){if(!adm){h.send(res,403,{error:'admin'});return true;}h.readBody(req,64000,b=>{let j;try{j=JSON.parse(b);}catch(e){return h.send(res,400,{error:'bad'});}broadcastChats(j.key,j.ids,j.mode||'photo',j.resend===true).then(d=>h.send(res,d&&!d.error?200:d?.error==='audio_busy'?409:404,d||{error:'not_found'})).catch(e=>{console.error('[weekly]',e.message);h.send(res,503,{error:'weekly_unavailable'});});});return true;}
  if(req.method==='POST'&&p==='/api/weekly/broadcast'){if(!adm){h.send(res,403,{error:'admin'});return true;}h.readBody(req,2048,b=>{let j;try{j=JSON.parse(b);}catch(e){return h.send(res,400,{error:'bad'});}out(broadcast(j.key));});return true;}
  if(req.method==='POST'&&(p==='/api/weekly/vote'||p==='/api/weekly/admin')){if(p.endsWith('/admin')&&!adm){h.send(res,403,{error:'admin'});return true;}h.readBody(req,2048,b=>{let j;try{j=JSON.parse(b);}catch(e){return h.send(res,400,{error:'bad'});}out(p.endsWith('/admin')?admin(j.key,u,j.action):vote(j.key,u,j.on));});return true;}
  h.send(res,405,{error:'method'});return true;}
