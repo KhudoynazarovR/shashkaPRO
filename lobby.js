@@ -1406,8 +1406,31 @@ function createLobby({ send, clients, roomsApi }) {
     }
     saveSimuls(); push();
   }
+  function smStats(uid, period, now=Date.now()){
+    const day=new Date(now+18000000),y=day.getUTCFullYear(),m=day.getUTCMonth(),d=day.getUTCDate();
+    const from=period==='week'?Date.UTC(y,m,d-(day.getUTCDay()+6)%7)-18000000:period==='month'?Date.UTC(y,m,1)-18000000:period==='year'?Date.UTC(y,0,1)-18000000:0;
+    const fresh=()=>({events:0,games:0,w:0,d:0,l:0,reward:0,pending:0,score:0});
+    const all=fresh(),personal=fresh(),host=fresh();
+    for(const sm of simuls.values()){
+      if(!sm.master)continue;
+      let ae=false,pe=false,he=false;
+      for(const g of sm.games){
+        if(!g.done||!['host','draw','player'].includes(g.result))continue;
+        const at=g.finishedAt||sm.finishedAt||sm.startedAt||0;if(at<from||at>now)continue;
+        const result=g.result==='host'?'w':g.result==='draw'?'d':'l',inv=result==='w'?'l':result==='l'?'w':'d';
+        const add=(o,k)=>{o.games++;o[k]++;o.reward+=g.reward||0;if(g.review==='pending')o.pending++;};
+        add(all,result);ae=true;
+        if(String(g.uid)===String(uid)){add(personal,inv);pe=true;}
+        if(String(sm.hostUid)===String(uid)){add(host,result);he=true;}
+      }
+      if(ae)all.events++;if(pe)personal.events++;if(he)host.events++;
+    }
+    for(const o of [all,personal,host])o.score=o.games?Math.round((o.w+o.d/2)*1000/o.games)/10:0;
+    return {period,all,personal,host};
+  }
   function smPay(sm, g, room) {
     if (!sm.master || !g.done || !['player','draw'].includes(g.result) || room.noshowBoth || room.reason === 'noshow' || (room.plies || 0) < MIN_REWARD_PLIES) return 0;
+    if(g.review!=='approved')return 0;
     const n = g.result === 'player' ? sm.winReward : sm.drawReward;
     const u = smStore.users()[String(g.uid)];
     if (!u || !n) return 0;
@@ -1447,7 +1470,8 @@ function createLobby({ send, clients, roomsApi }) {
     const now = Date.now();
     const games = sm.games.map(g => {
       const room = roomsApi.get(g.roomId);
-      let hostTurn = false, hostMs = 0;
+      let hostTurn = false, hostMs = 0, spectators=0;
+      if(room&&room.members&&!room.finished)spectators=[...room.members].filter(id=>id!==(room.white&&room.white.clientId)&&id!==(room.black&&room.black.clientId)).length;
       if (room && !room.finished && !g.done) {
         hostTurn = room.turn === g.hc && !!(room.white && room.black);
         hostMs = room.clock ? room.clock[g.hc] : 0;
@@ -1456,7 +1480,7 @@ function createLobby({ send, clients, roomsApi }) {
       return {
         roomId: g.roomId, uid: g.uid, name: g.name, hc: g.hc, white: g.white, black: g.black,
         done: g.done, winner: g.winner, result: g.result, hostTurn, hostMs: Math.max(0, Math.round(hostMs)),
-        plies: room ? room.plies : (g.plies || 0), reward: g.reward || 0, duration: g.duration || 0, elo: g.elo || 0
+        plies: room ? room.plies : (g.plies || 0), reward: g.reward || 0, duration: g.duration || 0, elo: g.elo || 0, spectators,rewardPending:g.review==='pending'
       };
     });
     let w = 0, d = 0, l = 0;
@@ -1485,7 +1509,7 @@ function createLobby({ send, clients, roomsApi }) {
       const w = hostWhite ? host : p, b = hostWhite ? p : host;
       const opening = sm.pos === 'idf' ? pickOpening() : null;
       roomsApi.create(roomId, {
-        tc: sm.tc, locked: true, opening,
+        tc: sm.tc, locked: true, opening, masterSimul:!!sm.master,noBerserk:!!sm.master,
         bonus: sm.bonus ? { color: hostWhite ? 'white' : 'black', ms: sm.bonus * 60000 } : null,
         white: { uid: w.uid, name: w.name }, black: { uid: b.uid, name: b.name }
       });
@@ -1522,8 +1546,10 @@ function createLobby({ send, clients, roomsApi }) {
     else if (room.winner === 'draw') g.result = 'draw';
     else g.result = room.winner === g.hc ? 'host' : 'player';
     g.plies = room.plies || 0; g.duration = Math.max(0, Date.now() - (g.startedAt || sm.startedAt));
-    g.reward = smPay(sm,g,room);
-    if (sm.master && g.plies >= MIN_REWARD_PLIES) { try { require('./cheat.js').onFinish(room); } catch(e) {} }
+    g.finishedAt=Date.now();g.reason=room.reason||'';g.reward=0;
+    if(sm.master&&['player','draw'].includes(g.result)&&!room.noshowBoth&&room.reason!=='noshow'&&g.plies>=MIN_REWARD_PLIES&&(g.result==='player'?sm.winReward:sm.drawReward)>0){
+      g.review='pending';try{require('./cheat.js').onFinish(room,g.hc==='white'?'black':'white');}catch(e){}
+    }
     if (sm.status === 'running' && sm.games.every(x => x.done)) {
       sm.status = 'finished';
       sm.finishedAt = Date.now();
@@ -1589,6 +1615,26 @@ function createLobby({ send, clients, roomsApi }) {
     const uid = c.lb.uid;
     const t0 = tournaments.get(String(m.tid || ''));
     const FEE = economy.CFG;
+    if(m.type==='lbSMStats'){
+      const period=['week','month','year','all'].includes(m.period)?m.period:'all',data=smStats(uid,period);
+      if(economy.isAdmin(uid)){
+        data.reviews=[];
+        for(const sm of simuls.values())if(sm.master)for(const g of sm.games)if(g.review==='pending'){
+          const u=smStore.users()[String(g.uid)]||{},ev=((u.cheat||{}).g||[]).find(x=>x.r===g.roomId);
+          data.reviews.push({sid:sm.id,roomId:g.roomId,name:g.name,event:sm.name,result:g.result,plies:g.plies,amount:g.result==='player'?sm.winReward:sm.drawReward,evidence:ev?{pct:ev.p,n:ev.n}:null});
+        }
+        data.reviews=data.reviews.slice(0,100);
+      }
+      send(c.ws,{type:'lbSMStats',data});return true;
+    }
+    if(m.type==='lbSMReview'){
+      if(!economy.isAdmin(uid))return err(c,'Faqat admin tasdiqlaydi'),true;
+      const sm=simuls.get(String(m.sid)),g=sm&&sm.games.find(x=>x.roomId===String(m.roomId));
+      if(!sm||!sm.master||!g||g.review!=='pending')return true;
+      if(m.approve===true){g.review='approved';g.reward=smPay(sm,g,{plies:g.plies,reason:g.reason});if(!g.reward){g.review='pending';return err(c,'Mukofot yozilmadi'),true;}toast(g.uid,'Master-klass mukofoti: '+g.reward+' tanga');}
+      else if(m.approve===false)g.review='rejected';else return true;
+      g.reviewedAt=Date.now();g.reviewedBy=String(uid);saveSimuls();push();return true;
+    }
     if (m.type === 'lbTChatLike') { /*TVLIKE*/
       if (!t0 || !t0.chat) return true;
       const msg = t0.chat.find(x => x.id && x.id === String(m.mid || ''));

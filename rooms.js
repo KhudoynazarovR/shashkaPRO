@@ -489,6 +489,7 @@ function createRooms({ send, clients, onFinish }) {
     room.arena = !!(opts && opts.arena);
     room.noBerserk = !!(opts && opts.noBerserk);
     room.locked = !!(opts && opts.locked);
+    room.masterSimul=!!(opts&&opts.masterSimul);
     room.vsBot = !!(opts && opts.vsBot);
     room.voice = !!(opts && opts.voice);   // 🎤 ovozli bellashuv: noto'g'ri yurish aytgan yutqazadi
     room.botCfg = (opts && opts.botCfg) || null;
@@ -832,6 +833,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
     if (m.type === "roomEval") {   // 🐉 Dragon bilan kuzatish — faqat tomoshabinga: hozirgi o'rindagi kuchli yurish (strelka) va oxirgi yurish bahosi
       const u = c.roomUser;
       if (!room.members.has(c.id)) return true;
+      if(room.masterSimul&&!room.finished){send(c.ws,{type:"roomEval",roomId,off:1});return true;}
       if (!room.finished && (col || (u && ((room.white && room.white.uid === u.id) || (room.black && room.black.uid === u.id))))) return true;   // o'yinchi (boshqa qurilmadan kirsa ham) — yo'q
       if (!u || !require("./dgwatch.js").allowed(u.id)) { send(c.ws, { type: "roomEval", roomId, off: 1 }); return true; }   // admin bu odamga (yoki hammaga) o'chirgan
       const P = evLine(room);

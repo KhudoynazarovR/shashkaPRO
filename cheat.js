@@ -32,12 +32,12 @@ const ask1 = (b, side) => new Promise(res => { try { require('./kestoai.js').mov
 async function ask(b, side) { for (let t = 0; t < 30; t++) { const r = await ask1(b, side); if (!(r && r.error === 'busy')) return r; await new Promise(z => setTimeout(z, 2000)); } return null; }
 
 const Q = []; let busy = false;
-function onFinish(room) {
+function onFinish(room, reviewColor) {
   try {
-    if (!room || room.vsBot || room.opening || !room.white || !room.black || !room.winner || room.winner === 'draw') return;
+    if (!room || room.vsBot || room.opening || !room.white || !room.black || !room.winner || (room.winner === 'draw' && !reviewColor)) return;
     const steps = room.moves || [];
     if (steps.length < MIN_PLY || Q.length >= QMAX) return;
-    const color = room.winner, uid = String(room[color].uid), opp = String(room[color === 'white' ? 'black' : 'white'].uid);
+    const color = ['white','black'].includes(reviewColor) ? reviewColor : room.winner, uid = String(room[color].uid), opp = String(room[color === 'white' ? 'black' : 'white'].uid);
     if (!/^\d+$/.test(uid) || !users()[uid]) return;
     Q.push({ uid, opp, color, steps: steps.slice(), id: room.id, at: Date.now() });
     run();
@@ -72,7 +72,7 @@ function record(g, pct, n) {
   C.flagAt = Date.now(); store.save();
   const opp = users()[g.opp] || {};
   const txt = '🕵️ <b>Shubhali o‘yinchi</b>\n\n👤 <b>' + esc(u.name || g.uid) + '</b> (<code>' + g.uid + '</code>) · ELO ' + (u.elo || 1000) + '\n' +
-    '🤖 Oxirgi ' + LAST + ' ta g‘alabada Dragon bilan moslik: <b>' + avg + '%</b>\n' +
+    '🤖 Oxirgi ' + LAST + ' ta tekshirilgan partiyada KestoG bilan moslik: <b>' + avg + '%</b>\n' +
     last.map(x => '• ' + x.p + '% (' + x.n + ' yurish)').join('\n') +
     '\n\nOxirgi raqib: ' + esc(opp.name || g.opp) + '\n<i>Kuchli o‘yinchilarda ham moslik yuqori bo‘lishi mumkin — o‘yinlarini ko‘rib, keyin qaror qiling.</i>';
   for (const a of ADM()) tg('sendMessage', { chat_id: a, text: txt, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '🎮 O‘yinni yopish', callback_data: 'md:cp:' + g.uid }, { text: '✅ Toza', callback_data: 'md:cx:' + g.uid }]] } });
