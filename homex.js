@@ -326,6 +326,7 @@
       var pb = (cw.offsetHeight ? cw.offsetHeight + 20 : 12) + 'px';
       if (pf.style.getPropertyValue('padding-bottom') !== pb) pf.style.setProperty('padding-bottom', pb, 'important');
     }
+    if(window.spWeekly)window.spWeekly.mount(hero);
     // Mini o‘yinlar | Kunlik masala | Botlar
     var duo = $('nvDuo');
     if (duo) {

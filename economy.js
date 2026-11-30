@@ -218,6 +218,7 @@ function pzHeavy(store, etL) {
 }
 function handle(req, res, url) {
   const p = url.pathname;
+  if (p.startsWith('/api/weekly')) return require('./weeklysrv').handle(req,res,url,{verifyInitData,send,readBody,isAdmin});
   if (p.startsWith('/api/quiz')) { try { if (require('./quiz.js').handle(req, res, url)) return true; } catch (e) { console.log('[quiz] api:', e.message); } }   // 🧠 viktorina (admin)
   try {
     if (p.startsWith('/api/')) {
@@ -428,7 +429,7 @@ function handle(req, res, url) {
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const scope = url.searchParams.get('scope') || 'mine';
     const before = url.searchParams.get('before') || '';
-    require('./gamearchive').list(scope, String(_tg.id), before).then(d => send(res, 200, d)).catch(e => {
+    require('./gamearchive').list(scope, String(_tg.id), before).then(async d => { try { Object.assign(d,await require('./weeklysrv').listStats(d.list,String(_tg.id),isAdmin(_tg.id))); } catch(e) {} send(res,200,d); }).catch(e => {
       console.error('[gamearchive] list:', e.message);
       send(res, e.message === 'Invalid archive cursor' ? 400 : 503, { error: 'archive_unavailable' });
     });

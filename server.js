@@ -1,6 +1,7 @@
 try { require("./tgcoin.js"); } catch (e) {}   // 💰 Telegram xabarlarida 🪙 → 💰
 try { require("./alert.js").install(); } catch (e) {}   // 🚨 xatolar adminga
 require("./bot.js");
+try { require("./weeklysrv").start(); } catch (e) { console.log("[weekly]", e.message); }
 try { require("./premium.js"); require("./season.js"); require("./ach.js"); } catch (e) { console.log("[prem]", e.message); }   // 👑 eslatmalar va bir martalik sovg'a
 const http = require("http");
 const fs = require("fs");
@@ -172,7 +173,7 @@ function leaveClient(c) {
 
 const BLOCKED = new Set([
   "quests.js", "leagues.js", "weblogin.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js",
-  "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "kkadm.js", "cpustat.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json"
+  "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "kkadm.js", "cpustat.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json"
 ]);
 
 const VER = String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8);
@@ -317,6 +318,7 @@ function serveFile(req, res) {
     if (!html.includes("/menu.js")) {
       html = html.replace("</body>", '<script src="/menu.js?v=' + VER + '" defer></script>\n</body>');
     }
+    if (!html.includes("/weeklyview.js")) html = html.replace("</body>", '<script src="/weeklyview.js?v=' + VER + '" defer></script>\n</body>');
     if (!html.includes("dailyq.js")) {
       html = html.replace("</body>", '<script src="/sharecard.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n<script src="/dailyq.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n<script src="/leagueview.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
     }

@@ -57,7 +57,7 @@ function response(entries, scope) {
   const more = entries.length > PAGE, page = entries.slice(0, PAGE);
   return { list: page.map(e => {
     const { wu, bu, ...g } = e.game;
-    return scope === 'mine' ? e.game : g;
+    return Object.assign({ key: e.key },scope === 'mine' ? e.game : g);
   }), next: more ? cursorOf(page[page.length - 1]) : null, scope };
 }
 function createArchive(store, dir, options = {}) {
@@ -170,7 +170,13 @@ function createArchive(store, dir, options = {}) {
     const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 <> 'mine' OR wu = $2 OR bu = $2) AND ($1 <> 'beautiful' OR beautiful) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
     return response(r.rows.map(e => ({ key: e.game_key, game: e.game })), scope);
   }
-  return { record, list, sync, isMigrated: () => migrated };
+  async function find(key) {
+    if (!/^[a-f0-9]{64}$/.test(String(key))) return null;
+    await sync();
+    if (!db) { try { const e=JSON.parse(fs.readFileSync(filename(key),'utf8'));return e.key===key?e.game:null; } catch(e){if(e.code==='ENOENT')return null;throw e;} }
+    const r=await db('SELECT game FROM game_archive WHERE game_key = $1',[key]);return r.rows[0]?.game||null;
+  }
+  return { record, list, find, sync, isMigrated: () => migrated };
 }
 let instance;
 function get() {
@@ -180,4 +186,4 @@ function get() {
   }
   return instance;
 }
-module.exports = { createArchive, highlight, entryOf, pageOf, record: g => get().record(g), list: (...a) => get().list(...a), isMigrated: () => get().isMigrated() };
+module.exports = { createArchive, highlight, entryOf, pageOf, record: g => get().record(g), list: (...a) => get().list(...a), find: key => get().find(key), isMigrated: () => get().isMigrated() };

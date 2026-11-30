@@ -297,6 +297,7 @@ async function start() {
     } catch (e) { console.log('[bot] my_chat_member xato:', e.message); }
   }
   async function onCallback(q) {
+    try { if (q.data && q.data.startsWith('wg:') && await require('./weeklysrv').onCallback(q)) return; } catch(e) { console.log('[weekly]',e.message); }
     try { if (q.data && q.data.indexOf('nf:') === 0 && await require('./notify.js').onCallback(q)) return; } catch (e) { console.log('[nf]', e.message); }
     try { if (q.data && q.data.indexOf('pzr:') === 0 && await require('./pzchk.js').onCallback(q)) return; } catch (e) { console.log('[pzchk]', e.message); }
     try { if (q.data && q.data.indexOf('kn:') === 0 && await require('./kanal.js').onCallback(q)) return; } catch (e) { console.log('[kanal]', e.message); }

@@ -349,7 +349,7 @@
     document.body.appendChild(ov);
     var head = '<div style="display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700;margin-bottom:12px"><span>📁 Arxiv</span><button id="mnArX" style="border:0;border-radius:12px;padding:8px 14px;background:#262b66;color:#fff">⬅️</button></div>';
     var tabs = [['all','Barcha o‘yinlar'],['beautiful','✨ Chiroyli'],['mine','O‘yinlarim']];
-    var scope = 'all', list = [], next = null, loading = false, error = '', seq = 0;
+    var scope = 'all', list = [], next = null, loading = false, error = '', seq = 0, admin = false;
     function render() {
       var h = '<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">';
       tabs.forEach(function(t) { h += '<button data-arch-scope="'+t[0]+'" style="flex:1;min-width:80px;border:0;border-radius:10px;padding:10px 5px;color:#fff;background:'+(scope===t[0]?'#236c52':'#262b66')+';font:inherit;font-size:13px">'+t[1]+'</button>'; });
@@ -370,14 +370,15 @@
       var more=ov.querySelector('#mnArMore'); if(more)more.onclick=load;
       [].forEach.call(ov.querySelectorAll('[data-i]'),function(el){el.onclick=function(){
         var g=list[Number(el.getAttribute('data-i'))]; if(!g)return;
+        if(g.weekly&&window.spWeekly){window.spWeekly.open(g.key);return;}
         window.spBoardOpen({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:g.m.map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});
-      };});
+      }; if(window.spWeekly)window.spWeekly.actions(el,list[Number(el.getAttribute('data-i'))],admin,function(v){if(v.current)list.forEach(function(other){if(other.weekly&&other.key!==v.key)other.weekly.current=false;});Object.assign(list[Number(el.getAttribute('data-i'))].weekly,v);render();});});
     }
     function load(){
       if(loading)return;loading=true;error='';var n=++seq;render();
       fetch('/api/archive?scope='+encodeURIComponent(scope)+(next?'&before='+encodeURIComponent(next):''),{headers:{'x-init-data':initData}})
         .then(function(r){if(!r.ok)throw Error('archive');return r.json();})
-        .then(function(d){if(n!==seq)return;list=list.concat(d.list||[]);next=d.next||null;loading=false;render();})
+        .then(function(d){if(n!==seq)return;list=list.concat(d.list||[]);admin=!!d.admin;next=d.next||null;loading=false;render();})
         .catch(function(){if(n!==seq)return;error='Arxivga ulanib bo‘lmadi';loading=false;render();});
     }
     load();
