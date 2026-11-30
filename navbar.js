@@ -116,6 +116,17 @@
     else if (k === 'rk') soon('Reyting', 'Eng ko‘p g‘alaba qozonganlar jadvali tez orada.');
     else soon('Menyu', 'Qoidalar va sozlamalar tez orada.');
   };
+  // Return from an external archived-game link using the real Home navigation.
+  window.spGoHome = function () {
+    if (!window.lbNav || typeof window.lbNav.open !== 'function') return false;
+    var b = bar.querySelector('button[data-k="pl"]');
+    if (!b) return false;
+    b.click();
+    var panel = $('lbPanel');
+    if (!panel) return false;
+    panel.scrollTop = 0;
+    return panel.style.display !== 'none';
+  };
   setInterval(function () {
     var inRoom = !!$('lbBack');
     bar.style.display = inRoom ? 'none' : 'flex';
