@@ -4,7 +4,15 @@
     var W = window, D = document, q = new URLSearchParams(location.search);
     if (!D.body || q.get('emb') === '1' || q.get('pad') === '1' || q.get('room') || q.get('t') || q.get('s') || q.get('f')) return;
     var tg = W.Telegram && W.Telegram.WebApp, un = (tg && tg.initDataUnsafe) || {};
-    if (un.start_param || q.get('tgWebAppStartParam')) return;
+    // Telegram already supplies its own branded splash and loading bar.
+    // SP_WEB identifies browser sessions that emulate Telegram authentication.
+    var nativeTelegram = !W.SP_WEB && (
+      !!(tg && tg.initData) ||
+      /(?:^|[?#&])tgWebAppData=/.test((location.hash || '') + '&' + (location.search || '')) ||
+      !!W.TelegramWebviewProxy || !!W.TelegramWebview ||
+      !!(W.external && typeof W.external.notify === 'function')
+    );
+    if (nativeTelegram || un.start_param || q.get('tgWebAppStartParam')) return;
     var gone = false, finishing = false, iv = null, delay = null, deadline = null, finishTimer = null, ov = null, bar = null, fill = null, msg = null, last = 0;
     function hide() {
       if (gone) return;
