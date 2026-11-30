@@ -268,10 +268,11 @@ function createRooms({ send, clients, onFinish }) {
     }
   }
 
-  function pushState(room) {
+  function pushState(room,exceptId) {
     if(!room.masterTest)try { require('./gcard.js').touch(room); } catch (e) {}
     if (srvBotOn(room)) setImmediate(() => srvBotKick(room));
     for (const id of room.members) {
+      if(id===exceptId)continue;
       const cl = clients.get(id);
       if (cl) send(cl.ws, snapshot(room, colorOf(room, cl), cl));
     }
@@ -786,6 +787,18 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
 
       let room = rooms.get(roomId);
       if(room&&room.masterTest&&!require("./economy").isAdmin(user.id)){err(c,"Yopiq admin sinovi");return true;}
+      if(!room&&/^Sm[0-9a-f]{16}G\d+$/.test(roomId)){err(c,"Master-klass doskasi topilmadi");return true;}
+      let previous=null;
+      if(m.switchFrom){
+        const from=String(m.switchFrom);
+        const same=/^Sm[0-9a-f]{16}G\d+$/.test(from)&&/^Sm[0-9a-f]{16}G\d+$/.test(roomId)&&from.replace(/G\d+$/,"")===roomId.replace(/G\d+$/,"")&&from!==roomId;
+        if(!same||!room||!room.masterSimul||!c.roomUser||String(c.roomUser.id)!==String(user.id)){err(c,"Doska almashtirish mumkin emas");return true;}
+        const old=rooms.get(from);
+        if(old&&old.masterSimul&&old.members.has(c.id)){
+          previous=old;old.members.delete(c.id);old.names.delete(c.id);if(c.roomIds)c.roomIds.delete(from);
+          for(const col of ["white","black"])if(old[col]&&old[col].clientId===c.id){old[col].clientId=null;old[col].offSince=Date.now();}
+        }else if(!room.members.has(c.id)){err(c,"Avvalgi doska ulanishi topilmadi");return true;}
+      }
       if (!room) {
         room = newRoom(roomId, DEFAULT_TC); room.casual = true; if (!rRestored) room._tmp = true; /*RTMP*/
         rooms.set(roomId, room);
@@ -813,7 +826,9 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       else if (!room.white) room.white = seat;
       else if (!room.black) room.black = seat;
 
-      pushState(room);
+      // Send the joining device its state first; defer other viewers and card work.
+      send(c.ws,snapshot(room,colorOf(room,c),c));
+      setImmediate(()=>{if(rooms.get(roomId)===room)pushState(room,c.id);if(previous&&rooms.get(previous.id)===previous)pushState(previous);});
       return true;
     }
 

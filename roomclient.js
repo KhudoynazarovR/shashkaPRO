@@ -101,15 +101,16 @@
       var _bw = m.sitColor !== "black"; bar.innerHTML = "♟ <b>" + String(m.white || m.black || "").replace(/[<>&]/g, "") + "</b> raqib kutyapti" + "<button id=\"rcSitB\" style=\"display:block;width:100%;margin-top:10px;padding:14px;border:0;border-radius:14px;background:linear-gradient(90deg,#2e9d3a,#5cb85c);color:#fff;font:800 18px system-ui\">▶ O‘yinga qo‘shilish (" + (_bw ? "⚪ oq" : "⚫ qora") + ")</button><div style=\"opacity:.7;font-size:13px;margin-top:6px\">yoki shunchaki tomosha qiling 👁</div>";
       document.getElementById("rcSitB").onclick = function () { send({ type: "roomSit", roomId: roomId }); this.disabled = true; this.textContent = "⏳"; };
     }
-    var st = {
-      color: "spectator", turn: "white", board: startBoard(), moves: [],
+    function freshRoomState(){return {
+      color: "spectator", turn: "white", board: initialBoard(), moves: [],
       white: null, black: null, whiteOnline: false, blackOnline: false,
       spectators: 0, finished: false, winner: null, reason: null,
       clock: { white: 0, black: 0 }, clockRunning: false, clockAt: 0, timeMs: 0, incMs: 0, tc: "", tcs: [],
       arena: false, berserk: { white: false, black: false }, drawOffer: null, chat: [], unread: 0, chatOpen: false,
       vsBot: false, botStarted: false, botColor: null, botNote: "", botSecs: 1.2, botBlunder: 0, botEng: "",
       selected: null, forced: null, pending: false, connected: false, joined: false
-    };
+    };}
+    var st=freshRoomState(),joinTimer=null,joinRetry=0,joinFrom="",joinError=false;
     // lobbyclient uchun: foydalanuvchi shu xonada hali tugamagan o‘yin o‘ynayaptimi (turnirning yangi turiga avtomatik o‘tkazishdan oldin tekshiriladi)
     window.__rcLive = function () { return st.color !== "spectator" && !st.finished && !!st.joined; };
     var ws = null, hb = null, gid = guestId();
@@ -1201,6 +1202,8 @@
     }
 
     function send(obj) {
+      if(!st.joined&&obj.type!=="roomJoin"&&obj.type!=="roomSync")return;
+      if(obj.roomId&&String(obj.roomId)!==roomId)return;
       if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
     }
 
@@ -1472,8 +1475,8 @@
         "@media(prefers-reduced-motion:reduce){.cell.pre{animation:none}}" + "body.rcPlaying #rcZal{display:none!important}"; document.head.appendChild(pcs); }
       if (st.pre && st.finished) st.pre = null;
       if (st.pre && st.pre.to && st.turn === st.color && !st.pending && !st.forced && !st.finished && !botBusy) {
-        var pm = st.pre; st.pre = null;
-        setTimeout(function () { try { if (st.turn !== st.color || st.pending || st.forced || st.finished || st.optN > 0) { st.selected = null; render(); return; }   // holat o'zgargan — oldindan yurish bekor
+        var pm = st.pre,pmState=st; st.pre = null;
+        setTimeout(function () { try { if(st!==pmState||!st.joined)return; if (st.turn !== st.color || st.pending || st.forced || st.finished || st.optN > 0) { st.selected = null; render(); return; }   // holat o'zgargan — oldindan yurish bekor
           st.selected = pm.from; var po = options(), pf = null; st.selected = null;
           for (var q = 0; q < po.length; q++) if (po[q].to.r === pm.to.r && po[q].to.c === pm.to.c) pf = po[q];
           if (pf) sendMove(pf); else render(); } catch (e) {} }, 0);   // oldindan yurish darhol bajariladi
@@ -2083,11 +2086,15 @@
       }, 1000);
     }
     function onMessage(m) {
+      if(!m||(m.roomId&&m.roomId!==roomId))return;
+      if(m.type==="error"&&!st.joined){joinError=true;clearTimeout(joinTimer);showJoinStatus(m.message||"Xonaga kirib bo‘lmadi",true);return;}
+      if(!st.joined&&m.type!=="roomState")return;
       if (m && m.type === "roomElo" && m.roomId === roomId) { st.eloD = m.eloD || null; try { rmPanel(); } catch (e) {} try { render(); } catch (e) {} }   // kartalarda yangi reyting
       if (m.type === "error" && (st.optim || m.resync)) { st.optim = false; st.optN = 0; st.pending = false; st.forced = null; if (m.resync) { st.needRebuild = true; botGen++; botBusy = false; } send({ type: "roomSync", roomId: roomId }); }
       if (m.type === "roomState" && m.roomId === roomId && !m.finished) { try { window.__coinClear(); } catch (e) {} }
       if (m.type === "roomState" && m.roomId === roomId) {
-        setTimeout(function () { var bt = document.getElementById("rcBoot"); if (bt) bt.remove(); }, 250);
+        clearTimeout(joinTimer);joinRetry=0;joinFrom="";joinError=false;
+        var firstState=!st.joined;
         st.optim = false; st.optN = 0;
         st.joined = true; st.everJoined = true;
         st.color = m.color;
@@ -2101,7 +2108,7 @@
         st.seriesDone = !!m.seriesDone; st.nextIn = !!m.nextIn; st.rematch = m.rematch || null; st.casual = !!m.casual; st.rmOk = !!m.rmOk; if (!m.finished) st.eloD = null; st.voice = !!m.voice; st.botUid = m.botUid || null; st.voiceSaid = m.voiceSaid || null; st.vsBot = !!m.vsBot; st.etude = m.etude || null; st.h2h = m.h2h || null; try { var _bk = "spBotRoom:" + roomId; if (st.vsBot) localStorage.setItem(_bk, "1"); else if (localStorage.getItem(_bk) === "1") { localStorage.removeItem(_bk); alert("Server qayta ishga tushdi, bot bilan o‘yin uzildi. Zalga qaytasiz."); rcLeave(); return; } } catch (e) {} try { renderChat(); } catch (e) {} st.botStarted = !!m.botStarted; st.srvBot = !!m.srvBot; st.masterTest=!!m.masterTest; st.botColor = m.botColor || null; st.botSecs = Number(m.botSecs) > 0 ? Number(m.botSecs) : 1.2; st.botBlunder = Number(m.botBlunder) || 0; st.botEng = String(m.botEng || "").slice(0, 12);
         var openNew = (m.opening ? m.opening.id : null) !== (st.opening ? st.opening.id : null);
         st.opening = m.opening || null;
-        var same = !openNew && st.moves.length === (m.moves || []).length && st.turn === m.turn;
+        var same = !firstState && !openNew && st.moves.length === (m.moves || []).length && st.turn === m.turn;
         st.moves = m.moves || [];
         st.turn = m.turn;
         st.finished = !!m.finished;
@@ -2123,6 +2130,7 @@
         setClock(m.clock, m.clockRunning);
         if (!same || st.needRebuild) { st.needRebuild = false; rebuild(); }   // yurishlar o'zgarmagan bo'lsa, tanlov saqlanadi
         render();
+        hideJoinStatus();
         botKick();
         if (!same || !st.dg) spDgReq();
       } else if (m.type === "roomEval" && m.roomId === roomId) { spDgSet(m);
@@ -2191,32 +2199,72 @@
       }
     }
 
-    function connect() {
-      var proto = location.protocol === "https:" ? "wss://" : "ws://";
-      try { ws = new WebSocket(proto + location.host); } catch (e) { return setTimeout(connect, 3000); }
-      ws.onopen = function () {
-        st.connected = true;
-        var name = "";
-        try { name = tg.initDataUnsafe.user.first_name || ""; } catch (e) {}
-        send({
-          type: "roomJoin", roomId: roomId,
-          initData: (tg && tg.initData) || "",
-          name: name || ("Mehmon-" + gid.slice(0, 3).toUpperCase()),
-          guestId: gid
-        });
-        render();
-      };
-      ws.onmessage = function (ev) {
-        var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        onMessage(m);
-      };
-      ws.onclose = function () {
-        st.connected = false; st.joined = false; st.pending = false; elBerserk.disabled = false;
-        render();
-        setTimeout(connect, 900 + Math.floor(Math.random() * 400));
-      };
-      ws.onerror = function () { try { ws.close(); } catch (e) {} };
+    function hideJoinStatus(){
+      ["rcBoot","rcJoinStatus"].forEach(function(id){var el=document.getElementById(id);if(el)el.remove();});
     }
+    function showJoinStatus(msg,actions){
+      var boot=document.getElementById("rcBoot");if(boot)boot.remove();
+      var el=document.getElementById("rcJoinStatus");
+      if(!el){el=document.createElement("div");el.id="rcJoinStatus";el.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#0b1026ee;color:white;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:20px;font:600 16px system-ui";document.body.appendChild(el);}
+      el.textContent=msg;
+      if(actions){
+        var retry=document.createElement("button"),back=document.createElement("button");
+        retry.textContent="Qayta ulanish";back.textContent="Zalga qaytish";
+        retry.style.cssText=back.style.cssText="border:0;border-radius:9px;padding:10px 16px;background:#33445a;color:#fff;font:600 15px system-ui";
+        retry.onclick=function(){joinError=false;joinRetry=0;showJoinStatus("O‘yinga qayta ulanmoqda…",false);if(ws&&ws.readyState===1)requestJoin();else if(!ws||ws.readyState===3)connect();};
+        back.onclick=rcLeave;el.appendChild(retry);el.appendChild(back);
+      }
+    }
+    function requestJoin(){
+      if(!ws||ws.readyState!==1)return;
+      var name="";try{name=tg.initDataUnsafe.user.first_name||"";}catch(e){}
+      var request={type:"roomJoin",roomId:roomId,initData:(tg&&tg.initData)||"",name:name||("Mehmon-"+gid.slice(0,3).toUpperCase()),guestId:gid};
+      if(joinFrom)request.switchFrom=joinFrom;
+      send(request);
+      clearTimeout(joinTimer);
+      var target=roomId;
+      joinTimer=setTimeout(function(){
+        if(roomId!==target||st.joined||joinError)return;
+        if(joinRetry++<1){requestJoin();return;}
+        showJoinStatus("Ulanish cho‘zildi. Qayta urinib ko‘ring.",true);
+      },4500);
+    }
+    function connect() {
+      if(ws&&(ws.readyState===0||ws.readyState===1))return;
+      var proto=location.protocol==="https:"?"wss://":"ws://",socket;
+      try{socket=new WebSocket(proto+location.host);}catch(e){return setTimeout(connect,900);}
+      ws=socket;
+      var timeout=setTimeout(function(){if(ws===socket&&socket.readyState===0){showJoinStatus("Serverga ulanmoqda…",true);try{socket.close();}catch(e){}}},8000);
+      socket.onopen=function(){
+        if(ws!==socket)return;clearTimeout(timeout);st.connected=true;joinError=false;joinRetry=0;
+        // New socket has no old room membership; normal authenticated join.
+        joinFrom="";requestJoin();render();
+      };
+      socket.onmessage=function(ev){if(ws!==socket)return;var m;try{m=JSON.parse(ev.data);}catch(e){return;}onMessage(m);};
+      socket.onclose=function(){
+        clearTimeout(timeout);if(ws!==socket)return;clearTimeout(joinTimer);
+        st.connected=false;st.joined=false;st.pending=false;elBerserk.disabled=false;render();
+        showJoinStatus("Aloqa uzildi. Qayta ulanmoqda…",true);
+        setTimeout(function(){if(ws===socket)connect();},650);
+      };
+      socket.onerror=function(){try{socket.close();}catch(e){}};
+    }
+    function sameMasterRoom(a,b){return /^Sm[0-9a-f]{16}G\d+$/.test(a)&&/^Sm[0-9a-f]{16}G\d+$/.test(b)&&a.replace(/G\d+$/,"")===b.replace(/G\d+$/,"");}
+    window.__rcSwitch=function(id){
+      id=String(id||"");
+      if(!sameMasterRoom(roomId,id)||id===roomId||!st.joined||!ws||ws.readyState!==1)return false;
+      var old=roomId;
+      clearTimeout(st._dgT);clearInterval(st._fmIv);clearTimeout(joinTimer);
+      autoZalStop();dragEnd(false);botGen++;botBusy=false;claimHide=0;
+      if(RM.el)RM.el.remove();clearInterval(RM.t);RM={end:0,key:"",el:null,t:null,done:false};
+      ["rcSit","spSL","spDG","spFM","rcFM","rcPreTip"].forEach(function(k){var el=document.getElementById(k);if(el)el.remove();});
+      try{window.__coinClear();}catch(e){}
+      lowFlag={white:false,black:false};lastTickSec=0;_fmKey=-1;_fmT0=0;_fmLast=-1;
+      st=freshRoomState();st.connected=true;st.needRebuild=true;elInput.value="";elMsgs.innerHTML="";renderChat();
+      roomId=id;joinFrom=old;joinRetry=0;joinError=false;
+      try{var u=new URL(location.href);u.searchParams.set("room",id);history.replaceState(null,"",u.href);}catch(e){}
+      showJoinStatus("Keyingi doska ochilmoqda…",false);requestJoin();return true;
+    };
 
     hb = setInterval(function () { send({ type: "roomSync", roomId: roomId }); }, 25000);
     setInterval(updateClocks, 100);
