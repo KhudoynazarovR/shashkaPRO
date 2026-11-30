@@ -274,6 +274,48 @@
       '<div id="rcInfo" style="margin-top:10px;font-size:13px;opacity:.7;text-align:center"></div>';
     document.body.appendChild(root);
 
+    // Host-only compact controls, in normal flow below the existing board and clocks.
+    var mdock=document.createElement("section");mdock.id="rcMasterDock";mdock.hidden=true;
+    var mstyle=document.createElement("style");mstyle.textContent="#rcMasterDock{width:min(94vw,520px);box-sizing:border-box;flex:none;margin:8px 0 2px;padding:8px;border:1px solid #a18b56;border-radius:12px;background:#22271f;color:#f5f3e8;font:12px Arial,sans-serif}#rcMasterDock[hidden],#rcMasterDock [hidden]{display:none!important}#rcMasterDock .mdrow{display:flex;align-items:center;gap:5px}#rcMasterDock .mdrow b{flex:1;min-width:0;font-size:12px}#rcMasterDock button{border:0;border-radius:7px;padding:7px;background:#394437;color:#fff;min-width:32px;font:600 12px Arial;box-shadow:none;white-space:nowrap}#rcMasterDock button:disabled{opacity:.45}#rcMasterDock .mdnext{flex:1;background:#659640}#rcMasterDock .mdscore{color:#d9c68d;font-size:11px;margin:6px 0}#rcMasterDock .mdstrip{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding:6px 0;scrollbar-width:thin}#rcMasterDock .mdcard{flex:0 0 72px;width:72px;box-sizing:border-box;padding:3px;border:2px solid #81868a;background:#182019;text-align:left;white-space:normal}#rcMasterDock .mdcard.current{border-color:#e6be58}#rcMasterDock .mdcard.ready:not(.current){border-color:#81b64c}#rcMasterDock .mdcard.urgent:not(.current){border-color:#e26565}#rcMasterDock .mdcard.done{opacity:.8}#rcMasterDock .mdmini{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);overflow:hidden;border-radius:3px}#rcMasterDock .mdsq{display:grid;place-items:center;background:#e8e3ce}#rcMasterDock .mdsq.dark{background:#76954e}#rcMasterDock .mdsq i{width:78%;height:78%;border-radius:50%;background:#f8f4e9;border:1px solid #888;box-sizing:border-box;font:7px Arial;display:grid;place-items:center;color:#674a16}#rcMasterDock .mdsq i.black{background:#232323;color:#f7d378}#rcMasterDock .mdname{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;margin:3px 0}#rcMasterDock .mdtime{font-size:10px;font-variant-numeric:tabular-nums;color:#e9dfbe}";document.head.appendChild(mstyle);
+    mdock.innerHTML='<div class="mdrow"><b id="mdTitle">♛ Master-klass</b><button type="button" data-md="toggle" aria-expanded="false">▾ Doskalar</button><button type="button" data-md="all" title="Barcha doskalar">▦</button></div><div class="mdscore" id="mdScore"></div><div class="mdrow"><button type="button" data-md="prev" title="Oldingi doska">‹</button><button type="button" class="mdnext" data-md="next">Keyingi doska</button><button type="button" data-md="auto" aria-pressed="true">Auto ✓</button></div><div id="mdStrip" class="mdstrip" hidden></div>';
+    root.querySelector("#rcBottom").after(mdock);
+    var mdExpanded=false,mdLast='',mdTimeAt=0,mdRoom='';
+    function mdEscape(x){return String(x==null?'':x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+    function mdFormat(ms){var s=Math.ceil(Math.max(0,Number(ms)||0)/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+    function mdCard(g,cur){
+      var v=g.view||{},bd=String(v.bd||''),flip=g.hc==='black',cls=g.done?' done':g.id===cur?' current':g.turn&&g.ms<=30000?' urgent':g.turn?' ready':'';
+      var b='<div class="mdmini">';
+      if(/^[0-4]{64}$/.test(bd)){for(var i=0;i<64;i++){var j=flip?63-i:i,q=Number(bd[j]);b+='<span class="mdsq'+((Math.floor(j/8)+j%8)%2?' dark':'')+'">'+(q?'<i class="'+(q===2||q===4?'black':'')+'">'+(q>=3?'♛':'')+'</i>':'')+'</span>';}}
+      else b+='<span style="grid-area:1/1/9/9;align-self:center;text-align:center;font-size:9px">Doska<br>kutilmoqda</span>';
+      return '<button type="button" data-md="board" data-id="'+mdEscape(g.id)+'" class="mdcard'+cls+'" title="'+mdEscape(g.name)+'"'+(g.done||g.id===cur?' disabled':'')+'><span class="mdname">#'+g.n+' '+mdEscape(g.name)+'</span>'+b+'</div><span class="mdtime" data-ms="'+g.ms+'" data-tick="'+(!g.done&&g.turn&&v.clockRunning?'1':'0')+'">'+(g.done?(g.result==='host'?'1–0':g.result==='player'?'0–1':'½–½'):mdFormat(g.ms))+'</span></button>';
+    }
+    function mdUpdate(){
+      var m=null;
+      try{if(st.joined&&st.color!=="spectator"&&window.parent!==window&&window.parent.lbMasterDockState)m=window.parent.lbMasterDockState(roomId);}catch(e){}
+      if(!m){mdock.hidden=true;mdLast='';return;}
+      mdock.hidden=false;
+      mdock.querySelector("#mdTitle").textContent="♛ Master-klass · "+m.index+"/"+m.total;
+      mdock.querySelector("#mdScore").textContent="+"+m.score.w+"  ="+m.score.d+"  −"+m.score.l+" · "+m.ready+" ta navbat";
+      var next=mdock.querySelector('[data-md="next"]'),prev=mdock.querySelector('[data-md="prev"]'),auto=mdock.querySelector('[data-md="auto"]');
+      next.textContent="Keyingi doska · "+m.ready;next.disabled=!m.next;prev.disabled=!m.prev;
+      auto.textContent=m.auto?"Auto ✓":"Auto ✕";auto.setAttribute("aria-pressed",String(m.auto));
+      var strip=mdock.querySelector("#mdStrip");
+      if(mdExpanded){
+        var sig=JSON.stringify(m.games);
+        if(mdLast!==sig||mdRoom!==m.cur){var left=strip.scrollLeft;strip.innerHTML=m.games.map(g=>mdCard(g,m.cur)).join("");strip.scrollLeft=left;mdLast=sig;mdRoom=m.cur;mdTimeAt=Date.now();}
+        strip.querySelectorAll('.mdtime[data-tick="1"]').forEach(el=>el.textContent=mdFormat(Number(el.dataset.ms)-(Date.now()-mdTimeAt)));
+      }
+    }
+    mdock.addEventListener("click",function(e){
+      var btn=e.target.closest("button[data-md]");if(!btn||btn.disabled)return;
+      var act=btn.dataset.md;
+      if(act==="toggle"){mdExpanded=!mdExpanded;mdock.querySelector("#mdStrip").hidden=!mdExpanded;btn.textContent=mdExpanded?"▴ Yig‘ish":"▾ Doskalar";btn.setAttribute("aria-expanded",String(mdExpanded));mdLast="";mdUpdate();return;}
+      if(act!=="auto"&&(st.pending||st.forced!=null)){return;}
+      try{if(window.parent!==window&&window.parent.lbMasterDockAction)window.parent.lbMasterDockAction(roomId,act,btn.dataset.id);}catch(e){}
+      mdUpdate();
+    });
+    window.__rcMasterDockReady=true;
+    setInterval(mdUpdate,300);
     var elStatus = root.querySelector("#rcStatus");
     var elDrawInfo = root.querySelector("#rcDrawInfo");
     var elTop = root.querySelector("#rcTop");
