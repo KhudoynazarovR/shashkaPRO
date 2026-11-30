@@ -21,7 +21,7 @@
       if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
     }
     function bypass() {
-      return !!(D.getElementById('rcFrameOv') || D.getElementById('spLogin') || D.getElementById('spLoginPre'));
+      return !!(D.body.classList.contains('smPage') || D.getElementById('rcFrameOv') || D.getElementById('spLogin') || D.getElementById('spLoginPre'));
     }
     function stage() {
       var h = D.getElementById('hzHero'), p = D.getElementById('lbPanel');
