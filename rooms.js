@@ -410,10 +410,13 @@ function createRooms({ send, clients, onFinish }) {
           win: winner || null, why: room.reason || '', tc: room.tc, o: room.opening && room.opening.board ? String(room.opening.board) : undefined, f: room.opening && room.opening.side === 'b' ? 'black' : undefined,
           m: room.moves.map(m => [m.from.r, m.from.c, m.to.r, m.to.c, (m.captures || []).map(x => [x.r, x.c])])
         };
+        const archive = require('./gamearchive');
+        let archived = false;
+        try { archived = archive.record(g); } catch (e) { console.error('[gamearchive] record:', e.message); }
         const ids = new Set([room.white && room.white.uid, room.black && room.black.uid].filter(Boolean).map(String));
         for (const uid of ids) {
           const u = us[uid]; if (!u) continue;
-          u.arch = u.arch || []; u.arch.unshift(g); if (u.arch.length > 30) u.arch.length = 30;
+          u.arch = u.arch || []; u.arch.unshift(g); if (archived && archive.isMigrated() && u.arch.length > 30) u.arch.length = 30;
         }
         try { require('./posdb.js').onGame(g); } catch (e) {}
         st.save();

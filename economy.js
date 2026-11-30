@@ -426,8 +426,12 @@ function handle(req, res, url) {
   if (p === '/api/archive' && req.method === 'GET') {
     const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
-    const _u = store.users()[String(_tg.id)] || {};
-    send(res, 200, { list: _u.arch || [] });
+    const scope = url.searchParams.get('scope') || 'mine';
+    const before = url.searchParams.get('before') || '';
+    require('./gamearchive').list(scope, String(_tg.id), before).then(d => send(res, 200, d)).catch(e => {
+      console.error('[gamearchive] list:', e.message);
+      send(res, e.message === 'Invalid archive cursor' ? 400 : 503, { error: 'archive_unavailable' });
+    });
     return true;
   }
   // 🏠 bosh sahifa: oxirgi o'yinlar, masalalar, reyting (yengil — bitta so'rov)

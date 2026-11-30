@@ -1,0 +1,345 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), os = require('os'), path = require('path');
+const { createArchive, highlight } = require('../gamearchive');
+const fixtures = [
+  {
+    "id": "chain4",
+    "at": 1700000000004,
+    "w": "White",
+    "b": "Black",
+    "wu": "u1",
+    "bu": "u2",
+    "win": "white",
+    "o": "..............b.b...W.b.B.......",
+    "m": [
+      [
+        5,
+        0,
+        2,
+        3,
+        [
+          [
+            4,
+            1
+          ]
+        ]
+      ],
+      [
+        2,
+        3,
+        4,
+        5,
+        [
+          [
+            3,
+            4
+          ]
+        ]
+      ],
+      [
+        4,
+        5,
+        7,
+        2,
+        [
+          [
+            5,
+            4
+          ]
+        ]
+      ],
+      [
+        7,
+        2,
+        5,
+        0,
+        [
+          [
+            6,
+            1
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "chain5",
+    "at": 1700000000005,
+    "w": "White",
+    "b": "Black",
+    "wu": "u1",
+    "bu": "u2",
+    "win": "white",
+    "o": "......b.b.....b.b.......b...W...",
+    "m": [
+      [
+        7,
+        0,
+        4,
+        3,
+        [
+          [
+            6,
+            1
+          ]
+        ]
+      ],
+      [
+        4,
+        3,
+        2,
+        5,
+        [
+          [
+            3,
+            4
+          ]
+        ]
+      ],
+      [
+        2,
+        5,
+        0,
+        3,
+        [
+          [
+            1,
+            4
+          ]
+        ]
+      ],
+      [
+        0,
+        3,
+        3,
+        0,
+        [
+          [
+            2,
+            1
+          ]
+        ]
+      ],
+      [
+        3,
+        0,
+        5,
+        2,
+        [
+          [
+            4,
+            1
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "chain6",
+    "at": 1700000000006,
+    "w": "White",
+    "b": "Black",
+    "wu": "u1",
+    "bu": "u2",
+    "win": "white",
+    "o": ".W.....bbb........b..b..b.......",
+    "m": [
+      [
+        0,
+        3,
+        3,
+        0,
+        [
+          [
+            2,
+            1
+          ]
+        ]
+      ],
+      [
+        3,
+        0,
+        6,
+        3,
+        [
+          [
+            5,
+            2
+          ]
+        ]
+      ],
+      [
+        6,
+        3,
+        2,
+        7,
+        [
+          [
+            4,
+            5
+          ]
+        ]
+      ],
+      [
+        2,
+        7,
+        0,
+        5,
+        [
+          [
+            1,
+            6
+          ]
+        ]
+      ],
+      [
+        0,
+        5,
+        5,
+        0,
+        [
+          [
+            2,
+            3
+          ]
+        ]
+      ],
+      [
+        5,
+        0,
+        7,
+        2,
+        [
+          [
+            6,
+            1
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "chain7",
+    "at": 1700000000007,
+    "w": "White",
+    "b": "Black",
+    "wu": "u1",
+    "bu": "u2",
+    "win": "white",
+    "o": ".....bbb......bb..W..b....b.....",
+    "m": [
+      [
+        4,
+        5,
+        2,
+        7,
+        [
+          [
+            3,
+            6
+          ]
+        ]
+      ],
+      [
+        2,
+        7,
+        0,
+        5,
+        [
+          [
+            1,
+            6
+          ]
+        ]
+      ],
+      [
+        0,
+        5,
+        2,
+        3,
+        [
+          [
+            1,
+            4
+          ]
+        ]
+      ],
+      [
+        2,
+        3,
+        5,
+        6,
+        [
+          [
+            3,
+            4
+          ]
+        ]
+      ],
+      [
+        5,
+        6,
+        7,
+        4,
+        [
+          [
+            6,
+            5
+          ]
+        ]
+      ],
+      [
+        7,
+        4,
+        3,
+        0,
+        [
+          [
+            5,
+            2
+          ]
+        ]
+      ],
+      [
+        3,
+        0,
+        0,
+        3,
+        [
+          [
+            1,
+            2
+          ]
+        ]
+      ]
+    ]
+  }
+];
+const normal = { id:'normal', at:1700000000000, w:'W', b:'B', wu:'u1', bu:'u2', win:'white', m:[[5,0,4,1,[]]] };
+test('legal split and combined captures 3+king, 5, 6, 7; unfinished capture not highlighted', () => {
+  assert.equal(highlight(normal),null);
+  for (const [i,g] of fixtures.entries()) {
+    const count=i+4; assert.equal(highlight(g).total,count); assert.equal(highlight(g).kings,i===0?1:0);
+    const a=g.m[0], z=g.m.at(-1);
+    assert.equal(highlight({...g,m:[[a[0],a[1],z[2],z[3],g.m.flatMap(x=>x[4])]]}).total,count);
+    assert.equal(highlight({...g,m:g.m.slice(0,-1)}),null);
+  }
+});
+test('actual disk: legacy dedupe, 80 games, pagination, filters, restart, no retention cap', async () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-archive-'));
+  try {
+    const old={...normal,id:'old',at:normal.at-1};
+    const store={users:()=>({u1:{arch:[old]},u2:{arch:[old]}}),isReady:()=>true};
+    let a=createArchive(store,dir,{background:false});
+    await a.sync();
+    for(let i=0;i<75;i++)a.record({...normal,id:'g'+i,at:normal.at+i});
+    for(const g of fixtures)a.record(g); a.record(fixtures[3]);
+    let all=[],next=null; do {const d=await a.list('all','other',next);all.push(...d.list);next=d.next;}while(next);
+    assert.equal(all.length,80);assert.equal(new Set(all.map(g=>g.id)).size,80);assert.ok(!('wu' in all[0]));
+    assert.equal((await a.list('beautiful','other')).list.length,4);
+    assert.equal((await a.list('mine','other')).list.length,0);
+    a=createArchive({users:()=>({}),isReady:()=>true},dir,{background:false});
+    assert.equal((await a.list('beautiful','other')).list.length,4);
+    await assert.rejects(a.list('all','other','invalid'));
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});

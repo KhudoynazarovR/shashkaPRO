@@ -1,0 +1,184 @@
+'use strict';
+// Permanent common draughts archive. PostgreSQL is authoritative when configured.
+// Disk files are the fallback on a persistent volume and a retry journal for DB writes.
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const rules = require('./vrules')._t;
+const PAGE = 30;
+function highlight(g) {
+  try {
+    let st = { b: rules.startOf({ opening: g.o ? { board: g.o } : null }), dead: [], forced: null, turn: g.f === 'black' ? 'black' : 'white' };
+    let men = 0, kings = 0, start = 0, best = null;
+    const seen = new Set();
+    for (let i = 0; i < g.m.length; i++) {
+      const a = g.m[i];
+      const m = { from: { r: a[0], c: a[1] }, to: { r: a[2], c: a[3] }, captures: (a[4] || []).map(c => ({ r: c[0], c: c[1] })) };
+      const side = st.turn, next = rules.step(st, side, m, null);
+      if (next.error) return null;
+      for (const c of m.captures) {
+        const key = c.r * 8 + c.c, p = st.b[c.r][c.c];
+        if (seen.has(key)) return null;
+        seen.add(key);
+        if (p === 3 || p === 4) kings++;
+        else if (p === 1 || p === 2) men++;
+        else return null;
+      }
+      if (!next.keep) {
+        const total = men + kings;
+        if (total >= 5 || (men >= 3 && kings >= 1)) {
+          const h = { men, kings, total, side, start, end: i };
+          if (!best || total > best.total || (total === best.total && kings > best.kings)) best = h;
+        }
+        men = 0; kings = 0; start = i + 1; seen.clear();
+      }
+      st = next.st;
+    }
+    return best;
+  } catch (_) { return null; }
+}
+function entryOf(g) {
+  if (!g || !g.id || !Number.isSafeInteger(g.at) || g.at <= 0 || !Array.isArray(g.m) || !g.m.length || !g.wu || !g.bu) return null;
+  const key = crypto.createHash('sha256').update(JSON.stringify([String(g.id), g.at, String(g.wu), String(g.bu)])).digest('hex');
+  const game = { id: String(g.id), at: g.at, w: String(g.w || ''), b: String(g.b || ''), wu: String(g.wu), bu: String(g.bu), we: g.we, be: g.be, win: g.win, why: g.why, tc: g.tc, o: g.o, f: g.f, m: g.m, highlight: highlight(g) };
+  return { key, game };
+}
+function cursorOf(e) { return String(e.game.at) + ':' + e.key; }
+function cursorRead(v) {
+  const m = /^(\d{1,16}):([a-f0-9]{64})$/.exec(String(v || ''));
+  return m && Number.isSafeInteger(+m[1]) ? { at: +m[1], key: m[2] } : null;
+}
+function compare(a, b) { return b.game.at - a.game.at || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0); }
+function pageOf(entries, scope, uid, before) {
+  const c = cursorRead(before);
+  const list = entries.filter(e => (!c || e.game.at < c.at || (e.game.at === c.at && e.key < c.key)) &&
+    (scope !== 'mine' || e.game.wu === uid || e.game.bu === uid) && (scope !== 'beautiful' || !!e.game.highlight)).sort(compare).slice(0, PAGE + 1);
+  return response(list, scope);
+}
+function response(entries, scope) {
+  const more = entries.length > PAGE, page = entries.slice(0, PAGE);
+  return { list: page.map(e => {
+    const { wu, bu, ...g } = e.game;
+    return scope === 'mine' ? e.game : g;
+  }), next: more ? cursorOf(page[page.length - 1]) : null, scope };
+}
+function createArchive(store, dir, options = {}) {
+  const db = typeof store.archiveQuery === 'function' ? store.archiveQuery : null;
+  const pending = new Map();
+  let loaded = false, seeded = false, migrated = false, running = null, schema = false;
+  const log = e => { if (options.log !== false) console.error('[gamearchive]', e.message || e); };
+  const filename = key => path.join(dir, key + '.json');
+  function diskEntries() {
+    let names;
+    try { names = fs.readdirSync(dir); } catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+    const out = [];
+    for (const name of names) {
+      if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
+      try {
+        const e = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+        if (e && e.key === name.slice(0, -5) && e.game && Array.isArray(e.game.m)) out.push(e);
+      } catch (e) { log(e); }
+    }
+    return out;
+  }
+  function stage(g) {
+    const e = entryOf(g); if (!e) return false;
+    if (db && pending.has(e.key)) return true;
+    if (db) pending.set(e.key, e);
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const file = filename(e.key);
+      if (!fs.existsSync(file)) {
+        fs.writeFileSync(file + '.tmp', JSON.stringify(e), { mode: 0o600 });
+        fs.renameSync(file + '.tmp', file);
+      }
+    } catch (err) { if (!db) throw err; log(err); }
+    return true;
+  }
+  function legacy() {
+    const seen = new Set();
+    for (const u of Object.values(store.users())) for (const g of (u && Array.isArray(u.arch) ? u.arch : [])) {
+      if (!g || !Array.isArray(g.m) || !g.m.length) continue;
+      const k = JSON.stringify([g.id, g.at, g.wu, g.bu]);
+      if (!seen.has(k)) { seen.add(k); stage(g); }
+    }
+  }
+  function seedLocal() {
+    if (migrated || !store.isReady()) return;
+    const marker = path.join(dir, '.legacy-v1');
+    if (!fs.existsSync(marker)) {
+      legacy();
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(marker, '1', { mode: 0o600 });
+    }
+    migrated = true;
+  }
+  async function syncInner() {
+    if (!loaded) {
+      for (const e of diskEntries()) if (!pending.has(e.key)) pending.set(e.key, e);
+      loaded = true;
+    }
+    if (!schema) {
+      await db('CREATE TABLE IF NOT EXISTS game_archive (game_key text PRIMARY KEY, at bigint NOT NULL, wu text NOT NULL, bu text NOT NULL, beautiful boolean NOT NULL, game jsonb NOT NULL)');
+      await db('CREATE INDEX IF NOT EXISTS game_archive_recent ON game_archive (at DESC, game_key DESC)');
+      await db('CREATE INDEX IF NOT EXISTS game_archive_wu ON game_archive (wu, at DESC, game_key DESC)');
+      await db('CREATE INDEX IF NOT EXISTS game_archive_bu ON game_archive (bu, at DESC, game_key DESC)');
+      await db('CREATE INDEX IF NOT EXISTS game_archive_beautiful ON game_archive (at DESC, game_key DESC) WHERE beautiful');
+      await db('CREATE TABLE IF NOT EXISTS game_archive_meta (k text PRIMARY KEY)');
+      schema = true;
+    }
+    if (!seeded && store.isReady()) {
+      const r = await db("SELECT k FROM game_archive_meta WHERE k = 'legacy-v1'");
+      if (r.rows.length) migrated = true;
+      else legacy();
+      seeded = true;
+    }
+    while (pending.size) {
+      const batch = Array.from(pending.values()).slice(0, 100);
+      const rows = batch.map(e => ({ game_key: e.key, at: e.game.at, wu: e.game.wu, bu: e.game.bu, beautiful: !!e.game.highlight, game: e.game }));
+      await db('INSERT INTO game_archive (game_key, at, wu, bu, beautiful, game) SELECT game_key, at, wu, bu, beautiful, game FROM jsonb_to_recordset($1::jsonb) AS x(game_key text, at bigint, wu text, bu text, beautiful boolean, game jsonb) ON CONFLICT (game_key) DO NOTHING', [JSON.stringify(rows)]);
+      for (const e of batch) {
+        pending.delete(e.key);
+        try { fs.unlinkSync(filename(e.key)); } catch (err) { if (err.code !== 'ENOENT') log(err); }
+      }
+    }
+    if (seeded && !migrated) {
+      await db("INSERT INTO game_archive_meta(k) VALUES ('legacy-v1') ON CONFLICT DO NOTHING");
+      migrated = true;
+    }
+  }
+  function sync() {
+    if (!db) return Promise.resolve().then(seedLocal);
+    if (!running) running = syncInner().finally(() => { running = null; });
+    return running;
+  }
+  function kick() { sync().catch(log); }
+  if (options.background !== false) {
+    const a = setTimeout(kick, 1000), b = setInterval(kick, 15000);
+    if (a.unref) a.unref(); if (b.unref) b.unref();
+  }
+  function record(g) {
+    if (!db) { try { seedLocal(); } catch (e) { log(e); } }
+    const ok = stage(g);
+    if (db) kick();
+    return ok;
+  }
+  async function list(scope, uid, before) {
+    scope = ['all', 'beautiful', 'mine'].includes(scope) ? scope : 'mine';
+    uid = String(uid);
+    if (before && !cursorRead(before)) throw new Error('Invalid archive cursor');
+    await sync();
+    if (!db) return pageOf(diskEntries(), scope, uid, before);
+    const c = cursorRead(before);
+    const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 <> 'mine' OR wu = $2 OR bu = $2) AND ($1 <> 'beautiful' OR beautiful) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
+    return response(r.rows.map(e => ({ key: e.game_key, game: e.game })), scope);
+  }
+  return { record, list, sync, isMigrated: () => migrated };
+}
+let instance;
+function get() {
+  if (!instance) {
+    const dir = process.env.ARCHIVE_DIR || path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, 'data', 'players.json')), 'gamearchive');
+    instance = createArchive(require('./store'), dir);
+  }
+  return instance;
+}
+module.exports = { createArchive, highlight, entryOf, pageOf, record: g => get().record(g), list: (...a) => get().list(...a), isMigrated: () => get().isMigrated() };

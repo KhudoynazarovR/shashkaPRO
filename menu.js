@@ -348,31 +348,39 @@
     ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;background:#0b0e1a;color:#fff;overflow-y:auto;padding:14px;box-sizing:border-box;font-family:inherit';
     document.body.appendChild(ov);
     var head = '<div style="display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700;margin-bottom:12px"><span>📁 Arxiv</span><button id="mnArX" style="border:0;border-radius:12px;padding:8px 14px;background:#262b66;color:#fff">⬅️</button></div>';
-    function shell(body) { ov.innerHTML = head + body; ov.querySelector('#mnArX').onclick = function () { ov.remove(); }; }
-    shell('<div style="padding:30px;text-align:center;opacity:.7">Yuklanmoqda…</div>');
-    fetch('/api/archive', { headers: { 'x-init-data': initData } })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        var list = d.list || [];
-        if (!list.length) { shell('<div style="padding:30px;text-align:center;opacity:.7">Hozircha tugagan o‘yin yo‘q</div>'); return; }
-        var h = '';
-        list.forEach(function (g, i) {
-          var res = g.win === 'white' ? '🏆 ⚪' : g.win === 'black' ? '🏆 ⚫' : '🤝';
-          var dt = new Date(g.at).toLocaleDateString();
-          h += '<div data-i="' + i + '" style="background:#161a3a;border:1px solid #262b5a;border-radius:16px;padding:12px;margin-bottom:10px;cursor:pointer"><b>⚪ ' + esc(g.w) + ' — ⚫ ' + esc(g.b) + '</b><div style="font-size:12px;opacity:.65;margin-top:4px">' + res + ' · ' + esc(g.tc || '') + ' · ' + g.m.length + ' yurish · ' + dt + '</div></div>';
-        });
-        shell(h);
-        Array.prototype.forEach.call(ov.querySelectorAll('[data-i]'), function (el) {
-          el.onclick = function () {
-            var g = list[Number(el.getAttribute('data-i'))];
-            window.spBoardOpen({
-              white: g.w, black: g.b, winner: g.win, start: g.o, first: g.f,
-              moves: g.m.map(function (x) { return { from: { r: x[0], c: x[1] }, to: { r: x[2], c: x[3] }, captures: x[4].map(function (y) { return { r: y[0], c: y[1] }; }) }; })
-            });
-          };
-        });
-      })
-      .catch(function () { shell('<div style="padding:30px;text-align:center">Server bilan aloqa yo‘q</div>'); });
+    var tabs = [['all','Barcha o‘yinlar'],['beautiful','✨ Chiroyli'],['mine','O‘yinlarim']];
+    var scope = 'all', list = [], next = null, loading = false, error = '', seq = 0;
+    function render() {
+      var h = '<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">';
+      tabs.forEach(function(t) { h += '<button data-arch-scope="'+t[0]+'" style="flex:1;min-width:80px;border:0;border-radius:10px;padding:10px 5px;color:#fff;background:'+(scope===t[0]?'#236c52':'#262b66')+';font:inherit;font-size:13px">'+t[1]+'</button>'; });
+      h += '</div>';
+      list.forEach(function(g,i) {
+        var res = g.win === 'white' ? '🏆 ⚪' : g.win === 'black' ? '🏆 ⚫' : '🤝';
+        var dt = new Date(g.at).toLocaleDateString(), x = g.highlight;
+        var mark = x ? '<div style="color:#f5ce75;font-size:12px;margin-top:5px">✨ '+x.total+' ta urish ('+x.men+' dona, '+x.kings+' damka)</div>' : '';
+        h += '<div data-i="'+i+'" style="background:#161a3a;border:1px solid #262b5a;border-radius:16px;padding:12px;margin-bottom:10px;cursor:pointer"><b>⚪ '+esc(g.w)+' — ⚫ '+esc(g.b)+'</b><div style="font-size:12px;opacity:.65;margin-top:4px">'+res+' · '+esc(g.tc||'')+' · '+g.m.length+' qadam · '+dt+'</div>'+mark+'</div>';
+      });
+      if (loading) h += '<div style="padding:20px;text-align:center;opacity:.7">Yuklanmoqda…</div>';
+      else if (error) h += '<div style="padding:15px;text-align:center">'+esc(error)+'</div><button id="mnArMore" style="width:100%;padding:12px;border:0;border-radius:10px;background:#262b66;color:white">Qayta urinish</button>';
+      else if (!list.length) h += '<div style="padding:30px;text-align:center;opacity:.7">Hozircha o‘yin yo‘q</div>';
+      else if (next) h += '<button id="mnArMore" style="width:100%;padding:12px;border:0;border-radius:10px;background:#262b66;color:white">Yana ko‘rsatish</button>';
+      ov.innerHTML = head+h;
+      ov.querySelector('#mnArX').onclick = function(){seq++;ov.remove();};
+      [].forEach.call(ov.querySelectorAll('[data-arch-scope]'),function(el){el.onclick=function(){scope=el.getAttribute('data-arch-scope');seq++;list=[];next=null;loading=false;error='';load();};});
+      var more=ov.querySelector('#mnArMore'); if(more)more.onclick=load;
+      [].forEach.call(ov.querySelectorAll('[data-i]'),function(el){el.onclick=function(){
+        var g=list[Number(el.getAttribute('data-i'))]; if(!g)return;
+        window.spBoardOpen({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:g.m.map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});
+      };});
+    }
+    function load(){
+      if(loading)return;loading=true;error='';var n=++seq;render();
+      fetch('/api/archive?scope='+encodeURIComponent(scope)+(next?'&before='+encodeURIComponent(next):''),{headers:{'x-init-data':initData}})
+        .then(function(r){if(!r.ok)throw Error('archive');return r.json();})
+        .then(function(d){if(n!==seq)return;list=list.concat(d.list||[]);next=d.next||null;loading=false;render();})
+        .catch(function(){if(n!==seq)return;error='Arxivga ulanib bo‘lmadi';loading=false;render();});
+    }
+    load();
   }
   window.mnClose = close;
   window.mnArchOpen = archOpen;   // 🏠 bosh sahifadagi «O‘yinlarim › Arxiv»
