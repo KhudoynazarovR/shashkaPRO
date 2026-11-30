@@ -68,7 +68,7 @@
   function card() {
     var hero = $('hzHero'); if (!hero || !S) return;
     var c = $('dqCard');
-    if (!c) { c = document.createElement('div'); c.id = 'dqCard'; c.onclick = function () { show(); }; hero.appendChild(c); }
+    if (!c) { c = document.createElement('div'); c.id = 'dqCard'; c.onclick = function () { show(); }; ( $('hxChips') || hero ).appendChild(c); }
     c.style.setProperty('order', '0', 'important'); c.style.setProperty('flex', '1 1 100%', 'important'); c.style.setProperty('margin', '0', 'important');
     var sn = S.streak.claimed ? S.streak.n : S.streak.n, n = ready();
     var h = '<span class="f">🔥</span><b>' + (sn || 0) + '</b><small>📋 ' + doneN() + '/' + S.quests.length + '</small>' + (n ? '<span class="dot">' + n + '</span>' : '');

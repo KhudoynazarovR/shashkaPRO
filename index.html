@@ -140,7 +140,11 @@ let S={lang:'uz',lvl:'2',mode:'ai',col:'w',tc:'300+3',th:'edeon',ps:'img',theme:
 try{Object.assign(S,JSON.parse(localStorage.getItem('sp_s2')||'{}'))}catch(e){}
 if(!/^(classic|green|blue|gray|walnut|purple|sand|ocean|rose|olive|photo|edeon)$/.test(S.th))S.th='edeon';
 const TG=window.Telegram&&Telegram.WebApp;
-if(TG){try{TG.ready();TG.expand();if(TG.disableVerticalSwipes)TG.disableVerticalSwipes();
+if(TG){try{
+ const qq=new URLSearchParams(location.search), pp=(TG.initDataUnsafe||{}).start_param;
+ let notified=false; window.spNativeReady=function(){if(notified)return;notified=true;try{TG.ready()}catch(e){}};
+ if(TG.initData&&!window.SP_WEB&&!pp&&!qq.get('room')&&!qq.get('t')&&!qq.get('s')&&!qq.get('f')&&!qq.get('emb')&&!qq.get('pad')){setTimeout(window.spNativeReady,2500)}else window.spNativeReady();
+ TG.expand();if(TG.disableVerticalSwipes)TG.disableVerticalSwipes();
  if(window.spTgColors)window.spTgColors();else{TG.setHeaderColor&&TG.setHeaderColor('bg_color');TG.setBackgroundColor&&TG.setBackgroundColor('bg_color')}}catch(e){}}
 const hap=t=>{try{TG&&TG.HapticFeedback&&TG.HapticFeedback.impactOccurred(t)}catch(e){}};
 const sv=()=>{try{localStorage.setItem('sp_s2',JSON.stringify(S))}catch(e){}};

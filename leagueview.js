@@ -47,7 +47,7 @@
   function card() {
     var hero = $('hzHero'); if (!hero || !D) return;
     var c = $('lgCard');
-    if (!c) { c = document.createElement('div'); c.id = 'lgCard'; c.onclick = function () { show('lg'); }; hero.appendChild(c); }
+    if (!c) { c = document.createElement('div'); c.id = 'lgCard'; c.onclick = function () { show('lg'); }; var chips = $('hxChips'); if(chips) chips.insertBefore(c,chips.firstChild); else hero.appendChild(c); }
     var dq = $('dqCard'); if (dq && dq.parentNode === hero && dq.nextSibling !== c) hero.insertBefore(c, dq.nextSibling);
     c.style.setProperty('order', '0', 'important'); c.style.setProperty('flex', '1 1 100%', 'important'); c.style.setProperty('margin', '0', 'important');
     var t = T(D.tier), tb = D.table, h = '<span class="f">' + t.ic + '</span><b>' + (tb.rank ? tb.rank + '-o‘rin' : t.n) + '</b><small>⭐ ' + D.xp + '</small>';
