@@ -17,7 +17,7 @@ function info(g){
  return {board,ply,men,kings,total:men+kings,side:g.win,comboMove:number(ply),moves:n?number(n-1):0,plies:n,frames};
  }catch(e){return null;}
 }
-const fresh=()=>({current:null,initialized:false,lastWeek:null,excluded:{},featured:{},votes:{},history:[],jobs:{},comments:{},commentSeq:0,commentRate:{},commentSeen:{}});
+const fresh=()=>({current:null,initialized:false,lastWeek:null,excluded:{},featured:{},votes:{},history:[],jobs:{},comments:{},commentSeq:0,commentRate:{},commentSeen:{},preparation:{}});
 function stat(s,k,u){const v=s.votes[k]||{};return {likes:Object.keys(v).length,liked:Object.hasOwn(v,u),excluded:!!s.excluded[k],current:!!(s.current&&s.current.key===k)};}
 function vote(s,k,u,on,t){if(s.excluded[k])return false;const v=s.votes[k]||(s.votes[k]={});if(on){if(!Object.hasOwn(v,u))v[u]=t;}else delete v[u];return true;}
 function publish(s,k,t,ids){if(s.current&&s.current.key===k&&!s.excluded[k])return false;if(s.current)s.history.push({...s.current,ended:t});delete s.excluded[k];s.current={key:k,at:t,week:week(t)};s.initialized=true;s.lastWeek=week(t);s.featured[k]=true;if(Array.isArray(ids))queue(s,k,ids,t);return true;}
@@ -67,4 +67,6 @@ function commentList(s,k,u,admin,offset,profile){
  return {count:visible.length,unread,next:offset+30<visible.length?offset+30:null,list:visible.slice().reverse().slice(offset,offset+30).map(x=>{const p=profile(x.uid),par=ids.get(x.parent);return {id:x.id,name:p.name,avatar:p.avatar,text:x.text,at:x.at,edited:!!x.edited,ply:x.ply,parent:x.parent,parentName:par&&!par.deleted?profile(par.uid).name:null,mine:x.uid===u,likes:Object.keys(x.likes).length,liked:own(x.likes,u),reported:own(x.reports,u),...(admin?{reports:Object.keys(x.reports).length}:{})};})};
 }
 
-module.exports={week,WEEK,info,fresh,stat,vote,publish,remove,ranked,queue,delivery,commentAction,commentList,cleanComment};
+function preparation(s,k,i){if(!i)return null;const p=s.preparation&&s.preparation[k],valid=Number.isInteger(p)&&p>=0&&p<=i.ply&&i.frames[p]&&i.frames[p].t===i.side;return {...i,board:valid?i.frames[p].b:i.board,startPly:valid?p:i.ply,preparationSelected:!!valid,startMove:valid?Math.floor((p+(i.frames[0].t==='black'?1:0))/2)+1:i.comboMove};}
+function setPreparation(s,k,i,p){if(!i||!Number.isInteger(p)||p<0||p>i.ply||!i.frames[p]||i.frames[p].t!==i.side)return false;(s.preparation||(s.preparation={}))[k]=p;return true;}
+module.exports={week,WEEK,info,fresh,stat,vote,publish,remove,ranked,queue,delivery,commentAction,commentList,cleanComment,preparation,setPreparation};
