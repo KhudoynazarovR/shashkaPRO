@@ -355,3 +355,24 @@ test('verified frames preserve capture chain and before/after boards',()=>{for(c
 test('comments: add, rate limit, link/contact filter, move range, reply, likes, report, authorization and persistence',()=>{const s=C.fresh(),k='game',t=100000,p=u=>({name:'Player '+u,avatar:null});const act=(u,a,j,time=t,admin=false)=>C.commentAction(s,k,u,admin,{action:a,...j},time,12);const a=act('1','add',{text:'Zo‘r kombinatsiya!',ply:9});assert.equal(a.ok,true);assert.equal(act('1','add',{text:'Yana'},t+1).error,'slow_down');assert.equal(act('2','add',{text:'https://example.org'}).error,'invalid_text');assert.equal(act('2','add',{text:'@username'}).error,'invalid_text');assert.equal(act('2','add',{text:'Xabar',ply:13}).error,'invalid_move');const b=act('2','add',{text:'Ajoyib!',parent:a.id},t+100);assert.equal(b.ok,true);assert.equal(C.commentList(s,k,'1',false,0,p).unread,1);assert.equal(act('1','seen',{},t+200).ok,true);assert.equal(C.commentList(s,k,'1',false,0,p).unread,0);assert.equal(act('2','edit',{id:a.id,text:'Xato'}).error,'forbidden');assert.equal(act('2','delete',{id:a.id}).error,'forbidden');assert.equal(act('1','edit',{id:a.id,text:'Ajoyib kombinatsiya'}).ok,true);assert.equal(act('2','like',{id:a.id,on:true}).ok,true);assert.equal(act('2','like',{id:a.id,on:true}).ok,true);assert.equal(act('2','report',{id:a.id}).ok,true);assert.equal(act('2','report',{id:a.id}).ok,true);const z=C.commentList(JSON.parse(JSON.stringify(s)),k,'2',false,0,p).list.find(x=>x.id===a.id);assert.equal(z.likes,1);assert.equal(z.reported,true);assert.equal(z.uid,undefined);assert.equal(z.reports,undefined);assert.equal(z.ply,9);assert.equal(C.commentList(s,k,'3',true,0,p).list.find(x=>x.id===a.id).reports,1);assert.equal(act('3','delete',{id:a.id},t+300,true).ok,true);assert.equal(C.commentList(s,k,'2',false,0,p).count,1);});
 
 test('admin-selected preparation is separate from capture ply and persists',()=>{const s=C.fresh(),k='a',i=C.info(fixtures[0]);const before=i.frames[0].b;assert.equal(C.setPreparation(s,k,i,1),false);assert.equal(C.setPreparation(s,k,i,0),true);const selected=C.preparation(JSON.parse(JSON.stringify(s)),k,i);assert.equal(selected.startPly,0);assert.equal(selected.ply,i.ply);assert.equal(selected.preparationSelected,true);assert.deepEqual(selected.board,before);});
+
+test('weekly artwork uses exact capture board and all archived diagonal jumps',()=>{
+ const Art=require('../weeklyart');
+ for(const g of fixtures){const i=C.info(g),t=Art.captureTrace(g,i);assert.equal(t.exact,true);assert.equal(t.steps.length,i.total);assert.deepEqual(t.board,i.frames[i.ply].b);const v=Art.svg(g,i,null);assert.equal((v.match(/data-jump="/g)||[]).length,i.total);assert.equal((v.match(/width="80" height="80"/g)||[]).length,64);assert.equal(v.includes('Urishdan oldingi pozitsiya'),true);}
+});
+test('black orientation, promotion and five jumps from screenshot fixture',()=>{
+ const Art=require('../weeklyart'),b=Array.from({length:8},()=>Array(8).fill(0)),rc=s=>[8-Number(s[1]),'abcdefgh'.indexOf(s[0])];
+ for(const [v,ss] of [[1,'g1 c1 a1 f2 d2 b2 a3 f4 f6'],[3,'b4'],[2,'h6 g7 h8 d8 b8']])for(const x of ss.split(' ')){const [r,c]=rc(x);b[r][c]=v;}
+ const route='g7 e5 g3 e1 c3 a5'.split(' ').map(rc),caps='f6 f4 f2 d2 b4'.split(' ').map(rc);
+ const o=b.flatMap((r,i)=>r.filter((_,j)=>(i+j)%2)).map(v=>'.wbWB'[v]).join('');
+ const g={w:'IBROHIM',b:'Ramazon',win:'black',f:'black',o,m:caps.map((c,j)=>[...route[j],...route[j+1],[c]]),highlight:{start:0,end:4,side:'black',men:4,kings:1,total:5}};
+ const i=C.info(g),t=Art.captureTrace(g,i);assert.equal(t.exact,true);assert.deepEqual(t.steps.map(x=>Art.label(x.to)),['e5','g3','e1','c3','a5']);assert.equal(t.steps[2].promoted,true);assert.deepEqual(Art.center(rc('g7'),true),[148,548]);assert.deepEqual(Art.center(rc('g7'),false),[548,148]);
+ const v=Art.svg(g,{...i,board:Array.from({length:8},()=>Array(8).fill(0)),preparationSelected:true},null);assert.equal(v.includes('data-promotion="e1"'),true);assert.equal(v.includes('g7 : e5 : g3 : e1 : c3 : a5'),true);assert.equal(v.includes('Kombinatsiya boshlanishi'),false);
+ assert.equal((v.match(/data-jump="/g)||[]).length,5);
+});
+test('combined capture moves: never draw an unverified route',()=>{
+ const Art=require('../weeklyart'),g=fixtures[0],i=C.info(g),m=g.m;
+ const a={...g,m:[[m[0][0],m[0][1],m.at(-1)[2],m.at(-1)[3],m.flatMap(x=>x[4])]],highlight:{...g.highlight,end:0}};
+ const z=C.info(a);assert.equal(!!z,true);const t=Art.captureTrace(a,z);assert.equal(!!t,true);if(t.exact)assert.equal(t.steps.length,z.total);else assert.equal(Art.effects(t,false),'');
+ const bad=Art.captureTrace({...g,m:[]},i);assert.equal(bad,null);
+});
