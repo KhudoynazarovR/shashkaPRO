@@ -440,7 +440,7 @@ function createLobby({ send, clients, roomsApi }) {
     const sh = {
       players: playersList(),
       tournaments: [...tournaments.values()].filter(t => !(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)).map(pubT), promo: promoInfo(),
-      simuls: [...simuls.values()].map(pubSimul),
+      simuls: [...simuls.values()].filter(x=>['reg','running'].includes(x.status)).concat([...simuls.values()].filter(x=>!['reg','running'].includes(x.status)).sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0)).slice(0,50)).map(pubSimul),
       tables: [...tables.values()].map(pubTbl),
       appLink: process.env.TG_APP_LINK || process.env.APP_LINK || ''
     };
@@ -1384,6 +1384,65 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   // ---------- Simul: bitta xo'jayin ko'p o'yinchi bilan bir vaqtda ----------
+  const smStore = require('./store');
+  let smReady = false;
+  const smAmount = n => Math.max(0, Math.min(10000, Math.floor(Number(n) || 0)));
+  function saveSimuls() {
+    if (!smReady) return;
+    smStore.db.masterSimuls = [...simuls.values()].filter(x => x.master).map(x => ({ ...x, players: [...x.players.values()] }));
+    smStore.save();
+  }
+  function restoreSimuls() {
+    if (smReady || !smStore.isReady()) return;
+    smReady = true;
+    for (const raw of (smStore.db.masterSimuls || [])) {
+      if (!raw || !raw.id || !Array.isArray(raw.players) || !Array.isArray(raw.games)) continue;
+      const sm = { ...raw, players: new Map(raw.players.map(p => [p.uid, p])) };
+      if (sm.status === 'running') {
+        for (const g of sm.games) if (!g.done) { g.done = true; g.result = 'none'; }
+        sm.status = 'finished'; sm.interrupted = true; sm.finishedAt = Date.now();
+      }
+      simuls.set(sm.id, sm);
+    }
+    saveSimuls(); push();
+  }
+  function smPay(sm, g, room) {
+    if (!sm.master || !g.done || !['player','draw'].includes(g.result) || room.noshowBoth || room.reason === 'noshow' || (room.plies || 0) < MIN_REWARD_PLIES) return 0;
+    const n = g.result === 'player' ? sm.winReward : sm.drawReward;
+    const u = smStore.users()[String(g.uid)];
+    if (!u || !n) return 0;
+    const ledger = u.masterRewards || (u.masterRewards = {});
+    if (Object.prototype.hasOwnProperty.call(ledger, g.roomId)) return ledger[g.roomId];
+    if (!economy.add(g.uid, n, 'master-simul:' + sm.id)) return 0;
+    ledger[g.roomId] = n; smStore.save(); return n;
+  }
+  function smNotify(sm, txt, groups) {
+    if (groups && !sm.announce) return;
+    const ids = groups ? (smStore.db.groups || []).map(String) : [...sm.players.keys(), sm.hostUid];
+    for (const id of new Set(ids)) if (/^-?\d+$/.test(String(id))) tgCall('sendMessage', {chat_id:Number(id),text:txt}).catch(()=>{});
+  }
+  function smTick() {
+    restoreSimuls(); if (!smReady) return;
+    const now = Date.now(); let changed = false;
+    for (const sm of [...simuls.values()]) {
+      if (!sm.master) continue;
+      if (sm.status === 'reg' && sm.startAt) {
+        const left = sm.startAt - now;
+        if (left > 0) {
+          const k = left <= 300000 ? '5' : left <= 3600000 ? '60' : left <= 86400000 ? '1440' : '';
+          if (k && !(sm.reminded || []).includes(k)) { (sm.reminded || (sm.reminded = [])).push(k); smNotify(sm, '♛ ' + sm.name + ' — ' + k + ' daqiqagacha qoldi.', false); changed = true; }
+        } else if (sm.players.size && connsOf(sm.hostUid).length) { startSimul(sm); changed = true; }
+        else if (left < -600000) { sm.status = 'cancelled'; sm.finishedAt = now; changed = true; }
+      }
+      if (sm.weekly && sm.startAt && ['finished','cancelled'].includes(sm.status) && !sm.nextId) {
+        let at = sm.startAt + 604800000; while (at <= now) at += 604800000;
+        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
+        sm.nextId = next.id; simuls.set(next.id,next); changed = true;
+        smNotify(next,'♛ '+next.name+' — yangi Master-klass: '+new Date(at+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent).',true);
+      }
+    }
+    if (changed) { saveSimuls(); push(); }
+  }
   function pubSimul(sm) {
     const now = Date.now();
     const games = sm.games.map(g => {
@@ -1397,7 +1456,7 @@ function createLobby({ send, clients, roomsApi }) {
       return {
         roomId: g.roomId, uid: g.uid, name: g.name, hc: g.hc, white: g.white, black: g.black,
         done: g.done, winner: g.winner, result: g.result, hostTurn, hostMs: Math.max(0, Math.round(hostMs)),
-        plies: room ? room.plies : 0
+        plies: room ? room.plies : (g.plies || 0), reward: g.reward || 0, duration: g.duration || 0, elo: g.elo || 0
       };
     });
     let w = 0, d = 0, l = 0;
@@ -1407,7 +1466,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     return {
       id: sm.id, name: sm.name, hostUid: sm.hostUid, hostName: sm.hostName, tc: sm.tc, bonus: sm.bonus,
-      color: sm.color, pos: sm.pos, max: sm.max, status: sm.status,
+      color: sm.color, pos: sm.pos, max: sm.max, status: sm.status, master: !!sm.master, startAt: sm.startAt || 0, weekly: !!sm.weekly, winReward: sm.winReward || 0, drawReward: sm.drawReward || 0, interrupted: !!sm.interrupted, finishedAt: sm.finishedAt || 0, minElo: sm.minElo || 0, maxElo: sm.maxElo || 0,
       players: [...sm.players.values()].map(p => ({ uid: p.uid, name: p.name })),
       games, score: { w, d, l }
     };
@@ -1415,6 +1474,7 @@ function createLobby({ send, clients, roomsApi }) {
 
   function startSimul(sm) {
     const list = [...sm.players.values()];
+    if (sm.status !== 'reg' || !list.length) return;
     sm.status = 'running';
     sm.startedAt = Date.now();
     const host = { uid: sm.hostUid, name: sm.hostName };
@@ -1429,7 +1489,7 @@ function createLobby({ send, clients, roomsApi }) {
         bonus: sm.bonus ? { color: hostWhite ? 'white' : 'black', ms: sm.bonus * 60000 } : null,
         white: { uid: w.uid, name: w.name }, black: { uid: b.uid, name: b.name }
       });
-      const g = { roomId, uid: p.uid, name: p.name, hc: hostWhite ? 'white' : 'black', white: w.uid, black: b.uid, done: false, winner: null, result: null };
+      const g = { roomId, uid: p.uid, name: p.name, hc: hostWhite ? 'white' : 'black', white: w.uid, black: b.uid, done: false, winner: null, result: null, elo: eloOf(p.uid), startedAt: Date.now() };
       sm.games.push(g);
       roomToSimul.set(roomId, { sm, g });
       if (hostWhite && !firstHostWhite) firstHostWhite = roomId;
@@ -1438,8 +1498,9 @@ function createLobby({ send, clients, roomsApi }) {
       if (timer.unref) timer.unref();
     });
     toast(sm.hostUid, '🎭 ' + sm.name + ': ' + list.length + ' ta taxta ochildi');
-    if (firstHostWhite) sendUid(sm.hostUid, { type: 'lbGo', roomId: firstHostWhite, reason: 'simul', tname: sm.name, round: 0, color: 'white', opponent: list[0].name, tc: sm.tc });
-    push();
+    const first = sm.games.find(g => g.roomId === firstHostWhite) || sm.games[0];
+    if (first) sendUid(sm.hostUid,{type:'lbGo',roomId:first.roomId,reason:'simul',tname:sm.name,round:0,color:first.hc,opponent:first.name,tc:sm.tc});
+    saveSimuls(); push();
   }
 
   // o'yinchi taxtaga umuman kirmagan bo'lsa, xo'jayin yutadi (xo'jayin hamma taxtada bir vaqtda bo'la olmaydi, shuning uchun faqat o'yinchi tekshiriladi)
@@ -1454,11 +1515,15 @@ function createLobby({ send, clients, roomsApi }) {
 
   function simulGameDone(ref, room) {
     const { sm, g } = ref;
+    if (g.done) return;
     g.done = true;
     g.winner = room.winner;
     if (room.noshowBoth) g.result = 'none';
     else if (room.winner === 'draw') g.result = 'draw';
     else g.result = room.winner === g.hc ? 'host' : 'player';
+    g.plies = room.plies || 0; g.duration = Math.max(0, Date.now() - (g.startedAt || sm.startedAt));
+    g.reward = smPay(sm,g,room);
+    if (sm.master && g.plies >= MIN_REWARD_PLIES) { try { require('./cheat.js').onFinish(room); } catch(e) {} }
     if (sm.status === 'running' && sm.games.every(x => x.done)) {
       sm.status = 'finished';
       sm.finishedAt = Date.now();
@@ -1467,7 +1532,7 @@ function createLobby({ send, clients, roomsApi }) {
       toast(sm.hostUid, txt);
       for (const p of sm.players.values()) toast(p.uid, txt);
     }
-    push();
+    saveSimuls(); push();
   }
 
   function startT(t) {
@@ -2044,10 +2109,19 @@ function createLobby({ send, clients, roomsApi }) {
         break;
       }
       case 'lbSCreate': {
-        if ([...simuls.values()].filter(x => x.status !== 'finished').length >= MAX_SIMULS) return err(c, 'Simullar soni limitga yetdi'), true;
-        if ([...simuls.values()].some(x => x.hostUid === me.uid && x.status !== 'finished')) return err(c, 'Sizda allaqachon faol simul bor'), true;
+        if (!smReady) return err(c, 'Sians ma’lumotlari yuklanmoqda'), true;
+        const master = !!m.master;
+        if (master && !economy.isAdmin(me.uid)) return err(c, 'Master-klassni faqat admin yaratadi'), true;
+        const startAt = master ? Number(m.startAt) || 0 : 0;
+        if (startAt && (!Number.isFinite(startAt) || startAt <= Date.now() || startAt > Date.now()+90*86400000)) return err(c, 'Kelajakdagi sanani tanlang (90 kungacha)'), true;
+        const hostUid = master && m.hostUid ? String(m.hostUid) : me.uid;
+        const hostUser = smStore.users()[hostUid];
+        if (hostUid !== me.uid && !hostUser) return err(c, 'Mezbon topilmadi'), true;
+        if ([...simuls.values()].filter(x => ['reg','running'].includes(x.status)).length >= MAX_SIMULS) return err(c, 'Simullar soni limitga yetdi'), true;
+        if ([...simuls.values()].some(x => x.hostUid === hostUid && ['reg','running'].includes(x.status))) return err(c, 'Sizda allaqachon faol simul bor'), true;
         const sm = {
-          id: hex(3), name: cleanTitle(m.name) || ('Simul ' + me.name), hostUid: me.uid, hostName: me.name,
+          id: master ? 'm'+hex(8) : hex(3), name: cleanTitle(m.name) || (master ? 'Master-klass' : 'Simul '+me.name), hostUid, hostName: hostUid === me.uid ? me.name : hostUser.name,
+          master, startAt, weekly: master && !!startAt && !!m.weekly, announce: master && !!m.announce, winReward: master ? smAmount(m.winReward) : 0, drawReward: master ? smAmount(m.drawReward) : 0, minElo: master ? smAmount(m.minElo) : 0, maxElo: master ? smAmount(m.maxElo) : 0,
           tc: tcOf(m.tc),
           bonus: SIMUL_BONUS.includes(Number(m.bonus)) ? Number(m.bonus) : 0,
           color: ['w', 'b', 'alt'].includes(m.color) ? m.color : 'alt',
@@ -2055,7 +2129,9 @@ function createLobby({ send, clients, roomsApi }) {
           max: SIMUL_MAXES.includes(Number(m.max)) ? Number(m.max) : 10,
           status: 'reg', created: Date.now(), players: new Map(), games: []
         };
-        simuls.set(sm.id, sm);
+        if (sm.maxElo && sm.minElo > sm.maxElo) return err(c, 'Reyting oralig‘i noto‘g‘ri'), true;
+        simuls.set(sm.id,sm); saveSimuls();
+        if(master) smNotify(sm,'♛ '+sm.name+' · '+sm.hostName+' · '+sm.tc+' · G‘alaba: '+sm.winReward+' / Durrang: '+sm.drawReward+' tanga'+(startAt?' · '+new Date(startAt+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent)':''),true);
         push();
         break;
       }
@@ -2063,16 +2139,19 @@ function createLobby({ send, clients, roomsApi }) {
         const sm = simuls.get(String(m.sid));
         if (!sm || sm.status !== 'reg') return err(c, 'Simulga qo‘shilib bo‘lmaydi'), true;
         if (sm.hostUid === me.uid) return err(c, 'Mezbon o‘z simuliga qo‘shila olmaydi'), true;
+        if (sm.players.has(me.uid)) break;
         if (sm.players.size >= sm.max) return err(c, 'Simul to‘lgan'), true;
-        sm.players.set(me.uid, { uid: me.uid, name: me.name });
-        push();
+        const elo = eloOf(me.uid);
+        if ((sm.minElo && elo < sm.minElo) || (sm.maxElo && elo > sm.maxElo)) return err(c, 'Reyting talabga mos emas'), true;
+        sm.players.set(me.uid,{uid:me.uid,name:me.name,elo});
+        saveSimuls(); push();
         break;
       }
       case 'lbSLeave': {
         const sm = simuls.get(String(m.sid));
         if (!sm || sm.status !== 'reg') break;
         sm.players.delete(me.uid);
-        push();
+        saveSimuls(); push();
         break;
       }
       case 'lbSKick': {
@@ -2080,23 +2159,24 @@ function createLobby({ send, clients, roomsApi }) {
         if (!sm || sm.status !== 'reg' || sm.hostUid !== me.uid) break;
         const uid = String(m.uid);
         if (sm.players.delete(uid)) toast(uid, '🎭 ' + sm.name + ': mezbon sizni ro‘yxatdan chiqardi');
-        push();
+        saveSimuls(); push();
         break;
       }
       case 'lbSStart': {
         const sm = simuls.get(String(m.sid));
         if (!sm || sm.status !== 'reg') break;
-        if (sm.hostUid !== me.uid) return err(c, 'Simulni faqat mezbon boshlay oladi'), true;
+        if (sm.hostUid !== me.uid && !(sm.master && economy.isAdmin(me.uid))) return err(c, 'Simulni faqat mezbon yoki admin boshlay oladi'), true;
+        if(sm.startAt && Date.now()<sm.startAt) return err(c,'Belgilangan vaqt hali kelmadi'),true;
         if (sm.players.size < 1) return err(c, 'Boshlash uchun kamida 1 o‘yinchi kerak'), true;
         startSimul(sm);
         break;
       }
       case 'lbSCancel': {
         const sm = simuls.get(String(m.sid));
-        if (!sm || sm.hostUid !== me.uid || sm.status !== 'reg') break;
-        simuls.delete(sm.id);
+        if (!sm || (sm.hostUid !== me.uid && !(sm.master && economy.isAdmin(me.uid))) || sm.status !== 'reg') break;
+        if(sm.master){sm.status='cancelled';sm.weekly=false;sm.finishedAt=Date.now();}else simuls.delete(sm.id);
         for (const p of sm.players.values()) toast(p.uid, '🎭 ' + sm.name + ' bekor qilindi');
-        push();
+        saveSimuls(); push();
         break;
       }
       case 'lbClubView': {   // 🔍 mijoz klub sahifasini ochdi/yopdi — to'liq ma'lumot faqat shunga yuboriladi
@@ -2508,12 +2588,13 @@ function createLobby({ send, clients, roomsApi }) {
   setInterval(arenaTick, 800).unref();   // juftlash tekshiruvi tez-tez
 
   // xo'jayin navbati va soatlari xonalarda o'zgaradi, shuning uchun ishlayotgan simullarni tez-tez yangilaymiz
+  setInterval(smTick,5000).unref();
   setInterval(() => { if ([...simuls.values()].some(x => x.status === 'running')) push(); }, 2000).unref();
   setInterval(() => {
     const now = Date.now();
     let ch = false;
     for (const [id, sm] of simuls) {
-      if ((sm.status === 'finished' && now - sm.finishedAt > KEEP_FINISHED) || (sm.status === 'reg' && now - sm.created > REG_TTL)) { simuls.delete(id); ch = true; }
+      if (!sm.master && ((sm.status === 'finished' && now - sm.finishedAt > KEEP_FINISHED) || (sm.status === 'reg' && now - sm.created > REG_TTL))) { simuls.delete(id); ch = true; }
     }
     if (ch) push();
   }, 10000).unref();

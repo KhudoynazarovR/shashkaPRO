@@ -560,6 +560,7 @@
         "<select id=\"lbSb\"><option value=\"0\">Qo‘shimcha vaqt yo‘q</option><option value=\"1\">Mezbonga +1 daq</option><option value=\"2\">Mezbonga +2 daq</option><option value=\"3\" selected>Mezbonga +3 daq</option><option value=\"5\">Mezbonga +5 daq</option><option value=\"10\">Mezbonga +10 daq</option><option value=\"15\">Mezbonga +15 daq</option><option value=\"20\">Mezbonga +20 daq</option><option value=\"30\">Mezbonga +30 daq</option><option value=\"60\">Mezbonga +60 daq</option></select></div>" +
         "<div class=\"row\"><select id=\"lbSc\"><option value=\"alt\">Ranglar navbat bilan</option><option value=\"w\">Mezbon oq</option><option value=\"b\">Mezbon qora</option></select>" +
         "<select id=\"lbSp\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option></select></div>" +
+        "<div id=\"lbMasterSet\" style=\"display:none\"><details open><summary>♛ Master-klass sozlamalari</summary><label><input id=\"lbSmaster\" type=\"checkbox\" checked> Master-klass</label><div class=\"row\"><label>G‘alaba 🪙 <input id=\"lbSwin\" type=\"number\" min=\"0\" max=\"10000\" value=\"500\" style=\"width:85px\"></label><label>Durrang 🪙 <input id=\"lbSdraw\" type=\"number\" min=\"0\" max=\"10000\" value=\"50\" style=\"width:85px\"></label></div><label>Mezbon ID (bo‘sh: o‘zingiz) <input id=\"lbShost\" inputmode=\"numeric\"></label><div class=\"row\"><label>Min reyting <input id=\"lbSmin\" type=\"number\" min=\"0\" value=\"0\" style=\"width:70px\"></label><label>Max reyting <input id=\"lbSmax\" type=\"number\" min=\"0\" value=\"0\" style=\"width:70px\"></label></div><label>Vaqt nazorati <select id=\"lbStc\"><option>3+2</option><option>5+3</option><option selected>10+5</option><option>15+10</option><option>20+10</option><option>30+10</option></select></label><label>Boshlanish (Toshkent) <input id=\"lbSat\" type=\"datetime-local\"></label><label><input id=\"lbSweek\" type=\"checkbox\"> Har hafta takrorlash</label><label><input id=\"lbSann\" type=\"checkbox\"> Telegram guruhlariga e’lon</label></details></div>" +
         "<div class=\"muted\">Simul: siz bir vaqtning o‘zida ko‘p o‘yinchi bilan o‘ynaysiz. Vaqt rejimi yuqoridagi tanlovdan olinadi; mezbonga har taxtada qo‘shimcha vaqt beriladi.</div></div>" +
         "<div id=\"lbSs\"></div></div>" +
         "<div id=\"lbT\" style=\"display:none\">" +
@@ -592,7 +593,9 @@
 
       $("lbClose").onclick = closePanel;
       $("lbSCreate").onclick = function () {
-        sendMsg({ type: "lbSCreate", name: $("lbSn").value, tc: $("lbTc").value, max: Number($("lbSm").value), bonus: Number($("lbSb").value), color: $("lbSc").value, pos: $("lbSp").value });
+        var master = !!window.__isAdmin && $("lbSmaster").checked;
+        var at = $("lbSat").value;
+        sendMsg({type:"lbSCreate",name:$("lbSn").value,tc:master?$("lbStc").value:$("lbTc").value,max:Number($("lbSm").value),bonus:Number($("lbSb").value),color:$("lbSc").value,pos:$("lbSp").value,master:master,startAt:at?Date.parse(at+":00+05:00"):0,weekly:$("lbSweek").checked,announce:$("lbSann").checked,winReward:Number($("lbSwin").value),drawReward:Number($("lbSdraw").value),hostUid:$("lbShost").value.trim(),minElo:Number($("lbSmin").value),maxElo:Number($("lbSmax").value)});
         $("lbSn").value = "";
       };
       $("lbSnd").onclick = function () { if (window.SPSound) window.SPSound.openSettings(); };
@@ -809,22 +812,24 @@
       var box = $("lbSs");
       if (!box) return;
       var me = S.me ? S.me.uid : "";
+      if ($("lbMasterSet")) $("lbMasterSet").style.display = window.__isAdmin ? "block" : "none";
       var ss = S.simuls || [];
       if (!ss.length) { box.innerHTML = "<div class=\"card muted\">Hozircha simul yo‘q. Birinchi bo‘lib oching!</div>"; return; }
-      var order = { running: 0, reg: 1, finished: 2 };
+      var order = { running: 0, reg: 1, finished: 2, cancelled: 3 };
       ss = ss.slice().sort(function (a, b) { return order[a.status] - order[b.status]; });
       var h = "";
       ss.forEach(function (s) {
         var host = s.hostUid === me;
         var joined = s.players.some(function (p) { return p.uid === me; });
-        var stTxt = s.status === "reg" ? "Ro‘yxat ochiq" : (s.status === "running" ? "Davom etmoqda" : "Tugagan");
+        var stTxt = s.status === "reg" ? "Ro‘yxat ochiq" : (s.status === "running" ? "🔴 JONLI" : s.status === "cancelled" ? "Bekor qilingan" : s.interrupted ? "Uzilish bilan tugagan" : "Tugagan");
         var colTxt = s.color === "w" ? "mezbon oq" : (s.color === "b" ? "mezbon qora" : "ranglar navbat bilan");
         h += "<div class=\"card\" id=\"lbsc_" + esc(s.id) + "\"><div><b>🎭 " + esc(s.name) + "</b></div><div class=\"muted\">" + esc(s.tc) +
           (s.bonus ? " · mezbonga +" + s.bonus + " daq" : "") + (s.pos === "idf" ? " · IDF 780" : "") + " · " + colTxt + " · " + stTxt +
           "<br>Mezbon: " + esc(s.hostName) + " · " + s.players.length + "/" + s.max + " o‘yinchi</div><div class=\"row\">";
+        if(s.master) h += "<span style=\"color:#d4ad60\">♛ Master-klass · G‘alaba "+s.winReward+" / Durrang "+s.drawReward+" 🪙"+(s.startAt?" · "+esc(new Date(s.startAt+18000000).toISOString().slice(0,16).replace("T"," "))+" (Toshkent)":"")+"</span>";
         h += "<button class=\"sec\" data-a=\"slink\" data-id=\"" + esc(s.id) + "\" data-n=\"" + esc(s.name) + "\">🔗 Havola</button>";
         if (s.status === "reg") {
-          if (host) h += "<button class=\"grn\" data-a=\"ss\" data-id=\"" + s.id + "\">▶ Boshlash</button><button class=\"red\" data-a=\"sc\" data-id=\"" + s.id + "\">Bekor qilish</button>";
+          if (host || (s.master && window.__isAdmin)) h += "<button class=\"grn\" data-a=\"ss\" data-id=\"" + s.id + "\">▶ Boshlash</button><button class=\"red\" data-a=\"sc\" data-id=\"" + s.id + "\">Bekor qilish</button>";
           else if (joined) h += "<button class=\"sec\" data-a=\"sl\" data-id=\"" + s.id + "\">Chiqish</button>";
           else h += "<button data-a=\"sj\" data-id=\"" + s.id + "\">Qo‘shilish</button>";
         }
@@ -844,7 +849,7 @@
           }
           var mine = s.games.filter(function (g) { return g.uid === me; })[0];
           if (!host && mine && !mine.done) h += "<div class=\"row\"><button class=\"grn\" data-a=\"go\" data-id=\"" + esc(mine.roomId) + "\">▶ O‘yinga o‘tish</button></div>";
-          h += "<table><tr><th>#</th><th>O‘yinchi</th><th>Holat</th><th></th></tr>";
+          h += "<table><tr><th>#</th><th>O‘yinchi</th><th>Natija</th><th>🪙</th><th></th></tr>";
           var rows = s.games.slice().sort(function (a, b) {
             if (a.done !== b.done) return a.done ? 1 : -1;
             if (a.hostTurn !== b.hostTurn) return a.hostTurn ? -1 : 1;
@@ -852,9 +857,9 @@
           });
           rows.forEach(function (g, i) {
             var st;
-            if (g.done) st = g.result === "host" ? "✅ +" : (g.result === "draw" ? "🤝 =" : (g.result === "player" ? "❌ −" : "—"));
+            if (g.done) st = g.result === "host" ? "Mag‘lubiyat" : (g.result === "draw" ? "Durrang" : (g.result === "player" ? "G‘alaba" : "Hisoblanmadi"));
             else st = (g.hostTurn ? "🟢 navbat sizda · " : "⏳ ") + fmtMs(g.hostMs);
-            h += "<tr><td>" + (i + 1) + "</td><td>" + esc(g.name) + (g.uid === me ? " 👈" : "") + "</td><td>" + st + "</td><td>" +
+            h += "<tr><td>" + (i + 1) + "</td><td>" + esc(g.name) + (g.uid === me ? " 👈" : "") + "</td><td>" + st + "</td><td>" + (g.reward||0) + "</td><td>" +
               ((host || g.uid === me) && !g.done ? "<button data-a=\"go\" data-id=\"" + esc(g.roomId) + "\">▶</button>" : "") + "</td></tr>";
           });
           h += "</table>";
@@ -1389,7 +1394,7 @@
       friend: function (tc, voice) { sendMsg({ type: "lbFriendNew", tc: tc, pos: window.nvPos || ($("lbPos") || {}).value || "std", games: 1, voice: !!voice }); toast("🔗 Havola tayyorlanmoqda…", null, 2000); },
       state: function () { return { inQueue: !!S.inQueue, tc: S.myQueueTc || null, seekers: S.seekers || {}, online: (S.players || []).length, friendsOnline: (S.friends || []).filter(function (f) { return f.online; }).length }; },
       // 🏠 bosh sahifa (homex.js) uchun: o‘qish uchun nusxa va javob amallari
-      snap: function () { return { me: S.me || null, players: S.players || [], friends: S.friends || [], incoming: S.incoming || [], freqIn: S.freqIn || [], tournaments: S.tournaments || [] }; },
+      snap: function () { return { me: S.me || null, players: S.players || [], friends: S.friends || [], incoming: S.incoming || [], freqIn: S.freqIn || [], tournaments: S.tournaments || [], simuls: S.simuls || [] }; },
       respond: function (id, ok) { sendMsg({ type: "lbRespond", id: id, accept: !!ok }); },
       friendResp: function (uid, ok) { sendMsg({ type: "lbFriendResp", uid: uid, accept: !!ok }); }
     };

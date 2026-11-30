@@ -305,6 +305,15 @@
   function mk(id, tag) { var e = $(id); if (!e) { e = document.createElement(tag || 'div'); e.id = id; } return e; }
   function draw() {
     var hero = $('hzHero'); if (!hero || document.hidden || $('rcFrameOv') || $('mxOv') || !hero.offsetParent) return;
+    var masterList = ((snap()||{}).simuls||[]).filter(function(s){return s.master && s.status!=='cancelled';});
+    masterList.sort(function(a,b){var r={running:0,reg:1,finished:2};return r[a.status]-r[b.status]||(a.status==='finished'?(b.finishedAt||0)-(a.finishedAt||0):(a.startAt||0)-(b.startAt||0));});
+    var ms=masterList[0], mc=$('hxMaster');
+    if(ms || window.__isAdmin){
+      if(!mc){mc=mk('hxMaster','button');mc.type='button';mc.style.cssText='display:block;width:100%;box-sizing:border-box;text-align:left;background:linear-gradient(120deg,#2e2115,#604925);border:1px solid #d6ae64;border-radius:13px;color:#ffe4a0;padding:12px;margin:6px 0;';mc.onclick=function(){if(window.lbNav)window.lbNav.open('s');};}
+      var left=ms?Math.max(0,Math.ceil((ms.startAt-Date.now())/60000)):0;
+      mc.innerHTML='<b>♛ MASTER-KLASS</b><br>'+(ms?esc(ms.name)+' · '+esc(ms.hostName)+'<br>'+(ms.status==='running'?'🔴 JONLI':ms.status==='finished'?'Natijalar':left?Math.floor(left/1440)+' kun '+Math.floor(left%1440/60)+' soat '+left%60+' daqiqa':'Ro‘yxat ochiq')+' · '+ms.players.length+'/'+ms.max+'<br>🏆 '+ms.winReward+' 🪙 · 🤝 '+ms.drawReward+' 🪙':'Master-klass yaratish');
+      if(mc.parentNode!==hero)hero.appendChild(mc);
+    }else if(mc)mc.remove();
     if (window.spMountHomeProfile) window.spMountHomeProfile();
     if (window.spMountHomeRows) window.spMountHomeRows();
     if (window.spGroupHomeRows) window.spGroupHomeRows();
