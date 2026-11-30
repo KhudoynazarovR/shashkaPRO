@@ -17,7 +17,7 @@ function info(g){
  return {board,ply,men,kings,total:men+kings,side:g.win,comboMove:number(ply),moves:n?number(n-1):0,plies:n,frames};
  }catch(e){return null;}
 }
-const fresh=()=>({current:null,initialized:false,lastWeek:null,excluded:{},featured:{},votes:{},history:[],jobs:{},comments:{},commentSeq:0,commentRate:{},commentSeen:{},preparation:{},destinations:{},chatJobs:{}});
+const fresh=()=>({current:null,initialized:false,lastWeek:null,excluded:{},featured:{},votes:{},history:[],jobs:{},comments:{},commentSeq:0,commentRate:{},commentSeen:{},preparation:{},destinations:{},chatJobs:{},reelJobs:{}});
 function stat(s,k,u){const v=s.votes[k]||{};return {likes:Object.keys(v).length,liked:Object.hasOwn(v,u),excluded:!!s.excluded[k],current:!!(s.current&&s.current.key===k)};}
 function vote(s,k,u,on,t){if(s.excluded[k])return false;const v=s.votes[k]||(s.votes[k]={});if(on){if(!Object.hasOwn(v,u))v[u]=t;}else delete v[u];return true;}
 function publish(s,k,t,ids){if(s.current&&s.current.key===k&&!s.excluded[k])return false;if(s.current)s.history.push({...s.current,ended:t});delete s.excluded[k];s.current={key:k,at:t,week:week(t)};s.initialized=true;s.lastWeek=week(t);s.featured[k]=true;if(Array.isArray(ids))queue(s,k,ids,t);return true;}
@@ -33,7 +33,7 @@ function delivery(s,k,ids){
  const sent=j?.sent||0,failed=j?.failed||0,skipped=j?.skipped||0,active=!!(s.current&&s.current.key===k&&!s.excluded[k]);
  return {active,eligible:eligible.length,newCount:eligible.filter(id=>!known.has(id)).length,total,sent,failed,skipped,pending:Math.max(0,total-pos),unconfirmed:Math.max(0,pos-sent-failed-skipped),cancelled:!!j?.cancelled};
 }
-function remove(s,k,t){s.excluded[k]=true;if(s.current&&s.current.key===k){s.history.push({...s.current,ended:t,removed:true});s.current=null;}if(s.jobs[k])s.jobs[k].cancelled=true;if(s.chatJobs?.[k])s.chatJobs[k].cancelled=true;}
+function remove(s,k,t){s.excluded[k]=true;if(s.current&&s.current.key===k){s.history.push({...s.current,ended:t,removed:true});s.current=null;}if(s.jobs[k])s.jobs[k].cancelled=true;if(s.chatJobs?.[k])s.chatJobs[k].cancelled=true;if(s.reelJobs?.[k])s.reelJobs[k].cancelled=true;}
 function ranked(s,from,to){return Object.entries(s.votes).filter(([k])=>!s.excluded[k]&&!s.featured[k]).map(([key,v])=>({key,n:Object.values(v).filter(t=>t>=from&&t<to).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n||a.key.localeCompare(b.key));}
 
 // Comments are scoped to a verified game. User ids are never returned by the API.
@@ -70,9 +70,9 @@ function commentList(s,k,u,admin,offset,profile){
 function preparation(s,k,i){if(!i)return null;const p=s.preparation&&s.preparation[k],valid=Number.isInteger(p)&&p>=0&&p<=i.ply&&i.frames[p]&&i.frames[p].t===i.side;return {...i,board:valid?i.frames[p].b:i.board,startPly:valid?p:i.ply,preparationSelected:!!valid,startMove:valid?Math.floor((p+(i.frames[0].t==='black'?1:0))/2)+1:i.comboMove};}
 function setPreparation(s,k,i,p){if(!i||!Number.isInteger(p)||p<0||p>i.ply||!i.frames[p]||i.frames[p].t!==i.side)return false;(s.preparation||(s.preparation={}))[k]=p;return true;}
 // Weekly game notices follow the existing general bot notification settings.
-function chatScope(s){return {...s,jobs:s.chatJobs||(s.chatJobs={})};}
+function chatScope(s,mode='photo'){const key=mode==='reel'?'reelJobs':'chatJobs';return {...s,jobs:s[key]||(s[key]={})};}
 function chatIds(s){return Object.keys(s.destinations||{}).filter(k=>/^-[1-9]\d{0,18}$/.test(k)&&s.destinations[k].enabled===true&&s.destinations[k].available!==false);}
-function chatQueue(s,k,ids,t){const approved=new Set(chatIds(s));return queue(chatScope(s),k,ids.filter(x=>approved.has(x)),t);}
+function chatQueue(s,k,ids,t,mode='photo'){const approved=new Set(chatIds(s));return queue(chatScope(s,mode),k,ids.filter(x=>approved.has(x)),t);}
 function chatDelivery(s,k){return delivery(chatScope(s),k,chatIds(s));}
 function weeklyAllowed(u){return !!(u&&!u.ntfOff&&u.ntfOn!==false&&!(u.nf&&u.nf.weekly===false));}
 module.exports={week,WEEK,info,fresh,stat,vote,publish,remove,ranked,queue,delivery,commentAction,commentList,cleanComment,preparation,setPreparation,weeklyAllowed,chatIds,chatQueue,chatDelivery};

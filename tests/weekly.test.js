@@ -389,3 +389,9 @@ test('existing tournament destinations discovered, deduplicated, manual by defau
  s.destinations['-1002']={enabled:true,automatic:true};D.merge(s,{found:[],denied:['-1002']});assert.deepEqual(C.chatIds(s),[]);
  assert.equal(D.canPost('channel',{status:'administrator',can_post_messages:false}),false);assert.equal(D.canPost('channel',{status:'administrator',can_post_messages:true}),true);
 });
+
+test('weekly reel replays verified archive and keeps image/video queues independent',()=>{
+ const W=require('../weeklyreel');
+ for(const g of fixtures){const i=C.info(g),v=W.info(g,i,'x');assert.equal(!!v,true);assert.equal(v.mv.length,i.plies);assert.deepEqual(v.b,i.frames[0].b);assert.equal(v.flip,g.win==='black');assert.equal(v.mv.filter(m=>m.highlight).length,1);assert.equal(v.mv.find(m=>m.highlight).caps.length,i.total);}
+ const s=C.fresh();C.publish(s,'x',1);s.destinations['-1001']={enabled:true};assert.equal(C.chatQueue(s,'x',['-1001'],2).added,1);assert.equal(C.chatQueue(s,'x',['-1001'],3,'reel').added,1);assert.equal(C.chatQueue(s,'x',['-1001'],4,'reel').added,0);C.remove(s,'x',5);assert.equal(s.reelJobs.x.cancelled,true);
+});

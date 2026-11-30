@@ -123,7 +123,7 @@ function pieceSvg(white, king, ring) {
     (king ? txt(c, c + R * 0.36, 'K', Math.round(R), '#f5b72b', true) : '') +
     (ring ? '<circle cx="' + c + '" cy="' + c + '" r="' + (R + 8) + '" fill="none" stroke="#ef4444" stroke-width="8"/>' : '') + '</svg>';
 }
-async function assets(lvl, title) {
+async function assets(lvl, title, I) {
   const [nm, col] = LV[lvl] || LV[2], A = { spr: {}, txt: new Map() };
   let g = svgOpen(W, H) + '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1a7a"/><stop offset="1" stop-color="#12082e"/></linearGradient></defs>' +
     '<rect width="' + W + '" height="' + H + '" fill="url(#g)"/>' +
@@ -132,6 +132,15 @@ async function assets(lvl, title) {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) g += '<rect x="' + (BX + c * C) + '" y="' + (BY + r * C) + '" width="' + C + '" height="' + C + '" fill="' + ((r + c) % 2 ? '#7b2f13' : '#f3bb86') + '"/>';
   const pw = nm.length * 30 + 68;
   g += '<rect x="' + (W - pw) / 2 + '" y="222" width="' + pw + '" height="60" rx="30" fill="' + col + '"/>' + txt(W / 2, 266, nm, 40, '#fff', true) + txt(W / 2, 360, title, 68, '#ffd54a', true, 6) + '</svg>';
+  if(I?.weekly){
+    const escName=I.winner.length>15?45:58;
+    g=svgOpen(W,H)+'<defs><linearGradient id="wgGold" x2="1" y2="1"><stop stop-color="#926b2e"/><stop offset=".5" stop-color="#ffe7a1"/><stop offset="1" stop-color="#b98a36"/></linearGradient></defs><rect width="1080" height="1920" fill="#191510"/><rect x="18" y="18" width="1044" height="1884" rx="30" fill="none" stroke="url(#wgGold)" stroke-width="4"/>'+
+    txt(W/2,102,'ShashkaPRO',58,'#f3ce71',true)+txt(W/2,176,'Haftaning eng chiroyli o‘yini',47,'#fff3df',true)+txt(W/2,257,I.winner,escName,'#fff3df',true)+txt(W/2,312,'Raqib: '+I.opponent+' · '+I.result+' · '+I.tc,37,'#d5c4a6',false)+
+    '<rect x="50" y="478" width="980" height="980" rx="18" fill="#b58a43"/>';
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++)g+='<rect x="'+(BX+c*C)+'" y="'+(BY+r*C)+'" width="'+C+'" height="'+C+'" fill="'+((r+c)%2?'#7b2f13':'#f3bb86')+'"/>';
+    for(let j=0;j<8;j++){g+=txt(BX+j*C+C/2,BY+BS+19,(I.flip?'hgfedcba':'abcdefgh')[j],19,'#25190e',true);g+=txt(BX-11,BY+j*C+C/2+7,String(I.flip?j+1:8-j),19,'#25190e',true);}
+    g+=txt(W/2,1725,I.total+' ta urish · '+I.men+' dona · '+I.kings+' damka',44,'#f3ce71',true)+txt(W/2,1805,'ShashkaPRO — mahorat sari birga!',35,'#d5c4a6',false)+'</svg>';
+  }
   A.base = await rgb(g);
   for (const w of [0, 1]) for (const k of [0, 1]) for (const r of [0, 1]) A.spr[w + '' + k + r] = await rgba(pieceSvg(w, k, r));
   A.hl = await rgba(svgOpen(C, C) + '<rect x="8" y="8" width="' + (C - 16) + '" height="' + (C - 16) + '" fill="none" stroke="#50dc78" stroke-width="8"/></svg>');
@@ -141,7 +150,8 @@ async function assets(lvl, title) {
   };
   return A;
 }
-async function endCard(goal, side) {
+async function endCard(goal, side, I) {
+  if(I?.weekly)return rgba(svgOpen(W,H)+'<rect width="1080" height="1920" fill="#191510" fill-opacity=".96"/>'+txt(W/2,490,'ShashkaPRO',80,'#f3ce71',true)+txt(W/2,650,I.winner,62,'#fff3df',true)+txt(W/2,760,I.result,100,'#f3ce71',true)+txt(W/2,920,I.total+' ta urish',72,'#f3ce71',true)+txt(W/2,1040,'Partiyani tomosha qiling',52,'#fff3df',true)+txt(W/2,1125,'Kombinatsiyani o‘rganing!',48,'#fff3df',true)+'</svg>');
   const L = [[600, goal === 'w' ? (side === 'b' ? 'Qora yutdi!' : 'Oq yutdi!') : 'Durang!', 110, '#ffd54a', 1], [740, 'Siz topdingizmi?', 62, '#fff', 1], [820, 'Izohga yozing ⬇', 52, '#cdc3ff', 0],
     [990, 'Har kuni yangi masalalar', 54, '#fff', 1], [1070, 'Telegram: @Draughts_uz', 56, '#ffd54a', 1], [1215, 'O‘ynash:', 48, '#cdc3ff', 0],
     [1305, '@DraughtsPRObot', 80, '#fff', 1], [1460, 'Do‘stingizga yuboring — u topa oladimi?', 40, '#cdc3ff', 0]];
@@ -164,11 +174,12 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
     I = info(d); if (!I) throw new Error('Yechimni o‘qib bo‘lmadi: ' + id); mseed = Number(d[0]) || 0;
   }
   const draw = I.goal === 'd', title = draw ? who(I) + ' yuradi — durang' : who(I) + ' yuradi va yutadi', hint = draw ? 'Durangni toping' : I.wm + ' yurishda';
-  const A = await assets(I.lvl, title), END = await endCard(I.goal, I.side);
+  const A = await assets(I.lvl, title,I), END = await endCard(I.goal, I.side,I);
+  const orient=p=>I.flip?[7-p[0],7-p[1]]:p, center=p=>ctr(orient(p));
   const state = new Map(); for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const v = I.b[r][c]; if (v) state.set(r * 8 + c, [v === 1 || v === 3, v === 3 || v === 4]); }
   // javob qismi ~24 soniyadan oshmasin
   const est = I.mv.reduce((s, m) => s + (m.me ? 1.55 : 1.05) + (m.path.length - 1) * 0.5, 0), K = Math.max(0.5, Math.min(1, 24 / est));
-  const ff = FF(), tmp = path.join(os.tmpdir(), 'reel_' + id + '_' + Date.now()), vid = tmp + '_v.mp4';
+  const ff = FF(), tmp = I.weekly?out:path.join(os.tmpdir(), 'reel_' + id + '_' + Date.now()), vid = tmp + '_v.mp4';
   const p = spawn(ff, ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', W2 + 'x' + H2, '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-crf', '21', '-threads', '1', '-x264-params', 'rc-lookahead=0:sync-lookahead=0', '-pix_fmt', 'yuv420p', vid], { stdio: ['pipe', 'ignore', 'pipe'] });
   let perr = ''; p.stderr.on('data', x => { perr += x; }); const done = new Promise(res => { p.on('close', res); p.on('error', e => { perr += e.message; res(-1); }); }); p.stdin.on('error', () => {});
   let n = 0, cover = null; const pool = [0, 1, 2].map(() => Buffer.alloc(W2 * H2 * 3)), pend = [null, null, null];   // 3 ta bufer aylanadi — RAM tejaladi
@@ -176,10 +187,10 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
     o = o || {}; const pi = n % 3; if (pend[pi]) await pend[pi]; const f = pool[pi]; A.base.copy(f);
     if (o.note) blit(f, await A.strip(o.note, 48, '#fff', 1, 5), 0, 372);
     else if (o.hint !== false) blit(f, await A.strip(hint + ' · topa olasizmi?', 44, '#fff', 0, 4), 0, 372);
-    for (const h of o.hl || []) blit(f, A.hl, BX + h[1] * C, BY + h[0] * C);
+    for (const h0 of o.hl || []) {const h=orient(h0);blit(f, A.hl, BX + h[1] * C, BY + h[0] * C);}
     for (const [k, [w, kg]] of state) {
       if (o.mov && k === o.mov.k) continue;
-      const fad = o.fading && o.fading.has(k), mk = fad || (o.marked && o.marked.has(k)), [x, y] = ctr([k >> 3, k & 7]);
+      const fad = o.fading && o.fading.has(k), mk = fad || (o.marked && o.marked.has(k)), [x, y] = center([k >> 3, k & 7]);
       blit(f, A.spr[(w ? 1 : 0) + '' + (kg ? 1 : 0) + (mk ? 1 : 0)], x - SP / 2, y - SP / 2, fad ? o.fade : 1);
     }
     if (o.mov) blit(f, A.spr[(o.mov.w ? 1 : 0) + '' + (o.mov.kg ? 1 : 0) + '0'], o.mov.x - SP / 2, o.mov.y - SP / 2);
@@ -188,24 +199,25 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
       fill(f, BX, y, BS, 22, [60, 40, 110]); fill(f, BX, y, x1, 22, [255, 213, 74]);
       blit(f, await A.strip('Pauza qiling va o‘ylang · ' + o.timer[1], 44, '#fff', 1, 4), 0, y + 26);
     } else if (o.sub) blit(f, await A.strip(o.sub, 48, '#ffd54a', 1, 4), 0, BY + BS + 30);
-    else blit(f, await A.strip('shashkapro.uz  ·  @DraughtsPRObot', 34, '#cdc3ff', 0, 0), 0, BY + BS + 30);
+    else blit(f, await A.strip(I.weekly?'Haqiqiy partiya · '+I.result:'shashkapro.uz  ·  @DraughtsPRObot', 34, I.weekly?'#f3ce71':'#cdc3ff', 0, 0), 0, BY + BS + 30);
     if (o.end) blit(f, END, 0, 0, o.end);
     n++; if (n === Math.round(FPS * 2.5)) cover = Buffer.from(f);
     pend[pi] = new Promise(r => p.stdin.write(f, () => r()));
   }
   const hold = async (sec, o) => { for (let i = 0, m = Math.round(sec * FPS); i < m; i++) await frame(o); };
-  await hold(1.2);
+  if(I.weekly)await hold(1.5,{note:'Partiya boshlanishi',hint:false});
+  else {await hold(1.2);
   const TT = 6; for (let i = 0, m = TT * FPS; i < m; i++) await frame({ timer: [1 - i / m, Math.ceil(TT - i / FPS)] });
-  await hold(0.7, { sub: 'JAVOB ⬇', hint: false });
+  await hold(0.7, { sub: 'JAVOB ⬇', hint: false });}
   let wn = 0;
   for (const m of I.mv) {
-    const p0 = m.path[0], k0 = p0[0] * 8 + p0[1], pc = state.get(k0); if (!pc) break;
+    const p0 = m.path[0], k0 = p0[0] * 8 + p0[1], pc = state.get(k0); if (!pc) {if(I.weekly)throw Error('Reel yurishi doskaga mos emas');break;}
     const w = pc[0]; let kg = pc[1]; if (m.me) wn++;
-    const note = (m.me ? wn + '. ' : wn + '… ') + m.note + (m.me ? '!' : ''), sp = (m.me ? 0.42 : 0.34) * K;
+    const note = I.weekly?(m.number+(m.white?'. ':'… ')+m.note+(m.highlight?' !':'')):(m.me ? wn + '. ' : wn + '… ') + m.note + (m.me ? '!' : ''), sp = (m.me ? 0.42 : 0.34) * K;
     await hold(0.25 * K, { note, hl: [p0] });
     const caps = new Set();
     for (let i = 1; i < m.path.length; i++) {
-      const a = m.path[i - 1], b = m.path[i], A0 = ctr(a), B0 = ctr(b), len = Math.abs(b[0] - a[0]);
+      const a = m.path[i - 1], b = m.path[i], A0 = center(a), B0 = center(b), len = Math.abs(b[0] - a[0]);
       for (const cp of m.caps) if (Math.min(a[0], b[0]) < cp[0] && cp[0] < Math.max(a[0], b[0]) && (cp[0] - a[0]) * (b[1] - a[1]) === (cp[1] - a[1]) * (b[0] - a[0])) caps.add(cp[0] * 8 + cp[1]);
       const nn = Math.max(4, Math.round((sp + 0.06 * (len - 1)) * FPS));
       for (let j = 0; j <= nn; j++) { const t = ease(j / nn); await frame({ note, hl: [p0], marked: caps, mov: { k: k0, w, kg, x: A0[0] + (B0[0] - A0[0]) * t, y: A0[1] + (B0[1] - A0[1]) * t - Math.sin(t * Math.PI) * (m.caps.length ? 36 : 0) } }); }
@@ -224,7 +236,7 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
   if (code !== 0) throw new Error('ffmpeg: ' + perr.slice(-300));
   const dur = n / FPS, mus = path.join(__dirname, 'reel_music', 'm' + (mseed % 4) + '.m4a');
   const args = ['-y', '-v', 'error', '-i', vid];
-  if (fs.existsSync(mus)) args.push('-i', mus, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-af', 'afade=t=in:d=0.5,afade=t=out:st=' + Math.max(0, dur - 1.8).toFixed(2) + ':d=1.8', '-shortest');
+  if (!I.weekly && fs.existsSync(mus)) args.push('-i', mus, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-af', 'afade=t=in:d=0.5,afade=t=out:st=' + Math.max(0, dur - 1.8).toFixed(2) + ':d=1.8', '-shortest');
   else args.push('-c', 'copy');
   args.push('-movflags', '+faststart', out);
   const c2 = await new Promise(res => { const q = spawn(ff, args, { stdio: 'ignore' }); q.on('close', res); q.on('error', () => res(-1)); });
@@ -255,6 +267,8 @@ async function sendVideo(chat, r) {
   return j;
 }
 let busy = false, pend = null;
+// Weekly and daily reels share one render lock and memory limit.
+async function makeWeekly(I,out){if(!I?.weekly)throw Error('Haftalik partiya kerak');if(busy||!ramOk(RSS_MAN))return null;busy=true;try{return await make(I,out,RSS_MAN);}finally{busy=false;}}
 // ⏳ RAM band bo'lsa — navbatga: har daqiqada tekshiramiz, bo'shashi bilan yasab yuboramiz
 setInterval(() => { if (!pend || busy) return; freeRam(); if (!ramOk(RSS_MAN)) return; const q = pend; pend = null; produce(q.id, q.to).then(m => { if (m) for (const a of (q.to || ADM())) require('./gcard.js').tg('sendMessage', { chat_id: a, text: m }).catch(() => {}); }); }, 60000).unref();
 async function produce(id, to) {   // id yo'q bo'lsa — navbatdagisi
@@ -333,4 +347,4 @@ function handle(req, res, p, h) {
   });
   return true;
 }
-module.exports = { handle, usedIds, infoPz, start, cmd, make, caption, queueAll, left, _t: { moves, cleanWin, info, tick } };
+module.exports = { handle, usedIds, infoPz, start, cmd, make, makeWeekly, caption, queueAll, left, _t: { moves, cleanWin, info, tick } };
