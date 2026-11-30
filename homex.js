@@ -57,8 +57,8 @@
     // ── o‘rin va seriya belgilari: profil kartasi ichida, pastki qatorda
     H + ' #hxChips{grid-row:1;grid-column:1;align-self:end;display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;margin:0 10px 10px 12px!important;padding:0!important;pointer-events:none;z-index:2;min-width:0;width:auto!important;height:auto!important;background:none!important}' +
     H + ' #hxChips:empty{display:none}' +
-    H + '.hz #pfCard{min-height:108px!important;padding-bottom:44px!important}' +
-    '@media(max-width:350px){' + H + '.hz #pfCard{min-height:132px!important;padding-bottom:70px!important}}' +
+    H + '.hz #pfCard{min-height:143px!important;padding-bottom:79px!important}' +
+    '@media(max-width:350px){' + H + '.hz #pfCard{min-height:167px!important;padding-bottom:105px!important}}' +
     H + ' #hxChips>#lgCard,' + H + ' #hxChips>#dqCard{pointer-events:auto;position:relative!important;top:auto!important;right:auto!important;left:auto!important;bottom:auto!important;flex:0 0 auto!important;width:auto!important;max-width:max-content!important;height:24px!important;margin:0!important;padding:0 8px!important;gap:4px!important;border-radius:99px!important;box-shadow:none!important;z-index:auto!important;box-sizing:border-box}' +
     H + ' #hxChips>#lgCard{background:rgba(255,255,255,.08)!important;border:1px solid var(--spLine,rgba(232,196,106,.25))!important}' +
     H + ' #hxChips .f{font-size:12px!important}' + H + ' #hxChips b{font-size:11.5px!important}' + H + ' #hxChips small{font-size:10.5px!important}' +
@@ -161,6 +161,13 @@
     '#lbPanel #hxRt .rt>div:nth-child(1) .hxRc{background:linear-gradient(145deg,#fca5a5,#dc2626)}#lbPanel #hxRt .rt>div:nth-child(2) .hxRc{background:linear-gradient(145deg,#93c5fd,#2563eb)}#lbPanel #hxRt .rt>div:nth-child(3) .hxRc{background:linear-gradient(145deg,#86efac,#16a34a)}' +
     '#lbPanel #hxRt .rt b{display:block;margin-top:3px;font-size:20px;font-weight:800;color:#fff}' +
     '#lbPanel #hxRt .rt b i{font-style:normal;font-size:14px;opacity:.45;margin-left:1px}' +
+    H + ' #hxChips>#hxRt{order:10!important;flex:0 0 100%!important;width:100%!important;min-width:0;pointer-events:auto;margin:0!important;box-sizing:border-box}' +
+    H + ' #hxChips>#hxRt .rt{border-radius:9px!important;background:rgba(255,255,255,.045)!important;box-shadow:none!important;border:1px solid var(--spLine,rgba(232,196,106,.18))!important}' +
+    H + ' #hxChips>#hxRt .rt>div{height:32px;box-sizing:border-box;padding:2px 1px!important;display:flex;flex-direction:column;justify-content:center;gap:1px}' +
+    H + ' #hxChips>#hxRt .lab{font-size:9px!important;gap:2px;line-height:1;white-space:nowrap}' +
+    H + ' #hxChips>#hxRt .hxRc{width:11px;height:11px;font-size:8px;line-height:1}' +
+    H + ' #hxChips>#hxRt .rt b{font-size:12px!important;line-height:1.05;margin:0!important;white-space:nowrap;font-variant-numeric:tabular-nums}' +
+    H + ' #hxChips>#hxRt .rt b i{font-size:9px!important}' +
     // ── online o‘yinchilar / do‘stlar (lobbyclient yozgan tugmalar)
     '#lbPanel #lbPl .tabs{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;margin:0 0 8px!important}' +
     '#lbPanel #lbPl .tabs .lbtb{display:flex!important;align-items:center;gap:10px;min-width:0;padding:10px 12px!important;border-radius:16px!important;color:#fff!important;text-align:left;font:inherit;cursor:pointer;' + GL + '}' +
@@ -406,10 +413,10 @@
       if (frs.parentNode !== hero) hero.appendChild(frs);
     }
     // 📊 reytinglar
-    var RT = (D && D.rt) || {}, cell = function (k, e, lb) { var x = RT[k] || { r: 1500, prov: true }; return '<div data-x="rk"><span class="lab">' + em(e, 'hxRc') + '<span>' + lb + '</span></span><b>' + x.r + (x.prov ? '<i>?</i>' : '') + '</b></div>'; };
-    var rt = el('hxRt', '<div class="hxH">Reytinglar</div><div class="rt">' + cell('bullet', '🚀', 'Bullet') + cell('blits', '⚡', 'Blits') + cell('rapid', '⏱️', 'Rapid') + '</div>');
-    if (rt.parentNode !== hero) {
-      hero.appendChild(rt);
+    var RT = (D && D.rt) || {}, cell = function (k, e, lb) { var x = RT[k]; return '<div data-x="rk"><span class="lab">' + em(e, 'hxRc') + '<span>' + lb + '</span></span><b>' + (x && x.r != null ? esc(x.r) + (x.prov ? '<i>?</i>' : '') : '—') + '</b></div>'; };
+    var rt = el('hxRt', '<div class="rt">' + cell('bullet', '🚀', 'Bullet') + cell('blits', '⚡', 'Blits') + cell('rapid', '⏱️', 'Rapid') + '</div>');
+    if (rt.parentNode !== cw) {
+      cw.appendChild(rt);
       rt.onclick = function (e) {
         var t = e.target; while (t && t !== rt && !(t.getAttribute && t.getAttribute('data-x'))) t = t.parentNode;
         if (t && t !== rt) nav(/Reyting|Рейтинг|Rating/);
