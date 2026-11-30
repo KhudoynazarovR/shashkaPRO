@@ -69,8 +69,12 @@
     H + ' #hxFrB{position:relative;overflow:hidden}' + H + ' #hxFrB .hxEc{width:38px;height:38px;border-radius:50%;font-size:20px;background:linear-gradient(145deg,rgba(255,255,255,.45),rgba(255,255,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 3px 8px rgba(0,0,0,.25)}' +
     H + ' #hxFrB b{font-size:12.5px;line-height:1.2;font-weight:700}' + H + ' #hxFrB small{font-size:10px;line-height:1.2;color:#e4d9ff}' +
     // ── Mini o‘yinlar | Kunlik masala | Botlar
-    D3 + '{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;margin:0!important}' +
+    D3 + '{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.12fr);gap:6px!important;margin:0!important}' +
     D3 + ' #nvMemRow{order:1!important}' + D3 + ' #hxPzT{order:2!important}' + D3 + ' #nvBotRow{order:3!important}' + D3 + ' #nvStolRow{display:none!important}' +
+    D3 + ' #wgHome{order:4!important}' +
+    D3 + ' #nvMemRow,' + D3 + ' #hxPzT,' + D3 + ' #nvBotRow{padding-left:5px!important;padding-right:5px!important}' +
+    D3 + ' #nvMemRow b,' + D3 + ' #hxPzT b,' + D3 + ' #nvBotRow b{font-size:clamp(10px,2.9vw,13px)!important;white-space:normal!important}' +
+    D3 + ' #nvMemRow small,' + D3 + ' #hxPzT small,' + D3 + ' #nvBotRow small{font-size:clamp(9px,2.6vw,11px)!important}' +
     D3 + ' #nvMemRow,' + D3 + ' #hxPzT,' + D3 + ' #nvBotRow{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:space-between!important;gap:10px!important;min-width:0!important;min-height:96px!important;height:auto!important;margin:0!important;padding:12px 8px!important;border:0!important;border-radius:16px!important;color:#fff!important;cursor:pointer;box-sizing:border-box;flex:none!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 0 rgba(0,0,0,.35)!important}' +
     D3 + ' #nvMemRow{background:linear-gradient(160deg,#7c3aed,#4c1d95)!important}' +
     D3 + ' #hxPzT{background:linear-gradient(160deg,#22c55e,#15803d)!important}' +
@@ -328,7 +332,6 @@
     if (lg && lg.parentNode !== cw) cw.insertBefore(lg, cw.firstChild);
     if (dq && dq.parentNode !== cw) cw.appendChild(dq);
     // Reserve chip space in CSS; never resize profile during data refresh.
-    if(window.spWeekly)window.spWeekly.mount(hero);
     // Mini o‘yinlar | Kunlik masala | Botlar
     var duo = $('nvDuo');
     if (duo) {
@@ -352,6 +355,7 @@
         var b1 = bt.querySelector('div b'); if (b1) b1.textContent = 'Botlar';
       }
     }
+    if(window.spWeekly)window.spWeekly.mount(hero);
     // 🔔 bildirishnomalar tugmasi
     var bell = $('hxBell');
     if (!bell) { bell = mk('hxBell'); bell.setAttribute('role', 'button'); bell.innerHTML = '🔔<i></i>'; bell.onclick = ntfOpen; }
