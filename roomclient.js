@@ -2154,7 +2154,7 @@
             send({ type: "roomFinish", roomId: roomId, winner: m.color });
           }
         }
-        if(m.color===st.color && m.turn!==st.color && /^Sm/.test(roomId)){try{if(window.parent!==window && window.parent.lbSimulMoved)window.parent.lbSimulMoved(roomId);}catch(e){}}
+        if(m.color===st.color && m.turn!==st.color && /^Sm/.test(roomId)){try{if(window.parent!==window && window.parent.lbSimulMoved)window.parent.lbSimulMoved(roomId,st.moves.length);}catch(e){}}
         botKick();
       } else if (m.type === "roomDraw" && m.roomId === roomId) {
         st.drawOffer = m.offer || null;

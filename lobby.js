@@ -1480,16 +1480,16 @@ function createLobby({ send, clients, roomsApi }) {
     const now = Date.now();
     const games = sm.games.map(g => {
       const room = roomsApi.get(g.roomId);
-      let hostTurn = false, hostMs = 0, spectators=0;
+      const view=room?roomsApi.simulView(room):g.finalView||null;
+      let hostTurn = false, hostMs = view&&view.clock?view.clock[g.hc]:0, spectators=0;
       if(room&&room.members&&!room.finished)spectators=[...room.members].filter(id=>id!==(room.white&&room.white.clientId)&&id!==(room.black&&room.black.clientId)).length;
       if (room && !room.finished && !g.done) {
         hostTurn = room.turn === g.hc && !!(room.white && room.black);
-        hostMs = room.clock ? room.clock[g.hc] : 0;
-        if (room.plies >= 2 && room.turn === g.hc) hostMs -= now - room.turnStartedAt;
+        hostMs = view&&view.clock?view.clock[g.hc]:0;
       }
       return {
         roomId: g.roomId, uid: g.uid, name: g.name, hc: g.hc, white: g.white, black: g.black,
-        done: g.done, winner: g.winner, result: g.result, hostTurn, hostMs: Math.max(0, Math.round(hostMs)),
+        done: g.done, winner: g.winner, result: g.result, hostTurn, hostMs: Math.max(0, Math.round(hostMs)), view,
         plies: room ? room.plies : (g.plies || 0), reward: g.reward || 0, duration: g.duration || 0, elo: g.elo || 0, spectators,rewardPending:g.review==='pending', testReward:g.testReward||0, botFallback:room?room.testFallback||0:g.botFallback||0
       };
     });
@@ -1559,6 +1559,7 @@ function createLobby({ send, clients, roomsApi }) {
     else g.result = room.winner === g.hc ? 'host' : 'player';
     g.plies = room.plies || 0; g.duration = Math.max(0, Date.now() - (g.startedAt || sm.startedAt));
     g.finishedAt=Date.now();g.reason=room.reason||'';g.reward=0;
+    g.finalView=roomsApi.simulView(room);
     if(sm.test){g.botFallback=room.testFallback||0;g.testReward=g.plies>=MIN_REWARD_PLIES?(g.result==='player'?sm.winReward:g.result==='draw'?sm.drawReward:0):0;}
     if(sm.master&&!sm.test&&['player','draw'].includes(g.result)&&!room.noshowBoth&&room.reason!=='noshow'&&g.plies>=MIN_REWARD_PLIES&&(g.result==='player'?sm.winReward:sm.drawReward)>0){
       g.review='pending';try{require('./cheat.js').onFinish(room,g.hc==='white'?'black':'white');}catch(e){}

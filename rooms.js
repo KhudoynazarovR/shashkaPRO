@@ -1210,7 +1210,12 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     setTimeout(() => { if (rooms.get(roomId) === room && !room.finished && room.moves === g && !room.turnStartedAt) startClock(roomId); }, delayMs || 10000);
     return true;
   }
-  return { handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak };
+  function simulView(room) {
+    if(!room)return null;
+    const lm=room.moves&&room.moves[room.moves.length-1];
+    return {bd:_bd64(room),clock:room.finished?{...room.clock}:currentClock(room),turn:room.turn,clockRunning:clockRunning(room),lastMove:lm&&lm.from&&lm.to?[lm.from.r*8+lm.from.c,lm.to.r*8+lm.to.c]:null,steps:room.moves?room.moves.length:0};
+  }
+  return { handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView };
 }
 
 module.exports = { createRooms, verifyInitData };
