@@ -31,7 +31,9 @@
     'body:not(.nvT) ' + H + '.hz{display:grid!important;grid-template-columns:minmax(0,1fr) 104px;gap:10px!important;align-items:stretch!important;align-content:start!important}' +
     H + '.hz>*,' + H + '.hz #hzRow2>*{grid-column:1/-1;min-width:0}' +
     H + ' #nvKK{display:none!important}' +
-    H + ' #nvDuo{order:2!important}' + H + ' #hxRec{order:3!important}' + H + ' #hxLvW{order:4!important}' + H + ' #hxRt{order:5!important}' + H + ' #hxFrs{order:6!important}' +
+    H + ' #nvDuo{order:2!important}' + H + ' #hxMaster{order:3!important;grid-column:1/-1!important;display:block!important;min-width:0;box-sizing:border-box;margin:0!important;padding:11px!important;background:linear-gradient(115deg,#252318,#453720)!important;border:1px solid #ac9156!important;border-radius:15px;color:#fff;box-shadow:0 4px 12px #0003}' +
+    H + ' #hxRec{order:4!important}' + H + ' #hxLvW{order:5!important}' + H + ' #hxRt{order:6!important}' + H + ' #hxFrs{order:7!important}' +
+    '#hxMaster .hmTop{display:flex;gap:11px;align-items:center;min-width:0}#hxMaster .hmArt{flex:0 0 34%;width:34%;max-width:136px;aspect-ratio:4/3;border-radius:9px;object-fit:contain;background:#171912;display:grid;place-items:center;color:#e8c46a;font-size:32px;overflow:hidden}#hxMaster .hmTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}#hxMaster .hmK{font-size:12px;font-weight:800;color:#f1d18a;letter-spacing:.3px}#hxMaster .hmName{font-size:15px;font-weight:750;line-height:1.25;overflow-wrap:anywhere}#hxMaster .hmHost,#hxMaster .hmMeta{font-size:12px;color:#ddd0b9;line-height:1.3;overflow-wrap:anywhere}#hxMaster .hmPr{font-size:12px;color:#f5d78c;font-weight:650}#hxMaster .hmRow{display:flex;justify-content:space-between;gap:8px;margin-top:9px;font-size:11px;color:#e7dbc4}#hxMaster .hmBar{height:4px;background:#ffffff19;border-radius:9px;overflow:hidden;margin-top:5px}#hxMaster .hmBar i{display:block;height:100%;background:#d0ad5f;border-radius:9px}#hxMaster .hmCTA{display:block!important;width:100%!important;box-sizing:border-box;margin:9px 0 0!important;min-height:36px;padding:7px 10px!important;border-radius:9px!important;border:0!important;background:#80ae45!important;color:#fff!important;font-weight:750;font-size:14px;box-shadow:none!important}#hxMaster .hmCTA.secondary{background:#ffffff16!important;color:#f3dda4!important}' +
     H + ' #hxLvW:not(:has(.hzLvC)){display:none!important}' +
     // ── 🏅 reyting lentasi (eng tepada, suzib yuradi; bosilsa — Reyting)
     H + ' #hxTick{grid-row:1;grid-column:1/-1;position:relative;overflow:hidden;height:36px;border-radius:12px;cursor:pointer;' + GL + '}' +
@@ -303,21 +305,48 @@
     return e;
   }
   function mk(id, tag) { var e = $(id); if (!e) { e = document.createElement(tag || 'div'); e.id = id; } return e; }
+  function pickHomeMaster(sn){
+    if(!sn)return null;
+    var list=(sn.simuls||[]).filter(x=>x.master&&!x.test&&['reg','running'].includes(x.status));
+    var rank=x=>x.status==='running'?0:1;
+    list.sort((a,b)=>rank(a)-rank(b)||(a.startAt||Infinity)-(b.startAt||Infinity));
+    if(list.length)return list[0];
+    // Private preview for admins only; server sends these only to authorized admins.
+    if(sn.me&&sn.me.adm){
+      var own=(sn.simuls||[]).filter(x=>x.master&&x.test&&x.status==='running'&&String(x.hostUid)===String(sn.me.uid));
+      if(own.length)return own[0];
+    }
+    return null;
+  }
+  function masterTime(ms,now){
+    if(ms.status==='running')return '🔴 JONLI';
+    if(!ms.startAt)return 'Ro‘yxat ochiq';
+    var left=Math.ceil((ms.startAt-now)/60000);
+    if(left<=0)return 'Boshlanishi kutilmoqda';
+    if(left>=1440)return Math.floor(left/1440)+' kun '+Math.floor(left%1440/60)+' soat qoldi';
+    if(left>=60)return Math.floor(left/60)+' soat '+left%60+' daq qoldi';
+    return left+' daq qoldi';
+  }
+  function renderHomeMaster(hero,sn){
+    var ms=pickHomeMaster(sn),mc=$('hxMaster');
+    if(!ms){if(mc)mc.remove();return;}
+    if(!mc){mc=mk('hxMaster');mc.onclick=function(e){if(!e.target.closest('.hmCTA'))return;if(window.lbMasterOpen)window.lbMasterOpen(mc.__sid,mc.__join);else if(window.lbNav)window.lbNav.open('s');};}
+    var uid=sn.me&&sn.me.uid,js=window.lbMasterJoinState?window.lbMasterJoinState(ms,uid):'closed';
+    var cta=window.lbMasterAction?window.lbMasterAction(ms,uid):'Batafsil';
+    if(ms.test)cta='🧪 Sinovni boshqarish';
+    var count=(ms.players||[]).length,max=Math.max(1,Number(ms.max)||1),pct=Math.min(100,Math.max(0,Math.round(count/max*100)));
+    var date=ms.startAt?new Date(ms.startAt+18000000):null;
+    var when=date&&!isNaN(date)?String(date.getUTCDate()).padStart(2,'0')+'.'+String(date.getUTCMonth()+1).padStart(2,'0')+' · '+date.toISOString().slice(11,16)+' · ':'';
+    var art=typeof ms.coverUrl==='string'&&/^\/api\/master-cover\?id=m[0-9a-f]{16}$/.test(ms.coverUrl)?'<img class="hmArt" src="'+esc(ms.coverUrl)+'" alt="Master-klass">':'<span class="hmArt" aria-hidden="true">♛</span>';
+    var mh='<div class="hmTop">'+art+'<div class="hmTxt"><span class="hmK">'+(ms.test?'🧪 YOPIQ SINOV':'♛ MASTER-KLASS')+'</span><b class="hmName">'+esc(ms.name||'Master-klass')+'</b><span class="hmHost">'+esc(ms.hostName||'')+'</span><span class="hmMeta">'+esc(when+(ms.tc||''))+'</span><span class="hmPr">'+(ms.test?'Haqiqiy mukofot yo‘q':'🏆 '+(Number(ms.winReward)||0)+' 🪙 · 🤝 '+(Number(ms.drawReward)||0)+' 🪙')+'</span></div></div><div class="hmRow"><span>Ishtirokchilar: '+count+'/'+max+'</span><span>'+masterTime(ms,Date.now())+'</span></div><div class="hmBar"><i style="width:'+pct+'%"></i></div><button type="button" class="hmCTA'+(js==='join'?'':' secondary')+'">'+esc(cta)+'</button>';
+    mc.__sid=ms.id;mc.__join=js==='join'&&!ms.test;
+    if(mc.__h!==mh){mc.innerHTML=mh;mc.__h=mh;}
+    if(mc.parentNode!==hero)hero.appendChild(mc);
+    // Stable DOM position as a fallback for alternate home layouts.
+    var duo=$('nvDuo');if(duo&&duo.parentNode===hero&&duo.nextSibling!==mc)hero.insertBefore(mc,duo.nextSibling);
+  }
   function draw() {
     var hero = $('hzHero'); if (!hero || document.hidden || $('rcFrameOv') || $('mxOv') || !hero.offsetParent) return;
-    var masterList = ((snap()||{}).simuls||[]).filter(function(s){return s.master && !s.test && s.status!=='cancelled';});
-    masterList.sort(function(a,b){var r={running:0,reg:1,finished:2};return r[a.status]-r[b.status]||(a.status==='finished'?(b.finishedAt||0)-(a.finishedAt||0):(a.startAt||0)-(b.startAt||0));});
-    var ms=masterList[0], mc=$('hxMaster');
-    if(ms){
-      if(!mc){mc=mk('hxMaster','button');mc.type='button';mc.style.cssText='display:block;width:100%;box-sizing:border-box;text-align:left;background:linear-gradient(120deg,#2e2115,#604925);border:1px solid #d6ae64;border-radius:13px;color:#ffe4a0;padding:12px;margin:6px 0;';mc.onclick=function(){if(window.lbMasterOpen)window.lbMasterOpen(mc.__sid,mc.__join);else if(window.lbNav)window.lbNav.open('s');};}
-      var left=ms?Math.max(0,Math.ceil((ms.startAt-Date.now())/60000)):0;
-      var mh=(ms.coverUrl?'<img src="'+esc(ms.coverUrl)+'" alt="" style="display:block;width:100%;max-height:210px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')+'<b>♛ MASTER-KLASS</b><br>'+(ms?esc(ms.name)+' · '+esc(ms.hostName)+'<br>'+(ms.status==='running'?'🔴 JONLI':ms.status==='finished'?'Natijalar':left?Math.floor(left/1440)+' kun '+Math.floor(left%1440/60)+' soat '+left%60+' daqiqa':'Ro‘yxat ochiq')+' · '+ms.players.length+'/'+ms.max+'<br>🏆 '+ms.winReward+' 🪙 · 🤝 '+ms.drawReward+' 🪙':'');
-      var me=(snap()||{}).me,js=window.lbMasterJoinState?window.lbMasterJoinState(ms,me&&me.uid):'closed';
-      var cta=window.lbMasterAction?window.lbMasterAction(ms,me&&me.uid):'Batafsil';
-      mc.__sid=ms.id;mc.__join=js==='join';mh+='<span style="display:block;text-align:center;border-radius:9px;padding:10px;margin-top:10px;font-weight:700;background:'+(js==='join'?'#81b64c;color:#fff':'#ffffff16;color:#ffe4a0')+'">'+cta+'</span>';
-      if(mc.__h!==mh){mc.innerHTML=mh;mc.__h=mh;}
-      if(mc.parentNode!==hero)hero.appendChild(mc);
-    }else if(mc)mc.remove();
     if (window.spMountHomeProfile) window.spMountHomeProfile();
     if (window.spMountHomeRows) window.spMountHomeRows();
     if (window.spGroupHomeRows) window.spGroupHomeRows();
@@ -376,6 +405,7 @@
       }
     }
     if(window.spWeekly)window.spWeekly.mount(hero);
+    renderHomeMaster(hero,snap());
     // 🔔 bildirishnomalar tugmasi
     var bell = $('hxBell');
     if (!bell) { bell = mk('hxBell'); bell.setAttribute('role', 'button'); bell.innerHTML = '🔔<i></i>'; bell.onclick = ntfOpen; }
