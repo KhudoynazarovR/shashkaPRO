@@ -57,8 +57,8 @@ const CHALLENGE_TTL = 60000;
 const MIN_T_PLAYERS = 3;
 const MAX_T_PLAYERS = 64;
 const MAX_TOURNAMENTS = 20;
-const SIMUL_MAXES = [5, 10, 15, 20, 30];          // simulda eng ko'p o'yinchi
-const SIMUL_BONUS = [0, 1, 2, 3, 5];               // xo'jayinga har taxtada qo'shimcha daqiqa
+const SIMUL_MAXES = [5, 10, 15, 20, 25, 30, 40, 50];          // simulda eng ko'p o'yinchi
+const SIMUL_BONUS = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];               // xo'jayinga har taxtada qo'shimcha daqiqa
 const SIMUL_NOSHOW_MS = Number(process.env.SIMUL_NOSHOW_MS || 120000);  // o'yinchi kelmasa, xo'jayin yutadi
 const MAX_SIMULS = 10;
 const GAMES_OPTS = [1, 2, 4];   // 1 o'yin, 1 match (2 o'yin), 2 match (4 o'yin)
@@ -2044,7 +2044,7 @@ function createLobby({ send, clients, roomsApi }) {
         break;
       }
       case 'lbSCreate': {
-        if (simuls.size >= MAX_SIMULS) return err(c, 'Simullar soni limitga yetdi'), true;
+        if ([...simuls.values()].filter(x => x.status !== 'finished').length >= MAX_SIMULS) return err(c, 'Simullar soni limitga yetdi'), true;
         if ([...simuls.values()].some(x => x.hostUid === me.uid && x.status !== 'finished')) return err(c, 'Sizda allaqachon faol simul bor'), true;
         const sm = {
           id: hex(3), name: cleanTitle(m.name) || ('Simul ' + me.name), hostUid: me.uid, hostName: me.name,
