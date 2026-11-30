@@ -78,7 +78,8 @@
     var h = document.getElementById('hzMkR');
     if (!h || document.getElementById('pfCard')) return;
     var c = document.createElement('div'); c.id = 'pfCard'; c.onclick = openProfile;
-    h.parentNode.insertBefore(c, h.nextSibling);
+    var hero = document.getElementById('hzHero');
+    if (hero) hero.appendChild(c); else h.parentNode.insertBefore(c, h.nextSibling);
     drawMe(); if (!me || Date.now() - meAt > 30000) loadMe();
   }
   window.avOpen = function () { openOv(); };
@@ -149,6 +150,8 @@
   }
   function closeOv() { if (tmO) clearInterval(tmO); tmO = null; if (ov) ov.remove(); ov = null; refresh(); }
 
+  window.spMountHomeProfile = mount;
   setInterval(mount, 1500);
+  mount();
   setInterval(function () { if (document.getElementById('pfCard') && document.getElementById('pfCard').offsetParent) loadMe(); }, 30000);
 })();

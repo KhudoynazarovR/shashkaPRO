@@ -536,7 +536,7 @@
     if (window.spDragonRow) { try { L.appendChild(window.spDragonRow(function () { sheet.style.display = 'none'; })); } catch (e) {} }
     sheet.style.display = 'flex';
   }
-  setInterval(function () {
+  function mountHomeRows() {
     var hero = $('hzHero');
     if (!hero) { sheet.style.display = sheet.style.display === 'flex' && window.nvK !== 'pl' ? 'none' : sheet.style.display; return; }
     if (!$('nvKK')) {   // 🦍 King Kong — tez kunda (premyera e'loni)
@@ -555,6 +555,13 @@
           hero.insertBefore(kk, hero.firstChild);
     }
     if (!window.__mmSP) { window.__mmSP = 1; try { var _sp = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.start_param; if (/^mm_/i.test(_sp || '') && !window.spMemori) { var _ms = document.createElement('script'); _ms.src = '/memori.js?v=9'; document.head.appendChild(_ms); } } catch (e) {} }
+    if (!$('nvBotRow')) {
+    var row = document.createElement('div'); row.id = 'nvBotRow';
+    row.innerHTML = '<div class="st"><img src="/api/av/bot_terminator" onerror="this.outerHTML=\'<i>🦾</i>\'"><img src="/api/av/bot_monster" onerror="this.outerHTML=\'<i>👹</i>\'"><img src="/api/av/bot_champ" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_gm" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_pro" onerror="this.outerHTML=\'<i>🤖</i>\'"></div><div><b>Botlar bilan o‘ynash</b><small>8 ta bot · Shogird dan Terminator gacha</small></div><span class="ar">›</span>';
+    row.onclick = openBots;
+    var ref = $('hzRow2') || $('hzDaily');
+    if (ref && ref.parentNode === hero) hero.insertBefore(row, ref); else hero.appendChild(row);
+    }
     if (!$('nvMemRow') && $('nvBotRow')) {   // 🃏 Memori — bosh sahifadan tez kirish
       var mr = document.createElement('div'); mr.id = 'nvMemRow';
       mr.style.cssText = 'order:2;display:flex;align-items:center;gap:14px;margin:0 0 10px;padding:12px 14px;border-radius:16px;background:linear-gradient(110deg,#0a3b6b,#0f6fb0);border:1px solid #2f8fd6;color:#fff;cursor:pointer';
@@ -562,13 +569,9 @@
       mr.onclick = function () { if (window.spMemori) window.spMemori(); else { var sm = document.createElement('script'); sm.src = '/memori.js?v=9'; sm.onload = function () { window.spMemori(); }; document.head.appendChild(sm); } };
       var br = $('nvBotRow'); br.parentNode.insertBefore(mr, br.nextSibling);
     }
-    if ($('nvBotRow')) return;
-    var row = document.createElement('div'); row.id = 'nvBotRow';
-    row.innerHTML = '<div class="st"><img src="/api/av/bot_terminator" onerror="this.outerHTML=\'<i>🦾</i>\'"><img src="/api/av/bot_monster" onerror="this.outerHTML=\'<i>👹</i>\'"><img src="/api/av/bot_champ" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_gm" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_pro" onerror="this.outerHTML=\'<i>🤖</i>\'"></div><div><b>Botlar bilan o‘ynash</b><small>8 ta bot · Shogird dan Terminator gacha</small></div><span class="ar">›</span>';
-    row.onclick = openBots;
-    var ref = $('hzRow2') || $('hzDaily');
-    if (ref && ref.parentNode === hero) hero.insertBefore(row, ref); else hero.appendChild(row);
-  }, 600);
+  }
+  window.spMountHomeRows = mountHomeRows;
+  setInterval(mountHomeRows, 600);
 
   // ===== nvPzSync: masalalar oynasi bilan panel holatini moslash =====
   setInterval(function () {
@@ -592,7 +595,7 @@
     '#nvDuo #nvBotRow .st img,#nvDuo #nvBotRow .st i{width:34px!important;height:34px!important;font-size:24px!important;margin:0 -6px 0 0!important}' +
     '#nvDuo #nvBotRow b{font-size:15px!important}#nvDuo #nvBotRow small{font-size:12px!important}';
   document.head.appendChild(st);
-  setInterval(function () {
+  function groupHomeRows() {
     var m = document.getElementById('nvMemRow'), b = document.getElementById('nvBotRow');
     if (!m || !b || document.getElementById('nvDuo') || m.parentNode !== b.parentNode) return;
     var w = document.createElement('div'); w.id = 'nvDuo';
@@ -600,7 +603,9 @@
     b.parentNode.insertBefore(w, b);
     w.appendChild(m); w.appendChild(b);
     var s = b.querySelector('small'); if (s) s.textContent = '8 ta bot';
-  }, 700);
+  }
+  window.spGroupHomeRows = groupHomeRows;
+  setInterval(groupHomeRows, 700);
 })();
 
 /* nvMini: Mini o'yinlar markazi (Xotira, Gomoku, 100 katakli, Tahlil 100) */
@@ -622,7 +627,7 @@
     if (window.spMgHub) return window.spMgHub();
     var s = document.createElement('script'); s.src = '/mghub.js?v=1'; s.onload = function () { if (window.spMgHub) window.spMgHub(); }; document.head.appendChild(s);
   }
-  setInterval(function () {
+  function miniHomeRow() {
     var m = document.getElementById('nvMemRow');
     if (!m || m.dataset.mini) return;
     m.dataset.mini = '1';
@@ -630,7 +635,9 @@
     m.style.background = 'linear-gradient(110deg,#4c1d95,#7c3aed)';
     m.style.borderColor = '#a78bfa';
     m.onclick = hub;
-  }, 700);
+  }
+  window.spMiniHomeRow = miniHomeRow;
+  setInterval(miniHomeRow, 700);
 })();
 
 /* nvCompact: Mini oyinlar + Botlar ixcham bir qator */

@@ -322,10 +322,12 @@ function serveFile(req, res) {
     if (!html.includes("dailyq.js")) {
       html = html.replace("</body>", '<script src="/sharecard.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n<script src="/dailyq.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n<script src="/leagueview.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
     }
+    if (!html.includes("/arenaview.js")) html = html.replace("</body>", '<script src="/arenaview.js" defer></script>\n</body>');
     if (!html.includes("lobbyclient.js")) {
       html = html.replace("</body>", '<script src="/lobbyclient.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
     }
-    if (typeof req !== "undefined" && /[?&]pad=1/.test(req.url || "")) html = html.replace(/<script src="\/(navbar|menu|lobbyclient|roomclient|profile|ratings|dailyq|sharecard|voice)\.js[^"]*"><\/script>\n?/g, "");
+    if (!html.includes("/homex.js")) html = html.replace("</body>", '<script src="/homex.js" defer></script>\n</body>');
+    if (typeof req !== "undefined" && /[?&]pad=1/.test(req.url || "")) html = html.replace(/<script src="\/(navbar|menu|lobbyclient|roomclient|profile|ratings|dailyq|sharecard|voice|arenaview|homex)\.js[^"]*"><\/script>\n?/g, "");
     html = html.replace(/(lobbyclient|roomclient|sound)\.js(\?v=[0-9a-zA-Z]+)?/g, "$1.js?v=" + VER);
     // ⚡ mahalliy skript/uslublar: ?h=<mazmun xeshi> (uzoq keshlanadi)
     html = html.replace(/(src|href)="\/([A-Za-z0-9_\-\/]+\.(?:js|css))(\?[^"]*)?"/g, (m0, a, f) => { const h = fileHash(f); return h ? a + '="/' + f + "?h=" + h + '"' : m0; });

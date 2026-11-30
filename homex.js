@@ -57,6 +57,8 @@
     // ── o‘rin va seriya belgilari: profil kartasi ichida, pastki qatorda
     H + ' #hxChips{grid-row:1;grid-column:1;align-self:end;display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;margin:0 10px 10px 12px!important;padding:0!important;pointer-events:none;z-index:2;min-width:0;width:auto!important;height:auto!important;background:none!important}' +
     H + ' #hxChips:empty{display:none}' +
+    H + '.hz #pfCard{min-height:108px!important;padding-bottom:44px!important}' +
+    '@media(max-width:350px){' + H + '.hz #pfCard{min-height:132px!important;padding-bottom:70px!important}}' +
     H + ' #hxChips>#lgCard,' + H + ' #hxChips>#dqCard{pointer-events:auto;position:relative!important;top:auto!important;right:auto!important;left:auto!important;bottom:auto!important;flex:0 0 auto!important;width:auto!important;max-width:max-content!important;height:24px!important;margin:0!important;padding:0 8px!important;gap:4px!important;border-radius:99px!important;box-shadow:none!important;z-index:auto!important;box-sizing:border-box}' +
     H + ' #hxChips>#lgCard{background:rgba(255,255,255,.08)!important;border:1px solid var(--spLine,rgba(232,196,106,.25))!important}' +
     H + ' #hxChips .f{font-size:12px!important}' + H + ' #hxChips b{font-size:11.5px!important}' + H + ' #hxChips small{font-size:10.5px!important}' +
@@ -292,6 +294,10 @@
   function mk(id, tag) { var e = $(id); if (!e) { e = document.createElement(tag || 'div'); e.id = id; } return e; }
   function draw() {
     var hero = $('hzHero'); if (!hero || document.hidden || $('rcFrameOv') || $('mxOv') || !hero.offsetParent) return;
+    if (window.spMountHomeProfile) window.spMountHomeProfile();
+    if (window.spMountHomeRows) window.spMountHomeRows();
+    if (window.spGroupHomeRows) window.spGroupHomeRows();
+    if (window.spMiniHomeRow) window.spMiniHomeRow();
     // 🏅 reyting lentasi
     var items = LD && window.hxTick !== false ? LDK.filter(function (k) { return LD[k[0]] && LD[k[0]].v > 0; }) : [];
     var tk = $('hxTick');
@@ -302,7 +308,7 @@
       if (tk.__h !== th) { tk.innerHTML = th; tk.__h = th; }
       if (tk.parentNode !== hero) hero.insertBefore(tk, hero.firstChild);
       hero.classList.add('hxTk');
-    } else { if (tk) tk.remove(); hero.classList.remove('hxTk'); }
+    } else if (window.hxTick !== false) { if (!tk) tk = mk('hxTick'); if (tk.__h !== 'pending') { tk.textContent = LD ? 'Reytinglar' : 'Reytinglar yuklanmoqda…'; tk.__h = 'pending'; } if (tk.parentNode !== hero) hero.insertBefore(tk, hero.firstChild); hero.classList.add('hxTk'); } else { if (tk) tk.remove(); hero.classList.remove('hxTk'); }
     // 🎯 jonli stollar — o‘z o‘ramimizda (#hxLvW), uchta tugmadan keyin
     var lw = mk('hxLvW');
     if (lw.parentNode !== hero) hero.appendChild(lw);
@@ -321,11 +327,7 @@
     var lg = $('lgCard'), dq = $('dqCard');
     if (lg && lg.parentNode !== cw) cw.insertBefore(lg, cw.firstChild);
     if (dq && dq.parentNode !== cw) cw.appendChild(dq);
-    var pf = $('pfCard');
-    if (pf) {
-      var pb = (cw.offsetHeight ? cw.offsetHeight + 20 : 12) + 'px';
-      if (pf.style.getPropertyValue('padding-bottom') !== pb) pf.style.setProperty('padding-bottom', pb, 'important');
-    }
+    // Reserve chip space in CSS; never resize profile during data refresh.
     if(window.spWeekly)window.spWeekly.mount(hero);
     // Mini o‘yinlar | Kunlik masala | Botlar
     var duo = $('nvDuo');
@@ -411,6 +413,7 @@
     }
     // online ro‘yxat ostida: faqat «hamma o‘yinda» xabari (o‘yinlarim — Menyu → Arxiv)
     var gm = $('hxGm'); if (gm) gm.remove();
+    if ($('pfCard') && $('hxFrB') && $('hxPzT') && $('nvDuo') && $('hxRec') && $('hxRt')) { window.__spHomeLayoutReady = true; if (window.spNativeReady) window.spNativeReady(); }
     var pl = $('lbPl'); if (!pl || !pl.parentNode) return;
     var bot = mk('hxBot');
     if (bot.previousSibling !== pl) pl.parentNode.insertBefore(bot, pl.nextSibling);
@@ -420,8 +423,9 @@
     var h = vis <= 1 && !fr ? '<div id="hxEmp">😴 Hozir hamma o‘yinda<small>Bir daqiqada bo‘shaydi</small></div>' : '';
     if (bot.__h !== h) { bot.innerHTML = h; bot.__h = h; }
   }
+  window.spDrawHome = function(){try{load();loadLd();draw();}catch(e){}};
   setInterval(function () { var hero = $('hzHero'); if (document.hidden || $('rcFrameOv') || $('mxOv') || !hero || !hero.offsetParent) return; load(); loadLd(); try { draw(); } catch (e) {} }, 1000);
-  setTimeout(function(){if(!document.hidden && !$('rcFrameOv') && !$('mxOv')){load();loadLd();try{draw();}catch(e){}}},0);
+  setTimeout(function(){if(!document.hidden && !$('rcFrameOv') && !$('mxOv')){if(window.spBuildHome)window.spBuildHome();window.spDrawHome();}},0);
   // o‘yindan qaytganda yangilaymiz
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(true); });
   window.hxRefresh = function () { load(true); };

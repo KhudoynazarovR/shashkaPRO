@@ -526,6 +526,8 @@
       panel.style.display = "block";
       panelOpen = true;
       renderAll();
+      if (curTab === "pl" && window.spBuildHome) window.spBuildHome();
+      if (curTab === "pl" && window.spDrawHome) window.spDrawHome();
     }
     function closePanel() { panel.style.display = "none"; panelOpen = false; }
     window.__lb = { get S() { return S; }, send: function (m) { sendMsg(m); }, go: function (id) { if (typeof go === "function") go(id); } };
@@ -1375,6 +1377,7 @@
         if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) { loadDaily(); loadRecent(); }
         renderRecent();
       }
+      window.spBuildHome = tick;
       setInterval(tick, 1000);
     })();
     // O'ynash sahifasi (navbar.js) uchun: tanlangan vaqt bilan raqib qidirish / do'stga havola
@@ -2075,7 +2078,7 @@ document.head.appendChild(_as); }
   };
 })();
 
-;(function(){var s=document.createElement("script");s.src="/arenaview.js";document.head.appendChild(s)})();
+;(function(){if(document.querySelector('script[src^="/arenaview.js"]'))return;var s=document.createElement("script");s.src="/arenaview.js";document.head.appendChild(s)})();
 
 ;(function(){var s=document.createElement("script");s.src="/uzclock.js";document.head.appendChild(s)})();
 
@@ -4052,7 +4055,7 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
 ;(function(){var s=document.createElement("script");s.src="/tform.js?v=2";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
-;(function(){var s=document.createElement("script");s.src="/homex.js?v=2";document.head.appendChild(s)})();
+;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=2";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */
 ;(function(){var s=document.createElement("script");s.src="/dragon.js?v=2";document.head.appendChild(s)})();
 /* CHIN — kelgan o'yin taklifi: bosh sahifada katta karta, boshqa joyda oyna o'rtada; 60 soniya chiziqcha, ovoz, tebranish */
