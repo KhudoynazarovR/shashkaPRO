@@ -380,3 +380,12 @@ test('combined capture moves: never draw an unverified route',()=>{
 test('weekly notices use general defaults and preserve opt-outs',()=>{assert.equal(C.weeklyAllowed({}),true);assert.equal(C.weeklyAllowed({nf:{}}),true);assert.equal(C.weeklyAllowed({ntfOn:true}),true);assert.equal(C.weeklyAllowed({nf:{weekly:true}}),true);assert.equal(C.weeklyAllowed({nf:{weekly:false}}),false);assert.equal(C.weeklyAllowed({ntfOff:true,nf:{weekly:true}}),false);assert.equal(C.weeklyAllowed({ntfOn:false,nf:{weekly:true}}),false);assert.equal(C.weeklyAllowed(null),false);});
 
 test('weekly chat destinations are explicitly enabled, isolated and deduplicated',()=>{const s=C.fresh();C.publish(s,'x',1,['10001']);s.destinations['-10001']={enabled:true,type:'channel'};s.destinations['-10002']={enabled:true,type:'group'};s.destinations['-10003']={enabled:false};assert.deepEqual(C.chatIds(s),['-10001','-10002']);assert.equal(C.chatQueue(s,'x',['-10001','-10001','-10003','10001'],2).added,1);assert.equal(C.chatQueue(s,'x',['-10001','-10002'],3).added,1);assert.equal(C.chatDelivery(s,'x').pending,2);assert.equal(C.delivery(s,'x',['10001']).pending,1);delete s.destinations['-10001'];assert.equal(C.chatDelivery(s,'x').eligible,1);C.remove(s,'x',4);assert.equal(s.chatJobs.x.cancelled,true);assert.equal(C.chatQueue(s,'x',['-10002'],5),null);});
+
+test('existing tournament destinations discovered, deduplicated, manual by default and opt-out preserved',()=>{
+ const D=require('../weeklydest'),s=C.fresh();
+ const ids=D.candidates({groups:[-1001,-1002],grpRew:{'-1003':{}},chan:{ch:'@OtherChannel'}},{T_CHANNEL:'@MainChannel',T_GROUPS:'-1002,-1004,123'},{});assert.deepEqual(ids,['@MainChannel','@OtherChannel','-1001','-1002','-1004','-1003']);
+ D.merge(s,{found:[{id:'-1001',title:'Group',type:'group'}],denied:[]});assert.equal(s.destinations['-1001'].automatic,false);assert.deepEqual(C.chatIds(s),['-1001']);
+ s.destinations['-1001'].enabled=false;D.merge(s,{found:[{id:'-1001',title:'Group',type:'group'}],denied:[]});assert.deepEqual(C.chatIds(s),[]);
+ s.destinations['-1002']={enabled:true,automatic:true};D.merge(s,{found:[],denied:['-1002']});assert.deepEqual(C.chatIds(s),[]);
+ assert.equal(D.canPost('channel',{status:'administrator',can_post_messages:false}),false);assert.equal(D.canPost('channel',{status:'administrator',can_post_messages:true}),true);
+});

@@ -71,7 +71,7 @@ function preparation(s,k,i){if(!i)return null;const p=s.preparation&&s.preparati
 function setPreparation(s,k,i,p){if(!i||!Number.isInteger(p)||p<0||p>i.ply||!i.frames[p]||i.frames[p].t!==i.side)return false;(s.preparation||(s.preparation={}))[k]=p;return true;}
 // Weekly game notices follow the existing general bot notification settings.
 function chatScope(s){return {...s,jobs:s.chatJobs||(s.chatJobs={})};}
-function chatIds(s){return Object.keys(s.destinations||{}).filter(k=>/^-[1-9]\d{0,18}$/.test(k)&&s.destinations[k].enabled===true);}
+function chatIds(s){return Object.keys(s.destinations||{}).filter(k=>/^-[1-9]\d{0,18}$/.test(k)&&s.destinations[k].enabled===true&&s.destinations[k].available!==false);}
 function chatQueue(s,k,ids,t){const approved=new Set(chatIds(s));return queue(chatScope(s),k,ids.filter(x=>approved.has(x)),t);}
 function chatDelivery(s,k){return delivery(chatScope(s),k,chatIds(s));}
 function weeklyAllowed(u){return !!(u&&!u.ntfOff&&u.ntfOn!==false&&!(u.nf&&u.nf.weekly===false));}
