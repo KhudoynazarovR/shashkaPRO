@@ -81,8 +81,7 @@ function createArchive(store, dir, options = {}) {
   }
   function stage(g) {
     const e = entryOf(g); if (!e) return false;
-    if (db && pending.has(e.key)) return true;
-    if (db) pending.set(e.key, e);
+    if (db && !pending.has(e.key)) pending.set(e.key, e);
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
       const file = filename(e.key);
@@ -90,7 +89,7 @@ function createArchive(store, dir, options = {}) {
         fs.writeFileSync(file + '.tmp', JSON.stringify(e), { mode: 0o600 });
         fs.renameSync(file + '.tmp', file);
       }
-    } catch (err) { if (!db) throw err; log(err); }
+    } catch (err) { if (!db) throw err; log(err); return false; }
     return true;
   }
   function legacy() {

@@ -343,3 +343,35 @@ test('actual disk: legacy dedupe, 80 games, pagination, filters, restart, no ret
     await assert.rejects(a.list('all','other','invalid'));
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('separate process restart preserves files and queued database writes', async () => {
+  const cp=require('child_process'), root=path.join(__dirname,'..');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-journal-'));
+  try {
+    const write="const {createArchive}=require('./gamearchive');const a=createArchive({users:()=>({}),isReady:()=>true,archiveQuery:async()=>{throw Error('offline')}},process.argv[1],{background:false,log:false});a.record(JSON.parse(process.argv[2]));a.sync().catch(()=>{});";
+    cp.execFileSync(process.execPath,['-e',write,dir,JSON.stringify(fixtures[3])],{cwd:root});
+    assert.equal(fs.readdirSync(dir).filter(x=>x.endsWith('.json')).length,1);
+    let rows=new Map(),mark=false;
+    const db=async(s,p=[])=>{
+      if(s.startsWith('CREATE'))return {rows:[]};
+      if(s.startsWith('SELECT k'))return {rows:mark?[{k:'legacy-v1'}]:[]};
+      if(s.startsWith('INSERT INTO game_archive_meta')){mark=true;return {rows:[]};}
+      if(s.startsWith('INSERT INTO game_archive ')){for(const r of JSON.parse(p[0]))if(!rows.has(r.game_key))rows.set(r.game_key,r);return {rows:[]};}
+      if(s.startsWith('SELECT game_key'))return {rows:[...rows.values()]};
+      throw Error(s);
+    };
+    const a=createArchive({users:()=>({}),isReady:()=>true,archiveQuery:db},dir,{background:false});
+    await a.sync();assert.equal(rows.size,1);
+    assert.equal(fs.readdirSync(dir).filter(x=>x.endsWith('.json')).length,0);
+    assert.equal((await a.list('beautiful','other')).list[0].highlight.total,7);
+    a.record(fixtures[3]);await a.sync();assert.equal(rows.size,1);
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('failed disk journal must not report durable success while database is unavailable',async()=>{
+  const parent=fs.mkdtempSync(path.join(os.tmpdir(),'sp-archive-fail-'));
+  try{
+    const blocked=path.join(parent,'not-a-directory');fs.writeFileSync(blocked,'blocked');
+    const a=createArchive({users:()=>({}),isReady:()=>true,archiveQuery:async()=>{throw Error('offline')}},blocked,{background:false,log:false});
+    assert.equal(a.record(normal),false);assert.equal(a.record(normal),false);await assert.rejects(a.sync());
+  }finally{fs.rmSync(parent,{recursive:true,force:true});}
+});
