@@ -1406,6 +1406,15 @@ function createLobby({ send, clients, roomsApi }) {
     }
     saveSimuls(); push();
   }
+  function masterCover(raw){
+    if(raw==null||raw==='')return '';
+    if(typeof raw!=='string'||raw.length>48000||!/^data:image\/jpeg;base64,\/[A-Za-z0-9+/]+={0,2}$/.test(raw))return null;
+    const data=raw.slice(23);
+    if(data.length%4!==0)return null;
+    const bytes=Buffer.from(data,'base64');
+    if(bytes.length<16||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217||bytes.toString('base64')!==data)return null;
+    return raw;
+  }
   function smStats(uid, period, now=Date.now()){
     const day=new Date(now+18000000),y=day.getUTCFullYear(),m=day.getUTCMonth(),d=day.getUTCDate();
     const from=period==='week'?Date.UTC(y,m,d-(day.getUTCDay()+6)%7)-18000000:period==='month'?Date.UTC(y,m,1)-18000000:period==='year'?Date.UTC(y,0,1)-18000000:0;
@@ -1490,7 +1499,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     return {
       id: sm.id, name: sm.name, hostUid: sm.hostUid, hostName: sm.hostName, tc: sm.tc, bonus: sm.bonus,
-      color: sm.color, pos: sm.pos, max: sm.max, status: sm.status, master: !!sm.master, startAt: sm.startAt || 0, weekly: !!sm.weekly, winReward: sm.winReward || 0, drawReward: sm.drawReward || 0, interrupted: !!sm.interrupted, finishedAt: sm.finishedAt || 0, minElo: sm.minElo || 0, maxElo: sm.maxElo || 0,
+      color: sm.color, pos: sm.pos, max: sm.max, status: sm.status, master: !!sm.master, coverUrl: sm.master&&sm.cover?'/api/master-cover?id='+encodeURIComponent(sm.id):'', startAt: sm.startAt || 0, weekly: !!sm.weekly, winReward: sm.winReward || 0, drawReward: sm.drawReward || 0, interrupted: !!sm.interrupted, finishedAt: sm.finishedAt || 0, minElo: sm.minElo || 0, maxElo: sm.maxElo || 0,
       players: [...sm.players.values()].map(p => ({ uid: p.uid, name: p.name })),
       games, score: { w, d, l }
     };
@@ -2158,6 +2167,8 @@ function createLobby({ send, clients, roomsApi }) {
         if (!smReady) return err(c, 'Sians ma’lumotlari yuklanmoqda'), true;
         const master = !!m.master;
         if (master && !economy.isAdmin(me.uid)) return err(c, 'Master-klassni faqat admin yaratadi'), true;
+        const cover=master?masterCover(m.cover):'';
+        if(cover===null)return err(c,'Master-klass rasmi noto‘g‘ri yoki juda katta'),true;
         const startAt = master ? Number(m.startAt) || 0 : 0;
         if (startAt && (!Number.isFinite(startAt) || startAt <= Date.now() || startAt > Date.now()+90*86400000)) return err(c, 'Kelajakdagi sanani tanlang (90 kungacha)'), true;
         const hostUid = master && m.hostUid ? String(m.hostUid) : me.uid;
@@ -2167,7 +2178,7 @@ function createLobby({ send, clients, roomsApi }) {
         if ([...simuls.values()].some(x => x.hostUid === hostUid && ['reg','running'].includes(x.status))) return err(c, 'Sizda allaqachon faol simul bor'), true;
         const sm = {
           id: master ? 'm'+hex(8) : hex(3), name: cleanTitle(m.name) || (master ? 'Master-klass' : 'Simul '+me.name), hostUid, hostName: hostUid === me.uid ? me.name : hostUser.name,
-          master, startAt, weekly: master && !!startAt && !!m.weekly, announce: master && !!m.announce, winReward: master ? smAmount(m.winReward) : 0, drawReward: master ? smAmount(m.drawReward) : 0, minElo: master ? smAmount(m.minElo) : 0, maxElo: master ? smAmount(m.maxElo) : 0,
+          master, cover, startAt, weekly: master && !!startAt && !!m.weekly, announce: master && !!m.announce, winReward: master ? smAmount(m.winReward) : 0, drawReward: master ? smAmount(m.drawReward) : 0, minElo: master ? smAmount(m.minElo) : 0, maxElo: master ? smAmount(m.maxElo) : 0,
           tc: tcOf(m.tc),
           bonus: SIMUL_BONUS.includes(Number(m.bonus)) ? Number(m.bonus) : 0,
           color: ['w', 'b', 'alt'].includes(m.color) ? m.color : 'alt',

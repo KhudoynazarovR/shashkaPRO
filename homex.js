@@ -311,7 +311,8 @@
     if(ms){
       if(!mc){mc=mk('hxMaster','button');mc.type='button';mc.style.cssText='display:block;width:100%;box-sizing:border-box;text-align:left;background:linear-gradient(120deg,#2e2115,#604925);border:1px solid #d6ae64;border-radius:13px;color:#ffe4a0;padding:12px;margin:6px 0;';mc.onclick=function(){if(window.lbNav)window.lbNav.open('s');};}
       var left=ms?Math.max(0,Math.ceil((ms.startAt-Date.now())/60000)):0;
-      mc.innerHTML='<b>♛ MASTER-KLASS</b><br>'+(ms?esc(ms.name)+' · '+esc(ms.hostName)+'<br>'+(ms.status==='running'?'🔴 JONLI':ms.status==='finished'?'Natijalar':left?Math.floor(left/1440)+' kun '+Math.floor(left%1440/60)+' soat '+left%60+' daqiqa':'Ro‘yxat ochiq')+' · '+ms.players.length+'/'+ms.max+'<br>🏆 '+ms.winReward+' 🪙 · 🤝 '+ms.drawReward+' 🪙':'');
+      var mh=(ms.coverUrl?'<img src="'+esc(ms.coverUrl)+'" alt="" style="display:block;width:100%;max-height:210px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')+'<b>♛ MASTER-KLASS</b><br>'+(ms?esc(ms.name)+' · '+esc(ms.hostName)+'<br>'+(ms.status==='running'?'🔴 JONLI':ms.status==='finished'?'Natijalar':left?Math.floor(left/1440)+' kun '+Math.floor(left%1440/60)+' soat '+left%60+' daqiqa':'Ro‘yxat ochiq')+' · '+ms.players.length+'/'+ms.max+'<br>🏆 '+ms.winReward+' 🪙 · 🤝 '+ms.drawReward+' 🪙':'');
+      if(mc.__h!==mh){mc.innerHTML=mh;mc.__h=mh;}
       if(mc.parentNode!==hero)hero.appendChild(mc);
     }else if(mc)mc.remove();
     if (window.spMountHomeProfile) window.spMountHomeProfile();

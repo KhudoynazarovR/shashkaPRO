@@ -391,6 +391,15 @@ function bootReq(req, res) {
 function handleReq(req, res) {
   const url = new URL(req.url, "http://localhost");
 
+  if (url.pathname === "/api/master-cover" && req.method === "GET") {
+    const id=url.searchParams.get('id')||'';
+    const st=require('./store');
+    if(!st.isReady()){res.writeHead(503,{'Cache-Control':'no-store'});return res.end();}
+    const sm=/^m[0-9a-f]{16}$/.test(id)&&(st.db.masterSimuls||[]).find(x=>x.master&&x.id===id&&x.status!=='cancelled');
+    if(!sm||typeof sm.cover!=='string'||!sm.cover.startsWith('data:image/jpeg;base64,')){res.writeHead(404,{'Cache-Control':'no-store'});return res.end();}
+    const b=Buffer.from(sm.cover.slice(23),'base64');
+    res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':b.length,'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=86400'});return res.end(b);
+  }
   if (url.pathname === "/api/boot" && req.method === "GET") return bootReq(req, res);
 
   if (require("./payments.js").handle(req, res, url)) return;
