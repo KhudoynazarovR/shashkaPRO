@@ -10,7 +10,7 @@ const CATS = {
   promo: '👋 Aksiya va eslatmalar',
   weekly: '🏆 Haftaning chiroyli o‘yini'
 };
-function allowed(uid, cat) { const u = store.users()[String(uid)]; return !(u && u.nf && u.nf[cat] === false); }
+function allowed(uid, cat) { const u = store.users()[String(uid)]; if(cat==='weekly')return !!(u&&u.nf&&u.nf.weekly===true&&!u.ntfOff&&u.ntfOn!==false);return !(u && u.nf && u.nf[cat] === false); }
 function decorate(params) {   // gcard.tg ichidan: true — yuborish kerak
   const cat = params._cat; delete params._cat;
   if (!cat || !CATS[cat]) return true;
