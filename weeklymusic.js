@@ -11,11 +11,12 @@ function settings(v,ids){v=v||{};const m=String(v.track||'none');return {track:m
 function resolve(v,ids,seed){const s=settings(v,ids);if(s.track==='random'){let n=0;for(const c of String(seed))n=(n*31+c.charCodeAt(0))>>>0;s.track=ids.length?ids[n%ids.length]:'none';}return s;}
 function ff(){if(process.env.FFMPEG_PATH)return process.env.FFMPEG_PATH;try{const p=require('ffmpeg-static');if(p&&fs.existsSync(p))return p;}catch(e){}return 'ffmpeg';}
 function exec(args,ms=30000){return new Promise((resolve,reject)=>{const p=spawn(ff(),args,{stdio:['ignore','ignore','ignore']});let done=false;const finish=e=>{if(done)return;done=true;clearTimeout(timer);e?reject(e):resolve();};const timer=setTimeout(()=>{p.kill('SIGKILL');finish(Error('Audio vaqti tugadi'));},ms);p.on('error',()=>finish(Error('FFmpeg mavjud emas')));p.on('close',c=>finish(c===0?null:Error('Audio faylni o‘qib bo‘lmadi')));});}
+function audioFormat(b){if(b.length<12)return null;if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WAVE')return 'wav';if(b.toString('ascii',4,8)==='ftyp')return 'mov';if(b.toString('ascii',0,3)==='ID3'||(b[0]===255&&(b[1]&224)===224))return 'mp3';return null;}
 function decode(v){if(typeof v!=='string'||v.length>Math.ceil(MAX/3)*4||! /^[A-Za-z0-9+/]+={0,2}$/.test(v))throw Error('audio_invalid');const b=Buffer.from(v,'base64');if(!b.length||b.length>MAX)throw Error('audio_invalid');return b;}
 let uploading=false;
-async function normalize(b){if(uploading)throw Error('audio_busy');if(!Buffer.isBuffer(b)||!b.length||b.length>MAX)throw Error('audio_invalid');uploading=true;let dir;
+async function normalize(b){if(uploading)throw Error('audio_busy');if(!Buffer.isBuffer(b)||!b.length||b.length>MAX||!audioFormat(b))throw Error('audio_invalid');uploading=true;let dir;
  try{dir=fs.mkdtempSync(path.join(os.tmpdir(),'weekly-audio-'));const input=path.join(dir,'in'),out=path.join(dir,'out.m4a');fs.writeFileSync(input,b);
- await exec(['-nostdin','-v','error','-y','-protocol_whitelist','file,pipe','-i',input,'-map','0:a:0','-vn','-sn','-dn','-t','90','-ac','2','-ar','44100','-c:a','aac','-b:a','96k',out]);
+ await exec(['-nostdin','-v','error','-y','-protocol_whitelist','file,pipe','-f',audioFormat(b),'-i',input,'-map','0:a:0','-vn','-sn','-dn','-t','90','-ac','2','-ar','44100','-c:a','aac','-b:a','96k',out]);
  const data=fs.readFileSync(out);if(!data.length||data.length>2*1024*1024)throw Error('audio_invalid');return data;
  }finally{if(dir)fs.rmSync(dir,{recursive:true,force:true});uploading=false;}}
 const local=id=>path.join(path.dirname(process.env.DB_FILE||path.join(__dirname,'data','players.json')),'weekly_music',id+'.m4a');
@@ -33,4 +34,4 @@ function mixArgs(vid,out,dur,music,fx,vol){const a=['-y','-v','error','-i',vid],
  if(fx){a.push('-i',fx);filters.push('['+ix+++':a]apad,atrim=duration='+d+'[f]');streams.push('[f]');}
  if(streams.length){if(streams.length===2)filters.push('[m][f]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95[a]');else filters.push(streams[0]+'anull[a]');a.push('-filter_complex',filters.join(';'),'-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-t',d);}else a.push('-map','0:v:0','-c:v','copy','-an');
  return a.concat('-movflags','+faststart',out);}
-module.exports={MAX,LIMIT,builtin,idOk,title,tracks,settings,resolve,decode,normalize,put,read,materialize,newId,wav,mixArgs};
+module.exports={MAX,LIMIT,builtin,audioFormat,idOk,title,tracks,settings,resolve,decode,normalize,put,read,materialize,newId,wav,mixArgs};

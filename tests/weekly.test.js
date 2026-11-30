@@ -405,3 +405,5 @@ test('weekly music settings are bounded, deterministic and isolated from photo q
  assert.equal(M.mixArgs('v','o',10,null,null,0).includes('-an'),true);
  const s=C.fresh();assert.deepEqual(s.musicSettings,{});assert.deepEqual(s.reelPreviewJobs,{});
 });
+
+test('music input accepts only supported audio container signatures',()=>{const M=require('../weeklymusic');assert.equal(M.audioFormat(Buffer.from('RIFF0000WAVE')), 'wav');assert.equal(M.audioFormat(Buffer.from('0000ftypM4A ')), 'mov');assert.equal(M.audioFormat(Buffer.from('ID3000000000')), 'mp3');assert.equal(M.audioFormat(Buffer.from('file:///etc/passwd')),null);});
