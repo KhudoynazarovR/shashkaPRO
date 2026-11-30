@@ -1,47 +1,40 @@
-/* Lightweight startup skeleton: avoid replaying cached HTML, cloning the DOM, or showing stale presence. */
+/* Lightweight startup feedback; no stale HTML or mandatory loading delay. */
 (function () {
   try {
-    var W = window, D = document;
-    if (!D.body || /[?&](emb|pad)=1/.test(location.search)) return;
+    var W = window, D = document, q = new URLSearchParams(location.search);
+    if (!D.body || q.get('emb') === '1' || q.get('pad') === '1' || q.get('room') || q.get('t') || q.get('s') || q.get('f')) return;
     var tg = W.Telegram && W.Telegram.WebApp, un = (tg && tg.initDataUnsafe) || {};
-    var sp = un.start_param || new URLSearchParams(location.search).get('tgWebAppStartParam') || '';
-    if (sp || new URLSearchParams(location.search).get('room')) return;
-    // Lightweight skeleton; no stale DOM or online status.
-
-    var ov = D.createElement('div'); ov.id = 'spSnapOv';
-    ov.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:2147483600;background:' + (getComputedStyle(D.body).backgroundColor === 'rgba(0, 0, 0, 0)' ? '#21170f' : getComputedStyle(D.body).backgroundColor) + ';transition:opacity .18s;overflow:hidden';
-    {
-      var sk = 'background:rgba(255,255,255,.07);border-radius:18px;margin-bottom:12px';
-      ov.innerHTML = '<style>@keyframes spSkP{50%{opacity:.55}}#spSnapOv .sk{animation:spSkP 1.2s ease-in-out infinite}</style><div style="padding:14px 12px">'
-        + '<div class="sk" style="' + sk + ';height:104px"></div><div class="sk" style="' + sk + ';height:92px"></div><div class="sk" style="' + sk + ';height:150px"></div>'
-        + '<div style="display:flex;gap:10px"><div class="sk" style="' + sk + ';flex:1;height:90px"></div><div class="sk" style="' + sk + ';flex:1;height:90px"></div></div>'
-        + '<div class="sk" style="' + sk + ';height:26px;width:40%"></div><div style="display:flex;gap:8px">' + '<div class="sk" style="' + sk + ';flex:1;height:96px"></div>'.repeat(5) + '</div></div>'
-        + '<div style="position:absolute;left:0;right:0;bottom:0;height:64px;background:rgba(0,0,0,.25)"></div>';
+    if (un.start_param || q.get('tgWebAppStartParam')) return;
+    var gone = false, iv = null, delay = null, deadline = null, ov = null;
+    function hide() {
+      if (gone) return;
+      gone = true;
+      clearInterval(iv); clearTimeout(delay); clearTimeout(deadline);
+      if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
     }
-    var gone = false;
-    function hide(fast) {
-      if (gone) return; gone = true;
-      if (fast) { if (ov.parentNode) ov.parentNode.removeChild(ov); return; }
-      ov.style.opacity = '0'; setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 220);
+    function ready() {
+      if (D.getElementById('rcFrameOv') || D.getElementById('spLogin') || D.getElementById('spLoginPre')) return true;
+      var h = D.getElementById('hzHero'), p = D.getElementById('lbPanel');
+      return !!(h && p && h.offsetParent && D.getElementById('hxRec') && !D.getElementById('aiPre'));
     }
-    ov.addEventListener('touchstart', function () { hide(true); }, { passive: true });
-    ov.addEventListener('mousedown', function () { hide(true); });
-    D.documentElement.appendChild(ov);   // html ichiga: body bolalarini boshqa skriptlar ko'chiradi
-    // Telegram o'z yuklanish ekranini shu zahoti yopsin: foydalanuvchi darhol bosh sahifa nusxasini (yoki shakllarni) ko'radi
-    try { var T = W.Telegram && W.Telegram.WebApp; if (T && T.ready) { T.ready(); if (T.expand) T.expand(); } } catch (e) {}
-
-    // haqiqiy bosh sahifa joyidan siljimay qoldimi
-    var t0 = Date.now(), last = '', since = 0;
-    var iv = setInterval(function () {
-      if (gone) { clearInterval(iv); return; }
-      var h = D.getElementById('hzHero'), p = D.getElementById('lbPanel'), done = Date.now() - t0 > 8000 || !!D.getElementById('rcFrameOv');
-      if (!done && h && p && h.offsetParent) {
-        var sig = [].map.call(h.children, function (c) { var r = c.getBoundingClientRect(); return Math.round(r.top) + ':' + Math.round(r.height); }).join(',') + '|' + p.scrollHeight;
-        if (sig !== last) { last = sig; since = Date.now(); } else if (h.children.length > 2 && Date.now() - since > 700) done = true;
-      }
-      if (done) { clearInterval(iv); hide(); }
-    }, 150);
-
-
+    function show() {
+      if (gone || ready()) { hide(); return; }
+      ov = D.createElement('div'); ov.id = 'spSnapOv';
+      ov.setAttribute('role', 'status');
+      ov.setAttribute('aria-live', 'polite');
+      var bg = getComputedStyle(D.body).backgroundColor;
+      if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') bg = '#21170f';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;pointer-events:none;background:' + bg;
+      var box = D.createElement('div');
+      box.style.cssText = 'text-align:center;font:600 15px system-ui,sans-serif;color:#f4e7d0;padding:16px';
+      var name = D.createElement('div'); name.textContent = 'ShashkaPRO'; name.style.cssText = 'font-size:24px;font-weight:800;margin-bottom:8px';
+      var msg = D.createElement('div'); msg.textContent = 'Yuklanmoqda…'; msg.style.cssText = 'opacity:.72';
+      box.appendChild(name); box.appendChild(msg); ov.appendChild(box); D.documentElement.appendChild(ov);
+    }
+    // Fast starts never display the extra loading screen. No forced 700 ms hold.
+    delay = setTimeout(show, 250);
+    iv = setInterval(function () { if (ready()) hide(); }, 100);
+    deadline = setTimeout(hide, 3500);
+    W.addEventListener('pagehide', hide, { once: true });
   } catch (e) {}
 })();
