@@ -559,31 +559,51 @@
     '.tlCh{width:100%;margin:6px 0 2px}.tlCh>small{display:block;font-size:12px;letter-spacing:.5px;color:var(--spMute,#b9ab98);font-weight:700;text-transform:uppercase;margin-bottom:6px}' +
     '.tlCh>div{display:flex;flex-wrap:wrap;gap:6px}.tlCh button{border:1px solid rgba(255,255,255,.14)!important;background:rgba(0,0,0,.3)!important;color:#e2d9cc!important;border-radius:10px!important;padding:9px 12px!important;font-size:14px!important;font-weight:600;min-height:0;box-shadow:none!important}' +
     '.tlCh button.on{background:#81b64c!important;border-color:#81b64c!important;color:#fff!important}';
+  fcss.textContent += '#lbTform .tlCh>label{display:block;margin:8px 0 4px;font-weight:600}#lbTform .tlCh>select{display:block;width:100%;box-sizing:border-box}#lbTform>details{margin:10px 0;padding:10px;border:1px solid #ffffff26;border-radius:12px}#lbTform>details>summary{cursor:pointer;font-weight:700}';
   document.head.appendChild(fcss);
   function enhanceForm() {
     var f = g('lbTform'); if (!f) return;
-    if (!f.classList.contains('tlF')) f.classList.add('tlF');
-    Object.keys(LBL).forEach(function (id) {
-      var sel = g(id); if (!sel || sel.tagName !== 'SELECT') return;
+    f.classList.add('tlF');
+    function section(id, title, tag) {
+      var el = g(id); if (el) return el;
+      el = document.createElement(tag || 'div'); el.id = id;
+      if (tag === 'details') { var sm = document.createElement('summary'); sm.textContent = title; el.appendChild(sm); }
+      f.appendChild(el); return el;
+    }
+    var main = section('tlFC',''), adv = section('tlAdvanced','⚙ Qo‘shimcha sozlamalar','details'), adm = section('tlAdmin','🛡 Admin sozlamalari','details'), rules = section('tlRules','ℹ Turnir qoidalari','details');
+    function move(el, target) { if (el && el.parentNode !== target) target.appendChild(el); }
+    var order = ['lbTk','lbTrated','lbTp','lbTtb','lbTti','lbTdur','lbTsin','lbTr','lbTiv','lbTflag','lbTmg','lbTpl'];
+    order.forEach(function(id) {
+      var sel = g(id); if (!sel) return;
       var box = sel.__tlCh;
       if (!box) {
-        box = document.createElement('div'); box.className = 'tlCh'; box.innerHTML = '<small>' + LBL[id] + '</small><div></div>';
-        var fc = g('tlFC'); if (!fc) { fc = document.createElement('div'); fc.id = 'tlFC'; var r0 = f.querySelector('.row'); if (r0) r0.parentNode.insertBefore(fc, r0.nextSibling); else f.insertBefore(fc, f.firstChild); }
-        var ks = Object.keys(LBL), nx = null; for (var q = ks.indexOf(id) + 1; q < ks.length && !nx; q++) { var o2 = g(ks[q]); if (o2 && o2.__tlCh && o2.__tlCh.parentNode === fc) nx = o2.__tlCh; }
-        fc.insertBefore(box, nx);   // LBL tartibida
-        var mu = sel.previousElementSibling; if (mu && mu.classList && mu.classList.contains('muted')) mu.classList.add('tlHid');
-        box.lastChild.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; e.preventDefault(); sel.value = b.getAttribute('data-v'); try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (x) {} enhanceForm(); };
+        box = document.createElement('div'); box.className = 'tlCh';
+        var label = document.createElement('label'); label.htmlFor = 'tlSelect'+id; label.textContent = LBL[id]; box.appendChild(label);
+        var proxy = document.createElement('select'); proxy.id = 'tlSelect'+id; box.appendChild(proxy);
+        proxy.onchange = function() { sel.value = proxy.value; sel.dispatchEvent(new Event('change',{bubbles:true})); enhanceForm(); };
         sel.__tlCh = box; sel.classList.add('tlHid');
+        var mu = sel.previousElementSibling; if (mu && mu.classList.contains('muted')) mu.classList.add('tlHid');
       }
-      sync(sel, box);
+      if (id === 'lbTtb' && !sel.querySelector('option[value="0"]')) { var z = document.createElement('option'); z.value='0'; z.textContent='0 daq'; sel.insertBefore(z,sel.firstChild); }
+      if (id === 'lbTti') { var zero = g('lbTtb') && g('lbTtb').value === '0'; if (zero && sel.value === '0') sel.value='1'; }
+      var proxy = box.lastChild, sig = Array.from(sel.options).map(function(o){return o.value+'|'+o.textContent;}).join(';');
+      if (proxy.__sig !== sig) { proxy.__sig=sig; proxy.innerHTML=''; Array.from(sel.options).forEach(function(o){var p=document.createElement('option');p.value=o.value;p.textContent=o.textContent;proxy.appendChild(p);}); }
+      if(id==='lbTti' && proxy.options.length) proxy.options[0].disabled = g('lbTtb').value==='0';
+      proxy.value=sel.value;
+      box.style.display = sel.style.display==='none' || (sel.closest('.row') && sel.closest('.row').style.display==='none') ? 'none':'';
+      move(box, ['lbTflag','lbTmg','lbTpl'].includes(id)?adv:main);
     });
-  }
-  function sync(sel, box) {
-    var opts = [].map.call(sel.options, function (o) { return o.value + '\u0001' + o.textContent; }).join('|');
-    if (box.__o !== opts) { box.__o = opts; var sh = SHORT[sel.id]; box.lastChild.innerHTML = [].map.call(sel.options, function (o) { return '<button type="button" data-v="' + esc(o.value) + '">' + esc(sh ? sh(o.value, o.textContent) : o.textContent) + '</button>'; }).join(''); }
-    [].forEach.call(box.lastChild.children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === sel.value); });
-    var hid = sel.style.display === 'none' || (sel.closest('.row') && sel.closest('.row').style.display === 'none') || (sel.closest('#lbSw') && g('lbSw').style.display === 'none');
-    box.style.display = hid ? 'none' : '';
+    var game=g('tfGame'); if(game && game.parentNode!==main) main.insertBefore(game,g('lbTp').__tlCh);
+    ['tfMix','tfMixDuration','lbTtcI'].forEach(function(id){move(g(id),main);});
+    var at=g('lbTat'); if(at) move(at.closest('.row'),main);
+    var desc=g('tfDesc'); if(desc) { var x=g('tfX'); if(x && x.parentNode!==main) main.appendChild(x); }
+    ['lbTbzr','lbTclRow','lbTpzc'].forEach(function(id){move(g(id),adv);});
+    ['lbTchat','lbTpz'].forEach(function(id){var el=g(id);if(el)move(el.closest('.row'),adv);});
+    ['lbTbotr','tfAdm'].forEach(function(id){move(g(id),adm);});
+    adm.style.display=window.__isAdmin?'':'none';
+    move(g('lbTinfo'),rules);
+    var bz=g('lbTbz'), tb=g('lbTtb'); if(bz&&tb){bz.disabled=tb.value==='0';if(bz.disabled)bz.checked=false;}
+    var btn=g('lbTCreate'); if(btn){move(btn,f);btn.style.width='100%';if(!g('tfRec')||!g('tfRec').checked)btn.textContent='🏆 Turnir yaratish';}
   }
   // ⚙️ admin «Bot kuchi» tugmasi faqat Menyu sahifasida (boshqa sahifalarda tugmalar ustida suzib turmasin)
   function gear() { var bp = g('bpBtn'); if (!bp) return; var on = document.querySelector('#nvBar button.on'), m = !!(on && /Menyu|Меню|Menu/i.test(on.textContent || '')); bp.style.setProperty('display', 'none', 'important'); }   // endi Menyu → ADMIN → «Bot kuchi» kartasidan ochiladi
