@@ -1388,24 +1388,37 @@ function createLobby({ send, clients, roomsApi }) {
   const smStore = require('./store');
   let smReady = false;
   const smAmount = n => Math.max(0, Math.min(10000, Math.floor(Number(n) || 0)));
-  function saveSimuls() {
-    if (!smReady) return;
-    smStore.db.masterSimuls = [...simuls.values()].filter(x => x.master&&!x.test).map(x => ({ ...x, players: [...x.players.values()] }));
+  function saveSimuls(){
+    if(!smReady)return Promise.resolve(false);
+    const events=[...simuls.values()].filter(x=>x.master&&!x.test).map(x=>({...x,players:[...x.players.values()]}));
+    const ids=events.filter(x=>x.status==='running').flatMap(x=>x.games.filter(g=>!g.done).map(g=>g.roomId));
+    const value={events,rooms:roomsApi.masterRoomSnapshots(ids)};
+    smStore.db.masterSimuls=events;
     smStore.save();
+    return smStore.saveMasterCheckpoint(value);
   }
-  function restoreSimuls() {
-    if (smReady || !smStore.isReady()) return;
-    smReady = true;
-    for (const raw of (smStore.db.masterSimuls || [])) {
-      if (!raw || !raw.id || !Array.isArray(raw.players) || !Array.isArray(raw.games)) continue;
-      const sm = { ...raw, players: new Map(raw.players.map(p => [p.uid, p])) };
-      if (sm.status === 'running') {
-        for (const g of sm.games) if (!g.done) { g.done = true; g.result = 'none'; }
-        sm.status = 'finished'; sm.interrupted = true; sm.finishedAt = Date.now();
+  function restoreSimuls(){
+    if(smReady||!smStore.isReady())return;
+    if(roomsApi.restore&&!roomsApi.restore())return;
+    const cp=smStore.db.masterCheckpoint;
+    const source=cp&&Array.isArray(cp.events)?cp.events:(smStore.db.masterSimuls||[]);
+    if(cp&&Array.isArray(cp.rooms))roomsApi.restoreMasterRooms(cp.rooms);
+    smReady=true;
+    for(const raw of source){
+      if(!raw||!raw.id||raw.test||!Array.isArray(raw.players)||!Array.isArray(raw.games))continue;
+      const sm={...raw,players:new Map(raw.players.map(p=>[String(p.uid),p]))};
+      simuls.set(sm.id,sm);
+      if(sm.status==='running'){
+        for(const g of sm.games){
+          if(g.done)continue;
+          const rm=roomsApi.get(g.roomId);
+          if(rm&&!rm.finished){roomToSimul.set(g.roomId,{sm,g});const timer=setTimeout(()=>simulNoShow(g,sm),SIMUL_NOSHOW_MS);if(timer.unref)timer.unref();}
+          else {g.done=true;g.result='none';g.reason='restore_missing';sm.interrupted=true;}
+        }
+        if(sm.games.every(g=>g.done)){sm.status='finished';sm.finishedAt=Date.now();}
       }
-      simuls.set(sm.id, sm);
     }
-    saveSimuls(); push();
+    saveSimuls();push();
   }
   function masterCover(raw){
     if(raw==null||raw==='')return '';
@@ -1465,7 +1478,7 @@ function createLobby({ send, clients, roomsApi }) {
           const k = left <= 300000 ? '5' : left <= 3600000 ? '60' : left <= 86400000 ? '1440' : '';
           if (k && !(sm.reminded || []).includes(k)) { (sm.reminded || (sm.reminded = [])).push(k); smNotify(sm, '♛ ' + sm.name + ' — ' + k + ' daqiqagacha qoldi.', false); changed = true; }
         } else if (sm.players.size && connsOf(sm.hostUid).length) { startSimul(sm); changed = true; }
-        else if (left < -600000) { sm.status = 'cancelled'; sm.finishedAt = now; changed = true; }
+        // Keep an overdue event open; deploy/offline host must not cancel registration.
       }
       if (sm.weekly && sm.startAt && ['finished','cancelled'].includes(sm.status) && !sm.nextId) {
         let at = sm.startAt + 604800000; while (at <= now) at += 604800000;
@@ -2200,8 +2213,10 @@ function createLobby({ send, clients, roomsApi }) {
           sm.name='🧪 '+sm.name;sm.minElo=0;sm.maxElo=0;
           for(let i=0;i<n;i++){const b=bots[i%bots.length];sm.players.set('test_'+i,{uid:b.uid,name:b.name+' #'+(i+1),bot:true});}
         }
-        simuls.set(sm.id,sm); if(!test)saveSimuls();
-        if(master) send(c.ws,{type:'lbSMCreated',sid:sm.id,test});
+        simuls.set(sm.id,sm);
+        if(master&&!test){
+          saveSimuls().then(ok=>{if(ok)send(c.ws,{type:'lbSMCreated',sid:sm.id,test:false});else err(c,'Master-klass bazaga yozilmadi. Baza ulanishini tekshiring.');});
+        }else if(master)send(c.ws,{type:'lbSMCreated',sid:sm.id,test:true});
         if(test){startSimul(sm);break;}
         if(master) smNotify(sm,'♛ '+sm.name+' · '+sm.hostName+' · '+sm.tc+' · G‘alaba: '+sm.winReward+' / Durrang: '+sm.drawReward+' tanga'+(startAt?' · '+new Date(startAt+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent)':''),true);
         push();
@@ -2667,7 +2682,9 @@ function createLobby({ send, clients, roomsApi }) {
   setInterval(arenaTick, 800).unref();   // juftlash tekshiruvi tez-tez
 
   // xo'jayin navbati va soatlari xonalarda o'zgaradi, shuning uchun ishlayotgan simullarni tez-tez yangilaymiz
-  setInterval(smTick,5000).unref();
+  setInterval(smTick,2000).unref();
+  setInterval(()=>{if(smReady&&[...simuls.values()].some(x=>x.master&&!x.test&&x.status==='running'))saveSimuls();},2000).unref();
+  smStore.onShutdown(()=>saveSimuls());
   setInterval(() => { if ([...simuls.values()].some(x => x.status === 'running')) push(); }, 2000).unref();
   setInterval(() => {
     const now = Date.now();

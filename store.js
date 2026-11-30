@@ -10,6 +10,8 @@ if (!Array.isArray(db.groups)) db.groups = [];
 
 const URL_ = process.env.DATABASE_URL;
 let pool = null, ready = false, timer = null;
+let masterQueue=Promise.resolve(true),masterDirty=null,masterLast='',masterClosing=false;
+const shutdownHooks=[];
 
 // Rasmlar (data:image...) alohida "blob:<hash>" qatorlarida bir marta saqlanadi,
 // asosiy "players" qatori kichik bo'ladi. Bazaga ko'pi bilan har 10 soniyada yoziladi.
@@ -238,6 +240,12 @@ if (URL_) {
       if (!wasV2 && src) {   // birinchi marta yangi tuzilishga o'tish: avval Telegramga to'liq zaxira
         try { const ok = await tgBackup(); console.log('DB: o‘tishdan oldin Telegram zaxira:', ok ? 'yuborildi' : 'yuborilmadi'); } catch (e) { console.log('zaxira xato:', e.message); }
       }
+      // A Master-class checkpoint includes registrations and boards in one atomic row.
+      const cp=await q("select v from kv where k = 'x:masterCheckpoint'");
+      if(cp.rows.length && cp.rows[0].v && Array.isArray(cp.rows[0].v.events)){
+        const v=cp.rows[0].v;
+        db.masterCheckpoint=v;db.masterSimuls=v.events;masterLast=JSON.stringify(v,rep);
+      }
       loadedUsers = Object.keys(db.users).length;
       try { const bk = await pool.query("select k from kv where k like 'backup:2%' order by k desc limit 1"); if (bk.rows.length && bk.rows[0].k.slice(7) === new Date().toISOString().slice(0, 10)) lastBk = Date.now(); } catch (e) {}
       ready = true;
@@ -254,10 +262,38 @@ if (URL_) {
     }
   };
   init();
-  const bye = async () => { writing = false; await writeDb(); process.exit(0); };
-  process.on('SIGTERM', bye);
-  process.on('SIGINT', bye);
 }
+function saveMasterCheckpoint(value){
+  if(!value||!Array.isArray(value.events)||!Array.isArray(value.rooms)||!isReady())return Promise.resolve(false);
+  const json=JSON.stringify(value,rep);
+  db.masterCheckpoint=JSON.parse(json);db.masterSimuls=db.masterCheckpoint.events;
+  if(!pool){writeFile();return Promise.resolve(true);}
+  masterDirty=json;
+  masterQueue=masterQueue.catch(()=>false).then(async()=>{
+    const pending=masterDirty;if(!pending||pending===masterLast){masterDirty=null;return true;}
+    try{
+      await q("insert into kv(k,v) values('x:masterCheckpoint',$1) on conflict(k) do update set v=excluded.v",[pending]);
+      masterLast=pending;if(masterDirty===pending)masterDirty=null;return true;
+    }catch(e){console.log('[master] checkpoint xato:',e.message);return false;}
+  });
+  return masterQueue;
+}
+function isReady(){return ready||!pool;}
+function onShutdown(fn){if(typeof fn==='function')shutdownHooks.push(fn);}
+async function shutdown(){
+  if(masterClosing)return;masterClosing=true;
+  for(const fn of shutdownHooks){try{await fn();}catch(e){console.log('[shutdown]',e.message);}}
+  await masterQueue;
+  if(masterDirty&&db.masterCheckpoint)await saveMasterCheckpoint(db.masterCheckpoint);
+  writeFile();
+  if(pool&&ready){
+    const until=Date.now()+8000;
+    while(writing&&Date.now()<until)await new Promise(r=>setTimeout(r,100));
+    if(!writing)await writeDb();
+  }
+  process.exit(0);
+}
+process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 
 let dbTimer = null;
 function save() {
@@ -317,4 +353,4 @@ async function kvSet(k, v) {
   catch (e) { console.log('kv yozish xatosi:', e.message); return false; }
 }
 
-module.exports = { archiveQuery: pool ? (sql, params) => q(sql, params) : null, isReady: () => ready || !pool, kvGet, kvSet, backups, restoreDay, tgBackup, restore, db, getOrCreate, save, isPremium, avOf, users: () => db.users };
+module.exports = { archiveQuery: pool ? (sql, params) => q(sql, params) : null, isReady, saveMasterCheckpoint, onShutdown, kvGet, kvSet, backups, restoreDay, tgBackup, restore, db, getOrCreate, save, isPremium, avOf, users: () => db.users };

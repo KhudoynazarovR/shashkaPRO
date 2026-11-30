@@ -787,7 +787,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
 
       let room = rooms.get(roomId);
       if(room&&room.masterTest&&!require("./economy").isAdmin(user.id)){err(c,"Yopiq admin sinovi");return true;}
-      if(!room&&/^Sm[0-9a-f]{16}G\d+$/.test(roomId)){err(c,"Master-klass doskasi topilmadi");return true;}
+      if(!room&&/^Sm[0-9a-f]{16}G\d+$/.test(roomId)){err(c,!require('./store').isReady()?"Baza yuklanmoqda. Qayta urinib ko‘ring.":"Master-klass doskasi topilmadi");return true;}
       let previous=null;
       if(m.switchFrom){
         const from=String(m.switchFrom);
@@ -1154,16 +1154,38 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
   const _rrep = (k, v) => v instanceof Map ? { __map: [...v] } : v instanceof Set ? { __set: [...v] } : v;
   const _rrev = (k, v) => v && v.__map ? new Map(v.__map) : v && v.__set ? new Set(v.__set) : v;
   var rRestored = false, rReady = false, rSig = '';
+  function roomSaveCopy(r){
+    const o=Object.assign({},r);
+    o.members=[];o.names=[];delete o.nextTimer;delete o._vs;
+    o.white=Object.assign({},r.white,{clientId:null});
+    o.black=Object.assign({},r.black,{clientId:null});
+    o.clock=currentClock(r);
+    return o;
+  }
+  function masterRoomSnapshots(ids){
+    const out=[];
+    for(const id of ids){const rm=rooms.get(id);if(rm&&rm.masterSimul&&!rm.masterTest&&!rm.vsBot&&!rm.finished&&rm.white&&rm.black)out.push(JSON.parse(JSON.stringify(roomSaveCopy(rm),_rrep)));}
+    return out;
+  }
+  function restoreMasterRooms(arr){
+    const now=Date.now();
+    for(const raw of arr||[]){
+      if(!raw||!/^Sm[0-9a-f]{16}G\d+$/.test(raw.id)||raw.finished||raw.masterTest||!raw.white||!raw.black||!Array.isArray(raw.moves))continue;
+      const o=JSON.parse(JSON.stringify(raw),_rrev),ex=rooms.get(o.id);
+      o.members=ex?ex.members:new Set();o.names=ex?ex.names:new Map();
+      for(const col of ['white','black']){
+        o[col].clientId=null;o[col].offSince=0;
+        if(ex&&ex[col]&&String(ex[col].uid)===String(o[col].uid))o[col].clientId=ex[col].clientId;
+      }
+      o.masterSimul=true;o._tmp=false;o.turnStartedAt=now;o.lastActive=now;o.nextTimer=null;delete o._vs;
+      rooms.set(o.id,o);
+    }
+  }
   function rSnap() {
     const arr = [];
     for (const r of rooms.values()) {
       if (r.finished || !r.white || !r.black || r.vsBot || r._tmp) continue;
-      const o = Object.assign({}, r);
-      o.members = []; o.names = []; delete o.nextTimer;
-      o.white = Object.assign({}, r.white, { clientId: null });
-      o.black = Object.assign({}, r.black, { clientId: null });
-      o.clock = currentClock(r);
-      arr.push(o);
+      arr.push(roomSaveCopy(r));
     }
     return arr;
   }
@@ -1182,7 +1204,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     if (rRestored) return true;
     try {
       const st = require('./store');
-      if (!st.db) return false;
+      if (!st.db||!st.isReady()) return false;
       if (typeof st.db.rSave === 'string') {
         const arr = JSON.parse(st.db.rSave, _rrev), now = Date.now();
         let n = 0;
@@ -1201,17 +1223,13 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         console.log('[xona] tiklandi:', n);
         rRestored = true; rReady = true; return true;
       }
-      if (st.db.users && Object.keys(st.db.users).length) { rRestored = true; rReady = true; return true; }
+      if (st.isReady()) { rRestored = true; rReady = true; return true; }
     } catch (e) { console.log('[xona] tiklash xato:', e.message); }
     return false;
   }
-  (function tr(n) { if (restore() || n > 30) { rRestored = true; rReady = true; return; } setTimeout(() => tr(n + 1), 1500); })(0);
+  (function tr() { if (restore()) return; setTimeout(tr,1500); })();
   setInterval(() => saveRooms(false), 3000).unref();
-  process.once('SIGTERM', () => {
-    console.log('[xona] SIGTERM: partiyalar saqlanmoqda');
-    saveRooms(true);
-    setTimeout(() => process.exit(0), 3000);
-  });
+  require('./store').onShutdown(()=>saveRooms(true));
 
   // 🏆 guruh kubogi uchun: soatni ishga tushirish va durangdan keyin shu stolda tay-brek (ranglar almashadi, vaqt qisqaradi)
   function startClock(roomId) { const room = rooms.get(roomId); if (!room || room.finished) return false; room.turnStartedAt = Date.now(); pushState(room); return true; }
@@ -1230,7 +1248,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     const lm=room.moves&&room.moves[room.moves.length-1];
     return {bd:_bd64(room),clock:room.finished?{...room.clock}:currentClock(room),turn:room.turn,clockRunning:clockRunning(room),lastMove:lm&&lm.from&&lm.to?[lm.from.r*8+lm.from.c,lm.to.r*8+lm.to.c]:null,steps:room.moves?room.moves.length:0};
   }
-  return { handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView };
+  return { handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView, masterRoomSnapshots, restoreMasterRooms };
 }
 
 module.exports = { createRooms, verifyInitData };
