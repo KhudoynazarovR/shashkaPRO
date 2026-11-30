@@ -17,7 +17,7 @@ function info(g){
  return {board,ply,men,kings,total:men+kings,side:g.win,comboMove:number(ply),moves:n?number(n-1):0,plies:n,frames};
  }catch(e){return null;}
 }
-const fresh=()=>({current:null,initialized:false,lastWeek:null,excluded:{},featured:{},votes:{},history:[],jobs:{},comments:{},commentSeq:0,commentRate:{},commentSeen:{},preparation:{},destinations:{},chatJobs:{},reelJobs:{}});
+const fresh=()=>({current:null,initialized:false,lastWeek:null,excluded:{},featured:{},votes:{},history:[],jobs:{},comments:{},commentSeq:0,commentRate:{},commentSeen:{},preparation:{},destinations:{},chatJobs:{},reelJobs:{},reelPreviewJobs:{},musicTracks:{},musicFavorites:{},musicSettings:{}});
 function stat(s,k,u){const v=s.votes[k]||{};return {likes:Object.keys(v).length,liked:Object.hasOwn(v,u),excluded:!!s.excluded[k],current:!!(s.current&&s.current.key===k)};}
 function vote(s,k,u,on,t){if(s.excluded[k])return false;const v=s.votes[k]||(s.votes[k]={});if(on){if(!Object.hasOwn(v,u))v[u]=t;}else delete v[u];return true;}
 function publish(s,k,t,ids){if(s.current&&s.current.key===k&&!s.excluded[k])return false;if(s.current)s.history.push({...s.current,ended:t});delete s.excluded[k];s.current={key:k,at:t,week:week(t)};s.initialized=true;s.lastWeek=week(t);s.featured[k]=true;if(Array.isArray(ids))queue(s,k,ids,t);return true;}
@@ -33,7 +33,7 @@ function delivery(s,k,ids){
  const sent=j?.sent||0,failed=j?.failed||0,skipped=j?.skipped||0,active=!!(s.current&&s.current.key===k&&!s.excluded[k]);
  return {active,eligible:eligible.length,newCount:eligible.filter(id=>!known.has(id)).length,total,sent,failed,skipped,pending:Math.max(0,total-pos),unconfirmed:Math.max(0,pos-sent-failed-skipped),cancelled:!!j?.cancelled};
 }
-function remove(s,k,t){s.excluded[k]=true;if(s.current&&s.current.key===k){s.history.push({...s.current,ended:t,removed:true});s.current=null;}if(s.jobs[k])s.jobs[k].cancelled=true;if(s.chatJobs?.[k])s.chatJobs[k].cancelled=true;if(s.reelJobs?.[k])s.reelJobs[k].cancelled=true;}
+function remove(s,k,t){s.excluded[k]=true;if(s.current&&s.current.key===k){s.history.push({...s.current,ended:t,removed:true});s.current=null;}if(s.jobs[k])s.jobs[k].cancelled=true;if(s.chatJobs?.[k])s.chatJobs[k].cancelled=true;if(s.reelJobs?.[k])s.reelJobs[k].cancelled=true;if(s.reelPreviewJobs?.[k])s.reelPreviewJobs[k].cancelled=true;}
 function ranked(s,from,to){return Object.entries(s.votes).filter(([k])=>!s.excluded[k]&&!s.featured[k]).map(([key,v])=>({key,n:Object.values(v).filter(t=>t>=from&&t<to).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n||a.key.localeCompare(b.key));}
 
 // Comments are scoped to a verified game. User ids are never returned by the API.

@@ -182,7 +182,7 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
   const ff = FF(), tmp = I.weekly?out:path.join(os.tmpdir(), 'reel_' + id + '_' + Date.now()), vid = tmp + '_v.mp4';
   const p = spawn(ff, ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', W2 + 'x' + H2, '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-crf', '21', '-threads', '1', '-x264-params', 'rc-lookahead=0:sync-lookahead=0', '-pix_fmt', 'yuv420p', vid], { stdio: ['pipe', 'ignore', 'pipe'] });
   let perr = ''; p.stderr.on('data', x => { perr += x; }); const done = new Promise(res => { p.on('close', res); p.on('error', e => { perr += e.message; res(-1); }); }); p.stdin.on('error', () => {});
-  let n = 0, cover = null; const pool = [0, 1, 2].map(() => Buffer.alloc(W2 * H2 * 3)), pend = [null, null, null];   // 3 ta bufer aylanadi — RAM tejaladi
+  let n = 0, cover = null; const audioEvents=[]; const pool = [0, 1, 2].map(() => Buffer.alloc(W2 * H2 * 3)), pend = [null, null, null];   // 3 ta bufer aylanadi — RAM tejaladi
   async function frame(o) {
     o = o || {}; const pi = n % 3; if (pend[pi]) await pend[pi]; const f = pool[pi]; A.base.copy(f);
     if (o.note) blit(f, await A.strip(o.note, 48, '#fff', 1, 5), 0, 372);
@@ -221,7 +221,7 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
       for (const cp of m.caps) if (Math.min(a[0], b[0]) < cp[0] && cp[0] < Math.max(a[0], b[0]) && (cp[0] - a[0]) * (b[1] - a[1]) === (cp[1] - a[1]) * (b[0] - a[0])) caps.add(cp[0] * 8 + cp[1]);
       const nn = Math.max(4, Math.round((sp + 0.06 * (len - 1)) * FPS));
       for (let j = 0; j <= nn; j++) { const t = ease(j / nn); await frame({ note, hl: [p0], marked: caps, mov: { k: k0, w, kg, x: A0[0] + (B0[0] - A0[0]) * t, y: A0[1] + (B0[1] - A0[1]) * t - Math.sin(t * Math.PI) * (m.caps.length ? 36 : 0) } }); }
-      if ((w && b[0] === 0) || (!w && b[0] === 7)) kg = true;   // zanjir o'rtasida damka
+      if(I.weekly)audioEvents.push({t:n/FPS,kind:m.caps.length?'capture':'move'});if ((w && b[0] === 0) || (!w && b[0] === 7)) {if(I.weekly&&!kg)audioEvents.push({t:n/FPS+.07,kind:'king'});kg = true;}   // zanjir o'rtasida damka
       await hold(0.08, { note, hl: [p0], marked: caps, mov: { k: k0, w, kg, x: B0[0], y: B0[1] } });
     }
     const e = m.path[m.path.length - 1]; state.delete(k0); state.set(e[0] * 8 + e[1], [w, kg]);
@@ -229,16 +229,18 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
     for (const k of caps) state.delete(k);
     await hold((m.me ? 0.8 : 0.45) * K, { note, hl: [e] });
   }
+  if(I.weekly)audioEvents.push({t:n/FPS,kind:'win'});
   await hold(1.0, { note: draw ? 'Durang!' : who(I) + ' yutdi!' });
   for (let j = 0, m = Math.round(0.6 * FPS); j <= m; j++) await frame({ end: j / m, hint: false });
   await hold(3.8, { end: 1, hint: false });
   await Promise.all(pend.filter(Boolean)); p.stdin.end(); const code = await done;
   if (code !== 0) throw new Error('ffmpeg: ' + perr.slice(-300));
   const dur = n / FPS, mus = path.join(__dirname, 'reel_music', 'm' + (mseed % 4) + '.m4a');
-  const args = ['-y', '-v', 'error', '-i', vid];
-  if (!I.weekly && fs.existsSync(mus)) args.push('-i', mus, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-af', 'afade=t=in:d=0.5,afade=t=out:st=' + Math.max(0, dur - 1.8).toFixed(2) + ':d=1.8', '-shortest');
+  let args = ['-y', '-v', 'error', '-i', vid];
+  if(I.weekly){const M=require('./weeklymusic'),a=I.audio||{},fx=a.effects&&a.effectVolume>0?out+'.wav':null;if(fx)fs.writeFileSync(fx,M.wav(audioEvents,dur,a.effectVolume));args=M.mixArgs(vid,out,dur,a.musicPath,fx,a.volume||0);}
+  else if (fs.existsSync(mus)) args.push('-i', mus, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-af', 'afade=t=in:d=0.5,afade=t=out:st=' + Math.max(0, dur - 1.8).toFixed(2) + ':d=1.8', '-shortest');
   else args.push('-c', 'copy');
-  args.push('-movflags', '+faststart', out);
+  if(!I.weekly)args.push('-movflags', '+faststart', out);
   const c2 = await new Promise(res => { const q = spawn(ff, args, { stdio: 'ignore' }); q.on('close', res); q.on('error', () => res(-1)); });
   try { fs.unlinkSync(vid); } catch (e) {}
   if (c2 !== 0) throw new Error('ffmpeg (musiqa) xato');

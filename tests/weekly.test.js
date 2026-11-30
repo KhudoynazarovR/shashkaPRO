@@ -395,3 +395,13 @@ test('weekly reel replays verified archive and keeps image/video queues independ
  for(const g of fixtures){const i=C.info(g),v=W.info(g,i,'x');assert.equal(!!v,true);assert.equal(v.mv.length,i.plies);assert.deepEqual(v.b,i.frames[0].b);assert.equal(v.flip,g.win==='black');assert.equal(v.mv.filter(m=>m.highlight).length,1);assert.equal(v.mv.find(m=>m.highlight).caps.length,i.total);}
  const s=C.fresh();C.publish(s,'x',1);s.destinations['-1001']={enabled:true};assert.equal(C.chatQueue(s,'x',['-1001'],2).added,1);assert.equal(C.chatQueue(s,'x',['-1001'],3,'reel').added,1);assert.equal(C.chatQueue(s,'x',['-1001'],4,'reel').added,0);C.remove(s,'x',5);assert.equal(s.reelJobs.x.cancelled,true);
 });
+
+test('weekly music settings are bounded, deterministic and isolated from photo queue',()=>{
+ const M=require('../weeklymusic');
+ assert.deepEqual(M.settings({track:'bad',volume:300,effects:false,effectVolume:-1},['m0']),{track:'none',volume:100,effects:false,effectVolume:0});
+ assert.equal(M.resolve({track:'random'},['m0','m1'],'game').track,M.resolve({track:'random'},['m0','m1'],'game').track);
+ assert.equal(M.resolve({track:'random'},[],'game').track,'none');
+ const a=M.mixArgs('v.mp4','out.mp4',12,'song.m4a','fx.wav',35);assert.equal(a.includes('-stream_loop'),true);assert.equal(a.includes('-t'),true);assert.equal(a.join(' ').includes('amix=inputs=2'),true);
+ assert.equal(M.mixArgs('v','o',10,null,null,0).includes('-an'),true);
+ const s=C.fresh();assert.deepEqual(s.musicSettings,{});assert.deepEqual(s.reelPreviewJobs,{});
+});

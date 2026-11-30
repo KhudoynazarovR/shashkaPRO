@@ -83,6 +83,8 @@ async function saveBanner(msg) {
 async function onMessage(msg) {
   if (msg.chat && msg.chat.type === "private" && msg.from) {
     const _adm = (process.env.ADMIN_IDS || "").split(",").map(x => x.trim()).filter(Boolean).includes(String(msg.from.id));
+    if(_adm&&/^\/reelmusic(?:@\w+)?(?:\s|$)/i.test(msg.caption||'')){try{const r=await require('./weeklysrv').musicFromTelegram(msg,api);await api('sendMessage',{chat_id:msg.chat.id,text:r.ok?'✅ Musiqa Reels kutubxonasiga saqlandi.':'Audio fayl 4 MB dan oshmasin (MP3, M4A, WAV).'});}catch(e){await api('sendMessage',{chat_id:msg.chat.id,text:'Musiqa saqlanmadi: '+String(e.message).slice(0,100)});}return;}
+    if (_adm&&/^\/reelmusic(?:@\w+)?$/i.test(msg.text||'')){await api('sendMessage',{chat_id:msg.chat.id,text:'MP3, M4A yoki WAV faylni 4 MB gacha /reelmusic Musiqa nomi izohi bilan yuboring. Faqat foydalanish huquqingiz bor audiolarni yuklang.'});return;}
     if (!_adm && /^\/banner/i.test(msg.caption || "")) { await api("sendMessage", { chat_id: msg.chat.id, text: "⛔ Admin emassiz. Sizning ID: " + msg.from.id + "\nADMIN_IDS: " + (process.env.ADMIN_IDS || "(bo‘sh)") }); return; }
     if (_adm && (msg.animation || msg.video || msg.document) && /^\/banner/i.test(msg.caption || "")) {
       let fid = null;
