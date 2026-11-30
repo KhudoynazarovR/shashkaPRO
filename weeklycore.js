@@ -69,4 +69,6 @@ function commentList(s,k,u,admin,offset,profile){
 
 function preparation(s,k,i){if(!i)return null;const p=s.preparation&&s.preparation[k],valid=Number.isInteger(p)&&p>=0&&p<=i.ply&&i.frames[p]&&i.frames[p].t===i.side;return {...i,board:valid?i.frames[p].b:i.board,startPly:valid?p:i.ply,preparationSelected:!!valid,startMove:valid?Math.floor((p+(i.frames[0].t==='black'?1:0))/2)+1:i.comboMove};}
 function setPreparation(s,k,i,p){if(!i||!Number.isInteger(p)||p<0||p>i.ply||!i.frames[p]||i.frames[p].t!==i.side)return false;(s.preparation||(s.preparation={}))[k]=p;return true;}
-module.exports={week,WEEK,info,fresh,stat,vote,publish,remove,ranked,queue,delivery,commentAction,commentList,cleanComment,preparation,setPreparation};
+// Weekly game notices follow the existing general bot notification settings.
+function weeklyAllowed(u){return !!(u&&!u.ntfOff&&u.ntfOn!==false&&!(u.nf&&u.nf.weekly===false));}
+module.exports={week,WEEK,info,fresh,stat,vote,publish,remove,ranked,queue,delivery,commentAction,commentList,cleanComment,preparation,setPreparation,weeklyAllowed};

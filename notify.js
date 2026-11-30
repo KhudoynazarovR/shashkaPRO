@@ -2,6 +2,7 @@
 // notify.js — 🔔 bot xabarlari turlari: o'yinchi qaysilari kelishini o'zi tanlaydi.
 // gcard.tg ga `_cat` berilsa: o'chirilgan bo'lsa yuborilmaydi, xabar ostiga «🔕 Bunday xabarlarni o'chirish» tugmasi qo'shiladi.
 const store = require('./store.js');
+const {weeklyAllowed}=require('./weeklycore');
 const CATS = {
   game: '♟ O‘yin xabarlari (yozishma, takliflar, sovg‘alar)',
   arena: '🌙 Turnir va arena',
@@ -10,7 +11,7 @@ const CATS = {
   promo: '👋 Aksiya va eslatmalar',
   weekly: '🏆 Haftaning chiroyli o‘yini'
 };
-function allowed(uid, cat) { const u = store.users()[String(uid)]; if(cat==='weekly')return !!(u&&u.nf&&u.nf.weekly===true&&!u.ntfOff&&u.ntfOn!==false);return !(u && u.nf && u.nf[cat] === false); }
+function allowed(uid, cat) { const u = store.users()[String(uid)]; if(cat==='weekly')return weeklyAllowed(u);return !(u && u.nf && u.nf[cat] === false); }
 function decorate(params) {   // gcard.tg ichidan: true — yuborish kerak
   const cat = params._cat; delete params._cat;
   if (!cat || !CATS[cat]) return true;
@@ -41,7 +42,7 @@ function handle(req, res, p, h) {
   if (p !== '/api/notify') return false;
   const t = h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
   if (!t) { h.send(res, 401, { error: 'auth' }); return true; }
-  const u = store.getOrCreate(t), view = () => ({ cats: Object.entries(CATS).map(([k, n]) => ({ k, n, on: k==='weekly' ? !!(u.nf&&u.nf[k]===true) : !(u.nf && u.nf[k] === false), ...(k==='weekly'?{declined:!!(u.nf&&u.nf[k]===false)}:{}) })), all: !(u.ntfOff || u.ntfOn === false) });
+  const u = store.getOrCreate(t), view = () => ({ cats: Object.entries(CATS).map(([k, n]) => ({ k, n, on: !(u.nf && u.nf[k] === false), ...(k==='weekly'?{declined:!!(u.nf&&u.nf[k]===false)}:{}) })), all: !(u.ntfOff || u.ntfOn === false) });
   if (req.method === 'GET') { h.send(res, 200, view()); return true; }
   h.readBody(req, 500, body => {
     let j = {}; try { j = JSON.parse(body); } catch (e) {}

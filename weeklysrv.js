@@ -6,10 +6,10 @@ const clone=o=>JSON.parse(JSON.stringify(o)),valid=k=>typeof k==='string'&&/^[a-
 async function load(){if(state)return;if(db){await db('CREATE TABLE IF NOT EXISTS weekly_feature (k text PRIMARY KEY,v jsonb NOT NULL)');const r=await db("SELECT v FROM weekly_feature WHERE k='state'");state=Object.assign(C.fresh(),r.rows[0]?.v);}else{try{state=Object.assign(C.fresh(),JSON.parse(fs.readFileSync(file,'utf8')));}catch(e){if(e.code!=='ENOENT')throw e;state=C.fresh();}}}
 function run(fn){const p=chain.then(async()=>{await load();return fn();});chain=p.catch(()=>{});return p;}
 async function save(s){if(db)await db("INSERT INTO weekly_feature(k,v) VALUES('state',$1::jsonb) ON CONFLICT(k) DO UPDATE SET v=excluded.v",[JSON.stringify(s)]);else{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+'.tmp',JSON.stringify(s),{mode:0o600});fs.renameSync(file+'.tmp',file);}state=s;}
-const allowed=u=>u&&u.nf&&u.nf.weekly===true&&!u.ntfOff&&u.ntfOn!==false;
+const allowed=C.weeklyAllowed;
 const registered=()=>Object.keys(S.users()).filter(k=>/^[1-9]\d{3,19}$/.test(k));
 const recipients=()=>registered().filter(k=>allowed(S.users()[k]));
-function subscription(uid){const u=S.users()[uid];return {subscribed:!!(u&&u.nf&&u.nf.weekly===true),declined:!!(u&&u.nf&&u.nf.weekly===false),enabled:!!allowed(u),allEnabled:!(u&&(u.ntfOff||u.ntfOn===false))};}
+function subscription(uid){const u=S.users()[uid];return {subscribed:!!(u&&!(u.nf&&u.nf.weekly===false)),declined:!!(u&&u.nf&&u.nf.weekly===false),enabled:!!allowed(u),allEnabled:!(u&&(u.ntfOff||u.ntfOn===false))};}
 function link(k){return 'https://t.me/'+String(process.env.BOT_USERNAME||'DraughtsPRObot').replace(/^@/,'')+'/'+(process.env.APP_NAME||'play')+'?startapp=wg_'+k;}
 function text(s){return Array.from(String(s||'').replace(/[\u0000-\u001f]/g,' ')).slice(0,60).join('');}
 const winner=g=>g.win==='white'?g.w:g.b;

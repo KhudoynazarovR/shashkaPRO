@@ -376,3 +376,5 @@ test('combined capture moves: never draw an unverified route',()=>{
  const z=C.info(a);assert.equal(!!z,true);const t=Art.captureTrace(a,z);assert.equal(!!t,true);if(t.exact)assert.equal(t.steps.length,z.total);else assert.equal(Art.effects(t,false),'');
  const bad=Art.captureTrace({...g,m:[]},i);assert.equal(bad,null);
 });
+
+test('weekly notices use general defaults and preserve opt-outs',()=>{assert.equal(C.weeklyAllowed({}),true);assert.equal(C.weeklyAllowed({nf:{}}),true);assert.equal(C.weeklyAllowed({ntfOn:true}),true);assert.equal(C.weeklyAllowed({nf:{weekly:true}}),true);assert.equal(C.weeklyAllowed({nf:{weekly:false}}),false);assert.equal(C.weeklyAllowed({ntfOff:true,nf:{weekly:true}}),false);assert.equal(C.weeklyAllowed({ntfOn:false,nf:{weekly:true}}),false);assert.equal(C.weeklyAllowed(null),false);});
