@@ -18,7 +18,7 @@ function payWin(room, whiteUid, blackUid, tid) {
 
 const TCS = ['1+1', '2+2', '3+2', '5+3'];
 const DEFAULT_TC = '5+3';
-const tcOk = s => { const m = /^(\d{1,2}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(s || '')); if (!m) return false; const a = +m[1], b = +m[2]; return ([0.25, 0.5, 0.75, 1.5].includes(a) || (Number.isInteger(a) && a >= 1 && a <= 60)) && b <= 30 && (a >= 1 || b <= 30); };
+const tcOk = s => { const m = /^(\d{1,2}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(s || '')); if (!m) return false; const a = +m[1], b = +m[2]; return (a === 0 && b > 0 && b <= 30) || ([0.25, 0.5, 0.75, 1.5].includes(a) || (Number.isInteger(a) && a >= 1 && a <= 60)) && b <= 30 && (a >= 1 || b <= 30); };
 const tcOf = s => tcOk(s) ? String(s) : DEFAULT_TC;
 // 🤖 Botlar: kuch pog'onasi. secs = dvigatelga beriladigan o'ylash vaqti, blunder = tasodifiy yurish ehtimoli
 const BOTS = [
@@ -50,7 +50,7 @@ const botAny = uid => BOTS.find(b => b.uid === uid) || null;   // faqat admin ta
    // 'soon' — hali e'lon qilingan, o'ynab bo'lmaydi
 const BOT_TCS = ['1+1', '2+2', '3+2', '5+3'];
 // bot bilan: '∞' (vaqtsiz) yoki 'daqiqa+soniya' (¼ daqiqadan 180 gacha, 0–60 s qo'shimcha)
-const botTcOk = s => { if (s === '∞') return true; const m = /^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(s || '')); return !!m && +m[1] >= 0.25 && +m[1] <= 180 && +m[2] <= 60 && (+m[1] * 60) % 1 === 0; };
+const botTcOk = s => { if (s === '∞') return true; const m = /^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(s || '')); return !!m && +m[2] <= 60 && ((+m[1] === 0 && +m[2] > 0) || (+m[1] >= 0.25 && +m[1] <= 180 && (+m[1] * 60) % 1 === 0)); };
 const NOSHOW_MS = Number(process.env.LOBBY_NOSHOW_MS || 120000);   // tur boshlangach kelmaganlar uchun kutish
 const NEXT_ROUND_MS = Number(process.env.LOBBY_NEXT_MS || 20000);  // turlar orasidagi tanaffus
 const CHALLENGE_TTL = 60000;

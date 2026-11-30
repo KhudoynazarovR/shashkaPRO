@@ -165,13 +165,13 @@
   document.body.appendChild(po);
   // ----- vaqt nazorati (chess.com uslubida): tepada tanlangan vaqt, bosilsa — tanlov oynasi
   var TCG = [
-    ['⚡', 'Bullet', ['1+0', '1+1', '2+1']],
+    ['⚡', 'Bullet', ['0+1', '1+0', '1+1', '2+1']],
     ['🔥', 'Blits', ['3+0', '3+2', '5+0', '5+3']],
     ['⏱', 'Rapid', ['10+0', '10+5', '15+10', '30+0']]
   ];
   function tcName(tc) { var a = +String(tc).split('+')[0]; return a < 3 ? '⚡ Bullet' : a < 10 ? '🔥 Blits' : '⏱ Rapid'; }
   function tcLabel(tc) { var p = String(tc).split('+'); return p[1] === '0' ? p[0] + ' daq' : p[0] + ' + ' + p[1]; }
-  var TC = '3+2'; try { var _s = localStorage.getItem('nvTc'); if (/^\d{1,2}\+\d{1,2}$/.test(_s || '')) TC = _s; } catch (x) {}
+  var TC = '3+2'; try { var _s = localStorage.getItem('nvTc'); if (/^\d{1,2}\+\d{1,2}$/.test(_s || '') && _s !== '0+0') TC = _s; } catch (x) {}
   var POS = 'std'; try { var _p = localStorage.getItem('nvPos'); if (_p === 'idf') POS = 'idf'; } catch (x) {} window.nvPos = POS;
   function setPos(p) { POS = p === 'idf' ? 'idf' : 'std'; window.nvPos = POS; try { localStorage.setItem('nvPos', POS); } catch (x) {} try { chipDraw(); } catch (x) {} }
   function setTc(t) { TC = t; try { chipDraw(); } catch (x) {} try { localStorage.setItem('nvTc', t); } catch (x) {} drawPlay(); }
@@ -228,15 +228,15 @@
       h += '<h4>' + g[0] + ' ' + g[1] + '</h4><div class="gr">' + g[2].map(function (t) { return '<button data-t="' + t + '"' + (t === TC ? ' class="on"' : '') + '>' + tcLabel(t) + '</button>'; }).join('') + '</div>';
     });
     h += '<div class="cu"><h4 style="margin:0">⚙️ O‘zim tanlayman</h4>' +
-      '<label>Boshlang‘ich vaqt: <b id="nvCuM">' + p[0] + '</b> daq</label><input type="range" id="nvCuA" min="1" max="60" value="' + p[0] + '">' +
+      '<label>Boshlang‘ich vaqt: <b id="nvCuM">' + p[0] + '</b> daq</label><input type="range" id="nvCuA" min="0" max="60" value="' + p[0] + '">' +
       '<label>Har yurishga qo‘shimcha: <b id="nvCuS">' + p[1] + '</b> soniya</label><input type="range" id="nvCuB" min="0" max="30" value="' + p[1] + '">' +
       '<button id="nvCuOk">Tanlash</button></div>';
     d.innerHTML = h; document.body.appendChild(d);
     d.addEventListener('click', function (e) { var pb2 = e.target.closest('[data-p]'); if (!pb2) return; setPos(pb2.getAttribute('data-p')); [].forEach.call(d.querySelectorAll('[data-p]'), function (x) { x.className = x.getAttribute('data-p') === POS ? 'on' : ''; }); });
     var A = d.querySelector('#nvCuA'), B = d.querySelector('#nvCuB');
-    A.oninput = function () { d.querySelector('#nvCuM').textContent = A.value; };
-    B.oninput = function () { d.querySelector('#nvCuS').textContent = B.value; };
-    d.querySelector('#nvCuOk').onclick = function () { setTc(A.value + '+' + B.value); d.remove(); };
+    function syncCustomTc() { if (+A.value === 0 && +B.value === 0) B.value = '1'; B.min = +A.value === 0 ? '1' : '0'; d.querySelector('#nvCuM').textContent = A.value; d.querySelector('#nvCuS').textContent = B.value; }
+    A.oninput = B.oninput = syncCustomTc; syncCustomTc();
+    d.querySelector('#nvCuOk').onclick = function () { syncCustomTc(); setTc(A.value + '+' + B.value); d.remove(); };
     d.onclick = function (e) {
       var b = e.target.closest('[data-t],[data-x]'); if (!b) return;
       if (b.getAttribute('data-t')) setTc(b.getAttribute('data-t'));
@@ -447,7 +447,7 @@
     return w;
   }
   // ===== bot bilan o'yin sozlamasi (lidraughts'dagi "Вызвать на игру" kabi)
-  var BM = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180];
+  var BM = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180];
   var BI = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 45, 60];
   function mTxt(m) { return m === 0.25 ? '¼' : m === 0.5 ? '½' : m === 0.75 ? '¾' : m === 1.5 ? '1½' : String(m); }
   function botSetup(b) {
@@ -477,6 +477,7 @@
     var q = function (x) { return ov.querySelector(x); };
     var L = { m: BM, i: BI };
     function upd() {
+      if (cfg.m === 0 && cfg.i === 0) cfg.i = 1;
       q('[data-mv]').textContent = mTxt(cfg.m); q('[data-iv]').textContent = cfg.i;
       q('[data-clk]').style.display = cfg.t === 'clk' ? '' : 'none';
       [].forEach.call(ov.querySelectorAll('.bsg'), function (g) { var k = g.getAttribute('data-g'); [].forEach.call(g.children, function (x) { x.className = x.getAttribute('data-v') === cfg[k] ? 'on' : ''; }); });

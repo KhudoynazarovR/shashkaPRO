@@ -10,7 +10,7 @@ const IDLE_MS = 6 * 60 * 60 * 1000;
 const TCS = { "1+1": [60, 1], "2+2": [120, 2], "3+2": [180, 2], "5+3": [300, 3], "7+5": [420, 5], "0.5+0": [30, 0] };
 const DEFAULT_TC = "5+3";
 // erkin vaqt: "daqiqa+soniya" (1–60 daq, 0–30 s qo'shimcha)
-function tcParse(k) { if (TCS[k]) return TCS[k]; const m = /^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(k || "")); if (!m) return null; const a = +m[1], b = +m[2]; return (a >= 0.25 && a <= 180 && b <= 60 && (a * 60) % 1 === 0) ? [a * 60, b] : null; }
+function tcParse(k) { if (TCS[k]) return TCS[k]; const m = /^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(k || "")); if (!m) return null; const a = +m[1], b = +m[2]; if (a === 0) return b > 0 && b <= 60 ? [Math.max(3, b), b] : null; return (a >= 0.25 && a <= 180 && b <= 60 && (a * 60) % 1 === 0) ? [a * 60, b] : null; }
 const CHAT_KEEP = 50;
 const CHAT_MAX = 200;
 // 🤖 ShashkaBot: serverda faqat "o'rindiq", yurishlarni o'yinchining telefoni hisoblaydi (roomBotMove)
