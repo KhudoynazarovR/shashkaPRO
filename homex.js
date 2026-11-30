@@ -105,7 +105,7 @@
     '.hxAvW .on{position:absolute;right:0;bottom:1px;width:12px;height:12px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px var(--spFade,#0e1650)}' +
     // ── tavsiya etilgan raqib
     H + ' #hxRec .hxH a,' + H + ' #hxFrs .hxH a{font-size:12px;font-weight:600;color:#e8c46a;cursor:pointer}' +
-    H + ' #hxRec .cd{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;' + GL + '}' +
+    H + ' #hxRec .cd{display:flex;align-items:center;gap:12px;padding:12px;min-height:90px;box-sizing:border-box;border-radius:16px;' + GL + '}' +
     H + ' #hxRec .tx{flex:1;min-width:0}' + H + ' #hxRec .tx b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     H + ' #hxRec .tx small{display:block;margin-top:2px;font-size:12px;color:var(--spMute,#b6c4ee)}' +
     H + ' #hxRec .tg{display:inline-block;margin-top:5px;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:800;letter-spacing:.4px}' +
@@ -183,7 +183,7 @@
     '@keyframes hxCoin{0%,78%,100%{transform:rotateY(0)}89%{transform:rotateY(180deg)}}' +
     '@keyframes hxWig{0%,84%,100%{transform:rotate(0)}88%{transform:rotate(-14deg)}92%{transform:rotate(12deg)}96%{transform:rotate(-6deg)}}' +
     D3 + ' .hxIc{animation:hxFloat 3.2s ease-in-out infinite!important}' + D3 + ' #hxPzT .hxIc{animation-delay:.5s!important}' + D3 + ' #nvBotRow .hxIc{animation-delay:1s!important}' +
-    H + ' #pfCard,' + H + ' #hxFrB,' + D3 + '>div,' + H + ' #hxRec,' + H + ' #hxLvW,' + H + ' #hxRt,' + H + ' #hxFrs{animation:hxIn .5s cubic-bezier(.2,.8,.2,1) both!important}' +
+    H + ' #pfCard,' + H + ' #hxFrB,' + D3 + '>div,' + H + ' #hxRec,' + H + ' #hxLvW,' + H + ' #hxRt,' + H + ' #hxFrs{animation:none!important}' +
     H + ' #hxRec{animation-delay:.28s!important}' + H + ' #hxFrs{animation-delay:.42s!important}' +
     H + ' #hxBell i:not(:empty){animation:hxFlick 1.6s ease-in-out infinite!important}' +
     H + ' #hxFrB{animation-delay:.06s!important}' + D3 + ' #nvMemRow{animation-delay:.12s!important}' + D3 + ' #hxPzT{animation-delay:.18s!important}' + D3 + ' #nvBotRow{animation-delay:.24s!important}' + H + ' #hxLvW{animation-delay:.3s!important}' + H + ' #hxRt{animation-delay:.36s!important}' +
@@ -264,7 +264,7 @@
     };
     document.body.appendChild(ov);
   }
-  var recI = 0, recSent = {};
+  var recI = 0, recSent = {}, recUid = null;
   function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
   function loadLd() {
     if (window.hxTick === false || Date.now() - ldAt < 60000) return; ldAt = Date.now();
@@ -291,7 +291,7 @@
   }
   function mk(id, tag) { var e = $(id); if (!e) { e = document.createElement(tag || 'div'); e.id = id; } return e; }
   function draw() {
-    var hero = $('hzHero'); if (!hero) return;
+    var hero = $('hzHero'); if (!hero || document.hidden || $('rcFrameOv') || $('mxOv') || !hero.offsetParent) return;
     // 🏅 reyting lentasi
     var items = LD && window.hxTick !== false ? LDK.filter(function (k) { return LD[k[0]] && LD[k[0]].v > 0; }) : [];
     var tk = $('hxTick');
@@ -360,26 +360,26 @@
     // 🎯 tavsiya etilgan raqib: onlayn, band emas, reytingi eng yaqin odam
     var rec = $('hxRec');
     var my = (D && D.elo) || (sn && sn.me && sn.me.elo) || 1500, meU = sn && sn.me && sn.me.uid;
-    var RL = sn ? sn.players.filter(function (p) { return p.uid !== meU && !p.bot && !/^bot/.test(String(p.uid)) && !p.busy && !p.offline; })
+    var RL = sn ? sn.players.filter(function (p) { return String(p.uid) !== String(meU) && !p.bot && !/^bot/.test(String(p.uid)) && !p.busy && !p.offline; })
       .sort(function (a, b) { return Math.abs((a.elo || 1500) - my) - Math.abs((b.elo || 1500) - my); }) : [];
     if (RL.length) {
-      var rp = RL[recI % RL.length], dl = (rp.elo || 1500) - my, sent = recSent[rp.uid] && Date.now() - recSent[rp.uid] < 30000;
+      var rp = RL.find(function(p){return String(p.uid) === recUid;}) || RL[recI % RL.length]; recUid = String(rp.uid); var dl = (rp.elo || 1500) - my, sent = recSent[rp.uid] && Date.now() - recSent[rp.uid] < 30000;
       var tg0 = Math.abs(dl) <= 60 ? '<span class="tg eq">SIZGA TENG</span>' : dl > 0 ? '<span class="tg up">KUCHLIROQ RAQIB</span>' : '<span class="tg dn">MASHQ UCHUN</span>';
       var rh = '<div class="hxH">Tavsiya etilgan raqib' + (RL.length > 1 ? ' <a data-r="next">Boshqasi ↻</a>' : '') + '</div><div class="cd">' + avh(rp.uid, rp.name, rp.hasAv, true) +
         '<div class="tx"><b>' + esc(rp.name || '?') + '</b><small>ELO ' + (rp.elo || 1500) + ' · onlayn</small>' + tg0 + '</div>' +
         '<button class="go" data-r="go" data-u="' + esc(rp.uid) + '"' + (sent ? ' disabled>Yuborildi ✓' : '>O‘ynash') + '</button></div>';
-      rec = el('hxRec', rh);
+      rec = el('hxRec', rh); rec.__rl = RL;
       if (!rec.__oc) {
         rec.__oc = 1;
         rec.onclick = function (e) {
           var t = e.target; while (t && t !== rec && !(t.getAttribute && t.getAttribute('data-r'))) t = t.parentNode;
           var a = t && t !== rec && t.getAttribute('data-r');
-          if (a === 'next') { recI++; draw(); }
+          if (a === 'next') { var list = rec.__rl || []; if (!list.length) return; var idx = list.findIndex(function(p){return String(p.uid) === recUid;}); recI = (idx + 1) % list.length; recUid = null; draw(); }
           else if (a === 'go' && !t.disabled) { var u = t.getAttribute('data-u'); if (window.lbChallengeUid) window.lbChallengeUid(u); recSent[u] = Date.now(); draw(); }
         };
       }
       if (rec.parentNode !== hero) hero.appendChild(rec);
-    } else if (rec) rec.remove();
+    } else { rec = el('hxRec', '<div class="hxH">Tavsiya etilgan raqib</div><div class="cd"><div class="tx"><b>Raqib kutilmoqda</b><small>Bo‘sh onlayn raqib paydo bo‘lishi bilan yangilanadi</small></div><button class="go" disabled>O‘ynash</button></div>'); rec.__rl = []; if (rec.parentNode !== hero) hero.appendChild(rec); }
     // 👥 do‘stlar qatori
     if (sn) {
       var FL = sn.friends.slice().sort(function (a, b) { return (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.ls || 0) - (a.ls || 0); }).slice(0, 15);
@@ -420,7 +420,8 @@
     var h = vis <= 1 && !fr ? '<div id="hxEmp">😴 Hozir hamma o‘yinda<small>Bir daqiqada bo‘shaydi</small></div>' : '';
     if (bot.__h !== h) { bot.innerHTML = h; bot.__h = h; }
   }
-  setInterval(function () { var hero = $('hzHero'); if (!hero || !hero.offsetParent) return; load(); loadLd(); try { draw(); } catch (e) {} }, 1000);
+  setInterval(function () { var hero = $('hzHero'); if (document.hidden || $('rcFrameOv') || $('mxOv') || !hero || !hero.offsetParent) return; load(); loadLd(); try { draw(); } catch (e) {} }, 1000);
+  setTimeout(function(){if(!document.hidden && !$('rcFrameOv') && !$('mxOv')){load();loadLd();try{draw();}catch(e){}}},0);
   // o‘yindan qaytganda yangilaymiz
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(true); });
   window.hxRefresh = function () { load(true); };

@@ -417,7 +417,7 @@ function createLobby({ send, clients, roomsApi }) {
       type: 'lbState', now: Date.now(),
       me: { uid, name: c.lb.name, adm: economy.isAdmin(uid) || undefined, prem: (() => { try { const st = require('./store'); return !!st.isPremium(st.users()[String(uid)] || {}); } catch (e) { return false; } })() }, ...friendState(uid, onSet),
       inQueue: queue.has(uid), myQueueTc: (queue.get(uid) || {}).tc || null,
-      seekers: [...queue.values()].reduce((o, x) => { if (x.uid !== uid && connsOf(x.uid).length) { const k = x.tc + (x.voice ? 'v' : '') + (x.stake ? 's' + x.stake : ''); o[k] = (o[k] || 0) + 1; } return o; }, {}),
+      seekers: [...queue.values()].reduce((o, x) => { if (x.uid !== uid && onSet.has(String(x.uid))) { const k = x.tc + (x.voice ? 'v' : '') + (x.stake ? 's' + x.stake : ''); o[k] = (o[k] || 0) + 1; } return o; }, {}),
       myStake: (queue.get(uid) || {}).stake || 0,
       incoming: [...challenges.values()].filter(x => x.toUid === uid)
         .map(x => ({ id: x.id, fromName: x.fromName, fromUid: x.fromUid, elo: eloOf(x.fromUid), av: (() => { try { const st = require('./store'); return !!st.avOf(st.users()[String(x.fromUid)] || {}); } catch (e) { return false; } })(), at: x.at || 0, tc: x.tc + describeOpts(x), stake: x.stake || 0, rm: !!x.rm, grp: !!x.grp })),
@@ -455,7 +455,7 @@ function createLobby({ send, clients, roomsApi }) {
       const L = lbClients().filter(c => !c.isBot && c.ws && c.ws.readyState === 1);
       if (!L.length) return;
       const sh = sharedJson(), onSet = new Set(lbClients().map(x => String(x.lb.uid)));
-      for (const c of L) { try { c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sh + '}'); } catch (e) {} }
+      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) continue; c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sh + '}'); } catch (e) {} }
       pushMs = Date.now() - t0;
       if (pushMs > 300) console.log('[lobby] holat yuborish ' + pushMs + ' ms, ' + L.length + ' kishi, ' + Math.round(sh.length / 1024) + ' KB');
     }, pushMs > 150 ? 1500 : pushMs > 50 ? 700 : 250);
@@ -1666,7 +1666,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (!m || typeof m.type !== 'string' || !m.type.startsWith('lb')) return false;
     if (m.type === 'lbHello') { hello(c, m); return true; }
     if (!c.lb) { err(c, 'Avval kirish kerak'); return true; }
-    if (m.type === 'lbInRoom') { c.lb.inRoom = !!m.v; return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
+    if (m.type === 'lbInRoom') { const v = !!m.v; if (c.lb.inRoom !== v) { c.lb.inRoom = v; push(); } return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
     const me = c.lb;
     {   // ⛔ o'yin taqiqi: odamlar bilan o'yin, turnir, simul yopiq (botlar va masalalar ochiq)
       const PB = ['lbQuick', 'lbChallenge', 'lbTblNew', 'lbTblSit', 'lbTblReady', 'lbFriendNew', 'lbFriendJoin', 'lbTJoin', 'lbTCreate', 'lbSJoin', 'lbSCreate'];

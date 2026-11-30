@@ -2187,15 +2187,15 @@
       ws.onclose = function () {
         st.connected = false; st.joined = false; st.pending = false;
         render();
-        setTimeout(connect, 2500);
+        setTimeout(connect, 900 + Math.floor(Math.random() * 400));
       };
       ws.onerror = function () { try { ws.close(); } catch (e) {} };
     }
 
     hb = setInterval(function () { send({ type: "roomSync", roomId: roomId }); }, 25000);
     setInterval(updateClocks, 100);
-    render();
     connect();
+    render();
   }
 })();
 
