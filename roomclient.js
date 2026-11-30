@@ -294,7 +294,7 @@
       try{if(st.joined&&st.color!=="spectator"&&window.parent!==window&&window.parent.lbMasterDockState)m=window.parent.lbMasterDockState(roomId);}catch(e){}
       if(!m){mdock.hidden=true;mdLast='';return;}
       mdock.hidden=false;
-      mdock.querySelector("#mdTitle").textContent="♛ Master-klass · "+m.index+"/"+m.total;
+      mdock.querySelector("#mdTitle").textContent=(st.masterPaused?"⏸ Pauza · ":"♛ Master-klass · ")+m.index+"/"+m.total;
       mdock.querySelector("#mdScore").textContent="+"+m.score.w+"  ="+m.score.d+"  −"+m.score.l+" · "+m.ready+" ta navbat";
       var next=mdock.querySelector('[data-md="next"]'),prev=mdock.querySelector('[data-md="prev"]'),auto=mdock.querySelector('[data-md="auto"]');
       next.textContent="Keyingi doska · "+m.ready;next.disabled=!m.next;prev.disabled=!m.prev;
@@ -1690,7 +1690,7 @@
     elBoard.addEventListener("pointercancel", function () { if (drag.on) { dragEnd(false); render(); } }, true);
 
     function onCell(r, c) {
-      if (!st.joined || st.finished || st.pending || (st.vsBot && !st.botStarted)) return;
+      if (!st.joined || st.finished || st.pending || st.masterPaused || (st.vsBot && !st.botStarted)) return;
       if (st.voice && st.color !== "spectator") { if (window.spVoice) window.spVoice.hint("🎤 Ovozli bellashuv: yurishni 🎤 tugmasini bosib ayting (masalan: «c3 d4»)"); return; }
       if (st.color === "spectator" || !bothIn()) return;
       if (st.turn !== st.color) { var pp = st.board[r][c]; if (sameSide(pp, myCode())) { st.pre = (st.pre && st.pre.from.r === r && st.pre.from.c === c) ? null : { from: { r: r, c: c } }; } else if (st.pre && !pp) { st.pre.to = { r: r, c: c }; } else { st.pre = null; } try { render(); } catch (e) {} return; }
@@ -1724,7 +1724,7 @@
       if (st.cand) { st.cand = null; render(); }
     }
 
-    function sendMove(mv) { st.pre = null;
+    function sendMove(mv) { if(st.masterPaused)return;st.pre = null;
       rcAnimReq(mv, st.board);
       var nb = applyStep(st.board, mv);
       var keep = mv.captures.length > 0 && captureSteps(nb, mv.to.r, mv.to.c).length > 0;
@@ -2107,6 +2107,7 @@
     }, 250);
     function autoZalStart() {
       autoZalStop();
+      if(/^Sm/.test(roomId)&&st.color!=='spectator'){var rid=roomId;setTimeout(()=>{if(roomId===rid&&st.finished){try{if(window.parent!==window&&window.parent.lbMasterFinished&&window.parent.lbMasterFinished(rid))return;}catch(e){}rcLeave();}},1800);return;}
       if (st.vsBot || st.gamesTotal > 1 || st.color === "spectator") return;   // tomoshabin o'zi tanlaydi: keyingi jonli o'yin yoki zal
       if (st.rmOk) { setTimeout(function () { try { rmPanel(); } catch (e) {} }, 0); return; }   // 🔁 10 soniyalik revansh paneli o'zi stolga qaytaradi
       if (/^A.+?G\d+/.test(String(roomId))) { spArenaEnd(); return; }   // bot bilan o'yinda zalga avtomatik qaytmaymiz (qayta o'ynash bor)
@@ -2149,7 +2150,7 @@
         st.gamesTotal = m.gamesTotal || 1; st.played = m.played || 0; st.seriesScore = m.seriesScore || null;
         st.seriesDone = !!m.seriesDone; st.nextIn = !!m.nextIn; st.rematch = m.rematch || null; st.casual = !!m.casual; st.rmOk = !!m.rmOk; if (!m.finished) st.eloD = null; st.voice = !!m.voice; st.botUid = m.botUid || null; st.voiceSaid = m.voiceSaid || null; st.vsBot = !!m.vsBot; st.etude = m.etude || null; st.h2h = m.h2h || null; try { var _bk = "spBotRoom:" + roomId; if (st.vsBot) localStorage.setItem(_bk, "1"); else if (localStorage.getItem(_bk) === "1") { localStorage.removeItem(_bk); alert("Server qayta ishga tushdi, bot bilan o‘yin uzildi. Zalga qaytasiz."); rcLeave(); return; } } catch (e) {} try { renderChat(); } catch (e) {} st.botStarted = !!m.botStarted; st.srvBot = !!m.srvBot; st.masterTest=!!m.masterTest; st.botColor = m.botColor || null; st.botSecs = Number(m.botSecs) > 0 ? Number(m.botSecs) : 1.2; st.botBlunder = Number(m.botBlunder) || 0; st.botEng = String(m.botEng || "").slice(0, 12);
         var openNew = (m.opening ? m.opening.id : null) !== (st.opening ? st.opening.id : null);
-        st.opening = m.opening || null;
+        st.opening = m.opening || null;st.masterPaused=!!m.masterPaused;
         var same = !firstState && !openNew && st.moves.length === (m.moves || []).length && st.turn === m.turn;
         st.moves = m.moves || [];
         st.turn = m.turn;

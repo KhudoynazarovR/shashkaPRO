@@ -330,16 +330,17 @@
   function renderHomeMaster(hero,sn){
     var ms=pickHomeMaster(sn),mc=$('hxMaster');
     if(!ms){if(mc)mc.remove();return;}
-    if(!mc){mc=mk('hxMaster');mc.onclick=function(e){if(!e.target.closest('.hmCTA'))return;if(window.lbMasterOpen)window.lbMasterOpen(mc.__sid,mc.__join);else if(window.lbNav)window.lbNav.open('s');};}
+    if(!mc){mc=mk('hxMaster');mc.onclick=function(e){if(e.target.closest('.hmRemind')){if(window.lbMasterReminder)window.lbMasterReminder(mc.__sid,!mc.__remind);return;}if(e.target.closest('.hmShare')){if(window.lbMasterShare)window.lbMasterShare(mc.__sid);return;}if(!e.target.closest('.hmCTA'))return;if(window.lbMasterOpen)window.lbMasterOpen(mc.__sid,mc.__join);else if(window.lbNav)window.lbNav.open('s');};}
     var uid=sn.me&&sn.me.uid,js=window.lbMasterJoinState?window.lbMasterJoinState(ms,uid):'closed';
     var cta=window.lbMasterAction?window.lbMasterAction(ms,uid):'Batafsil';
     if(ms.test)cta='🧪 Sinovni boshqarish';
     var count=(ms.players||[]).length,max=Math.max(1,Number(ms.max)||1),pct=Math.min(100,Math.max(0,Math.round(count/max*100)));
     var date=ms.startAt?new Date(ms.startAt+18000000):null;
     var when=date&&!isNaN(date)?String(date.getUTCDate()).padStart(2,'0')+'.'+String(date.getUTCMonth()+1).padStart(2,'0')+' · '+date.toISOString().slice(11,16)+' · ':'';
-    var art=typeof ms.coverUrl==='string'&&/^\/api\/master-cover\?id=m[0-9a-f]{16}$/.test(ms.coverUrl)?'<img class="hmArt" src="'+esc(ms.coverUrl)+'" alt="Master-klass">':'<span class="hmArt" aria-hidden="true">♛</span>';
+    var art=typeof ms.coverUrl==='string'&&/^\/api\/master-cover\?id=m[0-9a-f]{16}(?:&v=\d+)?$/.test(ms.coverUrl)?'<img class="hmArt" src="'+esc(ms.coverUrl)+'" alt="Master-klass">':'<span class="hmArt" aria-hidden="true">♛</span>';
     var mh='<div class="hmTop">'+art+'<div class="hmTxt"><span class="hmK">'+(ms.test?'🧪 YOPIQ SINOV':'♛ MASTER-KLASS')+'</span><b class="hmName">'+esc(ms.name||'Master-klass')+'</b><span class="hmHost">'+esc(ms.hostName||'')+'</span><span class="hmMeta">'+esc(when+(ms.tc||''))+'</span><span class="hmPr">'+(ms.test?'Haqiqiy mukofot yo‘q':(ms.winReward||ms.drawReward)?'🏆 '+(Number(ms.winReward)||0)+' 🪙 · 🤝 '+(Number(ms.drawReward)||0)+' 🪙':'')+'</span></div></div><div class="hmRow"><span>Ishtirokchilar: '+count+'/'+max+'</span><span>'+masterTime(ms,Date.now())+'</span></div><div class="hmBar"><i style="width:'+pct+'%"></i></div><button type="button" class="hmCTA'+(js==='join'?'':' secondary')+'">'+esc(cta)+'</button>';
-    mc.__sid=ms.id;mc.__join=js==='join'&&!ms.test;
+    mc.__sid=ms.id;mc.__join=js==='join'&&!ms.test;mc.__remind=!!(ms.private&&ms.private.remind);
+    if(!ms.test)mh+='<div style="display:flex;gap:8px;margin-top:5px"><button class="hmRemind" type="button" style="flex:1;padding:7px;border:0;border-radius:8px;background:#ffffff16;color:#f3dda4" '+(ms.status!=='reg'?'hidden':'')+'>'+ (mc.__remind?'🔔 Yoqilgan':'🔔 Eslatma')+'</button><button class="hmShare" type="button" style="flex:1;padding:7px;border:0;border-radius:8px;background:#ffffff16;color:#f3dda4">Ulashish</button></div>';
     if(mc.__h!==mh){mc.innerHTML=mh;mc.__h=mh;}
     if(mc.parentNode!==hero)hero.appendChild(mc);
     // Stable DOM position as a fallback for alternate home layouts.

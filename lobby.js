@@ -411,10 +411,33 @@ function createLobby({ send, clients, roomsApi }) {
 
   // ⚡ Holat yuborish: umumiy qism (turnirlar, o'yinchilar, simul, stollar) BIR MARTA hisoblanib, bir marta JSON qilinadi,
   // har kishiga faqat o'zining kichik qismi qo'shiladi. Avval har bir mijoz uchun hammasi qaytadan hisoblanardi (N² — turnirda qotish sababi).
+  function smCanManage(sm,uid){return !!sm&&(String(sm.hostUid)===String(uid)||economy.isAdmin(uid));}
+  function smRequests(sm){return Array.isArray(sm.requests)?sm.requests:(sm.requests=[]);}
+  function smPrivate(uid){
+    const out={};
+    for(const sm of simuls.values()){
+      if(!sm.master||sm.test||sm.status!=='reg')continue;
+      const requests=smRequests(sm),mine=requests.some(p=>String(p.uid)===String(uid)),remind=(sm.subscribers||[]).includes(String(uid));
+      const own=sm.players.get(String(uid));
+      if(mine||remind||own||smCanManage(sm,uid))out[sm.id]={pending:mine,remind,ready:!!(own&&own.ready),...(smCanManage(sm,uid)?{requests}: {})};
+    }
+    return out;
+  }
+  function smDecision(sm,uid,accept){
+    const req=smRequests(sm),idx=req.findIndex(p=>String(p.uid)===String(uid));
+    if(idx<0)return 'So‘rov topilmadi';
+    if(accept){
+      if(sm.players.size>=sm.max)return 'Joylar to‘lgan';
+      const elo=eloOf(uid);
+      if((sm.minElo&&elo<sm.minElo)||(sm.maxElo&&elo>sm.maxElo))return 'Reyting talabga mos emas';
+      sm.players.set(String(uid),{...req[idx],uid:String(uid),elo,ready:false});
+    }
+    req.splice(idx,1);return '';
+  }
   function statePer(c, onSet) {
     const uid = c.lb.uid;
     return {
-      type: 'lbState', now: Date.now(), ...(economy.isAdmin(uid)?{testSimuls:visibleSimuls(true)}:{}),
+      type: 'lbState', now: Date.now(), masterPrivate:smPrivate(uid), ...(economy.isAdmin(uid)?{testSimuls:visibleSimuls(true)}:{}),
       me: { uid, name: c.lb.name, adm: economy.isAdmin(uid) || undefined, prem: (() => { try { const st = require('./store'); return !!st.isPremium(st.users()[String(uid)] || {}); } catch (e) { return false; } })() }, ...friendState(uid, onSet),
       inQueue: queue.has(uid), myQueueTc: (queue.get(uid) || {}).tc || null,
       seekers: [...queue.values()].reduce((o, x) => { if (x.uid !== uid && onSet.has(String(x.uid))) { const k = x.tc + (x.voice ? 'v' : '') + (x.stake ? 's' + x.stake : ''); o[k] = (o[k] || 0) + 1; } return o; }, {}),
@@ -1464,8 +1487,17 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function smNotify(sm, txt, groups) {
     if (sm.test || (groups && !sm.announce)) return;
-    const ids = groups ? (smStore.db.groups || []).map(String) : [...sm.players.keys(), sm.hostUid];
-    for (const id of new Set(ids)) if (/^-?\d+$/.test(String(id))) tgCall('sendMessage', {chat_id:Number(id),text:txt}).catch(()=>{});
+    const ids = groups ? (smStore.db.groups || []).map(String) : [...sm.players.keys(), sm.hostUid,...(sm.subscribers||[])];
+    const base=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'';
+    const link=process.env.TG_APP_LINK||process.env.APP_LINK||'';
+    const url=link?link+(link.includes('?')?'&':'?')+'startapp=lbs_'+encodeURIComponent(sm.id):'';
+    const keyboard=url?{inline_keyboard:[[{text:'Master-klass',url}]]}:undefined;
+    const photo=groups&&sm.cover&&/^https:\/\//.test(base)?base.replace(/\/$/,'')+'/api/master-cover?id='+encodeURIComponent(sm.id)+(sm.coverRev?'&v='+sm.coverRev:''):'';
+    for(const id of new Set(ids))if(/^-?\d+$/.test(String(id))){
+      const body={chat_id:Number(id),text:txt,reply_markup:keyboard};
+      if(photo)tgCall('sendPhoto',{chat_id:Number(id),photo,caption:txt.slice(0,950),reply_markup:keyboard}).then(z=>{if(!z||!z.ok)return tgCall('sendMessage',body);}).catch(()=>{tgCall('sendMessage',body).catch(()=>{});});
+      else tgCall('sendMessage',body).catch(()=>{});
+    }
   }
   function smTick() {
     restoreSimuls(); if (!smReady) return;
@@ -1482,7 +1514,7 @@ function createLobby({ send, clients, roomsApi }) {
       }
       if (sm.weekly && sm.startAt && ['finished','cancelled'].includes(sm.status) && !sm.nextId) {
         let at = sm.startAt + 604800000; while (at <= now) at += 604800000;
-        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
+        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],paused:false,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
         sm.nextId = next.id; simuls.set(next.id,next); changed = true;
         smNotify(next,'♛ '+next.name+' — yangi Master-klass: '+new Date(at+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent).',true);
       }
@@ -1497,7 +1529,7 @@ function createLobby({ send, clients, roomsApi }) {
       let hostTurn = false, hostMs = view&&view.clock?view.clock[g.hc]:0, spectators=0;
       if(room&&room.members&&!room.finished)spectators=[...room.members].filter(id=>id!==(room.white&&room.white.clientId)&&id!==(room.black&&room.black.clientId)).length;
       if (room && !room.finished && !g.done) {
-        hostTurn = room.turn === g.hc && !!(room.white && room.black);
+        hostTurn = !sm.paused && room.turn === g.hc && !!(room.white && room.black);
         hostMs = view&&view.clock?view.clock[g.hc]:0;
       }
       return {
@@ -1513,8 +1545,8 @@ function createLobby({ send, clients, roomsApi }) {
     }
     return {
       id: sm.id, name: sm.name, hostUid: sm.hostUid, hostName: sm.hostName, tc: sm.tc, bonus: sm.bonus,
-      color: sm.color, pos: sm.pos, max: sm.max, status: sm.status, master: !!sm.master, test:!!sm.test, coverUrl: sm.master&&sm.cover?'/api/master-cover?id='+encodeURIComponent(sm.id):'', startAt: sm.startAt || 0, weekly: !!sm.weekly, winReward: sm.winReward || 0, drawReward: sm.drawReward || 0, interrupted: !!sm.interrupted, finishedAt: sm.finishedAt || 0, minElo: sm.minElo || 0, maxElo: sm.maxElo || 0,
-      players: [...sm.players.values()].map(p => ({ uid: p.uid, name: p.name })),
+      color: sm.color, pos: sm.pos, max: sm.max, status: sm.status, master: !!sm.master, test:!!sm.test, coverUrl: sm.master&&sm.cover?'/api/master-cover?id='+encodeURIComponent(sm.id)+(sm.coverRev?'&v='+sm.coverRev:''):'', startAt: sm.startAt || 0, weekly: !!sm.weekly, winReward: sm.winReward || 0, drawReward: sm.drawReward || 0, interrupted: !!sm.interrupted, finishedAt: sm.finishedAt || 0, minElo: sm.minElo || 0, maxElo: sm.maxElo || 0,
+      paused:!!sm.paused, pendingCount:sm.master?smRequests(sm).length:0, players: [...sm.players.values()].map(p => ({ uid: p.uid, name: p.name, elo:p.elo||eloOf(p.uid), ready:!!p.ready })),
       games, score: { w, d, l }
     };
   }
@@ -1523,6 +1555,7 @@ function createLobby({ send, clients, roomsApi }) {
     const list = [...sm.players.values()];
     if (sm.status !== 'reg' || !list.length) return;
     sm.status = 'running';
+    if(sm.master&&!sm.test){for(const q of smRequests(sm))toast(q.uid,'Master-klass boshlandi. So‘rovingiz tasdiqlanmadi.');sm.requests=[];}
     sm.startedAt = Date.now();
     const host = { uid: sm.hostUid, name: sm.hostName };
     let firstHostWhite = null;
@@ -1555,6 +1588,7 @@ function createLobby({ send, clients, roomsApi }) {
   // o'yinchi taxtaga umuman kirmagan bo'lsa, xo'jayin yutadi (xo'jayin hamma taxtada bir vaqtda bo'la olmaydi, shuning uchun faqat o'yinchi tekshiriladi)
   function simulNoShow(g, sm) {
     if (g.done) return;
+    if(sm.paused){const timer=setTimeout(()=>simulNoShow(g,sm),SIMUL_NOSHOW_MS);if(timer.unref)timer.unref();return;}
     const room = roomsApi.get(g.roomId);
     if (!room || room.finished || room.plies >= 1) return;
     const seat = room[g.hc === 'white' ? 'black' : 'white'];
@@ -1573,7 +1607,7 @@ function createLobby({ send, clients, roomsApi }) {
     g.plies = room.plies || 0; g.duration = Math.max(0, Date.now() - (g.startedAt || sm.startedAt));
     g.finishedAt=Date.now();g.reason=room.reason||'';g.reward=0;
     g.finalView=roomsApi.simulView(room);
-    if(sm.master)g.replay={opening:room.opening||null,moves:(room.moves||[]).map(m=>({from:m.from,to:m.to,captures:m.captures||[],keepTurn:!!m.keepTurn})),winner:room.winner};
+    if(sm.master)g.replay={first:room.first,opening:room.opening||null,moves:(room.moves||[]).map(m=>({from:m.from,to:m.to,captures:m.captures||[],keepTurn:!!m.keepTurn})),winner:room.winner};
     if(sm.test){g.botFallback=room.testFallback||0;g.testReward=g.plies>=MIN_REWARD_PLIES?(g.result==='player'?sm.winReward:g.result==='draw'?sm.drawReward:0):0;}
     if(sm.master&&!sm.test&&['player','draw'].includes(g.result)&&!room.noshowBoth&&room.reason!=='noshow'&&g.plies>=MIN_REWARD_PLIES&&(g.result==='player'?sm.winReward:sm.drawReward)>0){
       g.review='pending';try{require('./cheat.js').onFinish(room,g.hc==='white'?'black':'white');}catch(e){}
@@ -1643,10 +1677,54 @@ function createLobby({ send, clients, roomsApi }) {
     const uid = c.lb.uid;
     const t0 = tournaments.get(String(m.tid || ''));
     const FEE = economy.CFG;
+    if(m.type==='lbSMDecision'||m.type==='lbSMReady'||m.type==='lbSMRemind'||m.type==='lbSMPause'||m.type==='lbSMEdit'||m.type==='lbSMAnnounce'){
+      const sm=simuls.get(String(m.sid));if(!sm||!sm.master)return true;
+      const key=String(uid),manage=smCanManage(sm,uid);
+      if(m.type==='lbSMReady'){
+        const own=sm.players.get(key);if(sm.status!=='reg'||sm.test||!own)return true;
+        own.ready=m.ready===true;
+      }else if(m.type==='lbSMRemind'){
+        if(sm.status!=='reg'||sm.test)return true;
+        const set=new Set(sm.subscribers||[]);if(m.on===true){if(set.size>=2000&&!set.has(key))return err(c,'Eslatma ro‘yxati to‘lgan'),true;set.add(key);}else set.delete(key);sm.subscribers=[...set];
+      }else{
+        if(!manage)return err(c,'Vakolat yo‘q'),true;
+        if(m.type==='lbSMDecision'){
+          if(sm.status!=='reg'||sm.test||typeof m.accept!=='boolean')return true;
+          const target=String(m.uid),why=smDecision(sm,target,m.accept);if(why)return err(c,why),true;
+          toast(target,sm.name+(m.accept?' — ishtirokingiz tasdiqlandi':' — so‘rovingiz rad etildi'));
+        }else if(m.type==='lbSMPause'){
+          if(sm.status!=='running'||typeof m.pause!=='boolean')return true;
+          sm.paused=m.pause;
+          for(const g of sm.games)if(!g.done)roomsApi.pauseMaster(g.roomId,sm.paused);
+        }else if(m.type==='lbSMAnnounce'){
+          if(sm.status!=='reg'||sm.test)return true;
+          if(sm.lastAnnouncement&&Date.now()-sm.lastAnnouncement<60000)return err(c,'E’lonni bir daqiqadan keyin takrorlang'),true;
+          sm.lastAnnouncement=Date.now();sm.announce=true;smNotify(sm,'♛ '+sm.name+' · '+sm.hostName+' · '+sm.tc+' · G‘alaba '+sm.winReward+' / Durrang '+sm.drawReward,true);
+          toast(uid,'E’lon yuborishga topshirildi');
+        }else if(m.type==='lbSMEdit'){
+          if(sm.status!=='reg'||sm.test)return true;
+          const at=Number(m.startAt)||0,max=Number(m.max),bonus=Number(m.bonus);
+          if((at&&(!Number.isFinite(at)||at<=Date.now()||at>Date.now()+90*86400000))||!SIMUL_MAXES.includes(max)||max<sm.players.size||!SIMUL_BONUS.includes(bonus)||!tcOk(m.tc))return err(c,'Sana, vaqt yoki joylar soni noto‘g‘ri'),true;
+          if(m.weekly&&!at)return err(c,'Haftalik sians uchun sana kerak'),true;
+          const cover=m.cover===undefined?sm.cover:masterCover(m.cover);
+          if(cover===null)return err(c,'Rasm noto‘g‘ri'),true;
+          if(cover!==sm.cover)sm.coverRev=Date.now();
+          Object.assign(sm,{name:cleanTitle(m.name)||sm.name,cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
+          for(const p of sm.players.values())p.ready=false;
+          smNotify(sm,'♛ '+sm.name+' — sozlamalari yangilandi. Tayyorlikni qayta tasdiqlang.',false);
+          send(c.ws,{type:'lbSMEdited',sid:sm.id});
+        }
+      }
+      saveSimuls();push();return true;
+    }
     if(m.type==='lbSMReplay'){
       const sm=simuls.get(String(m.sid)),g=sm&&sm.games.find(x=>x.roomId===String(m.roomId));
       if(!sm||!g||!g.done||!g.replay||(sm.test&&!economy.isAdmin(uid)))return true;
-      send(c.ws,{type:'lbSMReplay',name:g.name,replay:g.replay});return true;
+      const replay=g.replay,vr=require('./vrules'),frames=[];
+      let pos={b:vr._t.startOf(replay),dead:[],forced:null,turn:replay.first||(replay.opening&&replay.opening.side==='b'?'black':'white')};
+      frames.push(pos.b.flat().join(''));
+      for(const mv of replay.moves){const z=vr._t.step(pos,pos.turn,mv,null);if(z.error)break;pos=z.st;frames.push(pos.b.flat().join(''));}
+      send(c.ws,{type:'lbSMReplay',name:g.name,replay,frames});return true;
     }
     if(m.type==='lbSMStats'){
       const period=['week','month','year','all'].includes(m.period)?m.period:'all',data=smStats(uid,period);
@@ -2237,21 +2315,26 @@ function createLobby({ send, clients, roomsApi }) {
         if (sm.players.size >= sm.max) return err(c, 'Simul to‘lgan'), true;
         const elo = eloOf(me.uid);
         if ((sm.minElo && elo < sm.minElo) || (sm.maxElo && elo > sm.maxElo)) return err(c, 'Reyting talabga mos emas'), true;
-        sm.players.set(me.uid,{uid:me.uid,name:me.name,elo});
-        toast(me.uid,'✓ '+sm.name+' — ro‘yxatdan o‘tdingiz');
+        if(sm.master){
+          const req=smRequests(sm);if(req.some(x=>String(x.uid)===String(me.uid)))break;
+          if(req.length>=200)return err(c,'So‘rovlar ro‘yxati to‘lgan'),true;
+          req.push({uid:String(me.uid),name:me.name,elo,at:Date.now()});
+          toast(me.uid,'So‘rov yuborildi. Tasdiqlanishini kuting.');
+          toast(sm.hostUid,'♛ '+sm.name+': yangi ishtirokchi so‘rovi');
+        }else{sm.players.set(me.uid,{uid:me.uid,name:me.name,elo});toast(me.uid,'✓ '+sm.name+' — ro‘yxatdan o‘tdingiz');}
         saveSimuls(); push();
         break;
       }
       case 'lbSLeave': {
         const sm = simuls.get(String(m.sid));
         if (!sm || sm.status !== 'reg') break;
-        sm.players.delete(me.uid);
+        sm.players.delete(me.uid);if(sm.master)sm.requests=smRequests(sm).filter(x=>String(x.uid)!==String(me.uid));
         saveSimuls(); push();
         break;
       }
       case 'lbSKick': {
         const sm = simuls.get(String(m.sid));
-        if (!sm || sm.status !== 'reg' || sm.hostUid !== me.uid) break;
+        if (!sm || sm.status !== 'reg' || !smCanManage(sm,me.uid)) break;
         const uid = String(m.uid);
         if (sm.players.delete(uid)) toast(uid, '🎭 ' + sm.name + ': mezbon sizni ro‘yxatdan chiqardi');
         saveSimuls(); push();
@@ -2275,7 +2358,7 @@ function createLobby({ send, clients, roomsApi }) {
         const sm = simuls.get(String(m.sid));
         if (!sm || (sm.hostUid !== me.uid && !(sm.master && economy.isAdmin(me.uid))) || sm.status !== 'reg') break;
         if(sm.master){sm.status='cancelled';sm.weekly=false;sm.finishedAt=Date.now();}else simuls.delete(sm.id);
-        for (const p of sm.players.values()) toast(p.uid, '🎭 ' + sm.name + ' bekor qilindi');
+        for (const p of [...sm.players.values(),...smRequests(sm)]) toast(p.uid, '🎭 ' + sm.name + ' bekor qilindi');sm.requests=[];
         saveSimuls(); push();
         break;
       }

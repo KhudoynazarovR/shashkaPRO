@@ -95,6 +95,7 @@ function createRooms({ send, clients, onFinish }) {
 
   // Soat: har ikki tomonning birinchi yurishi bepul, undan keyin navbatdagi o'yinchi vaqti ketadi.
   function clockRunning(room) {
+    if(room.masterPaused)return false;
     if (room.vsBot && room.tc === "∞") return false;   // bot bilan vaqtsiz o'yin
     if (room.gt) return !!(room.white && room.black && !room.finished && room.turnStartedAt > 0);   // 🏆 guruh kubogi: soat o'yin boshlanishi bilan yuradi (kelmagan vaqtdan yutqazadi)
     return !!(room.white && room.black && !room.finished && room.plies >= 2);
@@ -242,7 +243,7 @@ function createRooms({ send, clients, onFinish }) {
       winner: room.winner,
       reason: room.reason,
       clock: currentClock(room),
-      clockRunning: clockRunning(room),
+      clockRunning: clockRunning(room), masterPaused:!!room.masterPaused,
       timeMs: room.timeMs,
       incMs: room.incMs,
       tc: room.tc,
@@ -553,7 +554,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
   }
   function srvBotKick(room) {
     try {
-      if (!srvBotOn(room) || !room.botStarted || room.finished || !room.white || !room.black || room._sbBusy) return;
+      if (!srvBotOn(room) || !room.botStarted || room.finished || room.masterPaused || !room.white || !room.black || room._sbBusy) return;
       const bc = botColorOf(room); if (!bc || room.turn !== bc) return;
       const vs = require("./vrules.js").stateOf(room); if (!vs || vs.turn !== bc || vs.forced) return;
       const b = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = vs.b[r][c]; b.push(p === 1 ? 1 : p === 2 ? -1 : p === 3 ? 2 : p === 4 ? -2 : 0); }
@@ -563,7 +564,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       let done = false;
       const play = (m, why) => {
         if (done) return; done = true; clearTimeout(tm); room._sbBusy = 0;
-        if (room.finished || room.moves !== g0 || room.moves.length !== n0 || room.turn !== bc) return;
+        if (room.finished || room.masterPaused || room.moves !== g0 || room.moves.length !== n0 || room.turn !== bc) return;
         if(room.masterTest && why==="fallback")room.testFallback=(room.testFallback||0)+1;
         const st = kkSteps(b, m);
         for (let i = 0; i < st.length && !room.finished; i++) applyMove(SBC, room, room.id, bc, { move: st[i], keepTurn: i < st.length - 1 });
@@ -667,6 +668,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
   function applyMove(c, room, roomId, col, m) {
       if (!col) return err(c, "Siz tomoshabinsiz"), true;
       if (room.finished) return err(c, "O‘yin tugagan"), true;
+      if(room.masterPaused)return err(c,'Master-klass pauzada'),true;
       if (!room.white || !room.black) return err(c, "Raqib hali qo‘shilmagan"), true;
       if (col !== room.turn) return err(c, "Hozir navbat sizniki emas"), true;
       if (room.moves.length >= MAX_MOVES) return err(c, "Yurishlar limiti"), true;
@@ -839,6 +841,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     }
     room.lastActive = Date.now();
     const col = colorOf(room, c);
+    if(room.masterPaused&&['roomMove','roomBotMove','roomBotStart','roomFinish','roomResign','roomDrawOffer','roomDrawAccept','roomBerserk','roomClaim'].includes(m.type))return err(c,'Master-klass pauzada'),true;
 
     if (m.type === "roomSit") {   // guruh doskasi: tomoshabin raqib bo'lib o'tiradi
       const u = c.roomUser;
@@ -1245,12 +1248,18 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     setTimeout(() => { if (rooms.get(roomId) === room && !room.finished && room.moves === g && !room.turnStartedAt) startClock(roomId); }, delayMs || 10000);
     return true;
   }
+  function pauseMaster(id,pause){
+    const room=rooms.get(id);if(!room||!room.masterSimul||room.finished)return false;
+    if(!!room.masterPaused===!!pause)return true;
+    room.clock=currentClock(room);room.masterPaused=!!pause;room.turnStartedAt=Date.now();
+    pushState(room);if(!pause&&srvBotOn(room))srvBotKick(room);return true;
+  }
   function simulView(room) {
     if(!room)return null;
     const lm=room.moves&&room.moves[room.moves.length-1];
     return {bd:_bd64(room),clock:room.finished?{...room.clock}:currentClock(room),turn:room.turn,clockRunning:clockRunning(room),lastMove:lm&&lm.from&&lm.to?[lm.from.r*8+lm.from.c,lm.to.r*8+lm.to.c]:null,steps:room.moves?room.moves.length:0};
   }
-  return { handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView, masterRoomSnapshots, restoreMasterRooms };
+  return { handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView, masterRoomSnapshots, restoreMasterRooms, pauseMaster };
 }
 
 module.exports = { createRooms, verifyInitData };
