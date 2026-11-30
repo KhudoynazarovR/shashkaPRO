@@ -210,16 +210,24 @@ function createRooms({ send, clients, onFinish }) {
       });
     });
   }
+  function berserkAllowed(room, color) {
+    if (!color || !room.arena || room.noBerserk || room.finished || !room.white || !room.black || room.berserk[color]) return false;
+    if (room.firstMoved && room.firstMoved[color]) return false;
+    const first = room.first || (room.opening && room.opening.side === 'b' ? 'black' : 'white');
+    if (color === first) return room.plies === 0 && room.moves.length === 0;
+    return room.plies <= 1;
+  }
+  function seatName(seat) { return seat ? String(seat.name || '').trim() || 'O‘yinchi' : null; }
   function snapshot(room, color, cl) {
     const _du = !color && cl && cl.roomUser ? String(cl.roomUser.id || "") : "";   // 🐉 tomoshabinga Dragon kuzatuvi ochiqmi (admin boshqaradi)
     return {
       type: "roomState", dgOk: _du ? require("./dgwatch.js").allowed(_du) : false, dgAdm: _du ? require("./dgwatch.js").isAdmin(_du) : false,
       roomId: room.id,
       color: color || "spectator",
-      white: room.white ? room.white.name : null,
+      white: seatName(room.white),
       wInfo: _pi(room.white, room.tc), bInfo: _pi(room.black, room.tc),
       h2h: h2hOf(room),
-      black: room.black ? room.black.name : null,
+      black: seatName(room.black),
       whiteOnline: isOnline(room.white), canSit: !!(room.inline && !room.finished && (!!room.white !== !!room.black)), sitColor: room.white ? 'black' : 'white',
       blackOnline: isOnline(room.black),
       stake: room.stake || 0,
@@ -243,7 +251,7 @@ function createRooms({ send, clients, onFinish }) {
       srvBot: srvBotOn(room), botSecs: botSecsFor(room), botBlunder: room.botCfg ? room.botCfg.blunder : 0, botEng: (room.botCfg && room.botCfg.eng) || "",
       rmOk: rmOk(room), arena: !!room.arena, noBerserk: !!room.noBerserk, voice: !!room.voice, voiceSaid: room.voiceSaid || null,
       opening: room.opening,
-      berserk: room.berserk,
+      berserk: room.berserk, berserkAllowed: berserkAllowed(room, color),
       drawOffer: room.drawOffer,
       kingOnly: room.dr && room.dr.st ? room.dr.st.kingOnly : null,
       drawInfo: (room.dr && room.dr.st && room.dr.st.info) || null,
@@ -282,7 +290,7 @@ function createRooms({ send, clients, onFinish }) {
     room.moves = [];
     room.finished = false; room.winner = null; room.reason = null; room.plies = 0; room.waitSince = 0;
     room.clock = { white: room.timeMs, black: room.timeMs };
-    room.berserk = { white: false, black: false };
+    room.berserk = { white: false, black: false }; room.firstMoved = {white:false,black:false};
     room.drawOffer = null; room.offerPly = { white: -1, black: -1 };
     room.dr = null; room.drawText = null; room.eloD = null; // yangi o'yin: durang sanog'i noldan
     room.turnStartedAt = 0; room.rematch = null; room.lastActive = Date.now();
@@ -675,6 +683,8 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
       }
       if (wasRunning && !m.keepTurn && !room.berserk[col] && !kkFrozen(room, col)) room.clock[col] += room.incMs; // inkrement (berserkda yo'q)
       room.moves.push(m.move);
+      if (!room.firstMoved) room.firstMoved = {white:false,black:false};
+      room.firstMoved[col] = true;
       require("./vrules.js").commit(room, _vr);
       if (room.drawOffer) {
         room.drawOffer = null; // yurish bilan taklif rad etiladi
@@ -785,8 +795,8 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
       const seat = { uid: user.id, name: user.name, clientId: c.id };
       c.roomUser = { id: user.id, name: user.name };
       const _pb = !room.vsBot && require("./mod.js").playText(user.id);   // ⛔ o'yin taqiqi — faqat tomoshabin
-      if (room.white && room.white.uid === user.id) room.white = seat;
-      else if (room.black && room.black.uid === user.id) room.black = seat;
+      if (room.white && String(room.white.uid) === String(user.id)) room.white = Object.assign({}, room.white, seat, {uid:String(user.id),name:String(user.name || "").trim() || seatName(room.white),offSince:0});
+      else if (room.black && String(room.black.uid) === String(user.id)) room.black = Object.assign({}, room.black, seat, {uid:String(user.id),name:String(user.name || "").trim() || seatName(room.black),offSince:0});
       else if (_pb) { if (!room.finished && !(room.white && room.black)) err(c, _pb); }
       else if (room.inline) {
         const own = room.white || room.black;
@@ -898,8 +908,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
       if (room.noBerserk) return err(c, "Bu turnirda berserk o‘chirilgan"), true;
       if (room.finished || !room.white || !room.black) return true;
       if (room.berserk[col]) return true;
-      const before = room.plies <= (col === room.first ? 0 : 1);
-      if (!before) return err(c, "Berserk faqat birinchi yurishdan oldin mumkin"), true;
+      if (!berserkAllowed(room, col)) return err(c, "Berserk faqat birinchi yurishdan oldin mumkin"), true;
       room.berserk[col] = true;
       room.clock[col] = Math.floor(room.timeMs / 2);
       broadcast(room, { type: "roomBerserk", roomId, color: col, clock: currentClock(room) });

@@ -1213,7 +1213,8 @@ function createLobby({ send, clients, roomsApi }) {
       if (board.done || !room || room.finished || room.plies >= 2) { clearInterval(timer); return; }
       const now = Date.now();
       if (ply !== room.plies) { ply = room.plies; deadline = room.arenaFirstDeadline || now + 15000; }
-      room.arenaFirstDeadline = deadline;
+      if (room.arenaFirstDeadline && room.arenaFirstDeadline !== deadline) deadline = room.arenaFirstDeadline;
+      if (!room.arenaFirstDeadline) room.arenaFirstDeadline = deadline;
       if (now < deadline) return;
       const online = (p, seat) => !p.withdrawn && (p.bot || !!(seat && seat.clientId && clients.has(seat.clientId)));
       const wo = online(w, room.white), bo = online(k, room.black);

@@ -169,7 +169,7 @@
       _kc.textContent =
         ".rcPc{display:flex!important;align-items:center;gap:10px;width:min(94vw,520px)!important;box-sizing:border-box;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:8px 10px!important;margin:6px 0;box-shadow:0 4px 14px rgba(0,0,0,.35)}" +
         ".rcPc .av{width:44px;height:44px;border-radius:10px;flex:none;object-fit:cover;background:#5a4130;color:#fff;display:flex;align-items:center;justify-content:center;font:800 20px system-ui,sans-serif}" +
-        ".rcPc .nm{flex:1;min-width:0}.rcPc .nm b{display:block;font:700 16px system-ui,sans-serif;color:#f3ebe0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+        ".rcPc .nm{flex:1 1 0;min-width:0;display:block!important;visibility:visible!important;opacity:1!important}.rcPc .nm b{display:block;font:700 16px system-ui,sans-serif;color:#f3ebe0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
         ".rcPc .nm small{display:block;font:500 13px system-ui,sans-serif;color:#b9ab98;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rcPc .nm small i{font-style:normal;font-weight:700}" +
         ".rcPc .ck{font:700 26px/1 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;min-width:92px;text-align:center;padding:7px 10px;border-radius:10px;border:2px solid rgba(255,255,255,.16);flex:none;box-sizing:border-box}" +
         "#rcBar{position:fixed;left:0;right:0;bottom:0;z-index:9990;display:flex;justify-content:space-around;align-items:flex-start;padding:10px 6px calc(env(safe-area-inset-bottom,0px) + 8px);background:var(--rcBar,#221a2e);box-shadow:0 -6px 18px rgba(0,0,0,.3)}" +
@@ -179,7 +179,7 @@
         "#rcBar [data-bb=chat] i{background:linear-gradient(135deg,#6f86f2,#7b52d6);box-shadow:0 6px 14px rgba(111,100,230,.45)}" +
         "#rcBar [data-bb=res] i,#rcBar [data-bb=draw] i{background:linear-gradient(180deg,#ffa726,#fb8c00);box-shadow:0 6px 14px rgba(251,140,0,.42)}" +
         "#rcBar [data-bb=menu] i{background:linear-gradient(135deg,#b23fd1,#8e24aa);box-shadow:0 6px 16px rgba(156,39,176,.55)}" +
-        "#rcBar button.off{opacity:.38}#rcBar button[hidden],#rcBar .bd[hidden]{display:none}" +
+        "#rcBerserk{position:fixed;transform:translateX(-50%);z-index:10005;border:1px solid #f6d270;border-radius:11px;padding:7px 10px;font:800 13px system-ui;color:#241800;background:linear-gradient(180deg,#ffdf8d,#e0a120);box-shadow:0 2px 6px #0006;white-space:nowrap}#rcBerserk:disabled{opacity:.6}#rcBar button.off{opacity:.38}#rcBar button[hidden],#rcBar .bd[hidden]{display:none}" +
         "#rcBar .bd{position:absolute;top:-5px;left:calc(50% + 16px);min-width:18px;height:18px;border-radius:9px;background:#e04a3a;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;padding:0 4px;box-sizing:border-box}" +
         "#rcResign,#rcDrawOffer,#rcDrawCnt,#rcChatBtn,#rcMenuBtn{display:none!important}" +
         // o'yin tugagach tugmalar paneli — pastki tugmalar o'rnida (yuqorida turib doska va kartani pastga surmaydi)
@@ -699,7 +699,7 @@
       bs[2].classList.toggle("off", !sp && !(pl && st.moves.length >= 2 && st.canDraw && !st.drawOffer));
       var u = st.unread || 0, bd = bs[0].querySelector(".bd"); bd.hidden = !u; bd.textContent = u > 9 ? "9+" : String(u);
     }
-    setInterval(function () { try { rcBarUpd(); } catch (e) {} }, 300);
+    setInterval(function () { try { rcBarUpd(); updateBerserk(); } catch (e) {} }, 300);
 
     // 🏟 «‹ O‘yin zali» — holat qatorining chap chekkasida (o'yinchiga): raqib kutilayotganda, o'yin tugaganda,
     // do'stlar xonasida esa ikki tomon birinchi yurishni qilmaguncha (☰ Menu → Chiqish bilan bir xil: kerak bo'lsa o'yin bekor qilinadi)
@@ -905,16 +905,18 @@
       dg.classList.toggle("on", spDgOn()); dg.classList.toggle("adm", !!st.dgAdm);
     }
 
-    var elBerserk = document.createElement("button");
+    var elBerserk = document.createElement("button"); elBerserk.id = "rcBerserk";
     elBerserk.textContent = "⚡ Berserk";
-    elBerserk.className = elResign.className;
+    elBerserk.type = "button"; elBerserk.setAttribute("aria-label","Berserk — vaqtning yarmini berish");
     elBerserk.style.display = "none";
     // ⚡ pastki panel ustida suzib turadi — ekrandan chiqib ketmaydi
     elBerserk.dataset.fx = "1";
-    elResign.parentNode.insertBefore(elBerserk, elResign);
+    root.appendChild(elBerserk);
     elBerserk.onclick = function () {
-      if (st.finished || st.color === "spectator") return;
+      if (!canBerserk() || !st.connected || !st.joined || elBerserk.disabled) return;
+      elBerserk.disabled = true;
       send({ type: "roomBerserk", roomId: roomId });
+      setTimeout(function(){elBerserk.disabled = false; updateBerserk();}, 1500);
     };
 
     elChatBtn.onclick = function () {
@@ -1233,16 +1235,18 @@
     // ismi chapda, soat o'ngda
     // o'yinchi kartasi: rasm, ism, onlayn holati va reyting, o'ngda soat (ramkada)
     function fillLine(el, color) {
-      el.innerHTML = "";
+      var _inf = color === "white" ? st.wInfo : st.bInfo, _nm = String(st[color] || (_inf && _inf.name) || "").trim();
+      var sig = JSON.stringify([color,st.color,_nm,_inf,st[color+"Online"],st.finished,st.eloD,st.berserk && st.berserk[color]]);
+      if (el._rcSig === sig && el.querySelector("[data-clock]")) return;
       el.className = "rcPc";
-      var _inf = color === "white" ? st.wInfo : st.bInfo, _nm = (color === "white" ? st.white : st.black) || "";
+      var frag = document.createDocumentFragment();
       function _letter() { var d = document.createElement("span"); d.className = "av"; d.textContent = (Array.from(String(_nm || "?"))[0] || "?").toUpperCase(); return d; }
       var av;
       if (_inf && _inf.uid && _inf.av) {
         av = document.createElement("img"); av.className = "av"; av.src = "/api/av/" + encodeURIComponent(_inf.uid);
         av.onerror = function () { if (av.parentNode) av.parentNode.replaceChild(_letter(), av); };
       } else av = _letter();
-      el.appendChild(av);
+      frag.appendChild(av);
       var nmD = document.createElement("div"); nmD.className = "nm";
       var b = document.createElement("b");
       b.textContent = (color === "white" ? "⚪ " : "⚫ ") + (_nm || "kutilmoqda…") + (st.color === color ? " (siz)" : "") + (st.berserk && st.berserk[color] ? " ⚡" : "");
@@ -1255,9 +1259,9 @@
         if (typeof _d === "number") { var _ds = document.createElement("i"); _ds.className = "eld"; _ds.textContent = (_d > 0 ? " +" : _d < 0 ? " −" : " ±") + Math.abs(_d); _ds.style.color = _d > 0 ? "#43a047" : _d < 0 ? "#e53935" : "#9e9e9e"; sm.appendChild(_ds); }   // ⭐ reyting o'zgarishi
         sm.appendChild(document.createTextNode(")"));
       }
-      nmD.appendChild(b); nmD.appendChild(sm); el.appendChild(nmD);
-      var r = document.createElement("span"); r.className = "ck"; r.setAttribute("data-clock", color);
-      el.appendChild(r);
+      nmD.appendChild(b); nmD.appendChild(sm); frag.appendChild(nmD);
+      var r = document.createElement("span"); r.className = "ck"; r.setAttribute("data-clock", color); r.textContent = st.everJoined ? fmt(remaining(color)) : "—";
+      frag.appendChild(r); el.replaceChildren(frag); el._rcSig = sig;
     }
 
     function remaining(color) {
@@ -1279,7 +1283,7 @@
       for (var i = 0; i < els.length; i++) {
         var color = els[i].getAttribute("data-clock"), ms = remaining(color);
         if (st.vsBot && st.botColor === color && /King ?Kong/i.test(String(st[color] || "")) && false) { els[i].textContent = "∞"; els[i].style.background = "#1c2733"; els[i].style.color = "#fff"; continue; }   // 🦍 soatsiz
-        els[i].textContent = fmt(ms);
+        var label = st.everJoined ? fmt(ms) : "—"; if (els[i].textContent !== label) els[i].textContent = label;
         var active = st.clockRunning && !st.finished && st.turn === color;
         var lt = root.classList.contains("rcL");   // och fon
         els[i].style.background = active ? (ms < 10000 ? "rgba(224,74,58,.22)" : "rgba(129,182,76,.2)") : (lt ? "#f3ede4" : "rgba(0,0,0,.25)");
@@ -1288,6 +1292,27 @@
       }
     }
 
+    function syncFirstDeadline(m) {
+      var raw = Number(m.arenaFirstDeadline) || 0;
+      if (!raw) { st.arenaDeadlineRaw = 0; st.arenaFirstDeadline = 0; return; }
+      if (raw === st.arenaDeadlineRaw) return;
+      st.arenaDeadlineRaw = raw;
+      st.arenaFirstDeadline = performance.now() + Math.max(0, raw - (Number(m.srvNow) || raw));
+    }
+    function canBerserk() {
+      if (!st.everJoined || !st.arena || st.noBerserk || st.finished || !bothIn() || !/^(white|black)$/.test(st.color) || (st.berserk && st.berserk[st.color]) || st.optN > 0) return false;
+      if (typeof st.berserkAllowed === "boolean") return st.berserkAllowed;
+      var first = st.opening && st.opening.side === "b" ? "black" : "white";
+      return st.color === first ? st.moves.length === 0 : st.moves.length <= 1;
+    }
+    function updateBerserk() {
+      var show = canBerserk(); elBerserk.style.display = show ? "block" : "none";
+      if (!show) return;
+      var draw = elBar.querySelector("[data-bb=draw]"); if (!draw) return;
+      var box = draw.getBoundingClientRect(), bar = elBar.getBoundingClientRect();
+      elBerserk.style.left = Math.round(box.left + box.width/2) + "px";
+      elBerserk.style.bottom = Math.max(0,window.innerHeight - bar.top + 5) + "px";
+    }
     function setClock(clock, running) {
       if (clock) st.clock = clock;
       st.clockRunning = !!running;
@@ -1521,12 +1546,7 @@
       }
       _tb.style.display = (st.finished && st.moves.length) ? "" : "none";
       elDrawOffer.style.display = (playing && st.moves.length >= 2 && st.canDraw && !st.drawOffer) ? "" : "none";
-      var canBz = playing && st.arena && !st.noBerserk && st.berserk && !st.berserk[st.color] &&
-        (st.color === "white" ? st.moves.length === 0 : st.moves.length <= 1);
-      if (canBz) {
-        elBerserk.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:70;border:0;border-radius:16px;padding:13px 26px;font:800 17px system-ui;color:#2a1a00;background:linear-gradient(180deg,#ffdf8d,#e0a120);box-shadow:0 5px 0 #9b6b0d,0 10px 26px rgba(0,0,0,.5);white-space:nowrap';
-        if (elBerserk.parentNode !== document.body) document.body.appendChild(elBerserk);
-      } else elBerserk.style.display = "none";
+      updateBerserk();
       if (!st.finished && st.drawOffer && st.color !== "spectator") {
         elDraw.style.display = "";
         var mine = st.drawOffer === st.color;
@@ -2023,17 +2043,18 @@
         var ae = document.getElementById("spAE"); if (ae && !st.finished) ae.remove();
         var bar = document.getElementById("spFM");
         var turn = st.turn || (st.moves.length % 2 === 0 ? "white" : "black");
-        var on = !st.finished && st.joined && (st.arena ? !!st.arenaFirstDeadline : st.moves.length < 2 && bothIn() && !st.vsBot);
+        var on = !st.finished && st.everJoined && (st.arena ? !!st.arenaFirstDeadline : st.moves.length < 2 && bothIn() && !st.vsBot);
         if (!on) { if (bar) bar.remove(); _fmKey = -1; _fmLast = -1; return; }
         if (_fmKey !== st.moves.length) { _fmKey = st.moves.length; _fmT0 = Date.now(); _fmLast = -1; }
-        var left = st.arena ? Math.max(0, Math.min(15, Math.ceil((st.arenaFirstDeadline - Date.now()) / 1000))) : Math.max(0, 15 - Math.floor((Date.now() - _fmT0) / 1000));
+        var left = st.arena ? Math.max(0, Math.min(15, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000))) : Math.max(0, 15 - Math.floor((Date.now() - _fmT0) / 1000));
         if (!bar) { bar = document.createElement("div"); bar.id = "spFM"; bar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;width:min(94vw,520px);box-sizing:border-box;border-radius:10px;text-align:center;color:#fff;font:600 15px Arial,sans-serif;padding:7px;box-shadow:0 4px 12px rgba(0,0,0,.25)"; root.appendChild(bar); }   // ekran tepasida (bo'sh joyda): doim ko'rinadi, doska va tugmalarni yopmaydi
         bar.style.background = left <= 5 ? "#cf2a2a" : "#629924";
         // kimning vaqti — o'sha tomonda: pastdagi o'yinchi (odatda siz) — pastki tugmalar ustida, tepadagi (raqib) — ekran tepasida
         var _atBot = turn === (flipped() ? "black" : "white");
         if (st.color === "spectator") { bar._bot = null; bar.style.position = "absolute"; bar.style.bottom = "auto"; bar.style.top = Math.round(elBoard.offsetTop + elBoard.offsetHeight / 2 - bar.offsetHeight / 2) + "px"; }   // tomoshabinda — doskaning o'rtasida (kartalarni yopmaydi)
         else if (bar._bot !== _atBot) { bar._bot = _atBot; if (_atBot) { bar.style.position = "fixed"; bar.style.top = "auto"; bar.style.bottom = "calc(env(safe-area-inset-bottom,0px) + 104px)"; } else { bar.style.position = "absolute"; bar.style.bottom = "auto"; bar.style.top = "calc(env(safe-area-inset-top,0px) + 8px)"; } }
-        bar.innerHTML = ((st.color === turn || st.color === "spectator") ? "" : "Raqib: ") + "<b>" + left + "</b> soniya birinchi yurishga";
+        var msg = left === 0 ? "Natija kutilmoqda…" : ((st.color === turn || st.color === "spectator") ? "" : "Raqib: ") + left + " soniya birinchi yurishga";
+        if (bar.textContent !== msg) bar.textContent = msg;
         if (left <= 5 && left > 0 && left !== _fmLast && st.color === turn) spBeep();
         _fmLast = left;
       } catch (e) {}
@@ -2066,8 +2087,8 @@
       if (m.type === "roomState" && m.roomId === roomId && !m.finished) { try { window.__coinClear(); } catch (e) {} }
       if (m.type === "roomState" && m.roomId === roomId) {
         setTimeout(function () { var bt = document.getElementById("rcBoot"); if (bt) bt.remove(); }, 250);
-        st.optim = false;
-        st.joined = true;
+        st.optim = false; st.optN = 0;
+        st.joined = true; st.everJoined = true;
         st.color = m.color;
         try { sitBar(m); } catch (e) {}
         st.white = m.white; st.black = m.black; st.wInfo = m.wInfo || null; st.bInfo = m.bInfo || null;
@@ -2093,7 +2114,8 @@
         st.kingOnly = m.kingOnly;
         st.drawInfo = m.drawInfo || null; st.drawText = m.drawText || null; st.canDraw = !!m.canDraw;
         st.arena = !!m.arena;
-        st.arenaFirstDeadline = m.arenaFirstDeadline ? Date.now() + (m.arenaFirstDeadline - m.srvNow) : 0;
+        syncFirstDeadline(m);
+        st.berserkAllowed = typeof m.berserkAllowed === "boolean" ? m.berserkAllowed : undefined;
         st.berserk = m.berserk || { white: false, black: false };
         st.noBerserk = !!m.noBerserk;
         if (m.chat) { st.chat = m.chat; rebuildChat(); }
@@ -2108,7 +2130,8 @@
         var _lv = (m.list || []).filter(function (g) { return g.id !== roomId; }), _g = _lv.filter(function (g) { return !g.vsBot; })[0] || _lv[0];
         if (_g) spOpenRoom(_g.id); else { st._nlT = Date.now(); render(); setTimeout(function () { try { render(); } catch (e) {} }, 3100); }
       } else if (m.type === "roomMove" && m.roomId === roomId) {
-        if (m.arenaFirstDeadline !== undefined) st.arenaFirstDeadline = m.arenaFirstDeadline ? Date.now() + (m.arenaFirstDeadline - m.srvNow) : 0;
+        if (m.arenaFirstDeadline !== undefined) syncFirstDeadline(m);
+        if (m.color === st.color) st.berserkAllowed = false;
         st.moves.push(m.move);
         st.kingOnly = m.kingOnly;
         if (m.drawInfo !== undefined) st.drawInfo = m.drawInfo;
@@ -2138,6 +2161,7 @@
         if (m.declined) elInfo.textContent = "❌ Durang taklifi rad etildi";
       } else if (m.type === "roomBerserk" && m.roomId === roomId) {
         st.berserk[m.color] = true;
+        if (m.color === st.color) { st.berserkAllowed = false; elBerserk.disabled = false; }
         setClock(m.clock, st.clockRunning);
         render();
       } else if (m.type === "roomChat" && m.roomId === roomId) {
@@ -2185,7 +2209,7 @@
         onMessage(m);
       };
       ws.onclose = function () {
-        st.connected = false; st.joined = false; st.pending = false;
+        st.connected = false; st.joined = false; st.pending = false; elBerserk.disabled = false;
         render();
         setTimeout(connect, 900 + Math.floor(Math.random() * 400));
       };
