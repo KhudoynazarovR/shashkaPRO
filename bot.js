@@ -171,6 +171,7 @@ async function onMessage(msg) {
     await api("sendMessage", { chat_id: msg.chat.id, text: "✅ Xabaringiz adminlarga yuborildi. Tez orada javob beriladi." });
     return;
   }
+  if(name==='/weeklyon'||name==='/weeklyoff'){await require('./weeklysrv').chatCommand(msg,name==='/weeklyon',text.split(/\s+/).slice(1).join(' '),api);return;}
   if (name === "/kanal") { if (await require("./kanal.js").cmd(msg, text)) return; }   // 📣 kanal masalalari (admin)
   if (name === "/reel") { if (await require("./reelgen.js").cmd(msg, text)) return; }   // 🎬 Instagram Reels videosi (admin)
   if (name === "/kesh") { if (await require("./memguard.js").cmd(msg, text)) return; }   // 🧹 xotira va keshlar (admin)
@@ -284,6 +285,7 @@ async function start() {
   function onMyChat(m) {
     try {
       const ch = m.chat || {};
+      require('./weeklysrv').chatGone(m).catch(e=>console.log('[weekly chat]',e.message));
       if (ch.type === 'channel') { if (((m.new_chat_member || {}).status) === 'administrator') require('./ref.js').onGroupAdmin(m).catch(e => console.log('[ref] kanal:', e.message)); else require('./ref.js').onGroupGone(m).catch(e => console.log('[ref] kanal chiq:', e.message)); return; }
       if (ch.type !== 'group' && ch.type !== 'supergroup') return;
       const st = (m.new_chat_member || {}).status;
