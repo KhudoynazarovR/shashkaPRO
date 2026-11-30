@@ -84,7 +84,7 @@ function createRooms({ send, clients, onFinish }) {
     }
     // 🤖 bot bilan o'yin: o'yin boshlangandan keyin odam 60 soniya qaytmasa — mag'lubiyat (lidraughts kabi; chiqib ketib reytingni saqlab bo'lmaydi)
     for (const room of rooms.values()) {
-      if (!room.vsBot || room.finished || room.arena || !room.white || !room.black || (room.plies || 0) < 2) continue;
+      if (!room.vsBot || room.finished || room.arena || room.masterTest || !room.white || !room.black || (room.plies || 0) < 2) continue;
       const hc = isBotUid(String(room.white.uid)) ? "black" : "white", h = room[hc];
       if (!h || isBotUid(String(h.uid))) continue;
       if (isOnline(h)) { h.offSince = 0; continue; }
@@ -248,7 +248,7 @@ function createRooms({ send, clients, onFinish }) {
       tc: room.tc,
       tcs: room.vsBot ? BOT_TCS : Object.keys(TCS).filter(k => k !== "0.5+0" && k !== "7+5"),
       vsBot: !!room.vsBot, etude: room.etude || null, botUid: (room.vsBot ? ((botColorOf(room) === 'white' ? room.white : room.black) || {}).uid : null) || null, botStarted: !!room.botStarted, botColor: botColorOf(room),
-      srvBot: srvBotOn(room), botSecs: botSecsFor(room), botBlunder: room.botCfg ? room.botCfg.blunder : 0, botEng: (room.botCfg && room.botCfg.eng) || "",
+      masterTest:!!room.masterTest, srvBot: srvBotOn(room), botSecs: botSecsFor(room), botBlunder: room.botCfg ? room.botCfg.blunder : 0, botEng: (room.botCfg && room.botCfg.eng) || "",
       rmOk: rmOk(room), arena: !!room.arena, noBerserk: !!room.noBerserk, voice: !!room.voice, voiceSaid: room.voiceSaid || null,
       opening: room.opening,
       berserk: room.berserk, berserkAllowed: berserkAllowed(room, color),
@@ -269,7 +269,7 @@ function createRooms({ send, clients, onFinish }) {
   }
 
   function pushState(room) {
-    try { require('./gcard.js').touch(room); } catch (e) {}
+    if(!room.masterTest)try { require('./gcard.js').touch(room); } catch (e) {}
     if (srvBotOn(room)) setImmediate(() => srvBotKick(room));
     for (const id of room.members) {
       const cl = clients.get(id);
@@ -373,6 +373,7 @@ function createRooms({ send, clients, onFinish }) {
     room.drawOffer = null;
     room.winner = winner;
     room.reason = reason || null;
+    if(room.masterTest){room.unrated=true;broadcast(room,{type:'roomFinished',roomId:room.id,winner,reason:room.reason,clock:room.clock});if(typeof onFinish==='function')onFinish(room);return;}
     if (room.arena && room.reason === "arena_cancel") {
       room.unrated = true;
       broadcast(room, { type: "roomFinished", roomId: room.id, winner, reason: room.reason, clock: room.clock });
@@ -490,6 +491,7 @@ function createRooms({ send, clients, onFinish }) {
     room.noBerserk = !!(opts && opts.noBerserk);
     room.locked = !!(opts && opts.locked);
     room.masterSimul=!!(opts&&opts.masterSimul);
+    room.masterTest=!!(opts&&opts.masterTest);if(room.masterTest)room.unrated=true;
     room.vsBot = !!(opts && opts.vsBot);
     room.voice = !!(opts && opts.voice);   // 🎤 ovozli bellashuv: noto'g'ri yurish aytgan yutqazadi
     room.botCfg = (opts && opts.botCfg) || null;
@@ -537,7 +539,7 @@ function createRooms({ send, clients, onFinish }) {
     return s;
   } catch (e) { return d; }
 }
-const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong", "bot_admiral"].includes(room.botCfg.id) && room.tc && room.tc !== "∞");
+const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTest || ["bot_kingkong", "bot_admiral"].includes(room.botCfg.id)) && room.tc && room.tc !== "∞");
   function kkSteps(b, m) {   // kkrules yurishi → xona qadamlari (har sakrashda urilgan dona)
     const pts = [m.from].concat(m.path && m.path.length ? m.path : [m.to]), out = [];
     for (let i = 1; i < pts.length; i++) {
@@ -555,12 +557,13 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
       const vs = require("./vrules.js").stateOf(room); if (!vs || vs.turn !== bc || vs.forced) return;
       const b = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = vs.b[r][c]; b.push(p === 1 ? 1 : p === 2 ? -1 : p === 3 ? 2 : p === 4 ? -2 : 0); }
       const side = bc === "white" ? 1 : -1, L = require("./kkrules.js").moves(b, side);
-      if (!L.length) return;
+      if (!L.length) {if(room.masterTest)finish(room,other(bc),"finish");return;}
       const n0 = room.moves.length, g0 = room.moves; room._sbBusy = 1;
       let done = false;
       const play = (m, why) => {
         if (done) return; done = true; clearTimeout(tm); room._sbBusy = 0;
         if (room.finished || room.moves !== g0 || room.moves.length !== n0 || room.turn !== bc) return;
+        if(room.masterTest && why==="fallback")room.testFallback=(room.testFallback||0)+1;
         const st = kkSteps(b, m);
         for (let i = 0; i < st.length && !room.finished; i++) applyMove(SBC, room, room.id, bc, { move: st[i], keepTurn: i < st.length - 1 });
       };
@@ -598,7 +601,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
         return;
       }
 
-      const ask = (k) => require("./kestoai.js").move({ board: b, side, time: secs, maxTime: secs, kk: true, book: true, tbAlways: true, room: room.id, rem: Math.max(0.1, rem), opp: (room[bc === "white" ? "black" : "white"] || {}).name || "", oppElo: (() => { try { const u = require("./store").users()[String((room[bc === "white" ? "black" : "white"] || {}).uid)]; return (u && u.elo) || 0; } catch (e) { return 0; } })(), tcs: base + 40 * inc, tour: /^T.+R\d+B\d+|^A.+G\d+/.test(String(room.id)) || !!room.arena }, r => {
+      const ask = (k) => require("./kestoai.js").move({ board: b, side, time: secs, maxTime: secs, kk: !room.masterTest||room.botCfg.id==="bot_kingkong", book: true, tbAlways: true, room: room.masterTest?undefined:room.id, rem: Math.max(0.1, rem), opp: (room[bc === "white" ? "black" : "white"] || {}).name || "", oppElo: (() => { try { const u = require("./store").users()[String((room[bc === "white" ? "black" : "white"] || {}).uid)]; return (u && u.elo) || 0; } catch (e) { return 0; } })(), tcs: base + 40 * inc, tour: /^T.+R\d+B\d+|^A.+G\d+/.test(String(room.id)) || !!room.arena }, r => {
         if (done) return;
         if (r && typeof r.from === "number") return play(L.find(x => x.from === r.from && x.to === r.to) || L[0], "engine");
         if (r && (r.code === 429 || r.code === 503) && k < 6) return setTimeout(() => ask(k + 1), 120);
@@ -714,7 +717,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
         room.drawText = dres.reason;
         finish(room, "draw", "rule");
       }
-      if (!m.keepTurn) { try { require('./gcard.js').touch(room); } catch (e) {} }
+      if (!m.keepTurn && !room.masterTest) { try { require('./gcard.js').touch(room); } catch (e) {} }
       if (!m.keepTurn && room.etude && !room.finished) { try { const v = require('./etudes.js').check(room); if (v) finish(room, v.winner, v.reason); } catch (e) { console.log('etude check:', e.message); } }
       if (!m.keepTurn && !room.finished && srvBotOn(room)) setImmediate(() => srvBotKick(room));
       return true;
@@ -725,7 +728,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
     if (m.type === "roomLive") {
       const list = [];
       for (const r of rooms.values()) {
-        if (!r.white || !r.black || r.finished) continue;
+        if (!r.white || !r.black || r.finished || r.masterTest) continue;
         if (r.vsBot && !r.botStarted) continue;   // boshlanmagan bot xonasi jonli stollarda ko‘rinmaydi
         if (![...r.members].some(id => { const cl = clients.get(id); return cl && colorOf(r, cl); })) continue;
         list.push({
@@ -744,6 +747,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
       for (const id of ids) {
         const r = rooms.get(String(id));
         if (!r) { try { const bb = require('./arenabb.js').live(String(id)); if (bb) games.push({ id: bb.roomId, moves: bb.moves, turn: bb.turn, finished: !!bb.over, winner: bb.winner || null, clock: bb.clock, running: !bb.over, bb: 1 }); } catch (e) {} continue; }   // 🤖 arenadagi bot va bot o'yini
+        if(r.masterTest&& !require("./economy").isAdmin(String((c.roomUser||{}).id||(c.lb||{}).uid||"")))continue;
         games.push({
           id: r.id, moves: r.moves || [], turn: r.turn, finished: !!r.finished, winner: r.winner || null,
           clock: currentClock(r), running: clockRunning(r),
@@ -781,6 +785,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
       }
 
       let room = rooms.get(roomId);
+      if(room&&room.masterTest&&!require("./economy").isAdmin(user.id)){err(c,"Yopiq admin sinovi");return true;}
       if (!room) {
         room = newRoom(roomId, DEFAULT_TC); room.casual = true; if (!rRestored) room._tmp = true; /*RTMP*/
         rooms.set(roomId, room);
@@ -856,6 +861,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && ["bot_kingkong"
     }
 
     if (m.type === "roomBotMove") {
+      if(room.masterTest)return true;
       if (!room.vsBot || !col || !room.botStarted) return true;
       const bc = botColorOf(room);
       if (!bc || col === bc) return true;   // faqat odam bot nomidan yubora oladi

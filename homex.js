@@ -305,7 +305,7 @@
   function mk(id, tag) { var e = $(id); if (!e) { e = document.createElement(tag || 'div'); e.id = id; } return e; }
   function draw() {
     var hero = $('hzHero'); if (!hero || document.hidden || $('rcFrameOv') || $('mxOv') || !hero.offsetParent) return;
-    var masterList = ((snap()||{}).simuls||[]).filter(function(s){return s.master && s.status!=='cancelled';});
+    var masterList = ((snap()||{}).simuls||[]).filter(function(s){return s.master && !s.test && s.status!=='cancelled';});
     masterList.sort(function(a,b){var r={running:0,reg:1,finished:2};return r[a.status]-r[b.status]||(a.status==='finished'?(b.finishedAt||0)-(a.finishedAt||0):(a.startAt||0)-(b.startAt||0));});
     var ms=masterList[0], mc=$('hxMaster');
     if(ms){

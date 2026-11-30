@@ -259,12 +259,13 @@
     function onMsg(m) {
       if (m.type === "lbState") {
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs;   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
+        if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         S = m; syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
         if (linkTid && !inRoom) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
         if (linkFid && !inRoom) { var _fid = linkFid; linkFid = ""; sendMsg({ type: "lbFriendJoin", id: _fid }); }
-      } else if(m.type==="lbSMCreated"){var ff=$("lbTform");if(ff)ff.style.display="none";if($("lbTn"))$("lbTn").value="";if(window.lbMasterClearCover)window.lbMasterClearCover();toast("♛ Master-klass yaratildi",null,2500);
+      } else if(m.type==="lbSMCreated"){var ff=$("lbTform");if(ff)ff.style.display="none";if($("lbTn"))$("lbTn").value="";if(window.lbMasterClearCover)window.lbMasterClearCover();toast(m.test?"🧪 Sinov boshlandi":"♛ Master-klass yaratildi",null,2500);if(m.test){curTab="s";openPanel();}
       } else if(m.type==="lbSMStats"){masterStatsData=m.data;if(panelOpen&&curTab==="s")renderSimuls();
       } else if (m.type === "lbShareReady" || m.type === "lbShareFail") {
         var ps = pendingShare; pendingShare = null;
@@ -657,6 +658,7 @@
         else if (act === "slink") shareLink("lbs_", "s", id, "🎭 " + (t.getAttribute("data-n") || "Sians") + " siansiga qo‘shiling — ShashkaPRO");
         else if(act==="smperiod"){masterPeriod=id;sendMsg({type:"lbSMStats",period:id});}
         else if(act==="smreview"){if(confirm(t.getAttribute("data-ok")==="1"?"Mukofotni tasdiqlaysizmi?":"Mukofotni rad etasizmi?")){sendMsg({type:"lbSMReview",sid:id,roomId:t.getAttribute("data-room"),approve:t.getAttribute("data-ok")==="1"});sendMsg({type:"lbSMStats",period:masterPeriod});}}
+        else if(act==="smstop"){if(confirm("Barcha sinov doskalari to‘xtatilsinmi?"))sendMsg({type:"lbSMStop",sid:id});}
         else if (act === "sj") sendMsg({ type: "lbSJoin", sid: id });
         else if (act === "sl") sendMsg({ type: "lbSLeave", sid: id });
         else if (act === "ss") sendMsg({ type: "lbSStart", sid: id });
@@ -838,7 +840,8 @@
           "<br>Mezbon: " + esc(s.hostName) + " · " + s.players.length + "/" + s.max + " o‘yinchi</div><div class=\"row\">";
         if(s.master&&s.coverUrl) h += "<img src=\""+esc(s.coverUrl)+"\" alt=\"\" loading=\"lazy\" style=\"width:100%;max-height:220px;object-fit:cover;border-radius:12px\">";
         if(s.master) h += "<span style=\"color:#d4ad60\">♛ Master-klass · G‘alaba "+s.winReward+" / Durrang "+s.drawReward+" 🪙"+(s.startAt?" · "+esc(new Date(s.startAt+18000000).toISOString().slice(0,16).replace("T"," "))+" (Toshkent)":"")+"</span>";
-        h += "<button class=\"sec\" data-a=\"slink\" data-id=\"" + esc(s.id) + "\" data-n=\"" + esc(s.name) + "\">🔗 Havola</button>";
+        if(s.test){h+="<span>🧪 Yopiq sinov · haqiqiy mukofot yo‘q</span>";if(s.status==="running")h+="<button class=\"red\" data-a=\"smstop\" data-id=\""+esc(s.id)+"\">Sinovni to‘xtatish</button>";}
+        if(!s.test)h += "<button class=\"sec\" data-a=\"slink\" data-id=\"" + esc(s.id) + "\" data-n=\"" + esc(s.name) + "\">🔗 Havola</button>";
         if (s.status === "reg") {
           if (host || (s.master && window.__isAdmin)) h += "<button class=\"grn\" data-a=\"ss\" data-id=\"" + s.id + "\">▶ Boshlash</button><button class=\"red\" data-a=\"sc\" data-id=\"" + s.id + "\">Bekor qilish</button>";
           else if (joined) h += "<button class=\"sec\" data-a=\"sl\" data-id=\"" + s.id + "\">Chiqish</button>";
@@ -870,7 +873,7 @@
             var st;
             if (g.done) st = g.result === "host" ? "Mag‘lubiyat" : (g.result === "draw" ? "Durrang" : (g.result === "player" ? "G‘alaba" : "Hisoblanmadi"));
             else st = (g.hostTurn ? "🟢 navbat sizda · " : "⏳ ") + fmtMs(g.hostMs);
-            h += "<tr><td>" + (i + 1) + "</td><td>" + esc(g.name) + (g.uid === me ? " 👈" : "") + "</td><td>" + st + "</td><td>" + (g.rewardPending?"Tekshiruvda":(g.reward||0)) + "</td><td>" +
+            h += "<tr><td>" + (i + 1) + "</td><td>" + esc(g.name) + (g.uid === me ? " 👈" : "") + "</td><td>" + st + "</td><td>" + (s.test?((g.testReward||0)+" (sinov) · zaxira: "+(g.botFallback||0)):g.rewardPending?"Tekshiruvda":(g.reward||0)) + "</td><td>" +
               (!g.done ? "<button data-a=\"go\" data-id=\"" + esc(g.roomId) + "\">"+(host||g.uid===me?"▶":"👁 "+(g.spectators||0))+"</button>" : "") + "</td></tr>";
           });
           h += "</table>";
@@ -4084,11 +4087,11 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=master3";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=master4";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
 ;(function(){var s=document.createElement("script");s.src="/tform.js?v=master2";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
-;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master3";document.head.appendChild(s)})();
+;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master4";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */
 ;(function(){var s=document.createElement("script");s.src="/dragon.js?v=2";document.head.appendChild(s)})();
 /* CHIN — kelgan o'yin taklifi: bosh sahifada katta karta, boshqa joyda oyna o'rtada; 60 soniya chiziqcha, ovoz, tebranish */
