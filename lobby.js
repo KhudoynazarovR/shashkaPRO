@@ -1514,7 +1514,7 @@ function createLobby({ send, clients, roomsApi }) {
       }
       if (sm.weekly && sm.startAt && ['finished','cancelled'].includes(sm.status) && !sm.nextId) {
         let at = sm.startAt + 604800000; while (at <= now) at += 604800000;
-        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],paused:false,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
+        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],chat:[],chatBlocked:[],paused:false,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
         sm.nextId = next.id; simuls.set(next.id,next); changed = true;
         smNotify(next,'♛ '+next.name+' — yangi Master-klass: '+new Date(at+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent).',true);
       }
@@ -1672,9 +1672,42 @@ function createLobby({ send, clients, roomsApi }) {
     } catch (e) { console.log('[pendingGame]', e.message); }
   }
 
+  function smChatHandle(c,m){
+    const uid=String(c.lb.uid),sm=simuls.get(String(m.sid||''));
+    const reply=data=>send(c.ws,{type:'lbSMChatState',sid:String(m.sid||''),...data});
+    if(!sm||!sm.master||sm.test||!c.lb.tg||(!smCanManage(sm,uid)&&!sm.players.has(uid)))return reply({error:'Chat faqat tasdiqlangan ishtirokchilar va mezbon uchun.'}),true;
+    const manage=smCanManage(sm,uid),now=Date.now(),act=m.act||'get',md=require('./mod.js');
+    const list=()=>Array.isArray(sm.chat)?sm.chat:[];
+    const writable=()=>['reg','running'].includes(sm.status)&&!md.isMuted(uid)&&!(sm.chatBlocked||[]).includes(uid);
+    const view=(extra={})=>reply({messages:list().map(x=>({id:x.id,name:x.name,text:x.text,at:x.at,mine:x.uid===uid,canDelete:manage||x.uid===uid})),canWrite:writable(),manage,...extra});
+    if(act==='get'){view();return true;}
+    if(act==='send'){
+      if(!writable())return view({error:'Chatga yozish mumkin emas.'}),true;
+      if(now-(c.lb._smChatAt||0)<1500)return view({error:'Xabarlar orasida biroz kuting.'}),true;
+      let tx=String(m.text||'').replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,200);
+      if(!tx)return view({error:'Xabar bo‘sh.'}),true;
+      if(/(?:https?:\/\/|www\.|t\.me\/|@[\w]{3,}|(?:\+?\d[\s().-]*){7,})/i.test(tx))return view({error:'Chatda havola va shaxsiy aloqa ma’lumotlarini yubormang.'}),true;
+      tx=md.censor(tx);if(!tx)return view({error:'Xabar qabul qilinmadi.'}),true;
+      c.lb._smChatAt=now;sm.chat=list();sm.chat.push({id:hex(8),uid,name:String(c.lb.name||'Ishtirokchi').slice(0,60),text:tx,at:now});sm.chat=sm.chat.slice(-60);
+      saveSimuls();view({sent:true});return true;
+    }
+    const cm=list().find(x=>x.id===String(m.mid||''));
+    if(!cm)return view({error:'Xabar topilmadi.'}),true;
+    if(act==='report'&&cm.uid!==uid){
+      if(now-(c.lb._smReportAt||0)<5000)return view({error:'Qayta shikoyat yuborishdan oldin kuting.'}),true;
+      c.lb._smReportAt=now;const rr=md.report(uid,cm.uid,'other','Master-klass chati: '+sm.name+' · '+String(cm.text).slice(0,80));
+      return view(rr&&rr.error?{error:rr.error}:{notice:'Shikoyat yuborildi.'}),true;
+    }
+    if(act==='delete'&&(manage||cm.uid===uid)){sm.chat=list().filter(x=>x!==cm);saveSimuls();view();return true;}
+    if(act==='block'&&manage&&cm.uid!==uid&&cm.uid!==String(sm.hostUid)&&!economy.isAdmin(cm.uid)){
+      sm.chatBlocked=[...new Set([...(sm.chatBlocked||[]),cm.uid])].slice(-500);sm.chat=list().filter(x=>x.uid!==cm.uid);saveSimuls();view({notice:'Ishtirokchining chatga yozishi bloklandi.'});return true;
+    }
+    return view({error:'Vakolat yo‘q.'}),true;
+  }
   function handle(c, m) {
     if (!m || typeof m.type !== 'string' || !c.lb) return handleInner(c, m);
     const uid = c.lb.uid;
+    if(m.type==='lbSMChat')return smChatHandle(c,m);
     const t0 = tournaments.get(String(m.tid || ''));
     const FEE = economy.CFG;
     if(m.type==='lbSMDecision'||m.type==='lbSMReady'||m.type==='lbSMRemind'||m.type==='lbSMPause'||m.type==='lbSMEdit'||m.type==='lbSMAnnounce'){
