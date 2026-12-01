@@ -6,7 +6,7 @@
 const { spawn, execFile } = require("child_process");
 const fs = require("fs"), path = require("path");
 const DIR = path.join(__dirname, "engine");
-const BIN = process.env.DRAGON_BIN || path.join(DIR, "dragon-book-v1.bin");
+const BIN = process.env.DRAGON_BIN || path.join(DIR, "dragon-book-v2.bin");
 const BOOK_PROTOCOL = !process.env.DRAGON_BIN || process.env.DRAGON_BOOK_PROTOCOL === "1";
 const Opening = require("./dragonbook");
 const SRC = path.join(DIR, "dragon.c");
@@ -147,7 +147,8 @@ function move(j, cb) {
   let secs = Math.min(30, Math.max(0.05, Number(j.time) || 1));
   if(profile && Number.isFinite(j.dragonRemaining) && j.dragonRemaining>0){
     const available=Math.max(0.05,j.dragonRemaining-profile.reserve/1000);
-    const budget=profile.adaptive ? Math.max(0.05,available/28+Math.max(0,Number(j.dragonIncrement)||0)*0.8) : available;
+    const divisor=b.filter(Boolean).length<=8?18:28;
+    const budget=profile.adaptive ? Math.max(0.05,available/divisor+Math.max(0,Number(j.dragonIncrement)||0)*0.8) : available;
     secs=Math.min(secs,available,budget);
   }
   const t0=Date.now();
@@ -157,7 +158,10 @@ function move(j, cb) {
     if (err) return cb({ error: err, code: 500 });
     const from = v[1] * 8 + (7 - v[0]), to = v[3] * 8 + (7 - v[2]);
     if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || from === to) return cb({ error: "nomove", code: 500 });
-    cb({ from, to, jumps: v[4], ev: v.length > 5 ? v[5] : null, depth: v.length > 6 ? v[6] : null, ms: Date.now() - t0 });
+    const out={from,to,jumps:v[4],ev:v.length>5?v[5]:null,depth:v.length>6?v[6]:null,ms:Date.now()-t0};
+    const legal=require("./kkrules.js").moves(b,side).filter(m=>m.from===from&&m.to===to&&m.caps.length===out.jumps);
+    if(legal.length!==1)return cb({error:"illegal_or_ambiguous_move",code:422});
+    out.path=legal[0].path;out.caps=legal[0].caps;cb(out);
   });
 }
 
