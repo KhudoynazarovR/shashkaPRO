@@ -961,6 +961,66 @@
       if (i >= 0) { if (L[i].c === DR.col) L.splice(i, 1); else L[i].c = DR.col; } else L.push({ f: f, t: [r, c], c: DR.col });
       draw();
     }
+
+    // Reels uses a separate dialog, so engine redraws cannot reset input fields.
+    var reelOpen=null;
+    function analysisReel(){
+      if(reelOpen&&reelOpen.isConnected)return;
+      if(hist.length<2){alert('Avval kamida bitta yurish qiling.');return;}
+      if(panel==='edit'){alert('Avval pozitsiyani saqlang.');return;}
+      if(AU.run)auStop('⏸ To‘xtatildi');
+      var history=hist.slice(),current=cur,flipped=flip;
+      var layer=document.createElement('div');reelOpen=layer;
+      layer.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#090818bb;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box';
+      var bt='border:0;border-radius:9px;padding:11px;background:#35305a;color:#fff;font-weight:700;font-size:14px;cursor:pointer';
+      var field='width:100%;box-sizing:border-box;border:1px solid #51486e;border-radius:8px;background:#29243e;color:#fff;padding:9px;font-size:15px';
+      var row='display:flex;gap:8px;align-items:center;margin:7px 0';
+      layer.innerHTML='<div role="dialog" aria-modal="true" aria-label="Reels yaratish" style="width:min(100%,440px);max-height:90dvh;overflow-y:auto;border:1px solid #746394;border-radius:15px;padding:14px;background:#211b36;color:#fff;font:14px Arial,sans-serif;box-sizing:border-box">'+
+      '<div style="'+row+';justify-content:space-between"><b style="font-size:19px">🎬 Reels yaratish</b><button data-reel="close" style="'+bt+'">✕</button></div>'+
+      '<div style="color:#c6badc;margin-bottom:10px">Vertikal video · MP4 · 720×1280</div>'+
+      '<label>Video nomi<input data-reel="title" maxlength="32" value="Shashka tahlili" style="'+field+'"></label>'+
+      '<div style="'+row+'"><label style="flex:1;min-width:0">Oq<input data-reel="white" maxlength="32" placeholder="Oq" style="'+field+'"></label><label style="flex:1;min-width:0">Qora<input data-reel="black" maxlength="32" placeholder="Qora" style="'+field+'"></label></div>'+
+      '<label>Yurishlar<select data-reel="range" style="'+field+'"><option value="all">Barcha yurishlar</option><option value="current">Hozirgi holatgacha</option><option value="part">Tanlangan kombinatsiya</option></select></label>'+
+      '<div data-reel="limits" hidden style="'+row+'"><label style="flex:1">Boshlanish (yarim yurish)<input data-reel="from" type="number" min="1" max="'+(history.length-1)+'" value="1" style="'+field+'"></label><label style="flex:1">Oxiri<input data-reel="to" type="number" min="1" max="'+(history.length-1)+'" value="'+(history.length-1)+'" style="'+field+'"></label></div>'+
+      '<div style="'+row+'"><label style="flex:1">Tezlik<select data-reel="speed" style="'+field+'"><option value="slow">Sekin</option><option value="normal" selected>O‘rtacha</option><option value="fast">Tez</option></select></label><label style="flex:1">Doska<select data-reel="theme" style="'+field+'"><option value="wood">Yog‘och</option><option value="green">Yashil</option><option value="blue">Ko‘k</option><option value="classic">Klassik</option></select></label></div>'+
+      '<label>Musiqa<select data-reel="music" style="'+field+'"><option value="none">Musiqasiz</option></select></label>'+
+      '<div style="'+row+'"><label style="flex:1">Musiqa balandligi<input data-reel="volume" type="range" min="0" max="100" value="35" style="width:100%"></label></div>'+
+      '<div style="'+row+'"><label><input data-reel="arrows" type="checkbox" checked> Yurish strelkalari</label></div><div style="'+row+'"><label><input data-reel="effects" type="checkbox" checked> Yurish va urish ovozlari</label></div>'+
+      '<button data-reel="create" style="'+bt+';width:100%;background:#478148">🎬 Video yaratish</button><div data-reel="status" role="status" style="padding:8px 0;color:#ebd5a0"></div>'+
+      '<div data-reel="actions" hidden><div style="'+row+'"><button data-reel="download" style="'+bt+';flex:1">⬇ Yuklash</button><button data-reel="send" style="'+bt+';flex:1">📨 Botga yuborish</button></div><button data-reel="chats" style="'+bt+';width:100%">Guruh / kanal tanlash</button><div data-reel="dest" hidden><select data-reel="target" style="'+field+'"></select><button data-reel="sendchat" style="'+bt+';width:100%;margin-top:6px">Tanlangan chatga yuborish</button></div></div></div>';
+      document.body.appendChild(layer);
+      function q(k){return layer.querySelector('[data-reel="'+k+'"]');}
+      function msg(t){q('status').textContent=t;}
+      function close(){layer.remove();reelOpen=null;}
+      q('close').onclick=close;
+      var range=q('range');range.onchange=function(){q('limits').hidden=range.value!=='part';};
+      if(current>0)q('to').value=current;
+      var selected=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData;
+      if(!selected){msg('Telegram orqali kirish talab qilinadi.');q('create').disabled=true;}
+      var base='/api/weekly/analysis-reel',job=null,working=false;
+      function json(url,body){return fetch(url,{method:body===undefined?'GET':'POST',headers:hd(),body:body===undefined?undefined:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok||d.error)throw Error(d.error||'unavailable');return d;});});}
+      function error(e){var labels={admin:'Hozircha video yaratish faqat adminlar uchun.',busy:'Video generator band. Birozdan so‘ng qayta urining.',invalid_moves:'Yurishlar qoidaga mos emas yoki urish tugallanmagan.',render_failed:'Video yaratilmadi. Qayta urinib ko‘ring.',not_found:'Video muddati tugagan. Qayta yarating.',send_failed:'Telegramga yuborilmadi. Botni ochib /start bosing yoki chat ruxsatlarini tekshiring.',forbidden:'Bu chatga yuborish uchun admin ruxsati kerak.',auth:'Telegram orqali qayta kiring.'};return labels[e.message]||'Server bilan aloqa xatosi. Qayta urinib ko‘ring.';}
+      json(base+'-options').then(function(d){(d.tracks||[]).forEach(function(t){var o=document.createElement('option');o.value=t.id;o.textContent=t.name;q('music').appendChild(o);});}).catch(function(e){msg(error(e));if(e.message==='admin'||e.message==='auth')q('create').disabled=true;});
+      function poll(){if(!layer.isConnected)return;json(base+'?id='+encodeURIComponent(job)).then(function(d){if(!layer.isConnected)return;if(d.status==='ready'){working=false;q('create').disabled=false;q('actions').hidden=false;msg('✅ Video tayyor. Yuklang yoki yuboring.');}else if(d.status==='error'){throw Error(d.error||'render_failed');}else setTimeout(poll,2000);}).catch(function(e){working=false;q('create').disabled=false;msg(error(e));});}
+      q('create').onclick=function(){
+        if(working)return;
+        var a=1,b=history.length-1;
+        if(range.value==='current')b=current;
+        if(range.value==='part'){a=Number(q('from').value);b=Number(q('to').value);}
+        if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||a>b||b>=history.length||b-a+1>80){msg('1–80 yarim yurishdan iborat to‘g‘ri oraliq tanlang.');return;}
+        var moves=history.slice(a,b+1).map(function(h){return h.m&&{path:h.m.path,caps:h.m.caps};});
+        if(moves.some(function(m){return !m;})){msg('Yurishlar tarixi to‘liq emas.');return;}
+        working=true;job=null;q('create').disabled=true;q('actions').hidden=true;msg('⏳ Video yaratilmoqda…');
+        json(base,{b:history[a-1].b,side:history[a-1].t,moves:moves,title:q('title').value,white:q('white').value,black:q('black').value,theme:q('theme').value,speed:q('speed').value,flip:flipped,arrows:q('arrows').checked,audio:{track:q('music').value,volume:Number(q('volume').value),effects:q('effects').checked,effectVolume:80}}).then(function(d){job=d.id;poll();}).catch(function(e){working=false;q('create').disabled=false;msg(error(e));});
+      };
+      q('download').onclick=async function(){if(!job||working)return;this.disabled=true;try{var r=await fetch(base+'-video?id='+encodeURIComponent(job),{headers:hd()});if(!r.ok)throw Error('not_found');var blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ShashkaPRO-tahlil.mp4';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);msg('Yuklab olish boshlandi.');}catch(e){msg(error(e));}finally{this.disabled=false;}};
+      var sending=false;
+      function send(target){if(!job||working||sending)return;sending=true;q('send').disabled=q('sendchat').disabled=true;q('create').disabled=true;msg('⏳ Telegramga yuborilmoqda…');json(base+'-send?id='+encodeURIComponent(job),{target:target}).then(function(){msg('✅ Telegramga yuborildi.');}).catch(function(e){msg(error(e));}).finally(function(){sending=false;q('send').disabled=q('sendchat').disabled=q('create').disabled=false;});}
+      q('send').onclick=function(){send('self');};
+      q('chats').onclick=function(){this.disabled=true;var btn=this;msg('Guruh va kanallar tekshirilmoqda…');json(base+'-destinations').then(function(d){var sel=q('target');sel.innerHTML='';(d.destinations||[]).forEach(function(x){var o=document.createElement('option');o.value=x.id;o.textContent=x.title;sel.appendChild(o);});q('dest').hidden=!sel.options.length;msg(sel.options.length?'Qaysi chatga yuborishni tanlang.':'Ruxsat berilgan chatlar topilmadi.');}).catch(function(e){msg(error(e));}).finally(function(){btn.disabled=false;});};
+      q('sendchat').onclick=function(){var v=q('target').value;if(v)send(v);};
+    }
+
     // FEN (Wa1,Kc3 kabi) va PDN
     function fenOf(h) {
       var w = [], bl = [];
@@ -1141,7 +1201,7 @@
       }
       if (en && e && e.best && !over) s += '<div style="margin:0 -8px">' + pvHtml(h) + '</div>';
       if (g && g.workshop) s += '<div id="dwSlot"></div>';
-      if (!ed && !PL) s += fpHtml();
+      if (!ed && !PL) s += '<button id="bdReel" type="button" style="border:1px solid #655681;border-radius:10px;background:#292343;color:#f0e2ff;font-size:14px;font-weight:700;padding:10px;margin:8px 0 0;width:100%;box-sizing:border-box">🎬 Reels yaratish</button>' + fpHtml();
       if (AU.run && panel !== 'auto') s += '<div style="margin-top:8px">🤖 ' + Math.ceil(cur / 2) + '-yurish… <button data-a="auoff" style="' + sm + ';background:#8a2b3a">⏸ To‘xtatish</button></div>';
       if (PL) s += '<div style="margin-top:8px"><button data-a="stop" style="' + sm + ';background:#8a2b3a">⏹ Mashqni to‘xtatish</button></div>';
       if (!ed) s += anaHtml();
@@ -1161,7 +1221,7 @@
       on('#bdX', function () { ov.remove(); if (g && g.onClose) try { g.onClose(); } catch (e) {} });
       on('#bd0', function () { go(0); }); on('#bd1', function () { go(cur - 1); });
       on('#bd2', function () { go(cur + 1); }); on('#bd3', function () { go(hist.length - 1); });
-      on('#bdA', runAll); on('#bdFull', fullAna);
+      on('#bdA', runAll); on('#bdFull', fullAna); on('#bdReel', analysisReel);
       on('#bdN', function () { newPos(start(), 1); });
       on('#bdRt', function () { delete FAIL[kf(hist[cur])]; analyzeCur(); draw(); });
       Array.prototype.forEach.call(ov.querySelectorAll('[data-a]'), function (el) { el.onclick = function (ev) { if (ev) ev.stopPropagation(); act(el.getAttribute('data-a')); }; });
