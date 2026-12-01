@@ -264,6 +264,7 @@ static unsigned long long hashOf(const int *b, int side) {
 #define MAXPLY 64
 static Move KILL[MAXPLY][2];
 static int HIST[32][32];
+static int ROOT_HINT_FROM=-1, ROOT_HINT_TO=-1;
 
 static int quiesce(int *b, int side, int alpha, int beta, int ply) {
     NODES++;
@@ -285,6 +286,7 @@ static int quiesce(int *b, int side, int alpha, int beta, int ply) {
 static int search(int *b, int side, int depth, int alpha, int beta, int ply, Move *best) {
     NODES++;
     if (timeUp()) return 0;
+    if (ply >= MAXPLY - 2) return quiesce(b, side, alpha, beta, ply);
     unsigned long long key = hashOf(b, side);
     TT *e = &TTAB[key & (TT_SIZE - 1)];
     int ttFrom = -1, ttTo = -1;
@@ -306,6 +308,7 @@ static int search(int *b, int side, int depth, int alpha, int beta, int ply, Mov
     for (int i = 0; i < n; i++) {
         int s = mv[i].ncap * 1000 + (mv[i].prom ? 500 : 0) + HIST[mv[i].from][mv[i].to] / 64;
         if (mv[i].from == ttFrom && mv[i].to == ttTo) s += 1000000;
+        if (ply == 0 && mv[i].from == ROOT_HINT_FROM && mv[i].to == ROOT_HINT_TO) s += 100000;
         if (ply < MAXPLY) {
             if (KILL[ply][0].from == mv[i].from && KILL[ply][0].to == mv[i].to) s += 8000;
             if (KILL[ply][1].from == mv[i].from && KILL[ply][1].to == mv[i].to) s += 4000;
@@ -346,7 +349,9 @@ static Move think(int *b, int side, double secs, int maxDepth, int *evOut, int *
     TIME_LIMIT = secs; T0 = clock(); STOP = 0; NODES = 0;
     memset(HIST, 0, sizeof(HIST)); memset(KILL, 0, sizeof(KILL));
     Move mv[200]; int n = genMoves(b, side, mv);
-    Move best = mv[0]; int ev = 0, d, completed = 0;
+    Move best = {0}; int ev = 0, d, completed = 0;
+    if (!n) { *evOut = side > 0 ? -INF : INF; *depthOut = 0; return best; }
+    best = mv[0];
     for (d = 1; d <= maxDepth; d++) {
         Move cur = best;
         int v = search(b, side, d, -INF, INF, 0, &cur);
@@ -396,6 +401,7 @@ int main(int argc, char **argv) {
 
     int color, maxDepth = 40; double secs;
     while (scanf("%d %lf", &color, &secs) == 2) {
+        if (color == 7) { int h=(int)secs; ROOT_HINT_FROM=h>=0&&h<1024?h/32:-1; ROOT_HINT_TO=h>=0&&h<1024?h%32:-1; continue; }
         if (color == 9) { memset(TTAB, 0, (size_t)TT_SIZE * sizeof(TT)); continue; }   /* yangi o'yin: xesh tozalanadi */
         if (color == 8) { maxDepth = secs >= 1 && secs <= 40 ? (int)secs : 40; continue; }
         int v[32];
@@ -414,7 +420,8 @@ int main(int argc, char **argv) {
         Move m = think(B, side, secs, maxDepth, &ev, &depth);
         /* javob: KestoG ko'prigi bilan bir xil — idx = y*8 + (7-x), shuning uchun 7-x va y chiqadi */
         int fr = RC[m.from][0], fc = RC[m.from][1], tr = RC[m.to][0], tc = RC[m.to][1];
-        printf("%d %d %d %d %d %d\n", 7 - fc, 7 - fr, 7 - tc, 7 - tr, m.ncap, ev);
+        printf("%d %d %d %d %d %d %d\n", 7 - fc, 7 - fr, 7 - tc, 7 - tr, m.ncap, ev, depth);
+        ROOT_HINT_FROM=ROOT_HINT_TO=-1;
         fflush(stdout);
         fprintf(stderr, "[Dragon] chuqurlik %d · tugun %lld · baho %d\n", depth, NODES, ev);
     }
