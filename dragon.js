@@ -52,10 +52,10 @@
   function setS(j) { j._t = Date.now(); S = j; }
   function load(cb) { api('/api/dragon').then(function (j) { if (j && !j.error) { setS(j); paint(); } if (cb) cb(); }); }
   function img(k) { return S && S[k] ? '/api/dragon/img?k=' + k + '&v=' + S.v : ''; }
-  function avs(n) { return '<span class="drSt">' + ((S && S.recent) || []).slice(0, n || 4).map(function (id) { return '<img src="/api/av/' + encodeURIComponent(id) + '" onerror="this.outerHTML=\'<i></i>\'">'; }).join('') + '</span>'; }
+  function avs(n) { return '<span class="drSt">' + ((S && S.recent) || []).slice(0, n || 4).map(function (id) { return '<img src="/api/av/' + encodeURIComponent(id) + (/^bot/.test(String(id)) ? '?botav=2' : '') + '" onerror="this.outerHTML=\'<i></i>\'">'; }).join('') + '</span>'; }
   function av(id, name) {   // profil rasmi, bo'lmasa — ismning bosh harfi
     var L = esc(((String(name || '').match(/[A-Za-z\u0400-\u04FF0-9]/) || ['?'])[0]).toUpperCase()), cols = ['#6b5cf0', '#e5484d', '#22a06b', '#d97706', '#0ea5e9', '#a855f7'], c = cols[(parseInt(String(id).slice(-3), 10) || 0) % cols.length];
-    return '<img class="av" src="/api/av/' + encodeURIComponent(id) + '" onerror="this.outerHTML=\'<i class=&quot;av&quot; style=&quot;background:' + c + ';font-style:normal&quot;>' + L + '</i>\'">';
+    return '<img class="av" src="/api/av/' + encodeURIComponent(id) + (/^bot/.test(String(id)) ? '?botav=2' : '') + '" onerror="this.outerHTML=\'<i class=&quot;av&quot; style=&quot;background:' + c + ';font-style:normal&quot;>' + L + '</i>\'">';
   }
   function ago(at) {
     var now = Date.now() + ((S && S.now) ? S.now - S._t : 0), m = Math.floor((now - at) / 60000);
