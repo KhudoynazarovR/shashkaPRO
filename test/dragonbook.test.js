@@ -18,3 +18,5 @@ test('analysis and baseline do not use book',()=>{
  assert.equal(B.options({eng:'dragon',workshop:true}),false);
  assert.equal(B.options({eng:'dragon',openingBook:false}),false);
 });
+
+test('paired opening always starts with two legal moves',()=>{for(let i=0;i<100;i++){const q=B.pairedStart(i);assert.ok(q);assert.equal(q.history.length,3);for(let j=1;j<3;j++){const a=q.history[j-1],z=q.history[j];assert.ok(R.moves(a.board,a.side).some(m=>m.from===z.from&&m.to===z.to&&m.board.join(',')===z.board.join(',')));}}});
