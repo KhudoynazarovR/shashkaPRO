@@ -88,6 +88,7 @@ static void capRec(int *b, int sq, int piece, int side, int *caps, int ncap, int
             found = 1;
         } else {                                  /* damka: uchib uradi */
             int k = 0, victim = -1;
+            int first = CAPN;
             for (k = 0; k < n; k++) {
                 int s = RAY[sq][d][k], p = b[s];
                 if (DEAD[s]) break;               /* urilgan dona — to'siq */
@@ -102,6 +103,10 @@ static void capRec(int *b, int sq, int piece, int side, int *caps, int ncap, int
                 if (victim >= 0) break;                          /* ketma-ket ikki dona */
                 victim = s;
             }
+            // Same victim and direction: if any landing must continue, discard early stops.
+            int hasContinuation = 0;
+            for (int j=first;j<CAPN;j++) if (CAPBUF[j].ncap>ncap+1) { hasContinuation=1; break; }
+            if (hasContinuation) { int w=first; for (int j=first;j<CAPN;j++) if(CAPBUF[j].ncap>ncap+1) CAPBUF[w++]=CAPBUF[j]; CAPN=w; }
         }
     }
     if (!found && ncap > 0 && CAPN < 256) {
@@ -203,6 +208,30 @@ static int lineOwner(const int *b, const int *line, int len) {   /* 0 — bo'sh/
     return 0;
 }
 
+static int structure(const int *b, int men) {
+    int score=0;
+    for(int i=0;i<32;i++) {
+        int p=b[i]; if(!p)continue;
+        int sign=IS_W(p)?1:-1, r=RC[i][0], c=RC[i][1], king=IS_K(p), v=0;
+        if(!king) {
+            if(r>=2&&r<=5&&c>=2&&c<=5) v+=18;
+            if((r==3||r==4)&&(c==3||c==4)) v+=8;
+            if(c==0||c==7) v-=5;
+            for(int d=0;d<4;d++) if(RAYN[i][d]) {
+                int q=b[RAY[i][d][0]];
+                if(q&&IS_W(q)==IS_W(p)) v+=3;
+                if(!q&&DR[d]==sign) v+=3;
+            }
+        } else if(men<=8) {
+            for(int d=0;d<4;d++) for(int j=0;j<RAYN[i][d];j++) {
+                int k=RAY[i][d][j]; if(b[k])break; v+=2;
+            }
+        }
+        score+=sign*v;
+    }
+    return score;
+}
+
 static int evaluate(const int *b) {
     int score = 0, kw = 0, kb = 0, nw = 0, nb = 0, L = 0;
     for (int i = 0; i < 32; i++) {
@@ -234,11 +263,12 @@ static int evaluate(const int *b) {
             if (kw > nb + 2 || (kw == 3 && nb == 1 && gl == 1)) score += 1000;
             if (kb > nw + 2 || (kb == 3 && nw == 1 && gl == 2)) score -= 1000;
         }
-        if (nw < kb + 2 && score > 0 && kb > 0) score = 0;
-        if (nb < kw + 2 && score < 0 && kw > 0) score = 0;
+        // Do not zero winning mixed man/king positions using a king-only heuristic.
+        if (!men && nw < kb + 2 && score > 0 && kb > 0) score = 0;
+        if (!men && nb < kw + 2 && score < 0 && kw > 0) score = 0;
         score = (int)(score * 0.7);
     }
-    return score;
+    return score + structure(b, men);
 }
 
 /* ---------- transpozitsiya jadvali ---------- */
@@ -271,7 +301,16 @@ static int quiesce(int *b, int side, int alpha, int beta, int ply) {
     if (timeUp()) return 0;
     Move mv[200];
     int n = genCaptures(b, side, mv);
-    if (!n) { int e = evaluate(b); return side > 0 ? e : -e; }
+    if (!n) {
+        // At the horizon a side without a legal move has lost, not a static material score.
+        int hasQuiet = 0;
+        for (int i=0;i<32&&!hasQuiet;i++) {
+            int p=b[i]; if(!p||(side>0?!IS_W(p):!IS_B(p)))continue;
+            for(int d=0;d<4;d++) if((IS_K(p)||DR[d]==side)&&RAYN[i][d]&&!b[RAY[i][d][0]]) {hasQuiet=1;break;}
+        }
+        if(!hasQuiet)return -INF+ply;
+        int e = evaluate(b); return side > 0 ? e : -e;
+    }
     if (ply >= MAXPLY - 2) { int e = evaluate(b); return side > 0 ? e : -e; }
     for (int i = 0; i < n; i++) {
         int nb[32]; memcpy(nb, b, sizeof(nb)); int u;
