@@ -1235,19 +1235,26 @@
       return captureSteps(st.board, step.to.r, step.to.c).length ? { r: step.to.r, c: step.to.c } : null;
     }
 
-    function rebuild() {
+    function confirmedBoard(position){
+      if(position&&typeof window.rcBoardFromRoomState==='function')return window.rcBoardFromRoomState(position);
+      return null;
+    }
+    function clearPending(){clearTimeout(st.moveTimer);st.moveTimer=null;st.pendingMove=null;st.pending=false;st.optim=false;st.optN=0;}
+    function requireRoomSync(){clearPending();st.voiceQueue=null;st.needRebuild=true;st.pending=true;st.anim=null;st.selected=null;st.cand=null;send({type:'roomSync',roomId:roomId});}
+    function rebuild(position) {
+      var authoritative=confirmedBoard(position);if(authoritative){st.board=authoritative;st.forced=position.forced||null;st.selected=null;return;}
       var b = startBoard();
       for (var i = 0; i < st.moves.length; i++) b = applyStep(b, st.moves[i]);
       st.board = b;
       st.forced = computeForced(st.moves[st.moves.length - 1]);
       st.selected = null;
-      st.pending = false;
     }
 
     function send(obj) {
       if(!st.joined&&obj.type!=="roomJoin"&&obj.type!=="roomSync")return;
       if(obj.roomId&&String(obj.roomId)!==roomId)return;
-      if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+      if (ws && ws.readyState === 1) {try{ws.send(JSON.stringify(obj));return true;}catch(e){return false;}}
+      return false;
     }
 
     function options() {
@@ -1688,7 +1695,11 @@
       if (to && (to.r !== from.r || to.c !== from.c)) onCell(to.r, to.c);
       else render();
     }, true);
-    elBoard.addEventListener("pointercancel", function () { if (drag.on) { dragEnd(false); render(); } }, true);
+    function cancelRoomDrag(){if(drag.on){dragEnd(false);render();}}
+    elBoard.addEventListener('pointercancel',cancelRoomDrag,true);
+    elBoard.addEventListener('lostpointercapture',cancelRoomDrag,true);
+    window.addEventListener('blur',cancelRoomDrag);
+    document.addEventListener('visibilitychange',function(){if(document.hidden)cancelRoomDrag();else if(st.joined)send({type:'roomSync',roomId:roomId});});
 
     function onCell(r, c) {
       if (!st.joined || st.finished || st.pending || st.masterPaused || (st.vsBot && !st.botStarted)) return;
@@ -1725,16 +1736,19 @@
       if (st.cand) { st.cand = null; render(); }
     }
 
-    function sendMove(mv) { if(st.masterPaused)return;st.pre = null;
-      rcAnimReq(mv, st.board);
-      var nb = applyStep(st.board, mv);
-      var keep = mv.captures.length > 0 && captureSteps(nb, mv.to.r, mv.to.c).length > 0;
-      st.pending = true;
-      send({ type: "roomMove", roomId: roomId, move: mv, keepTurn: keep });
-      st.optim = true; st.optN = (st.optN || 0) + 1; try { soundForMove(mv, st.board[mv.from.r] && st.board[mv.from.r][mv.from.c]); } catch (e) {} st.board = nb; st.selected = null;
-      if (keep) { st.forced = { r: mv.to.r, c: mv.to.c }; st.pending = false; } else { st.forced = null; }
-      try { render(); } catch (e) {}
-      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light"); } catch (e) {}
+    function sendMove(mv) {
+      if(st.masterPaused||!st.joined||st.finished||st.pending||st.turn!==st.color||!mv||!mv.from||!mv.to)return false;
+      var piece=st.board[mv.from.r]&&st.board[mv.from.r][mv.from.c];if(!sameSide(piece,myCode()))return false;
+      if(st.forced&&(mv.from.r!==st.forced.r||mv.from.c!==st.forced.c))return false;
+      var nb=applyStep(st.board,mv),keep=mv.captures.length>0&&captureSteps(nb,mv.to.r,mv.to.c).length>0;
+      var seq=st.moves.length,owner=st;
+      st.pre=null;st.pending=true;st.optim=true;st.optN=1;st.pendingMove={seq:seq,move:mv};st.selected=null;
+      if(!send({type:'roomMove',roomId:roomId,move:mv,keepTurn:keep,expectedPly:seq})){clearPending();st.voiceQueue=null;return false;}
+      // Do not alter any piece until the server has accepted this exact step.
+      st.moveTimer=setTimeout(function(){if(st===owner&&st.pendingMove&&st.pendingMove.seq===seq){requireRoomSync();render();}},2500);
+      try{render();}catch(e){}
+      try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred('light');}catch(e){}
+      return true;
     }
 
     // ---------- 🎤 ovozli boshqaruv uchun (voice.js): kataklar ro'yxati bo'yicha yurish
@@ -1763,8 +1777,8 @@
         if (!cand.length) return "illegal";
         var mv = cand[0], steps = mv.captures.length ? chain(st.board, mv.from, mv.to, mv.captures.length, []) : [{ from: mv.from, to: mv.to, captures: [] }];
         if (!steps || !steps.length) return "illegal";
-        sendMove(steps[0]);
-        steps.slice(1).forEach(function (sp, j) { setTimeout(function () { try { sendMove(sp); } catch (e) {} }, 320 * (j + 1)); });
+        st.voiceQueue=steps.slice(1);
+        if(!sendMove(steps[0])){st.voiceQueue=null;return 'wait';}
         return "ok";
       },
       fail: function (said) { send({ type: "roomVoiceFail", roomId: roomId, said: String(said || "").slice(0, 60) }); },
@@ -2134,12 +2148,11 @@
       if(m.type==="error"&&!st.joined){joinError=true;clearTimeout(joinTimer);showJoinStatus(m.message||"Xonaga kirib bo‘lmadi",true);return;}
       if(!st.joined&&m.type!=="roomState")return;
       if (m && m.type === "roomElo" && m.roomId === roomId) { st.eloD = m.eloD || null; try { rmPanel(); } catch (e) {} try { render(); } catch (e) {} }   // kartalarda yangi reyting
-      if (m.type === "error" && (st.optim || m.resync)) { st.optim = false; st.optN = 0; st.pending = false; st.forced = null; if (m.resync) { st.needRebuild = true; botGen++; botBusy = false; } send({ type: "roomSync", roomId: roomId }); }
+      if(m.type==='error'&&(st.pendingMove||m.resync)){requireRoomSync();if(m.resync){botGen++;botBusy=false;}render();}
       if (m.type === "roomState" && m.roomId === roomId && !m.finished) { try { window.__coinClear(); } catch (e) {} }
       if (m.type === "roomState" && m.roomId === roomId) {
         clearTimeout(joinTimer);joinRetry=0;joinFrom="";joinError=false;
         var firstState=!st.joined;
-        st.optim = false; st.optN = 0;
         st.joined = true; st.everJoined = true;
         st.color = m.color;
         try { sitBar(m); } catch (e) {}
@@ -2152,8 +2165,12 @@
         st.seriesDone = !!m.seriesDone; st.nextIn = !!m.nextIn; st.rematch = m.rematch || null; st.casual = !!m.casual; st.rmOk = !!m.rmOk; if (!m.finished) st.eloD = null; st.voice = !!m.voice; st.botUid = m.botUid || null; st.voiceSaid = m.voiceSaid || null; st.vsBot = !!m.vsBot; st.etude = m.etude || null; st.h2h = m.h2h || null; try { var _bk = "spBotRoom:" + roomId; if (st.vsBot) localStorage.setItem(_bk, "1"); else if (localStorage.getItem(_bk) === "1") { localStorage.removeItem(_bk); alert("Server qayta ishga tushdi, bot bilan o‘yin uzildi. Zalga qaytasiz."); rcLeave(); return; } } catch (e) {} try { renderChat(); } catch (e) {} st.botStarted = !!m.botStarted; st.srvBot = !!m.srvBot; st.masterTest=!!m.masterTest; st.botColor = m.botColor || null; st.botSecs = Number(m.botSecs) > 0 ? Number(m.botSecs) : 1.2; st.botBlunder = Number(m.botBlunder) || 0; st.botEng = String(m.botEng || "").slice(0, 12);
         var openNew = (m.opening ? m.opening.id : null) !== (st.opening ? st.opening.id : null);
         st.opening = m.opening || null;st.masterPaused=!!m.masterPaused;
-        var same = !firstState && !openNew && st.moves.length === (m.moves || []).length && st.turn === m.turn;
-        st.moves = m.moves || [];
+        var incoming=m.moves||[];
+        var same=!firstState&&!openNew&&st.turn===m.turn&&st.moves.length===incoming.length&&JSON.stringify(st.moves)===JSON.stringify(incoming);
+        var keepPending=!!(same&&!st.needRebuild&&!m.finished&&st.pendingMove&&st.pendingMove.seq===incoming.length);
+        if(!keepPending){clearPending();st.voiceQueue=null;}
+        if(drag.on&&(!same||st.needRebuild))dragEnd(false);
+        st.moves = incoming;
         st.turn = m.turn;
         st.finished = !!m.finished;
         st.winner = m.winner;
@@ -2172,7 +2189,8 @@
         st.noBerserk = !!m.noBerserk;
         if (m.chat) { st.chat = m.chat; rebuildChat(); }
         setClock(m.clock, m.clockRunning);
-        if (!same || st.needRebuild) { st.needRebuild = false; rebuild(); }   // yurishlar o'zgarmagan bo'lsa, tanlov saqlanadi
+        if(!same||st.needRebuild){st.needRebuild=false;st.anim=null;rebuild(m.position);}
+        else {var sb=confirmedBoard(m.position);if(sb){if(JSON.stringify(sb)!==JSON.stringify(st.board)){st.selected=null;st.cand=null;st.anim=null;if(drag.on)dragEnd(false);}st.board=sb;st.forced=m.position.forced||null;}}
         render();
         hideJoinStatus();
         botKick();
@@ -2183,22 +2201,26 @@
         var _lv = (m.list || []).filter(function (g) { return g.id !== roomId; }), _g = _lv.filter(function (g) { return !g.vsBot; })[0] || _lv[0];
         if (_g) spOpenRoom(_g.id); else { st._nlT = Date.now(); render(); setTimeout(function () { try { render(); } catch (e) {} }, 3100); }
       } else if (m.type === "roomMove" && m.roomId === roomId) {
+        if(Number.isInteger(m.seq)){if(m.seq<=st.moves.length)return;if(m.seq!==st.moves.length+1){requireRoomSync();render();return;}}
+        if(st.needRebuild){requireRoomSync();return;}
+        if(!m.move||!m.move.from||!m.move.to){requireRoomSync();return;}
+        if(drag.on)dragEnd(false);
         if (m.arenaFirstDeadline !== undefined) syncFirstDeadline(m);
         if (m.color === st.color) st.berserkAllowed = false;
         st.moves.push(m.move);
         st.kingOnly = m.kingOnly;
         if (m.drawInfo !== undefined) st.drawInfo = m.drawInfo;
         st.canDraw = !!m.canDraw;
-        var _own = m.color === st.color && st.optN > 0; if (_own) st.optN--;
-        var _pp = st.board[m.move.from.r] && st.board[m.move.from.r][m.move.from.c];
-        if (!_own) { rcAnimReq(m.move, st.board); st.oppAt = Date.now(); st.board = applyStep(st.board, m.move); }
-        if (!_own) soundForMove(m.move, _pp);
-        st.turn = m.turn;
-        setClock(m.clock, m.clockRunning);
-        st.pending = false;
-        st.selected = null;
-        if (!_own) st.forced = computeForced(m.move);
+        var _own=m.color===st.color, _pp=st.board[m.move.from.r]&&st.board[m.move.from.r][m.move.from.c];
+        var sb=confirmedBoard(m.position);
+        if(_pp){rcAnimReq(m.move,st.board);soundForMove(m.move,_pp);}else st.anim=null;
+        if(!_own)st.oppAt=Date.now();
+        st.turn=m.turn;
+        if(sb){st.board=sb;st.forced=m.position.forced||null;}else if(_pp){st.board=applyStep(st.board,m.move);st.forced=computeForced(m.move);}else{requireRoomSync();return;}
+        clearPending();st.selected=null;st.cand=null;
+        setClock(m.clock,m.clockRunning);
         render();
+        if(_own&&st.voiceQueue&&st.voiceQueue.length&&st.turn===st.color&&st.forced){var nextVoice=st.voiceQueue.shift();if(!sendMove(nextVoice))st.voiceQueue=null;}else st.voiceQueue=null;
         if (m.turn !== m.color) spDgReq();   // 🐉 yangi yurish — Dragon navbatdagi tomonning kuchli yurishini ko‘rsatadi
         // navbat o'tgan bo'lsa va yurish qolmagan bo'lsa — o'yin tugaydi
         if (m.turn !== m.color && st.color !== "spectator" && !st.finished) {
@@ -2227,7 +2249,7 @@
         else if (!_blk) { st.unread++; renderChat(); }
       } else if (m.type === "botCoins" && m.roomId === roomId) { try { window.__coinFx(m.n); } catch (e) {}
       } else if (m.type === "roomFinished" && m.roomId === roomId) {
-        st.finished = true;
+        st.finished = true;clearPending();st.voiceQueue=null;if(drag.on)dragEnd(false);
         autoZalStart();
         st.drawOffer = null;
         st.drawInfo = null; st.drawText = m.text || null;
@@ -2238,7 +2260,7 @@
         spDgReq();   // 🐉 o'yin tugadi — oxirgi yurish ham tahlil qilinadi
         try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
       } else if (m.type === "error") {
-        st.pending = false;
+        if(!st.needRebuild)clearPending();
         elInfo.textContent = "⚠️ " + (m.message || "Xato");
       }
     }
@@ -2287,7 +2309,7 @@
       socket.onmessage=function(ev){if(ws!==socket)return;var m;try{m=JSON.parse(ev.data);}catch(e){return;}onMessage(m);};
       socket.onclose=function(){
         clearTimeout(timeout);if(ws!==socket)return;clearTimeout(joinTimer);
-        st.connected=false;st.joined=false;st.pending=false;elBerserk.disabled=false;render();
+        st.connected=false;st.joined=false;clearPending();st.voiceQueue=null;if(drag.on)dragEnd(false);elBerserk.disabled=false;render();
         showJoinStatus("Aloqa uzildi. Qayta ulanmoqda…",true);
         setTimeout(function(){if(ws===socket)connect();},650);
       };
@@ -2299,7 +2321,7 @@
       if(!sameMasterRoom(roomId,id)||id===roomId||!st.joined||!ws||ws.readyState!==1)return false;
       var old=roomId;
       clearTimeout(st._dgT);clearInterval(st._fmIv);clearTimeout(joinTimer);
-      autoZalStop();dragEnd(false);botGen++;botBusy=false;claimHide=0;
+      autoZalStop();dragEnd(false);clearPending();st.voiceQueue=null;botGen++;botBusy=false;claimHide=0;
       if(RM.el)RM.el.remove();clearInterval(RM.t);RM={end:0,key:"",el:null,t:null,done:false};
       ["rcSit","spSL","spDG","spFM","rcFM","rcPreTip"].forEach(function(k){var el=document.getElementById(k);if(el)el.remove();});
       try{window.__coinClear();}catch(e){}
