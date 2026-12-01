@@ -638,9 +638,10 @@ function handle(req, res, url) {
       try { j = JSON.parse(body); } catch (e) {}
       // 🐉 DragonBOT alohida dvigatelda (Skifi); qolganlari KestoG da
       const _eng = j && j.eng === 'dragon' ? './dragonai.js' : './kestoai.js';
-      let E = null; try { E = require(_eng); } catch (e) { E = require('./kestoai.js'); }
-      if (_eng !== './kestoai.js' && !(E.isReady && E.isReady())) E = require('./kestoai.js');   // Dragon tayyor bo'lmasa — o'yin to'xtamaydi
-      E.move(j, r => send(res, r.code || 200, r));
+      const dragon=_eng==='./dragonai.js';
+      let E;try{E=require(_eng);}catch(e){return send(res,503,{error:'notready',engine:dragon?'dragon':'kestog'});}
+      if(dragon&&!(E.isReady&&E.isReady()))return send(res,503,{error:'notready',engine:'dragon'});
+      E.move(j,r=>send(res,r.code||200,{...r,engine:dragon?'dragon':'kestog'}));
     });
     return true;
   }
