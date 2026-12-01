@@ -993,7 +993,7 @@
       function msg(t){q('status').textContent=t;}
       function close(){layer.remove();reelOpen=null;}
       q('close').onclick=close;
-      var range=q('range');range.onchange=function(){q('limits').hidden=range.value!=='part';};
+      var range=q('range');function showRange(){var limits=q('limits'),show=range.value==='part';limits.hidden=!show;limits.style.display=show?'flex':'none';}range.onchange=showRange;showRange();
       if(current>0)q('to').value=current;
       var selected=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData;
       if(!selected){msg('Telegram orqali kirish talab qilinadi.');q('create').disabled=true;}
