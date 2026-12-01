@@ -31,9 +31,9 @@
     'body:not(.nvT) ' + H + '.hz{display:grid!important;grid-template-columns:minmax(0,1fr) 104px;gap:10px!important;align-items:stretch!important;align-content:start!important}' +
     H + '.hz>*,' + H + '.hz #hzRow2>*{grid-column:1/-1;min-width:0}' +
     H + ' #nvKK{display:none!important}' +
-    H + ' #nvDuo{order:2!important}' + H + ' #hxMaster{order:3!important;grid-column:1/-1!important;display:block!important;min-width:0;box-sizing:border-box;margin:0!important;padding:12px!important;background:linear-gradient(125deg,#22291e,#343020 80%)!important;border:1px solid #99834c!important;border-radius:15px;color:#fff;box-shadow:0 3px 10px #0003}' +
+    H + ' #nvDuo{order:2!important}' + H + ' #hxMaster{order:3!important;grid-column:1/-1!important;display:block!important;min-width:0;box-sizing:border-box;margin:0!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0;color:#fff;box-shadow:none}' +
     H + ' #hxRec{order:4!important}' + H + ' #hxLvW{order:5!important}' + H + ' #hxRt{order:6!important}' + H + ' #hxFrs{order:7!important}' +
-    '#hxMaster .hmTop{display:flex;gap:12px;align-items:center;min-width:0}#hxMaster .hmArt{flex:0 0 32%;width:32%;max-width:112px;aspect-ratio:1;border-radius:10px;object-fit:contain;object-position:center;background:#1a2419;display:grid;place-items:center;color:#e8c46a;font-size:32px;overflow:hidden;border:1px solid #a48a5044;box-sizing:border-box}#hxMaster .hmTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}#hxMaster .hmK{font-size:11px;font-weight:800;color:#e6c675;letter-spacing:.6px}#hxMaster .hmName{font-size:16px;font-weight:750;line-height:1.2;overflow-wrap:anywhere}#hxMaster .hmHost,#hxMaster .hmMeta{font-size:12px;color:#d4cbb9;line-height:1.3;overflow-wrap:anywhere}#hxMaster .hmPr{font-size:12px;color:#f5d78c;font-weight:650}#hxMaster .hmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;font-size:11px;color:#d9d3c5}#hxMaster .hmStatus{color:#b6d597;text-align:right;min-width:0}#hxMaster .hmTimeLabel{display:block;color:#c9c4b5;font-size:10px;font-weight:400}#hxMaster .hmTimeLabel:empty{display:none}#hxMaster .hmTimeValue{display:block;font-variant-numeric:tabular-nums}#hxMaster .hmStatus.countdown .hmTimeValue{font-size:clamp(15px,5vw,24px);line-height:1.2;font-weight:750;white-space:nowrap;letter-spacing:.3px}#hxMaster .hmStatus.urgent .hmTimeValue{color:#f2c46e}#hxMaster .hmStatus.live{color:#ffad91}#hxMaster .hmBar{height:3px;background:#ffffff16;border-radius:9px;overflow:hidden;margin-top:5px}#hxMaster .hmBar i{display:block;height:100%;background:#c9ad68;border-radius:9px}#hxMaster .hmActions{display:flex;align-items:stretch;gap:7px;margin-top:9px}#hxMaster .hmCTA,#hxMaster .hmWatch,#hxMaster .hmShare{box-sizing:border-box;margin:0!important;min-height:38px;padding:8px 10px!important;border-radius:9px!important;border:0!important;font-weight:750;font-size:13px;box-shadow:none!important;line-height:1.2}#hxMaster .hmCTA{flex:1;min-width:0;background:#80ae45!important;color:#fff!important}#hxMaster .hmCTA.secondary{background:#ffffff12!important;color:#e4d7b9!important}#hxMaster .hmCTA.pending{background:#b89b5126!important;color:#e8c675!important}#hxMaster .hmWatch{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:4px;background:#ffffff12!important;color:#e8d3a0!important;white-space:nowrap;padding:8px 7px!important}#hxMaster .hmWatch svg{width:16px;height:16px;flex:none}#hxMaster .hmShare{flex:0 0 38px;width:38px;display:grid;place-items:center;background:#ffffff12!important;color:#e8c675!important}#hxMaster .hmShare svg{width:19px;height:19px}' +
+    '#hxMaster .hmStrip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#99834c transparent}#hxMaster .hmCard{box-sizing:border-box;flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:8px;background:linear-gradient(125deg,#22291e,#343020 80%);border:1px solid #99834c;border-radius:12px;color:#fff}#hxMaster .hmStrip.multi .hmCard{flex-basis:94%}#hxMaster .hmTop{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,auto);gap:7px;align-items:center;min-width:0}#hxMaster .hmArt{width:64px;height:64px;border-radius:8px;object-fit:contain;object-position:center;background:#1a2419;display:grid;place-items:center;color:#e8c46a;font-size:26px;overflow:hidden;border:1px solid #a48a5044;box-sizing:border-box}#hxMaster .hmTxt{min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}#hxMaster .hmK{font-size:10px;font-weight:800;color:#e6c675;letter-spacing:.15px;line-height:1.2}#hxMaster .hmName{font-size:15px;font-weight:750;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hxMaster .hmMeta{font-size:11px;color:#d4cbb9;line-height:1.25;overflow-wrap:anywhere}#hxMaster .hmPr{font-size:10px;color:#f5d78c;font-weight:650;line-height:1.2;overflow-wrap:anywhere}#hxMaster .hmRow{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11px;color:#d9d3c5;text-align:right;min-width:0;max-width:108px}#hxMaster .hmPeople{font-size:13px;color:#f4e4b5;white-space:nowrap}#hxMaster .hmStatus{color:#b6d597;text-align:right;min-width:0;max-width:100%}#hxMaster .hmTimeLabel{display:block;color:#c9c4b5;font-size:10px;font-weight:400;line-height:1.2}#hxMaster .hmTimeLabel:empty{display:none}#hxMaster .hmTimeValue{display:block;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:anywhere}#hxMaster .hmStatus.countdown .hmTimeValue{font-size:16px;font-weight:750;letter-spacing:0}#hxMaster .hmStatus.urgent .hmTimeValue{color:#f2c46e}#hxMaster .hmStatus.live{color:#ffad91}#hxMaster .hmBar{height:3px;background:#ffffff16;border-radius:9px;overflow:hidden;margin-top:6px}#hxMaster .hmBar i{display:block;height:100%;background:#c9ad68;border-radius:9px}#hxMaster .hmActions{display:flex;align-items:stretch;gap:5px;margin-top:6px}#hxMaster .hmCTA,#hxMaster .hmWatch,#hxMaster .hmShare{box-sizing:border-box;margin:0!important;min-height:40px;padding:5px 7px!important;border-radius:8px!important;border:0!important;font-weight:750;font-size:12px;box-shadow:none!important;line-height:1.2}#hxMaster .hmCTA{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;background:#80ae45!important;color:#fff!important}#hxMaster .hmCTA.secondary{background:#ffffff12!important;color:#e4d7b9!important}#hxMaster .hmCTA.pending{background:#b89b5126!important;color:#e8c675!important}#hxMaster .hmWatch{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:4px;background:#ffffff12!important;color:#e8d3a0!important;white-space:nowrap}#hxMaster .hmWatch svg{width:15px;height:15px;flex:none}#hxMaster .hmShare{flex:0 0 40px;width:40px;display:grid;place-items:center;background:#ffffff12!important;color:#e8c675!important}#hxMaster .hmShare svg{width:18px;height:18px}@media(max-width:350px){#hxMaster .hmTop{grid-template-columns:48px minmax(0,1fr) minmax(0,auto);gap:5px}#hxMaster .hmArt{width:48px;height:48px}#hxMaster .hmRow{max-width:88px}#hxMaster .hmK{font-size:9px}#hxMaster .hmStatus.countdown .hmTimeValue{font-size:14px}#hxMaster .hmStrip.multi .hmCard{flex-basis:100%}}' +
     H + ' #hxLvW:not(:has(.hzLvC)){display:none!important}' +
     // ── 🏅 reyting lentasi (eng tepada, suzib yuradi; bosilsa — Reyting)
     H + ' #hxTick{grid-row:1;grid-column:1/-1;position:relative;overflow:hidden;height:36px;border-radius:12px;cursor:pointer;' + GL + '}' +
@@ -306,17 +306,17 @@
   }
   function mk(id, tag) { var e = $(id); if (!e) { e = document.createElement(tag || 'div'); e.id = id; } return e; }
   function pickHomeMaster(sn){
-    if(!sn)return null;
+    if(!sn)return [];
     var list=(sn.simuls||[]).filter(x=>x.master&&!x.test&&['reg','running'].includes(x.status));
     var rank=x=>x.status==='running'?0:1;
     list.sort((a,b)=>rank(a)-rank(b)||(a.startAt||Infinity)-(b.startAt||Infinity));
-    if(list.length)return list[0];
+    if(list.length)return list;
     // Private preview for admins only; server sends these only to authorized admins.
     if(sn.me&&sn.me.adm){
       var own=(sn.simuls||[]).filter(x=>x.master&&x.test&&x.status==='running'&&String(x.hostUid)===String(sn.me.uid));
-      if(own.length)return own[0];
+      if(own.length)return own;
     }
-    return null;
+    return [];
   }
   function masterTime(ms,now){
     if(ms.status==='running')return {label:'',value:'🔴 JONLI',countdown:false};
@@ -326,9 +326,12 @@
     if(left<=0)return {label:'',value:'Boshlanishi kutilmoqda',countdown:false};
     var day=Math.floor(left/86400),hour=Math.floor(left%86400/3600),minute=Math.floor(left%3600/60),second=left%60;
     var pad=n=>String(n).padStart(2,'0');
-    return {label:'Boshlanishiga qoldi',value:(day?day+' kun ':'')+pad(hour)+':'+pad(minute)+':'+pad(second),countdown:true,urgent:left<=60};
+    return {label:'Boshlanishiga',value:(day?day+' kun ':'')+pad(hour)+':'+pad(minute)+':'+pad(second),countdown:true,urgent:left<=60};
   }
-  function tickHomeMaster(mc,now){
+  function tickHomeMaster(root,now){
+    if(root)root.querySelectorAll('.hmCard').forEach(card=>tickMasterCard(card,now));
+  }
+  function tickMasterCard(mc,now){
     if(!mc||!mc.__masterClock)return;
     var el=mc.querySelector('.hmStatus');if(!el)return;
     var t=masterTime(mc.__masterClock,now),label=el.querySelector('.hmTimeLabel'),value=el.querySelector('.hmTimeValue');
@@ -338,9 +341,23 @@
     el.classList.toggle('countdown',t.countdown);el.classList.toggle('urgent',!!t.urgent);
   }
   function renderHomeMaster(hero,sn){
-    var ms=pickHomeMaster(sn),mc=$('hxMaster');
-    if(!ms){if(mc)mc.remove();return;}
-    if(!mc){mc=mk('hxMaster');mc.onclick=function(e){if(e.target.closest('.hmShare')){if(window.lbMasterShare)window.lbMasterShare(mc.__sid);return;}if(e.target.closest('.hmWatch')){if(window.lbMasterOpen)window.lbMasterOpen(mc.__sid,false,true);else if(window.lbNav)window.lbNav.open('s');return;}if(!e.target.closest('.hmCTA'))return;if(window.lbMasterOpen)window.lbMasterOpen(mc.__sid,mc.__join,mc.__watchPrimary);else if(window.lbNav)window.lbNav.open('s');};}
+    var list=pickHomeMaster(sn),root=$('hxMaster');
+    if(!list.length){if(root)root.remove();return;}
+    if(!root){root=mk('hxMaster');var strip=document.createElement('div');strip.className='hmStrip';root.appendChild(strip);}
+    var strip=root.querySelector('.hmStrip'),old=new Map(Array.from(strip.children).map(card=>[String(card.__sid),card]));
+    strip.classList.toggle('multi',list.length>1);
+    list.forEach(function(ms,i){
+      var key=String(ms.id),card=old.get(key);
+      if(!card){card=document.createElement('div');card.className='hmCard';card.onclick=function(e){if(e.target.closest('.hmShare')){if(window.lbMasterShare)window.lbMasterShare(card.__sid);return;}if(e.target.closest('.hmWatch')){if(window.lbMasterOpen)window.lbMasterOpen(card.__sid,false,true);else if(window.lbNav)window.lbNav.open('s');return;}if(!e.target.closest('.hmCTA'))return;if(window.lbMasterOpen)window.lbMasterOpen(card.__sid,card.__join,card.__watchPrimary);else if(window.lbNav)window.lbNav.open('s');};}
+      old.delete(key);
+      renderMasterCard(card,ms,sn);
+      if(strip.children[i]!==card)strip.insertBefore(card,strip.children[i]||null);
+    });
+    old.forEach(card=>card.remove());
+    if(root.parentNode!==hero)hero.appendChild(root);
+    var duo=$('nvDuo');if(duo&&duo.parentNode===hero&&duo.nextSibling!==root)hero.insertBefore(root,duo.nextSibling);
+  }
+  function renderMasterCard(mc,ms,sn){
     var uid=sn.me&&sn.me.uid,js=window.lbMasterJoinState?window.lbMasterJoinState(ms,uid):'closed';
     var cta=window.lbMasterAction?window.lbMasterAction(ms,uid):'Batafsil';
     if(ms.test)cta='🧪 Sinovni boshqarish';
@@ -355,13 +372,10 @@
     var watchPrimary=ms.status==='running'&&!ms.test&&(!window.lbMasterRole||window.lbMasterRole(ms,uid)==='viewer');
     var watch='<button class="hmWatch" type="button" aria-label="Kuzatish" title="Kuzatish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Kuzatish</button>';
     var share='<button class="hmShare" type="button" aria-label="Ulashish" title="Ulashish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg></button>';
-    var mh='<div class="hmTop">'+art+'<div class="hmTxt"><span class="hmK">'+(ms.test?'🧪 YOPIQ SINOV':'♛ MASTER-KLASS')+'</span><b class="hmName">'+esc(ms.name||'Master-klass')+'</b><span class="hmHost">'+esc(ms.hostName||'')+'</span><span class="hmMeta">'+esc(meta)+'</span>'+(prize?'<span class="hmPr">'+prize+'</span>':'')+'</div></div><div class="hmRow"><span>Ishtirokchilar: <b>'+count+'/'+max+'</b></span><span class="hmStatus'+(ms.status==='running'?' live':'')+'"><span class="hmTimeLabel"></span><b class="hmTimeValue"></b></span></div><div class="hmBar"><i style="width:'+pct+'%"></i></div><div class="hmActions"><button type="button" class="hmCTA'+style+'">'+esc(cta)+'</button>'+(ms.test||watchPrimary?'':watch)+(ms.test?'':share)+'</div>';
+    var mh='<div class="hmTop">'+art+'<div class="hmTxt"><span class="hmK">'+(ms.test?'🧪 YOPIQ SINOV':'♛ MASTER-KLASS')+'</span><b class="hmName" title="'+esc(ms.name||'Master-klass')+'">'+esc(ms.name||'Master-klass')+'</b><span class="hmMeta">'+esc(meta)+'</span></div><div class="hmRow"><span class="hmPeople" aria-label="Ishtirokchilar: '+count+'/'+max+'">👥 <b>'+count+'/'+max+'</b></span><span class="hmStatus'+(ms.status==='running'?' live':'')+'"><span class="hmTimeLabel"></span><b class="hmTimeValue"></b></span>'+(prize?'<span class="hmPr">'+prize+'</span>':'')+'</div></div><div class="hmBar" role="progressbar" aria-label="Ishtirokchilar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div><div class="hmActions"><button type="button" class="hmCTA'+style+'">'+esc(cta)+'</button>'+(ms.test||watchPrimary?'':watch)+(ms.test?'':share)+'</div>';
     mc.__sid=ms.id;mc.__join=js==='join'&&!ms.test;mc.__watchPrimary=watchPrimary;mc.__masterClock={status:ms.status,startAt:ms.startAt};
     if(mc.__h!==mh){mc.innerHTML=mh;mc.__h=mh;var image=mc.querySelector("img.hmArt");if(image){var fallback=function(){if(!image.parentNode)return;var el=document.createElement("span");el.className="hmArt";el.textContent="♛";image.replaceWith(el);};image.onerror=fallback;if(image.complete&&!image.naturalWidth)fallback();}}
-    tickHomeMaster(mc,Date.now());
-    if(mc.parentNode!==hero)hero.appendChild(mc);
-    // Stable DOM position as a fallback for alternate home layouts.
-    var duo=$('nvDuo');if(duo&&duo.parentNode===hero&&duo.nextSibling!==mc)hero.insertBefore(mc,duo.nextSibling);
+    tickMasterCard(mc,Date.now());
   }
   function draw() {
     var hero = $('hzHero'); if (!hero || document.body.classList.contains('smPage') || document.hidden || $('rcFrameOv') || $('mxOv') || !hero.offsetParent) return;
