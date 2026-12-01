@@ -62,6 +62,8 @@ function state(){
  if(!d.dragonOpening||d.dragonOpening.version!==VERSION)d.dragonOpening={version:VERSION,enabled:true,auto:true,entries:{},extra:{},retry:{},usage:0,checks:0,errors:0};
  const o=d.dragonOpening;
  if(o.seedVersion!==1){let n=0;for(const [s,side,a,b] of NATIVE_SEEDS){const board=seedBoard(s),k=key(board,side),e=validated({b:board,s:side},seedReply(a),seedReply(b));if(e&&!o.entries[k]){e.seed=true;o.entries[k]=e;n++;}}o.seedVersion=1;if(n&&store().isReady())store().save();}
+ // A changed native evaluator/rule generator invalidates the old score, not the saved theory.
+ if(o.engineRevision!==2){for(const e of Object.values(o.entries))e.suspect=true;o.retry={};o.engineRevision=2;if(store().isReady())store().save();}
  o.attempts||={};
  return o;
 }
