@@ -430,7 +430,7 @@
     var out = [], seen = {};
     [].forEach.call(document.querySelectorAll('#lbPl .lbp'), function (row) {
       var im = row.querySelector('img[src*="/api/av/bot"]'), bt = row.querySelector('[data-a="ch"][data-id^="bot"]');
-      var uid = bt ? bt.getAttribute('data-id') : (im ? decodeURIComponent((im.getAttribute('src').split('/api/av/')[1] || '')) : '');
+      var uid = bt ? bt.getAttribute('data-id') : (im ? decodeURIComponent(((im.getAttribute('src').split('/api/av/')[1] || '').split('?')[0])) : '');
       if (!uid || seen[uid]) return; seen[uid] = 1;
       var nm = row.querySelector('.lbinf b'), sm = row.querySelector('.lbinf small');
       out.push({ uid: uid, name: nm ? nm.textContent.replace(/\s+/g, ' ').trim() : uid, info: sm ? sm.textContent.split('·')[0].trim() : '', busy: !bt });
@@ -441,7 +441,7 @@
   function avEl(uid) {   // o'ram (display:contents) — rasm yuklanmasa ham bosish ishlaydi
     var w = document.createElement('span'); w.style.display = 'contents';
     var im = document.createElement('img');
-    im.src = '/api/av/' + encodeURIComponent(uid);
+    im.src = '/api/av/' + encodeURIComponent(uid) + '?botav=2';
     im.onerror = function () { var i = document.createElement('i'); i.textContent = uid === 'bot_monster' ? '👹' : uid === 'bot_terminator' ? '🦾' : uid === 'bot_kingkong' ? '🦍' : uid === 'bot_dragon' ? '🐉' : '🤖'; im.replaceWith(i); };
     w.appendChild(im);
     return w;
@@ -558,7 +558,7 @@
     if (!window.__mmSP) { window.__mmSP = 1; try { var _sp = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.start_param; if (/^mm_/i.test(_sp || '') && !window.spMemori) { var _ms = document.createElement('script'); _ms.src = '/memori.js?v=9'; document.head.appendChild(_ms); } } catch (e) {} }
     if (!$('nvBotRow')) {
     var row = document.createElement('div'); row.id = 'nvBotRow';
-    row.innerHTML = '<div class="st"><img src="/api/av/bot_terminator" onerror="this.outerHTML=\'<i>🦾</i>\'"><img src="/api/av/bot_monster" onerror="this.outerHTML=\'<i>👹</i>\'"><img src="/api/av/bot_champ" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_gm" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_pro" onerror="this.outerHTML=\'<i>🤖</i>\'"></div><div><b>Botlar bilan o‘ynash</b><small>8 ta bot · Shogird dan Terminator gacha</small></div><span class="ar">›</span>';
+    row.innerHTML = '<div class="st"><img src="/api/av/bot_terminator?botav=2" onerror="this.outerHTML=\'<i>🦾</i>\'"><img src="/api/av/bot_monster?botav=2" onerror="this.outerHTML=\'<i>👹</i>\'"><img src="/api/av/bot_champ?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_gm?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_pro?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"></div><div><b>Botlar bilan o‘ynash</b><small>8 ta bot · Shogird dan Terminator gacha</small></div><span class="ar">›</span>';
     row.onclick = openBots;
     var ref = $('hzRow2') || $('hzDaily');
     if (ref && ref.parentNode === hero) hero.insertBefore(row, ref); else hero.appendChild(row);
