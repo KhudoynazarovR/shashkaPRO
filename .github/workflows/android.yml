@@ -73,6 +73,23 @@ jobs:
           name: ShashkaPRO-APK-${{ github.run_number }}
           path: android-app/android/app/build/outputs/apk/debug/*.apk
 
+      - name: Play upload sertifikatini tekshirish
+        if: steps.key.outputs.ok == '1'
+        working-directory: android-app/android
+        env:
+          EXPECTED_SHA1: '5F:20:BB:3B:59:3B:20:07:AF:A3:7E:09:1D:EA:F0:93:B0:AB:A6:1B'
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$AAB"
+          ACTUAL_SHA1=$(keytool -printcert -jarfile "$AAB" | awk '/SHA1:/{print $2; exit}')
+          if [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "::error::AAB upload key SHA-1 does not match Google Play. Update the repository signing secrets for the registered upload key."
+            exit 1
+          fi
+          echo "Play upload certificate SHA-1 verified: $ACTUAL_SHA1"
+
       - name: AAB ni saqlash
         if: steps.key.outputs.ok == '1'
         uses: actions/upload-artifact@v4
