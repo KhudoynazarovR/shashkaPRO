@@ -811,7 +811,7 @@
     // ---------- 👁 tomoshabin oynasi ----------
     function spEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
     function spAv(x) {   // tomoshabin rasmi yoki ism harfi
-      if (x && x.av && x.u) return '<span style="background-image:url(/api/av/' + encodeURIComponent(x.u) + ')"></span>';
+      if (x && x.av && x.u) return '<span style="background-image:url(/api/av/' + encodeURIComponent(x.u) + (/^bot/.test(String(x.u)) ? '?botav=2' : '') + ')"></span>';
       var n = String((x && x.n) || "?"), h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360;
       return '<span style="background:hsl(' + h + ',55%,52%)">' + spEsc(n.charAt(0).toUpperCase()) + "</span>";
     }
@@ -1049,7 +1049,7 @@
       var nm = function (c) { return String(st[c] || '').replace(/[<>&"]/g, ''); };
       var ini = function (c) { var m0 = nm(c).match(/[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ0-9]/); return (m0 ? m0[0] : (Array.from(nm(c))[0] || '?')).toUpperCase(); };
       var avH = function (c) { var inf = c === 'white' ? st.wInfo : st.bInfo, w = !dr && win === c, bd = 'width:66px;height:66px;margin:0 auto;border-radius:50%;position:relative;border:3px solid ' + (w ? '#ffd34d;box-shadow:0 0 16px rgba(255,211,77,.5)' : '#2f3a5c') + ';';
-        var inner = inf && inf.uid && inf.av ? '<img src="/api/av/' + encodeURIComponent(inf.uid) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block" onerror="this.outerHTML=\'<span style=&quot;display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:900;font-size:24px&quot;>' + ini(c).replace(/'/g, '') + '</span>\'">' : '<span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:900;font-size:24px;border-radius:50%;background:' + (c === me ? 'linear-gradient(135deg,#8b5cf6,#3b82f6)' : 'linear-gradient(135deg,#f97316,#be123c)') + '">' + ini(c) + '</span>';
+        var inner = inf && inf.uid && inf.av ? '<img src="/api/av/' + encodeURIComponent(inf.uid) + (/^bot/.test(String(inf.uid)) ? '?botav=2' : '') + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block" onerror="this.outerHTML=\'<span style=&quot;display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:900;font-size:24px&quot;>' + ini(c).replace(/'/g, '') + '</span>\'">' : '<span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:900;font-size:24px;border-radius:50%;background:' + (c === me ? 'linear-gradient(135deg,#8b5cf6,#3b82f6)' : 'linear-gradient(135deg,#f97316,#be123c)') + '">' + ini(c) + '</span>';
         return '<div style="' + bd + '">' + (w ? '<span style="position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:20px">👑</span>' : '') + inner + '</div>'; };
       var ed = st.eloD, elH = function (c) { if (!ed || ed[c] == null) return '<div style="font-size:12px;margin-top:3px;opacity:.5">' + (st.unrated ? 'reytingsiz' : '…') + '</div>'; var d = ed[c], nw = c === 'white' ? ed.we : ed.be; return '<div style="font-size:13px;margin-top:3px;opacity:.9">' + (nw ? (nw - d) + ' → ' : '') + '<b style="color:' + (d >= 0 ? '#7ee08a' : '#ff8a8a') + '">' + (nw ? nw + ' ' : '') + '(' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + ')</b></div>'; };
       var pl = function (c) { return '<div style="width:140px">' + avH(c) + '<div style="font-size:14px;margin-top:7px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (c === me ? nm(c) + ' (siz)' : nm(c)) + '</div>' + elH(c) + '</div>'; };
@@ -1296,7 +1296,7 @@
       function _letter() { var d = document.createElement("span"); d.className = "av"; d.textContent = (Array.from(String(_nm || "?"))[0] || "?").toUpperCase(); return d; }
       var av;
       if (_inf && _inf.uid && _inf.av) {
-        av = document.createElement("img"); av.className = "av"; av.src = "/api/av/" + encodeURIComponent(_inf.uid);
+        av = document.createElement("img"); av.className = "av"; av.src = "/api/av/" + encodeURIComponent(_inf.uid) + (/^bot/.test(String(_inf.uid)) ? '?botav=2' : '');
         av.onerror = function () { if (av.parentNode) av.parentNode.replaceChild(_letter(), av); };
       } else av = _letter();
       frag.appendChild(av);
