@@ -133,6 +133,7 @@ function createRooms({ send, clients, onFinish }) {
     return (_pi(seat) || {}).elo || 1000;
   }
   // 🎯 jonli stol kartasidagi kichik doska: 64 belgi (0 bo'sh, 1 oq, 2 qora, 3 oq damka, 4 qora damka)
+  function roomPosition(r) { const v=require('./vrules.js').stateOf(r); return v?{b:v.b,dead:v.dead,forced:v.forced}:null; }
   function _bd64(r) { try { const v = require("./vrules.js").stateOf(r); if (!v || !v.b) return ""; let o = ""; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) o += String(v.b[i][j] || 0); return o; } catch (e) { return ""; } }
   // 👁 tomoshabinlar: ism va rasm (o'yin oynasining tepasida kichik rasmlar)
   function _specList(room) {
@@ -238,6 +239,7 @@ function createRooms({ send, clients, onFinish }) {
       spectatorNames: [...room.members].filter(id => !colorOf(room, clients.get(id) || {})).map(id => room.names.get(id) || "Mehmon").slice(0, 8),
       specList: _specList(room),
       moves: room.moves,
+      position: roomPosition(room), seq: room.moves.length,
       turn: room.turn,
       finished: room.finished,
       winner: room.winner,
@@ -710,6 +712,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       }
       broadcast(room, {
         type: "roomMove", roomId, move: m.move, turn: room.turn, color: col,
+        seq: room.moves.length, position: roomPosition(room),
         arenaFirstDeadline: room.arena ? room.arenaFirstDeadline || 0 : 0, srvNow: Date.now(),
         clock: currentClock(room), clockRunning: clockRunning(room),
         kingOnly: room.dr && room.dr.st ? room.dr.st.kingOnly : null,
@@ -874,6 +877,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       return true;
     }
     if (m.type === "roomMove") {
+      if (m.expectedPly !== undefined && (!Number.isInteger(m.expectedPly) || m.expectedPly !== room.moves.length)) { if(c&&c.ws)send(c.ws,{type:'error',roomId,message:'Doska holati yangilandi',resync:1}); return true; }
       if (room.vsBot && !room.botStarted) return err(c, "Avval ‘Boshlash’ tugmasini bosing"), true;
       { const _b = room.moves.length; const _r = applyMove(c, room, roomId, col, m); if (col && room.moves.length > _b) { room.mvCount = room.mvCount || {}; room.mvCount[col] = (room.mvCount[col] || 0) + 1; } return _r; }
     }
