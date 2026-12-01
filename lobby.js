@@ -437,7 +437,7 @@ function createLobby({ send, clients, roomsApi }) {
   function statePer(c, onSet) {
     const uid = c.lb.uid;
     return {
-      type: 'lbState', now: Date.now(), masterPrivate:smPrivate(uid), ...(economy.isAdmin(uid)?{testSimuls:visibleSimuls(true)}:{}),
+      type: 'lbState', now: Date.now(), masterPrivate:smPrivate(uid), masterChatUnread:c.lb.tg?Object.fromEntries([...simuls.values()].filter(s=>s.master&&!s.test&&['reg','running','finished'].includes(s.status)&&(smCanManage(s,uid)||s.players.has(String(uid)))).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,60).map(s=>[s.id,(s.chat||[]).filter(x=>x.uid!==String(uid)).map(x=>Number(x.at)||0)])):{}, ...(economy.isAdmin(uid)?{testSimuls:visibleSimuls(true)}:{}),
       me: { uid, name: c.lb.name, adm: economy.isAdmin(uid) || undefined, prem: (() => { try { const st = require('./store'); return !!st.isPremium(st.users()[String(uid)] || {}); } catch (e) { return false; } })() }, ...friendState(uid, onSet),
       inQueue: queue.has(uid), myQueueTc: (queue.get(uid) || {}).tc || null,
       seekers: [...queue.values()].reduce((o, x) => { if (x.uid !== uid && onSet.has(String(x.uid))) { const k = x.tc + (x.voice ? 'v' : '') + (x.stake ? 's' + x.stake : ''); o[k] = (o[k] || 0) + 1; } return o; }, {}),
@@ -1514,7 +1514,7 @@ function createLobby({ send, clients, roomsApi }) {
       }
       if (sm.weekly && sm.startAt && ['finished','cancelled'].includes(sm.status) && !sm.nextId) {
         let at = sm.startAt + 604800000; while (at <= now) at += 604800000;
-        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],chat:[],chatBlocked:[],paused:false,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
+        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],chat:[],chatBlocked:[],chatPin:null,paused:false,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
         sm.nextId = next.id; simuls.set(next.id,next); changed = true;
         smNotify(next,'♛ '+next.name+' — yangi Master-klass: '+new Date(at+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent).',true);
       }
@@ -1672,6 +1672,7 @@ function createLobby({ send, clients, roomsApi }) {
     } catch (e) { console.log('[pendingGame]', e.message); }
   }
 
+  const SM_REACTS=['👍','❤️','🔥','👏'];
   function smChatHandle(c,m){
     const uid=String(c.lb.uid),sm=simuls.get(String(m.sid||''));
     const reply=data=>send(c.ws,{type:'lbSMChatState',sid:String(m.sid||''),...data});
@@ -1679,7 +1680,11 @@ function createLobby({ send, clients, roomsApi }) {
     const manage=smCanManage(sm,uid),now=Date.now(),act=m.act||'get',md=require('./mod.js');
     const list=()=>Array.isArray(sm.chat)?sm.chat:[];
     const writable=()=>['reg','running'].includes(sm.status)&&!md.isMuted(uid)&&!(sm.chatBlocked||[]).includes(uid);
-    const view=(extra={})=>reply({messages:list().map(x=>({id:x.id,name:x.name,text:x.text,at:x.at,mine:x.uid===uid,canDelete:manage||x.uid===uid})),canWrite:writable(),manage,...extra});
+    const role=id=>String(id)===String(sm.hostUid)?'host':economy.isAdmin(id)?'admin':'player';
+    const avatar=id=>{try{return /^\d+$/.test(String(id))&&smStore.avOf(smStore.users()[String(id)]||{})?'/api/av/'+encodeURIComponent(id):'';}catch(e){return '';}};
+    const quote=x=>({id:x.id,name:x.name,text:String(x.text||'').slice(0,120)});
+    const view=(extra={})=>{const pin=list().find(x=>x.id===sm.chatPin);reply({messages:list().map(x=>({id:x.id,name:x.name,text:x.text,at:x.at,mine:x.uid===uid,role:role(x.uid),avatar:avatar(x.uid),canDelete:manage||x.uid===uid,canBlock:manage&&x.uid!==uid&&role(x.uid)==='player',reply:x.reply||null,reactions:SM_REACTS.map(e=>{const a=x.reactions&&Array.isArray(x.reactions[e])?x.reactions[e]:[];return {emoji:e,count:a.length,mine:a.includes(uid)};})})),pin:pin?quote(pin):null,canWrite:writable(),manage,participants:sm.players.size+1,...extra});};
+    const save=(extra={})=>{if(sm.chatPin&&!list().some(x=>x.id===sm.chatPin))sm.chatPin=null;saveSimuls();view(extra);push();};
     if(act==='get'){view();return true;}
     if(act==='send'){
       if(!writable())return view({error:'Chatga yozish mumkin emas.'}),true;
@@ -1688,19 +1693,29 @@ function createLobby({ send, clients, roomsApi }) {
       if(!tx)return view({error:'Xabar bo‘sh.'}),true;
       if(/(?:https?:\/\/|www\.|t\.me\/|@[\w]{3,}|(?:\+?\d[\s().-]*){7,})/i.test(tx))return view({error:'Chatda havola va shaxsiy aloqa ma’lumotlarini yubormang.'}),true;
       tx=md.censor(tx);if(!tx)return view({error:'Xabar qabul qilinmadi.'}),true;
-      c.lb._smChatAt=now;sm.chat=list();sm.chat.push({id:hex(8),uid,name:String(c.lb.name||'Ishtirokchi').slice(0,60),text:tx,at:now});sm.chat=sm.chat.slice(-60);
-      saveSimuls();view({sent:true});return true;
+      const parent=m.re?list().find(x=>x.id===String(m.re)):null;
+      if(m.re&&!parent)return view({error:'Javob berilayotgan xabar topilmadi.'}),true;
+      c.lb._smChatAt=now;sm.chat=list();sm.chat.push({id:hex(8),uid,name:String(c.lb.name||'Ishtirokchi').slice(0,60),text:tx,at:now,reply:parent?quote(parent):null,reactions:{}});sm.chat=sm.chat.slice(-60);
+      save({sent:true});return true;
     }
     const cm=list().find(x=>x.id===String(m.mid||''));
     if(!cm)return view({error:'Xabar topilmadi.'}),true;
+    if(act==='react'){
+      if(!writable()||!SM_REACTS.includes(m.emoji))return view({error:'Reaksiya mavjud emas.'}),true;
+      if(now-(c.lb._smReactAt||0)<300)return true;
+      c.lb._smReactAt=now;cm.reactions=cm.reactions||{};const a=Array.isArray(cm.reactions[m.emoji])?cm.reactions[m.emoji]:[];
+      cm.reactions[m.emoji]=a.includes(uid)?a.filter(x=>x!==uid):[...a,uid].slice(-100);
+      save();return true;
+    }
+    if(act==='pin'&&manage){sm.chatPin=sm.chatPin===cm.id?null:cm.id;save();return true;}
     if(act==='report'&&cm.uid!==uid){
       if(now-(c.lb._smReportAt||0)<5000)return view({error:'Qayta shikoyat yuborishdan oldin kuting.'}),true;
-      c.lb._smReportAt=now;const rr=md.report(uid,cm.uid,'other','Master-klass chati: '+sm.name+' · '+String(cm.text).slice(0,80));
+      c.lb._smReportAt=now;const rr=md.report(uid,cm.uid,['insult','spam','other'].includes(m.reason)?m.reason:'other','Master-klass chati: '+sm.name+' · '+String(cm.text).slice(0,80));
       return view(rr&&rr.error?{error:rr.error}:{notice:'Shikoyat yuborildi.'}),true;
     }
-    if(act==='delete'&&(manage||cm.uid===uid)){sm.chat=list().filter(x=>x!==cm);saveSimuls();view();return true;}
-    if(act==='block'&&manage&&cm.uid!==uid&&cm.uid!==String(sm.hostUid)&&!economy.isAdmin(cm.uid)){
-      sm.chatBlocked=[...new Set([...(sm.chatBlocked||[]),cm.uid])].slice(-500);sm.chat=list().filter(x=>x.uid!==cm.uid);saveSimuls();view({notice:'Ishtirokchining chatga yozishi bloklandi.'});return true;
+    if(act==='delete'&&(manage||cm.uid===uid)){sm.chat=list().filter(x=>x!==cm);for(const x of sm.chat)if(x.reply&&x.reply.id===cm.id)x.reply=null;save();return true;}
+    if(act==='block'&&manage&&cm.uid!==uid&&role(cm.uid)==='player'){
+      sm.chatBlocked=[...new Set([...(sm.chatBlocked||[]),cm.uid])].slice(-500);const removed=new Set(list().filter(x=>x.uid===cm.uid).map(x=>x.id));sm.chat=list().filter(x=>x.uid!==cm.uid);for(const x of sm.chat)if(x.reply&&removed.has(x.reply.id))x.reply=null;save({notice:'Ishtirokchining chatga yozishi bloklandi.'});return true;
     }
     return view({error:'Vakolat yo‘q.'}),true;
   }
