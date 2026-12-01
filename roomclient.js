@@ -1617,7 +1617,7 @@
       elInfo.style.whiteSpace = "pre-line"; document.body.classList.toggle("rcPlaying", st.color !== "spectator" && !st.finished && (st.moves || []).length > 0);
  if (st.stake && !st.finished) elInfo.textContent = "💰 Bank: " + (st.stake * 2) + " 🪙 · g‘olibga " + Math.floor(st.stake * 1.8) + (elInfo.textContent ? "\n" + elInfo.textContent : "");
       if (st.opening && !st.etude) elInfo.textContent = "📖 IDF " + st.opening.id + (elInfo.textContent ? "\n" + elInfo.textContent : "");
-      if (false && st.vsBot && st.botNote) elInfo.textContent += (elInfo.textContent ? "\n" : "") + st.botNote;
+      if (st.vsBot && st.botEng === 'dragon' && st.botNote) elInfo.textContent += (elInfo.textContent ? "\n" : "") + st.botNote;
     }
 
     // ---------- bosish ----------
@@ -1906,7 +1906,7 @@
         }
         var best = null;
         for (var D = 2; D <= 6 && Date.now() - t0 < LIM / 2; D++) {
-          var bb = null, bv = -1e9, order = legal.slice().sort(function () { return Math.random() - 0.5; });
+          var bb = null, bv = -1e9, order = st.botEng==="dragon"?legal.slice():legal.slice().sort(function () { return Math.random() - 0.5; });
           for (var i = 0; i < order.length; i++) { var v = ab(AP(st.board, order[i]), D - 1, -1e9, 1e9, false); if (v > bv) { bv = v; bb = order[i]; } }
           if (Date.now() - t0 <= LIM || !best) best = bb;
         }
@@ -1933,7 +1933,8 @@
       // ⏱ vaqtli o'yinda bot soatini tejaydi: server bilan aloqa vaqti (lat) ham hisoblanadi, tez o'yinda bezak kechikishlar yo'q
       var isKK = /King ?Kong/i.test(String(st[st.botColor] || "")) || st.botSecs >= 15;   // 🦍 soati yurmaydi — har doim to'liq kuch
       var lat = st.botLat || 0.5, fast = timed && rem < 90;
-      var budget = rem / 28 + inc * 0.8;
+      var dragonEnd=st.botEng==='dragon'&&flatBoard(st.board).filter(Boolean).length<=8;
+      var budget = rem / (dragonEnd?18:28) + inc * 0.8;
       var secs = timed ? Math.max(0.05, Math.min(st.botSecs, budget - lat, rem / 5)) : Math.max(0.05, Math.min(st.botSecs, rem / 15));
       if (isKK && !timed) secs = st.botSecs;
       if (isKK && timed) secs = Math.max(rem < 4 ? 0.08 : 0.15, Math.min(st.botSecs, (rem / 60 + inc * 0.6) - lat * 0.5, rem / 12));   // 🦍 tez o'yinda soatini tejaydi (vaqtdan yutqazmasin); navbat kutishi ham shu vaqtga kiradi
@@ -1945,7 +1946,7 @@
       if (timed && (isKK ? rem < 1.2 : rem < 2.5)) {   // vaqt juda kam — serverga bormay, shu yerning o'zida tez hisoblaymiz
         var qb = localBest(legal, side, Math.max(40, Math.min(250, rem * 1000 / 20))), qs = qb ? stepsOf(qb) : null;
         if (!qs) { var qp = safePool(legal, side); for (var qi = 0; qi < qp.length && !qs; qi++) qs = stepsOf(qp[qi]); }
-        if (qs) { st.botNote = "🤖 tezkor yurish ⏱"; st.botSrc = "t"; return cb(qs); }
+        if (qs) { st.botNote = st.botEng==="dragon"?"⚠️ Dragon emas · vaqt kam, mahalliy hisob":"🤖 tezkor yurish ⏱"; st.botSrc = "t"; return cb(qs); }
       }
       if (st.botBlunder > 0 && legal.length > 1 && Math.random() < st.botBlunder) {   // yengil botlar ba'zan tasodifiy yuradi
         done = true;
@@ -1962,6 +1963,7 @@
           if (!steps) { var pool = safePool(legal, side); for (var i = 0; i < pool.length && !steps; i++) steps = stepsOf(pool[i]); }
           note = (note || "🤖 zaxira yurish") + "";
           st.botSrc = "z";
+          if(st.botEng==="dragon")note="⚠️ Dragon emas · mahalliy zaxira hisob";
         } else st.botSrc = "e";
         st.botNote = note || "";
         setTimeout(function () { cb(steps); }, fast ? 0 : Math.max(0, 450 - (Date.now() - t0)));
@@ -1992,7 +1994,14 @@
             if (j && typeof j.from === "number") { var _l = (Date.now() - tAsk) / 1000 - (typeof j.ms === "number" ? j.ms : secs * 1000) / 1000; st.botLat = Math.max(0.1, Math.min(3, (st.botLat || 0.5) * 0.7 + Math.max(0, _l) * 0.3)); }   // aloqa kechikishini o'rganamiz
             clearTimeout(to);
             var mv = null;
-            if (j && typeof j.from === "number" && typeof j.to === "number") mv = pickLegal(legal, j, false) || pickLegal(legal, j, true);
+            if (j && typeof j.from === "number" && typeof j.to === "number") {
+              if(st.botEng==='dragon') {
+                if(j.engine==='dragon') {
+                  var candidates=legal.filter(function(m){return m.from.r===(j.from>>3)&&m.from.c===(j.from&7)&&m.to.r===(j.to>>3)&&m.to.c===(j.to&7)&&m.captures.length===j.jumps;});
+                  if(candidates.length===1)mv=candidates[0];
+                }
+              } else mv=pickLegal(legal,j,false)||pickLegal(legal,j,true);
+            }
             finishWith(mv, mv ? "🐉 Dragon" + (j.tb ? " · endshpil bazasi ♟" : j.book ? " · kitob" : j.cached ? " · xotiradan ⚡" : j.deep ? " · saboq 🧠 " + j.ms + " ms" : j.ms ? " · " + j.ms + " ms" : "") : "🤖 zaxira yurish (AI javobi mos kelmadi)");
           }).catch(function () { if (done) return; if (Date.now() + 2500 < deadline) return setTimeout(ask, strong ? 3000 : 1200); clearTimeout(to); finishWith(null, "🤖 zaxira yurish (AI ishlamadi)"); });
         } catch (e) { if (strong) return setTimeout(ask, 3000); clearTimeout(to); finishWith(null, "🤖 zaxira yurish (AI ishlamadi)"); }
