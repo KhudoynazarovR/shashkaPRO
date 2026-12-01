@@ -133,7 +133,7 @@ function createRooms({ send, clients, onFinish }) {
     return (_pi(seat) || {}).elo || 1000;
   }
   // 🎯 jonli stol kartasidagi kichik doska: 64 belgi (0 bo'sh, 1 oq, 2 qora, 3 oq damka, 4 qora damka)
-  function roomPosition(r) { const v=require('./vrules.js').stateOf(r); return v?{b:v.b,dead:v.dead,forced:v.forced}:null; }
+  function roomPosition(r) { try { const v=require('./vrules.js').stateOf(r); return v?{b:v.b,dead:v.dead,forced:v.forced}:null; } catch(e) { console.warn('[room-position]',e.message); return null; } }
   function _bd64(r) { try { const v = require("./vrules.js").stateOf(r); if (!v || !v.b) return ""; let o = ""; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) o += String(v.b[i][j] || 0); return o; } catch (e) { return ""; } }
   // 👁 tomoshabinlar: ism va rasm (o'yin oynasining tepasida kichik rasmlar)
   function _specList(room) {
