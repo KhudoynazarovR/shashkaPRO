@@ -1,6 +1,6 @@
 'use strict';
 const R=require('./kkrules'), L=require('./dragonlearn');
-const engines={Dragon:require('./dragonai'),KestoG:require('./kestoai'),'King Kong':require('./kestoai')};
+const engines={Dragon:require('./dragonai'),KestoG:require('./kestoai'),'King Kong':require('./kestoai'),'Dragon (kitobsiz)':require('./dragonai')};
 let state={running:false,done:0,wins:0,draws:0,losses:0};
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function start(j){
@@ -23,7 +23,7 @@ async function run(s,min,inc){
  const name=side===1?white:black,E=engines[name],budget=Math.min(5,Math.max(.05,clock[side]/30000+inc*.7));
  const t=Date.now();let r;
  for(let n=0;n<10&&!s.stop;n++){
- r=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Engine timeout')),20000);E.move({board:b,side,time:budget,maxTime:budget,workshop:true,kk:name==='King Kong',book:name==='King Kong',rem:clock[side]/1000},v=>{clearTimeout(timer);resolve(v);});});
+ r=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Engine timeout')),20000);E.move({board:b,side,time:budget,maxTime:budget,workshop:true,openingBook:name==='Dragon',kk:name==='King Kong',book:name==='King Kong',rem:clock[side]/1000},v=>{clearTimeout(timer);resolve(v);});});
  if(r&&!r.error)break;
  if(!r||!['busy','notready'].includes(r.error))throw Error(r?.error||'Engine error');await pause(500);
  }
@@ -42,7 +42,7 @@ async function run(s,min,inc){
  console.error('[Dragon match move]',JSON.stringify(d));
  throw Error('Illegal or ambiguous engine move: '+name+' (diagnostic saved)');
  }
- b=m.board;clock[side]+=inc*1000;side=-side;s.ply=ply+1;s.history.push({board:b.slice(),side,from:m.from,to:m.to,path:m.path,caps:m.caps});s.clock={...clock};s.turn=side;s.turnAt=Date.now();await pause(20);
+ b=m.board;clock[side]+=inc*1000;side=-side;s.ply=ply+1;s.history.push({board:b.slice(),side,from:m.from,to:m.to,path:m.path,caps:m.caps,book:!!r.book,depth:r.depth||null});s.clock={...clock};s.turn=side;s.turnAt=Date.now();await pause(20);
  }
  if(s.stop)break;
  s.turnAt=null;s.clock={...clock};s.done++;if(result==='draw')s.draws++;else if(result===s.a)s.wins++;else s.losses++;
