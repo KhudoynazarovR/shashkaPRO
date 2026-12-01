@@ -43,7 +43,7 @@
   // Samarqand: tepada xira oltin nur + butun fonda xira sakkiz qirrali yulduz naqshi
   var STAR = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2756%27 height=%2756%27 viewBox=%270 0 56 56%27%3E%3Cg fill=%27none%27 stroke=%27%23e8c46a%27 stroke-opacity=%27.13%27 stroke-width=%271%27%3E%3Crect x=%2717%27 y=%2717%27 width=%2722%27 height=%2722%27/%3E%3Crect x=%2717%27 y=%2717%27 width=%2722%27 height=%2722%27 transform=%27rotate(45 28 28)%27/%3E%3Cpath d=%27M0 28h12.4M43.6 28H56M28 0v12.4M28 43.6V56%27/%3E%3C/g%3E%3C/svg%3E";
   function bgImg(t) {
-    if (t.pat === 'wood') return 'linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.78)),url("/wood.webp?v=1") center top/cover';   // tekstura orqada tursin: kartalar va yozuvlar aniq ko'rinadi
+    if (t.pat === 'wood') return 'linear-gradient(180deg,rgba(0,0,0,.10),rgba(0,0,0,.28)),url("/wood.webp?v=1") center top/cover';   // tekstura orqada tursin: kartalar va yozuvlar aniq ko'rinadi
     if (t.pat === 'sam') return 'radial-gradient(120% 360px at 50% -40px,rgba(232,196,106,.18),rgba(232,196,106,0) 70%),url("' + STAR + '") 0 0/56px 56px,linear-gradient(180deg,' + t.bg1 + ' 0,' + t.mid + ' 55%,' + t.bg2 + ' 100%)';
     var c = t.chk;
     return 'linear-gradient(180deg,transparent 0,' + t.bg1 + ' 260px,' + t.bg2 + ' 100%),' +
