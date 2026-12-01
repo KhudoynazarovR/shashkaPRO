@@ -101,6 +101,7 @@ async function writeDb(force) {
     return;
   }
   writing = true;
+  let success = false;
   try {
     if (force) lastHash.clear();
     const blobs = new Map(), rows = [];
@@ -133,12 +134,14 @@ async function writeDb(force) {
       await q('vacuum kv');
     }
     if (failN) { failN = 0; alertAdmin('ok', '✅ bazaga yozish yana ishlayapti.'); }
+    success = true;
   } catch (e) {
     console.log('DB yozish xatosi:', e.message);
     failN++;
     alertAdmin('write', 'bazaga yozib bo‘lmadi: ' + e.message + '\nRender → shashkapro_db ni tekshiring! O‘zgarishlar saqlanmayapti.');
   }
   writing = false;
+  return success;
 }
 
 // ---- to'liq zaxira Telegramga (rasmlar bilan, .json.gz)
@@ -183,7 +186,8 @@ function writeFile() {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
     fs.writeFileSync(FILE + '.tmp', JSON.stringify(db));
     fs.renameSync(FILE + '.tmp', FILE);
-  } catch (e) { console.log('Fayl yozish xatosi:', e.message); }
+    return true;
+  } catch (e) { console.log('Fayl yozish xatosi:', e.message); return false; }
 }
 
 if (URL_) {
@@ -301,6 +305,38 @@ function save() {
   if (!dbTimer) dbTimer = setTimeout(() => { dbTimer = null; writeDb(); }, 10000);
 }
 
+
+let botProfileQueue = Promise.resolve();
+function saveBotProfile(uid, patch) {
+  const task = botProfileQueue.then(async () => {
+    if (pool && !ready) return false;
+    const deadline = Date.now() + 20000;
+    while (writing && Date.now() < deadline) await new Promise(r => setTimeout(r, 100));
+    if (writing) return false;
+    const changes = [];
+    for (const [field, value] of [['botNames', patch.name], ['botAv', patch.img]]) {
+      if (value == null) continue;
+      const map = db[field] || (db[field] = {});
+      changes.push([map, Object.prototype.hasOwnProperty.call(map, uid), map[uid]]);
+      map[uid] = value;
+    }
+    try {
+      const ok = pool ? await writeDb() : writeFile();
+      if (ok) {
+        if (pool) writeFile(); // local backup, PostgreSQL is authoritative
+        return true;
+      }
+    } catch (e) { console.log('[bot profile]', e.message); }
+    for (const [map, had, old] of changes) {
+      if (had) map[uid] = old; else delete map[uid];
+    }
+    save(); // retry the previous state if a DB write partially completed
+    return false;
+  });
+  botProfileQueue = task.catch(() => false);
+  return botProfileQueue;
+}
+
 function getOrCreate(tg) {
   const id = String(tg.id);
   const name = String(tg.first_name || tg.username || 'Player').slice(0, 20);
@@ -353,4 +389,4 @@ async function kvSet(k, v) {
   catch (e) { console.log('kv yozish xatosi:', e.message); return false; }
 }
 
-module.exports = { archiveQuery: pool ? (sql, params) => q(sql, params) : null, isReady, saveMasterCheckpoint, onShutdown, kvGet, kvSet, backups, restoreDay, tgBackup, restore, db, getOrCreate, save, isPremium, avOf, users: () => db.users };
+module.exports = { archiveQuery: pool ? (sql, params) => q(sql, params) : null, isReady, saveMasterCheckpoint, saveBotProfile, onShutdown, kvGet, kvSet, backups, restoreDay, tgBackup, restore, db, getOrCreate, save, isPremium, avOf, users: () => db.users };
