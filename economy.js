@@ -302,22 +302,36 @@ function handle(req, res, url) {
   if (p === '/api/botedit' && req.method === 'POST') {
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_ADM(tg)) { send(res, 403, { error: 'admin emassiz' }); return true; }
-    readBody(req, 200000, body => {
-      let j = {}; try { j = JSON.parse(body); } catch (e) {}
-      const uid = String(j.uid || '');
-      if (!/^bot(_[a-z]+)?$/.test(uid)) return send(res, 400, { error: 'bad_uid' });
-      store.db.botNames = store.db.botNames || {}; store.db.botAv = store.db.botAv || {};
-      if (j.name != null) { const n = String(j.name).replace(/[\u0000-\u001f<>'"\\]/g, '').trim().slice(0, 24); if (n) { store.db.botNames[uid] = n; try { global.__botRename && global.__botRename(uid, n); } catch (e) {} } }
-      if (j.img) { const a = String(j.img); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(a) || a.length > 150000) return send(res, 400, { error: 'bad_image' }); store.db.botAv[uid] = a; }
-      store.save(); send(res, 200, { ok: true });
+    readBody(req, 200000, async body => {
+      try {
+        let j; try { j = JSON.parse(body); } catch (e) { return send(res, 400, { error: 'bad_json' }); }
+        if (!j || typeof j !== 'object') return send(res, 400, { error: 'bad_json' });
+        const uid = String(j.uid || '');
+        if (!/^bot(?:_[a-z0-9]+)*$/.test(uid) || uid.length > 80) return send(res, 400, { error: 'bad_uid' });
+        const patch = {};
+        if (j.name != null) {
+          const n = String(j.name).replace(/[\u0000-\u001f<>'"\\]/g, '').trim().slice(0, 24);
+          if (n) patch.name = n;
+        }
+        if (j.img != null) {
+          const a = String(j.img);
+          if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(a) || a.length > 150000) return send(res, 400, { error: 'Rasm formati yoki hajmi noto‘g‘ri' });
+          patch.img = a;
+        }
+        if (!patch.name && !patch.img) return send(res, 400, { error: 'Nom yoki rasm tanlang' });
+        if (!(await store.saveBotProfile(uid, patch))) return send(res, 503, { error: 'Bazaga saqlanmadi. Qayta urinib ko‘ring.' });
+        if (patch.name) { try { global.__botRename && global.__botRename(uid, patch.name); } catch (e) {} }
+        send(res, 200, { ok: true });
+      } catch (e) { console.log('[botedit]', e.message); send(res, 500, { error: 'Saqlash xatosi' }); }
     });
     return true;
   }
   if (p.startsWith('/api/av/bot') && req.method === 'GET') {
-    const a = ((store.db.botAv || {})[decodeURIComponent(p.slice(8))]) || '';
+    let uid; try { uid = decodeURIComponent(p.slice(8)); } catch (e) { res.writeHead(400, { 'Cache-Control': 'no-store' }); res.end(); return true; }
+    const a = ((store.db.botAv || {})[uid]) || '';
     const m = /^data:image\/jpeg;base64,(.+)$/.exec(a);
-    if (!m) { res.writeHead(404, { 'Cache-Control': 'public, max-age=600' }); res.end(); return true; }   // rasmi yo'q bot — telefon 10 daqiqa qayta so'ramasin
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }); res.end(Buffer.from(m[1], 'base64')); return true;   // Bot avatars: cache for 24 hours
+    if (!m) { res.writeHead(404, { 'Cache-Control': 'no-store' }); res.end(); return true; }
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' }); res.end(Buffer.from(m[1], 'base64')); return true;
   }
   if (p.startsWith('/api/clubav/') && req.method === 'GET') {   // 🖼 klub rasmi — brauzer keshlaydi, holat yuborishda ketmaydi
     let a = ''; try { a = require('./clubs.js').imgOf(decodeURIComponent(p.slice(12).split('?')[0])); } catch (e) {}
