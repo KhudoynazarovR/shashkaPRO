@@ -685,7 +685,6 @@
         else if (act === "tlink") shareLink("lbt_", "t", id, "🏆 " + (t.getAttribute("data-n") || "Turnir") + " turniriga qo‘shiling — ShashkaPRO");
         else if (act === "slink") shareLink("lbs_", "s", id, "🎭 " + (t.getAttribute("data-n") || "Sians") + " siansiga qo‘shiling — ShashkaPRO");
         else if(act==="smchat"){smChatOpen(id);}
-        else if(act==="smperiod"){masterPeriod=id;renderSimuls();sendMsg({type:"lbSMStats",period:id});}
         else if(act==="smreview"){if(confirm(t.getAttribute("data-ok")==="1"?"Mukofotni tasdiqlaysizmi?":"Mukofotni rad etasizmi?")){sendMsg({type:"lbSMReview",sid:id,roomId:t.getAttribute("data-room"),approve:t.getAttribute("data-ok")==="1"});sendMsg({type:"lbSMStats",period:masterPeriod});}}
         else if(act==="smview"){smListMode[id]=smListMode[id]==="table"?"boards":"table";renderSimuls();}
         else if(act==="smtab"){smListMode[id]=t.getAttribute("data-tab");renderSimuls();}
@@ -856,15 +855,23 @@
     }
 
     var masterPeriod="all",masterStatsData=null,masterStatsAt=0;
-    function masterStatsHtml(){
-      var h='<div class="card smStats"><div class="smRegHeading">Master-klass statistikasi</div><div class="smPeriods">'+[["week","Hafta"],["month","Oy"],["year","Yil"],["all","Jami"]].map(function(p){return '<button class="'+(masterPeriod===p[0]?'grn':'sec')+'" data-a="smperiod" data-id="'+p[0]+'">'+p[1]+'</button>';}).join('')+'</div>';
-      if(!masterStatsData||masterStatsData.period!==masterPeriod)return h+'<div class="muted">Yuklanmoqda…</div></div>';
-      [["Umumiy natijalar",masterStatsData.all,"Barcha mezbonlar"],["Mening natijalarim",masterStatsData.personal,"Ishtirokchi sifatida"],["Mening sianslarim",masterStatsData.host,"Mezbon sifatida"]].forEach(function(a){
+    function smEventStats(s){
+      var games=Array.isArray(s.games)?s.games:[],v={games:games.length,active:0,w:0,d:0,l:0,other:0,reward:0,pending:0,events:1};
+      games.forEach(g=>{if(!g.done)v.active++;else if(g.result==="host")v.w++;else if(g.result==="draw")v.d++;else if(g.result==="player")v.l++;else v.other++;v.reward+=Number(g.reward)||0;if(g.rewardPending)v.pending++;});
+      return v;
+    }
+    function masterStatsHtml(selected){
+      var h='<div class="card smStats"><div class="smRegHeading">'+(selected?'Master-klass natijalari':'Master-klass statistikasi')+'</div>';
+      if(!selected&&(!masterStatsData||masterStatsData.period!=="all"))return h+'<div class="muted">Yuklanmoqda…</div></div>';
+      var groups=selected?[[selected.name||"Master-klass",smEventStats(selected),selected.test?"Yopiq sinov · mezbon natijalari":"Mezbon natijalari"]]:[["Umumiy natijalar",masterStatsData.all,"Barcha mezbonlar"],["Mening natijalarim",masterStatsData.personal,"Ishtirokchi sifatida"],["Mening sianslarim",masterStatsData.host,"Mezbon sifatida"]];
+      groups.forEach(function(a){
         var v=a[1];if(!v)return;var w=Math.max(0,Number(v.w)||0),d=Math.max(0,Number(v.d)||0),l=Math.max(0,Number(v.l)||0),n=w+d+l,score=n?Math.round((w+d/2)*1000/n)/10:0;
-        h+='<section class="smStatGroup smStatCard"><div class="smStatTitle"><b>'+a[0]+'</b><small>'+a[2]+'</small></div><div class="smStatOverview"><div class="smStatTotals"><div><small>Sianslar</small><b>'+Number(v.events||0)+'</b></div><div><small>Partiyalar</small><b>'+Number(v.games||0)+'</b></div></div><div class="smStatRing" style="--score:'+score+'%"><div><b>'+(n?score+'%':'—')+'</b><small>Natija</small></div></div></div><div class="smStatResults">'+[["G‘alaba",w,"smW"],["Durrang",d,"smD"],["Mag‘lubiyat",l,"smL"]].map(x=>'<div class="'+x[2]+'"><b>'+x[1]+'</b><small>'+x[0]+'</small></div>').join("")+'</div><div class="smStatBar" aria-hidden="true">'+(n?[[w,"#82b64e"],[d,"#b5b8af"],[l,"#d6746d"]].map(x=>'<i style="width:'+(100*x[0]/n)+'%;background:'+x[1]+'"></i>').join(""):"")+'</div><div class="smStatReward"><span>🪙 '+Number(v.reward||0)+' tanga</span><span>Tekshiruvda: '+Number(v.pending||0)+'</span></div></section>';
+        h+='<section class="smStatGroup smStatCard"><div class="smStatTitle"><b>'+esc(a[0])+'</b><small>'+a[2]+'</small></div><div class="smStatOverview"><div class="smStatTotals"><div><small>'+(selected?"Jarayonda":"Sianslar")+'</small><b>'+Number((selected?v.active:v.events)||0)+'</b></div><div><small>Partiyalar</small><b>'+Number(v.games||0)+'</b></div></div><div class="smStatRing" style="--score:'+score+'%"><div><b>'+(n?score+'%':'—')+'</b><small>Natija</small></div></div></div><div class="smStatResults">'+[["G‘alaba",w,"smW"],["Durrang",d,"smD"],["Mag‘lubiyat",l,"smL"]].map(x=>'<div class="'+x[2]+'"><b>'+x[1]+'</b><small>'+x[0]+'</small></div>').join("")+'</div><div class="smStatBar" aria-hidden="true">'+(n?[[w,"#82b64e"],[d,"#b5b8af"],[l,"#d6746d"]].map(x=>'<i style="width:'+(100*x[0]/n)+'%;background:'+x[1]+'"></i>').join(""):"")+'</div>'+(selected&&v.other?'<div class="smMeta">Hisoblanmagan: '+v.other+'</div>':'')+'<div class="smStatReward"><span>🪙 '+Number(v.reward||0)+' tanga</span><span>Tekshiruvda: '+Number(v.pending||0)+'</span></div></section>';
       });
-      if(!masterStatsData.all||!masterStatsData.all.games)h+='<div class="smStatNote">Statistika rasmiy tugagan partiyalardan hisoblanadi. Yopiq sinovlar kiritilmaydi.</div>';
-      if(masterStatsData.reviews){h+='<div><b>🛡 Mukofot tekshiruvi ('+masterStatsData.reviews.length+')</b>';masterStatsData.reviews.forEach(function(v){h+='<div class="pl"><span>'+esc(v.name)+' · '+esc(v.event)+' · '+v.amount+' 🪙 · '+v.plies+' yurish<br>'+(v.evidence?'KestoG mosligi '+v.evidence.pct+'% ('+v.evidence.n+' pozitsiya)':'Dvigatel dalili yetarli emas yoki tahlil kutilmoqda')+'</span><button data-a="smreview" data-id="'+esc(v.sid)+'" data-room="'+esc(v.roomId)+'" data-ok="1">Tasdiq</button><button class="red" data-a="smreview" data-id="'+esc(v.sid)+'" data-room="'+esc(v.roomId)+'" data-ok="0">Rad</button></div>';});h+='</div>';}
+      if(selected&&!(selected.games||[]).length)h+='<div class="smStatNote">Partiyalar boshlangandan keyin natijalar shu yerda ko‘rinadi.</div>';
+      if(!selected&&(!masterStatsData.all||!masterStatsData.all.games))h+='<div class="smStatNote">Statistika rasmiy tugagan partiyalardan hisoblanadi. Yopiq sinovlar kiritilmaydi.</div>';
+      var reviewItems=(masterStatsData&&Array.isArray(masterStatsData.reviews)?masterStatsData.reviews:[]).filter(x=>!selected||String(x.sid)===String(selected.id));
+      if(reviewItems.length){h+='<div><b>🛡 Mukofot tekshiruvi ('+reviewItems.length+')</b>';reviewItems.forEach(function(v){h+='<div class="pl"><span>'+esc(v.name)+' · '+esc(v.event)+' · '+v.amount+' 🪙 · '+v.plies+' yurish<br>'+(v.evidence?'KestoG mosligi '+v.evidence.pct+'% ('+v.evidence.n+' pozitsiya)':'Dvigatel dalili yetarli emas yoki tahlil kutilmoqda')+'</span><button data-a="smreview" data-id="'+esc(v.sid)+'" data-room="'+esc(v.roomId)+'" data-ok="1">Tasdiq</button><button class="red" data-a="smreview" data-id="'+esc(v.sid)+'" data-room="'+esc(v.roomId)+'" data-ok="0">Rad</button></div>';});h+='</div>';}
       return h+'</div>';
     }
     var smListMode={},smSelected="",smHistory=false;
@@ -1049,7 +1056,7 @@
       var tabs=[["players","Ishtirokchilar"],["stats","Statistika"]];
       if(manage)tabs.push(["manage","Boshqaruv"+(req.length?" ("+req.length+")":"")]);
       h+=smPageTabs(s.id,mode,tabs);
-      if(mode==="stats")return h+masterStatsHtml();
+      if(mode==="stats")return h+masterStatsHtml(s);
       h+='<section class="smRegSection">';
       if(mode==="manage"){
         var canStart=players.length>0&&(!s.startAt||Number(s.startAt)<=Date.now());
@@ -1118,7 +1125,7 @@
         if (s.status === "reg") {
           var regMode=smListMode[s.id]==="stats"?"stats":"players";
           h+=smPageTabs(s.id,regMode,[["players","Ishtirokchilar"],["stats","Statistika"]]);
-          if(regMode==="stats"){h+="</div>"+masterStatsHtml();return;}
+          if(regMode==="stats"){h+="</div>"+masterStatsHtml(s);return;}
           if(s.master&&!s.test){var priv=s.private||{},manage=host||!!(S.me&&S.me.adm);
             h+='<div class="row">'+(joined?'<button class="grn" data-a="smready" data-id="'+esc(s.id)+'" data-ok="'+(priv.ready?"0":"1")+'">'+(priv.ready?"✓ Tayyorman":"Tayyorman") +'</button>':"")+(manage?'<button class="sec" data-a="smedit" data-id="'+esc(s.id)+'">✏ Tahrirlash</button><button class="sec" data-a="smannounce" data-id="'+esc(s.id)+'">📢 E’lon</button>':"")+'</div>';
             if(manage){h+='<b>Qo‘shilish so‘rovlari ('+(priv.requests||[]).length+')</b>';(priv.requests||[]).forEach(q=>{h+='<div class="pl"><span>'+esc(q.name)+' · ELO '+Number(q.elo||0)+'</span><button class="grn" data-a="smdecide" data-id="'+esc(s.id)+'" data-u="'+esc(q.uid)+'" data-ok="1">Qabul qilish</button><button class="red" data-a="smdecide" data-id="'+esc(s.id)+'" data-u="'+esc(q.uid)+'" data-ok="0">Rad</button></div>';});}
@@ -1144,7 +1151,7 @@
           if(s.master){
             var mode=smListMode[s.id]||"boards";if(!["boards","table","stats"].includes(mode))mode="boards";
             h+=smPageTabs(s.id,mode,[["boards",s.status==="running"&&!host&&!mine?"Kuzatish":"Doskalar"],["table","Jadval"],["stats","Statistika"]]);
-            if(mode==="stats"){h+='</div>'+masterStatsHtml();return;}
+            if(mode==="stats"){h+='</div>'+masterStatsHtml(s);return;}
             if(mode==="boards"){h+='</div><div class="smGrid">'+s.games.map(function(g){return smBoardHtml(g,s,me);}).join("")+'</div>';return;}
           }
           h += "<table><tr><th>#</th><th>O‘yinchi</th><th>Natija</th><th>🪙</th><th></th></tr>";
@@ -1161,7 +1168,7 @@
               (!g.done ? "<button data-a=\"go\" data-id=\"" + esc(g.roomId) + "\">"+(host||(!s.test&&String(g.uid)===me)?"▶":"👁 "+(g.spectators||0))+"</button>" : "") + "</td></tr>";
           });
           h += "</table>";
-        } else {var emptyMode=smListMode[s.id]==="stats"?"stats":"boards";h+=smPageTabs(s.id,emptyMode,[["boards","Doskalar"],["stats","Statistika"]]);if(emptyMode==="stats"){h+="</div>"+masterStatsHtml();return;}h+='<div class="smEmpty">Jonli doskalar mavjud emas.</div>';}
+        } else {var emptyMode=smListMode[s.id]==="stats"?"stats":"boards";h+=smPageTabs(s.id,emptyMode,[["boards","Doskalar"],["stats","Statistika"]]);if(emptyMode==="stats"){h+="</div>"+masterStatsHtml(s);return;}h+='<div class="smEmpty">Jonli doskalar mavjud emas.</div>';}
         h += "</div>";
       });
       smCommitHtml(box,h);
