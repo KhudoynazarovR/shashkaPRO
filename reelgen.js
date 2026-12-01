@@ -135,9 +135,9 @@ async function assets(lvl, title, I) {
   if(I?.weekly){
     const escName=I.winner.length>15?45:58;
     g=svgOpen(W,H)+'<defs><linearGradient id="wgGold" x2="1" y2="1"><stop stop-color="#926b2e"/><stop offset=".5" stop-color="#ffe7a1"/><stop offset="1" stop-color="#b98a36"/></linearGradient></defs><rect width="1080" height="1920" fill="#191510"/><rect x="18" y="18" width="1044" height="1884" rx="30" fill="none" stroke="url(#wgGold)" stroke-width="4"/>'+
-    txt(W/2,102,'ShashkaPRO',58,'#f3ce71',true)+txt(W/2,176,'Haftaning eng chiroyli o‘yini',47,'#fff3df',true)+txt(W/2,257,I.winner,escName,'#fff3df',true)+txt(W/2,312,'Raqib: '+I.opponent+' · '+I.result+' · '+I.tc,37,'#d5c4a6',false)+
+    txt(W/2,102,'ShashkaPRO',58,'#f3ce71',true)+txt(W/2,176,I.analysis?'Tahlil taxtasi':'Haftaning eng chiroyli o‘yini',47,'#fff3df',true)+txt(W/2,257,I.analysis?I.title:I.winner,I.analysis?Math.min(escName,42):escName,'#fff3df',true)+txt(W/2,312,I.analysis?I.winner+' — '+I.opponent:'Raqib: '+I.opponent+' · '+I.result+' · '+I.tc,I.analysis?30:37,'#d5c4a6',false)+
     '<rect x="50" y="478" width="980" height="980" rx="18" fill="#b58a43"/>';
-    for(let r=0;r<8;r++)for(let c=0;c<8;c++)g+='<rect x="'+(BX+c*C)+'" y="'+(BY+r*C)+'" width="'+C+'" height="'+C+'" fill="'+((r+c)%2?'#7b2f13':'#f3bb86')+'"/>';
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++)g+='<rect x="'+(BX+c*C)+'" y="'+(BY+r*C)+'" width="'+C+'" height="'+C+'" fill="'+((r+c)%2?(I.analysis?I.colors[1]:'#7b2f13'):(I.analysis?I.colors[0]:'#f3bb86'))+'"/>';
     for(let j=0;j<8;j++){g+=txt(BX+j*C+C/2,BY+BS+19,(I.flip?'hgfedcba':'abcdefgh')[j],19,'#25190e',true);g+=txt(BX-11,BY+j*C+C/2+7,String(I.flip?j+1:8-j),19,'#25190e',true);}
     g+=txt(W/2,1725,I.total+' ta urish · '+I.men+' dona · '+I.kings+' damka',44,'#f3ce71',true)+txt(W/2,1805,'ShashkaPRO — mahorat sari birga!',35,'#d5c4a6',false)+'</svg>';
   }
@@ -151,6 +151,7 @@ async function assets(lvl, title, I) {
   return A;
 }
 async function endCard(goal, side, I) {
+  if(I?.analysis)return rgba(svgOpen(W,H)+'<rect width="1080" height="1920" fill="#191510" fill-opacity=".96"/>'+txt(W/2,490,'ShashkaPRO',80,'#f3ce71',true)+txt(W/2,650,I.title,48,'#fff3df',true)+txt(W/2,820,I.total+' ta urish',72,'#f3ce71',true)+txt(W/2,980,I.result==='*'?'Tahlil yakunlandi':I.result,62,'#fff3df',true)+txt(W/2,1125,'Kombinatsiyani o‘rganing!',48,'#fff3df',true)+'</svg>');
   if(I?.weekly)return rgba(svgOpen(W,H)+'<rect width="1080" height="1920" fill="#191510" fill-opacity=".96"/>'+txt(W/2,490,'ShashkaPRO',80,'#f3ce71',true)+txt(W/2,650,I.winner,62,'#fff3df',true)+txt(W/2,760,I.result,100,'#f3ce71',true)+txt(W/2,920,I.total+' ta urish',72,'#f3ce71',true)+txt(W/2,1040,'Partiyani tomosha qiling',52,'#fff3df',true)+txt(W/2,1125,'Kombinatsiyani o‘rganing!',48,'#fff3df',true)+'</svg>');
   const L = [[600, goal === 'w' ? (side === 'b' ? 'Qora yutdi!' : 'Oq yutdi!') : 'Durang!', 110, '#ffd54a', 1], [740, 'Siz topdingizmi?', 62, '#fff', 1], [820, 'Izohga yozing ⬇', 52, '#cdc3ff', 0],
     [990, 'Har kuni yangi masalalar', 54, '#fff', 1], [1070, 'Telegram: @Draughts_uz', 56, '#ffd54a', 1], [1215, 'O‘ynash:', 48, '#cdc3ff', 0],
@@ -178,16 +179,17 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
   const orient=p=>I.flip?[7-p[0],7-p[1]]:p, center=p=>ctr(orient(p));
   const state = new Map(); for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const v = I.b[r][c]; if (v) state.set(r * 8 + c, [v === 1 || v === 3, v === 3 || v === 4]); }
   // javob qismi ~24 soniyadan oshmasin
-  const est = I.mv.reduce((s, m) => s + (m.me ? 1.55 : 1.05) + (m.path.length - 1) * 0.5, 0), K = Math.max(0.5, Math.min(1, 24 / est));
+  const est = I.mv.reduce((s, m) => s + (m.me ? 1.55 : 1.05) + (m.path.length - 1) * 0.5, 0), K = Math.max(0.5, Math.min(1, 24 / est)) * (I.analysis?I.speed:1);
   const ff = FF(), tmp = I.weekly?out:path.join(os.tmpdir(), 'reel_' + id + '_' + Date.now()), vid = tmp + '_v.mp4';
   const p = spawn(ff, ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', W2 + 'x' + H2, '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-crf', '21', '-threads', '1', '-x264-params', 'rc-lookahead=0:sync-lookahead=0', '-pix_fmt', 'yuv420p', vid], { stdio: ['pipe', 'ignore', 'pipe'] });
   let perr = ''; p.stderr.on('data', x => { perr += x; }); const done = new Promise(res => { p.on('close', res); p.on('error', e => { perr += e.message; res(-1); }); }); p.stdin.on('error', () => {});
-  let n = 0, cover = null; const audioEvents=[]; const pool = [0, 1, 2].map(() => Buffer.alloc(W2 * H2 * 3)), pend = [null, null, null];   // 3 ta bufer aylanadi — RAM tejaladi
+  let n = 0, cover = null, arrowKey='', arrowImage=null; const audioEvents=[]; const pool = [0, 1, 2].map(() => Buffer.alloc(W2 * H2 * 3)), pend = [null, null, null];   // 3 ta bufer aylanadi — RAM tejaladi
   async function frame(o) {
     o = o || {}; const pi = n % 3; if (pend[pi]) await pend[pi]; const f = pool[pi]; A.base.copy(f);
     if (o.note) blit(f, await A.strip(o.note, 48, '#fff', 1, 5), 0, 372);
     else if (o.hint !== false) blit(f, await A.strip(hint + ' · topa olasizmi?', 44, '#fff', 0, 4), 0, 372);
-    for (const h0 of o.hl || []) {const h=orient(h0);blit(f, A.hl, BX + h[1] * C, BY + h[0] * C);}
+    for (const h0 of (I.analysis&&!I.arrows?[]:o.hl || [])) {const h=orient(h0);blit(f, A.hl, BX + h[1] * C, BY + h[0] * C);}
+    if(I.analysis&&I.arrows&&o.arrow){const [a,b]=o.arrow.map(center),key=a.join(',')+'>'+b.join(',');if(key!==arrowKey){arrowKey=key;const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len,ex=b[0]-ux*25,ey=b[1]-uy*25;arrowImage=await rgba(svgOpen(W,H)+'<path d="M'+a[0]+' '+a[1]+' L'+ex+' '+ey+'" stroke="#65d981" stroke-width="14" opacity=".8" stroke-linecap="round"/><path d="M'+b[0]+' '+b[1]+' L'+(ex-ux*22-uy*20)+' '+(ey-uy*22+ux*20)+' L'+(ex-ux*22+uy*20)+' '+(ey-uy*22-ux*20)+' Z" fill="#65d981" opacity=".8"/></svg>');}blit(f,arrowImage,0,0);}
     for (const [k, [w, kg]] of state) {
       if (o.mov && k === o.mov.k) continue;
       const fad = o.fading && o.fading.has(k), mk = fad || (o.marked && o.marked.has(k)), [x, y] = center([k >> 3, k & 7]);
@@ -199,7 +201,7 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
       fill(f, BX, y, BS, 22, [60, 40, 110]); fill(f, BX, y, x1, 22, [255, 213, 74]);
       blit(f, await A.strip('Pauza qiling va o‘ylang · ' + o.timer[1], 44, '#fff', 1, 4), 0, y + 26);
     } else if (o.sub) blit(f, await A.strip(o.sub, 48, '#ffd54a', 1, 4), 0, BY + BS + 30);
-    else blit(f, await A.strip(I.weekly?'Haqiqiy partiya · '+I.result:'shashkapro.uz  ·  @DraughtsPRObot', 34, I.weekly?'#f3ce71':'#cdc3ff', 0, 0), 0, BY + BS + 30);
+    else blit(f, await A.strip(I.weekly?(I.analysis?'Tahlil · '+I.mv.length+' yarim yurish':'Haqiqiy partiya · '+I.result):'shashkapro.uz  ·  @DraughtsPRObot', 34, I.weekly?'#f3ce71':'#cdc3ff', 0, 0), 0, BY + BS + 30);
     if (o.end) blit(f, END, 0, 0, o.end);
     n++; if (n === Math.round(FPS * 2.5)) cover = Buffer.from(f);
     pend[pi] = new Promise(r => p.stdin.write(f, () => r()));
@@ -220,7 +222,7 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
       const a = m.path[i - 1], b = m.path[i], A0 = center(a), B0 = center(b), len = Math.abs(b[0] - a[0]);
       for (const cp of m.caps) if (Math.min(a[0], b[0]) < cp[0] && cp[0] < Math.max(a[0], b[0]) && (cp[0] - a[0]) * (b[1] - a[1]) === (cp[1] - a[1]) * (b[0] - a[0])) caps.add(cp[0] * 8 + cp[1]);
       const nn = Math.max(4, Math.round((sp + 0.06 * (len - 1)) * FPS));
-      for (let j = 0; j <= nn; j++) { const t = ease(j / nn); await frame({ note, hl: [p0], marked: caps, mov: { k: k0, w, kg, x: A0[0] + (B0[0] - A0[0]) * t, y: A0[1] + (B0[1] - A0[1]) * t - Math.sin(t * Math.PI) * (m.caps.length ? 36 : 0) } }); }
+      for (let j = 0; j <= nn; j++) { const t = ease(j / nn); await frame({ note, hl: [p0], arrow:[a,b], marked: caps, mov: { k: k0, w, kg, x: A0[0] + (B0[0] - A0[0]) * t, y: A0[1] + (B0[1] - A0[1]) * t - Math.sin(t * Math.PI) * (m.caps.length ? 36 : 0) } }); }
       if(I.weekly)audioEvents.push({t:n/FPS,kind:m.caps.length?'capture':'move'});if ((w && b[0] === 0) || (!w && b[0] === 7)) {if(I.weekly&&!kg)audioEvents.push({t:n/FPS+.07,kind:'king'});kg = true;}   // zanjir o'rtasida damka
       await hold(0.08, { note, hl: [p0], marked: caps, mov: { k: k0, w, kg, x: B0[0], y: B0[1] } });
     }
@@ -229,8 +231,8 @@ async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (info
     for (const k of caps) state.delete(k);
     await hold((m.me ? 0.8 : 0.45) * K, { note, hl: [e] });
   }
-  if(I.weekly)audioEvents.push({t:n/FPS,kind:'win'});
-  await hold(1.0, { note: draw ? 'Durang!' : who(I) + ' yutdi!' });
+  if(I.weekly&&(!I.analysis||I.result!=='*'))audioEvents.push({t:n/FPS,kind:'win'});
+  await hold(1.0, { note: I.analysis?'Tahlil yakunlandi':draw ? 'Durang!' : who(I) + ' yutdi!' });
   for (let j = 0, m = Math.round(0.6 * FPS); j <= m; j++) await frame({ end: j / m, hint: false });
   await hold(3.8, { end: 1, hint: false });
   await Promise.all(pend.filter(Boolean)); p.stdin.end(); const code = await done;
