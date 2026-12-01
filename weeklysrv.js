@@ -114,7 +114,65 @@ async function pump(){let dir=null;if(busy||!process.env.BOT_TOKEN||!S.isReady()
  }catch(e){console.error('[weekly]',e.message);}finally{if(dir)try{fs.rmSync(dir,{recursive:true,force:true});}catch(e){}busy=false;}}
 async function onCallback(q){if(!/^wg:[A-Za-z0-9_-]{43}$/.test(q.data||''))return false;const k=Buffer.from(q.data.slice(3),'base64url').toString('hex'),u=String(q.from.id),tg=require('./gcard').tg;try{const v=await run(async()=>{const g=await get(k,u);if(!g||g.excluded)return null;const s=clone(state);C.vote(s,k,u,!g.liked,Date.now());await save(s);return C.stat(state,k,u);});await tg('answerCallbackQuery',{callback_query_id:q.id,text:v?(v.liked?'Ovoz qabul qilindi':'Ovoz bekor qilindi'):'Tanlovda emas'});if(v&&q.message)await tg('editMessageReplyMarkup',{chat_id:q.message.chat.id,message_id:q.message.message_id,reply_markup:markup(k,v.likes,q.message.chat.type!=='private')});}catch(e){await tg('answerCallbackQuery',{callback_query_id:q.id,text:'Qayta urinib ko‘ring'});}return true;}
 function start(){const f=()=>{tick().catch(e=>console.error('[weekly]',e.message));pump();};setInterval(f,20000).unref();setTimeout(f,4000).unref();}
+
+ // Independent analysis video jobs: no changes to weekly publication or ratings.
+ const analysisJobs=new Map();
+ const analysisCoord=p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isInteger(v)&&v>=0&&v<8)&&(p[0]+p[1])%2===1;
+ const analysisName=(v,d)=>Array.from(String(v||d).replace(/[\p{Cc}\p{Cf}]/gu,'').trim()).slice(0,32).join('')||d;
+ function analysisInfo(j){
+   const b=j.b,moves=j.moves;
+   if(!Array.isArray(b)||b.length!==8||!b.every((r,i)=>Array.isArray(r)&&r.length===8&&r.every((v,k)=>Number.isInteger(v)&&v>=0&&v<=4&&(!v||(i+k)%2===1)))||![1,-1].includes(j.side)||!Array.isArray(moves)||!moves.length||moves.length>80)throw Error('invalid_moves');
+   const pieces=b.flat();if(pieces.filter(v=>v===1||v===3).length>12||pieces.filter(v=>v===2||v===4).length>12)throw Error('invalid_board');
+   const R=require('./vrules')._t,coord=p=>({r:p[0],c:p[1]});let st={b:b.map(r=>r.slice()),dead:[],forced:null,turn:j.side===1?'white':'black'},mv=[],men=0,kings=0;
+   for(let i=0;i<moves.length;i++){
+     const m=moves[i],p=m?.path,c=m?.caps;
+     if(!Array.isArray(p)||p.length<2||p.length>13||!p.every(analysisCoord)||!Array.isArray(c)||!c.every(analysisCoord)||(c.length?c.length!==p.length-1:p.length!==2))throw Error('invalid_moves');
+     const col=st.turn;
+     for(let n=1;n<p.length;n++){
+       const q=c[n-1];if(q){const v=st.b[q[0]][q[1]];if(v>2)kings++;else men++;}
+       const r=R.step(st,col,{from:coord(p[n-1]),to:coord(p[n]),captures:q?[coord(q)]:[]},null);
+       if(r.error||r.keep!==(n<p.length-1))throw Error('invalid_moves');st=r.st;
+     }
+     mv.push({white:col==='white',me:true,path:p,caps:c,note:p.map(a=>'abcdefgh'[a[1]]+(8-a[0])).join(c.length?':':'-'),number:Math.floor((i+(j.side===-1?1:0))/2)+1,highlight:c.length>1});
+   }
+   const result='*',colors=({wood:['#efd9b1','#b58863'],green:['#eeeed2','#769656'],blue:['#dee3e6','#8ca2ad'],classic:['#f3bb86','#7b2f13']})[j.theme]||['#efd9b1','#b58863'];
+   return {id:'analysis',analysis:true,weekly:true,side:j.side===1?'w':'b',flip:j.flip===true,lvl:2,goal:'w',b,mv,wm:mv.length,winner:analysisName(j.white,'Oq'),opponent:analysisName(j.black,'Qora'),title:analysisName(j.title,'Shashka tahlili'),result,tc:'—',total:men+kings,men,kings,speed:({slow:1.4,normal:1,fast:.7})[j.speed]||1,arrows:j.arrows!==false,colors};
+ }
+ function cleanupAnalysis(){for(const [k,j] of analysisJobs){if(j.status!=='running'&&!j.sending&&Date.now()-j.updated>15*60*1000){if(j.dir)try{fs.rmSync(j.dir,{recursive:true,force:true});}catch(e){}analysisJobs.delete(k);}}}
+ setInterval(cleanupAnalysis,60000).unref();
+ async function startAnalysis(j,u){
+   cleanupAnalysis();if([...analysisJobs.values()].some(x=>x.status==='running')||analysisJobs.size>=3)return {error:'busy'};
+   let I;try{I=analysisInfo(j);}catch(e){return {error:'invalid_moves'};}
+   const id=require('crypto').randomBytes(16).toString('hex'),job={id,u,status:'running',updated:Date.now(),dir:null,video:null,title:I.title,sending:false};analysisJobs.set(id,job);
+   (async()=>{try{
+     const tracks=await run(()=>M.tracks(state)),audio=M.resolve(j.audio,tracks.map(x=>x.id),id);
+     job.dir=fs.mkdtempSync(path.join(require('os').tmpdir(),'analysis-reel-'));I.id=id;I.audio={...audio,musicPath:await M.materialize(audio.track,job.dir)};
+     const v=await require('./reelgen').makeWeekly(I,path.join(job.dir,'analysis.mp4'));if(!v)throw Error('busy');job.video=v;job.status='ready';
+   }catch(e){console.error('[analysis-reel]',e.message);job.status='error';job.error=e.message==='busy'?'busy':'render_failed';if(job.dir)try{fs.rmSync(job.dir,{recursive:true,force:true});}catch(e){}job.dir=null;}finally{job.updated=Date.now();}})();
+   return {ok:true,id,status:job.status};
+ }
+ async function analysisSend(job,target,u){
+   if(job.sending)return {error:'busy'};job.sending=true;
+   try{let chat=u;if(target&&target!=='self'){if(!/^-[1-9]\d{0,18}$/.test(target)||!await destinationPermission(target,u))return {error:'forbidden'};chat=target;}
+     const f=new FormData();f.append('chat_id',chat);f.append('video',new Blob([fs.readFileSync(job.video.file)],{type:'video/mp4'}),'ShashkaPRO-tahlil.mp4');f.append('caption',job.title+' · ShashkaPRO');f.append('supports_streaming','true');f.append('width','720');f.append('height','1280');
+     const r=await fetch('https://api.telegram.org/bot'+process.env.BOT_TOKEN+'/sendVideo',{method:'POST',body:f,signal:AbortSignal.timeout(90000)});const d=await r.json();return d.ok?{ok:true}:{error:'send_failed'};
+   }finally{job.sending=false;job.updated=Date.now();}
+ }
+ function handleAnalysis(req,res,url,h,u,adm){
+   const p=url.pathname,send=(code,data)=>h.send(res,code,data);if(!adm){send(403,{error:'admin'});return true;}
+   if(req.method==='GET'&&p==='/api/weekly/analysis-reel-options'){run(()=>({tracks:M.tracks(state)})).then(d=>send(200,d)).catch(()=>send(503,{error:'unavailable'}));return true;}
+   if(req.method==='GET'&&p==='/api/weekly/analysis-reel-destinations'){discoverChats().then(async r=>{const found=[];for(const x of r.found){try{const v=await destinationPermission(x.id,u);if(v)found.push(v);}catch(e){}}return found;}).then(destinations=>send(200,{destinations})).catch(()=>send(503,{error:'unavailable'}));return true;}
+   if(req.method==='POST'&&p==='/api/weekly/analysis-reel'){h.readBody(req,64000,b=>{let j;try{j=JSON.parse(b);}catch(e){return send(400,{error:'bad'});}if(!j||typeof j!=='object')return send(400,{error:'bad'});startAnalysis(j,u).then(d=>send(d.ok?200:d.error==='busy'?409:400,d)).catch(()=>send(503,{error:'unavailable'}));});return true;}
+   cleanupAnalysis();const id=url.searchParams.get('id'),job=analysisJobs.get(id);if(!job||job.u!==u){send(404,{error:'not_found'});return true;}
+   if(req.method==='GET'&&p==='/api/weekly/analysis-reel'){send(200,{status:job.status,error:job.error});return true;}
+   if(job.status!=='ready'){send(409,{error:'not_ready'});return true;}
+   if(req.method==='GET'&&p==='/api/weekly/analysis-reel-video'){try{const size=fs.statSync(job.video.file).size;job.updated=Date.now();res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':size,'Content-Disposition':'attachment; filename="ShashkaPRO-tahlil.mp4"','Cache-Control':'no-store'});const stream=fs.createReadStream(job.video.file);stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);}catch(e){send(404,{error:'not_found'});}return true;}
+   if(req.method==='POST'&&p==='/api/weekly/analysis-reel-send'){h.readBody(req,1024,b=>{let j;try{j=JSON.parse(b);}catch(e){return send(400,{error:'bad'});}analysisSend(job,j?.target,u).then(d=>send(d.ok?200:d.error==='forbidden'?403:409,d)).catch(()=>send(503,{error:'send_failed'}));});return true;}
+   send(405,{error:'method'});return true;
+ }
+
 function handle(req,res,url,h){if(!url.pathname.startsWith('/api/weekly'))return false;const t=h.verifyInitData(req.headers['x-init-data']||'',process.env.BOT_TOKEN);if(!t){h.send(res,401,{error:'auth'});return true;}const u=String(t.id),adm=h.isAdmin(u),p=url.pathname,k=url.searchParams.get('key')||'';const out=pr=>pr.then(d=>h.send(res,d?200:404,d||{error:'not_found'})).catch(e=>{console.error('[weekly]',e.message);h.send(res,503,{error:'weekly_unavailable'});});
+ if(p.startsWith('/api/weekly/analysis-reel'))return handleAnalysis(req,res,url,h,u,adm);
  if(p.startsWith('/api/weekly/music')||p==='/api/weekly/reel-preview'){
  if(!adm){h.send(res,403,{error:'admin'});return true;}
  if(req.method==='GET'&&p==='/api/weekly/music-audio'){const id=url.searchParams.get('id');run(()=>M.tracks(state).some(x=>x.id===id)).then(async ok=>{if(!ok)return h.send(res,404,{error:'not_found'});const b=await M.read(id);res.writeHead(200,{'Content-Type':'audio/mp4','Content-Length':b.length,'Cache-Control':'no-store'});res.end(b);}).catch(()=>h.send(res,404,{error:'audio_missing'}));return true;}
