@@ -6,7 +6,9 @@
 const { spawn, execFile } = require("child_process");
 const fs = require("fs"), path = require("path");
 const DIR = path.join(__dirname, "engine");
-const BIN = process.env.DRAGON_BIN || path.join(DIR, "dragon.bin");
+const BIN = process.env.DRAGON_BIN || path.join(DIR, "dragon-book-v1.bin");
+const BOOK_PROTOCOL = !process.env.DRAGON_BIN || process.env.DRAGON_BOOK_PROTOCOL === "1";
+const Opening = require("./dragonbook");
 const SRC = path.join(DIR, "dragon.c");
 
 let ready = false, child = null, buf = "", cur = null, queue = [];
@@ -30,7 +32,7 @@ function spawnEngine() {
     let i;
     while ((i = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (cur && /^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+)?$/.test(line)) finish(null, line.split(" ").map(Number));
+      if (cur && /^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+){0,2}$/.test(line)) finish(null, line.split(" ").map(Number));
     }
   });
 }
@@ -66,7 +68,8 @@ function encode(board, side, secs) {
   }
   return (side > 0 ? 1 : 2) + " " + secs.toFixed(2) + "\n" + rows.join("\n") + "\n";
 }
-function newGame(b) { let n = 0; for (const v of b) if (Math.abs(v) === 1) n++; return n === 24 && !b.some(v => Math.abs(v) === 2); }
+function newGame(b) { return b.every((v,i) => v===(((i>>3)+(i&7))%2===1?(i<24?-1:i>=40?1:0):0)); }
+function hintIndex(i){return (7-(i>>3))*4+((i&7)>>1);}
 
 function tablebaseMove(b,side,t) {
   if(!t)return null;
@@ -109,6 +112,8 @@ function move(j, cb) {
     if (hit) return cb(hit);
   }
   if (!j.workshop) { try { const t=require('./dragonlearn').pick(j); if(t)return cb(t); } catch(e){} }
+  let hint=null;
+  if(Opening.options(j)){try{const hit=Opening.pick(b,side,j);if(hit)return cb(hit);hint=Opening.hint(b,side);}catch(e){console.log('[Dragon opening]',e.message);}}
   if (queue.length >= 12) return cb({ error: "busy", code: 429 });
   let secs = Math.min(30, Math.max(0.05, Number(j.time) || 1));
   if(profile && Number.isFinite(j.dragonRemaining) && j.dragonRemaining>0){
@@ -118,11 +123,12 @@ function move(j, cb) {
   }
   const t0=Date.now();
   const depth = Number.isInteger(j.maxDepth) ? Math.max(1, Math.min(40, j.maxDepth)) : profile ? Math.max(1,Math.min(40,Number(profile.depth)||40)) : 40;
-  run((newGame(b) ? "9 0\n" : "") + "8 " + depth + "\n" + encode(b, side, secs), secs, (err, v) => {
+  const hintCmd=BOOK_PROTOCOL ? "7 "+(hint?hintIndex(hint.from)*32+hintIndex(hint.to):-1)+"\n" : "";
+  run(((newGame(b)||j.bookTrain) ? "9 0\n" : "") + hintCmd + "8 " + depth + "\n" + encode(b, side, secs), secs, (err, v) => {
     if (err) return cb({ error: err, code: 500 });
     const from = v[1] * 8 + (7 - v[0]), to = v[3] * 8 + (7 - v[2]);
     if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || from === to) return cb({ error: "nomove", code: 500 });
-    cb({ from, to, jumps: v[4], ev: v.length > 5 ? v[5] : null, ms: Date.now() - t0 });
+    cb({ from, to, jumps: v[4], ev: v.length > 5 ? v[5] : null, depth: v.length > 6 ? v[6] : null, ms: Date.now() - t0 });
   });
 }
 
@@ -160,3 +166,5 @@ module.exports = {
   load: () => (cur ? 1 : 0) + queue.length,
   engStat: () => { const o = Object.assign({}, ENG, { q: queue.length, pid: child ? child.pid : 0 }); ENG.ms = ENG.n = ENG.qmax = 0; return o; }
 };
+
+if (BOOK_PROTOCOL) Opening.startWorker(module.exports);
