@@ -31,7 +31,29 @@ function edit(file, fn) { const p = path.join(ROOT, file); fs.writeFileSync(p, f
   // Google Play automatic protection requires API 24 or higher.
   edit('android/variables.gradle', s => {
     if (!/minSdkVersion\s*=\s*\d+/.test(s)) throw new Error('minSdkVersion not found');
-    return s.replace(/minSdkVersion\s*=\s*(\d+)/, (_, n) => 'minSdkVersion = ' + Math.max(24, Number(n)));
+    s = s.replace(/minSdkVersion\s*=\s*(\d+)/, (_, n) => 'minSdkVersion = ' + Math.max(24, Number(n)));
+    for (const field of ['compileSdkVersion', 'targetSdkVersion']) {
+      const pattern = new RegExp('\\b' + field + '\\s*=\\s*(\\d+)');
+      if (!pattern.test(s)) throw new Error(field + ' not found');
+      s = s.replace(pattern, (_, n) => field + ' = ' + Math.max(36, Number(n)));
+    }
+    return s;
+  });
+
+  // API 36 requires a compatible Android Gradle Plugin; keep Capacitor 7 and its plugins.
+  edit('android/build.gradle', s => {
+    const pattern = /com\.android\.tools\.build:gradle:(\d+)\.(\d+)\.(\d+)/;
+    if (!pattern.test(s)) throw new Error('Android Gradle Plugin version not found');
+    return s.replace(pattern, (m, major, minor) =>
+      Number(major) < 8 || (Number(major) === 8 && Number(minor) < 10)
+        ? 'com.android.tools.build:gradle:8.10.1' : m);
+  });
+  edit('android/gradle/wrapper/gradle-wrapper.properties', s => {
+    const pattern = /gradle-(\d+)\.(\d+)(?:\.(\d+))?-(all|bin)\.zip/;
+    if (!pattern.test(s)) throw new Error('Gradle wrapper version not found');
+    return s.replace(pattern, (m, major, minor, patch, kind) =>
+      Number(major) < 8 || (Number(major) === 8 && (Number(minor) < 11 || (Number(minor) === 11 && Number(patch || 0) < 1)))
+        ? 'gradle-8.11.1-' + kind + '.zip' : m);
   });
 
   // 2) Versiya: har bir GitHub yig'ishida versionCode oshadi (Play shuni talab qiladi)
