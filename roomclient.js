@@ -2169,7 +2169,7 @@
         var same=!firstState&&!openNew&&st.turn===m.turn&&st.moves.length===incoming.length&&JSON.stringify(st.moves)===JSON.stringify(incoming);
         var keepPending=!!(same&&!st.needRebuild&&!m.finished&&st.pendingMove&&st.pendingMove.seq===incoming.length);
         if(!keepPending){clearPending();st.voiceQueue=null;}
-        if(drag.on&&(!same||st.needRebuild))dragEnd(false);
+        if(drag.on)dragEnd(false); // render replaces DOM: never retain a hidden drag source across snapshots
         st.moves = incoming;
         st.turn = m.turn;
         st.finished = !!m.finished;
