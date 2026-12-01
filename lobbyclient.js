@@ -812,7 +812,7 @@
         if (row && row.nextSibling) row.parentNode.insertBefore(td, row.nextSibling); else panel.insertBefore(td, panel.firstChild);
       }
       var all = (S.players || []).filter(function (p) { return !p.adm || (S.me && S.me.adm); });   // 🐉 ochilmagan bot — faqat adminga
-    function avh(uid, has, name, pr) { return '<div class="lbav' + (pr ? ' lbpr' : '') + '" style="overflow:hidden;cursor:pointer" onclick="window.spUser&&spUser(\'' + String(uid).replace(/[^0-9A-Za-z_-]/g, '') + '\')">' + (has ? '<img src="/api/av/' + encodeURIComponent(uid) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : '👤') + '</div>'; }
+    function avh(uid, has, name, pr) { return '<div class="lbav' + (pr ? ' lbpr' : '') + '" style="overflow:hidden;cursor:pointer" onclick="window.spUser&&spUser(\'' + String(uid).replace(/[^0-9A-Za-z_-]/g, '') + '\')">' + (has ? '<img src="/api/av/' + encodeURIComponent(uid) + (/^bot/.test(String(uid)) ? '?botav=2' : '') + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : '👤') + '</div>'; }
       var list = displayPresence(all, Date.now()).sort(function (a, b) { return (b.uid === me ? 1 : 0) - (a.uid === me ? 1 : 0) || String(a.uid).localeCompare(String(b.uid)); });
     var fl = S.friends || [], fin = S.freqIn || [], fset = {}, showF = !!window.__lbF;
     fl.forEach(function (f) { fset[f.uid] = 1; });
@@ -2516,10 +2516,10 @@ document.head.appendChild(_as); }
   document.addEventListener('click', function (e) {
     if (!adm) return;
     var t = e.target.closest && e.target.closest('.lbav'); if (!t) return;
-    var m = /spUser\('(bot[a-z_]*)'\)/.exec(t.getAttribute('onclick') || ''); if (!m) return;
+    var m = /spUser\('(bot(?:_[a-z0-9]+)*)'\)/.exec(t.getAttribute('onclick') || ''); if (!m) return;
     e.stopPropagation(); e.preventDefault(); openEd(m[1]);
   }, true);
-  window.spBotEdit = function (uid) { if (!adm || !/^bot(_[a-z]+)?$/.test(String(uid))) return false; openEd(uid); return true; };   // botlar ro'yxatidan ham tahrirlash
+  window.spBotEdit = function (uid) { if (!adm || !/^bot(?:_[a-z0-9]+)*$/.test(String(uid))) return false; openEd(uid); return true; };   // botlar ro'yxatidan ham tahrirlash
   function openEd(uid) {
     var o = document.createElement('div');
     o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000a;display:flex;align-items:center;justify-content:center';
@@ -2529,28 +2529,52 @@ document.head.appendChild(_as); }
     $('beC').onclick = function () { o.remove(); };
     $('beS').onclick = function () {
       var name = $('beN').value.trim(), f = $('beF').files && $('beF').files[0];
+      if (!name && !f) { $('beM').textContent = 'Nom yoki rasm tanlang'; return; }
+      $('beS').disabled = true;
+      $('beC').disabled = true;
+      $('beM').textContent = 'Saqlanmoqda…';
+      function fail(msg) {
+        $('beM').textContent = '⚠️ ' + msg;
+        $('beS').disabled = false; $('beC').disabled = false;
+      }
       function send(img) {
         var body = { uid: uid }; if (name) body.name = name; if (img) body.img = img;
-        if (!name && !img) { $('beM').textContent = 'Nom yoki rasm tanlang'; return; }
-        $('beM').textContent = 'Saqlanmoqda…';
         fetch('/api/botedit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-init-data': ini() }, body: JSON.stringify(body) })
-          .then(function (r) { return r.json(); })
-          .then(function (j) { if (j && j.ok) { $('beM').textContent = '✅ Saqlandi'; setTimeout(function () { location.reload(); }, 600); } else $('beM').textContent = '⚠️ ' + ((j && j.error) || 'xatolik'); })
-          .catch(function () { $('beM').textContent = '⚠️ tarmoq xatosi'; });
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+          .then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) return fail((r.data && r.data.error) || 'Saqlash xatosi');
+            $('beM').textContent = '✅ Saqlandi';
+            if (img) document.querySelectorAll('img').forEach(function (im) {
+              try { if (new URL(im.src, location.href).pathname === '/api/av/' + encodeURIComponent(uid)) im.src = '/api/av/' + encodeURIComponent(uid) + '?botav=2'; } catch (e) {}
+            });
+            setTimeout(function () { location.reload(); }, 600);
+          }).catch(function () { fail('Tarmoq xatosi'); });
       }
       if (!f) return send(null);
       var rd = new FileReader();
+      rd.onerror = function () { fail('Rasmni o‘qib bo‘lmadi'); };
       rd.onload = function () {
         var im = new Image();
+        im.onerror = function () { fail('Rasmni ochib bo‘lmadi'); };
         im.onload = function () {
-          var z = 256, cv = document.createElement('canvas'); cv.width = z; cv.height = z;
-          var mm = Math.min(im.width, im.height);
-          cv.getContext('2d').drawImage(im, (im.width - mm) / 2, (im.height - mm) / 2, mm, mm, 0, 0, z, z);
-          send(cv.toDataURL('image/jpeg', 0.8));
+          try {
+            var z = 256, cv = document.createElement('canvas'); cv.width = z; cv.height = z;
+            var mm = Math.min(im.naturalWidth, im.naturalHeight);
+            if (!mm) return fail('Rasm noto‘g‘ri');
+            var ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, z, z);
+            ctx.drawImage(im, (im.naturalWidth - mm) / 2, (im.naturalHeight - mm) / 2, mm, mm, 0, 0, z, z);
+            var img = '';
+            for (var q = 0.86; q >= 0.36; q -= 0.1) {
+              img = cv.toDataURL('image/jpeg', q);
+              if (img.indexOf('data:image/jpeg;base64,') === 0 && img.length <= 150000) return send(img);
+            }
+            fail('Rasm hajmi juda katta');
+          } catch (e) { fail('Rasmni tayyorlab bo‘lmadi'); }
         };
         im.src = rd.result;
       };
-      rd.readAsDataURL(f);
+      try { rd.readAsDataURL(f); } catch (e) { fail('Rasmni o‘qib bo‘lmadi'); }
     };
   }
 })();
