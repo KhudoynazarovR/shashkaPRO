@@ -33,7 +33,7 @@
     H + ' #nvKK{display:none!important}' +
     H + ' #nvDuo{order:2!important}' + H + ' #hxMaster{order:3!important;grid-column:1/-1!important;display:block!important;min-width:0;box-sizing:border-box;margin:0!important;padding:12px!important;background:linear-gradient(125deg,#22291e,#343020 80%)!important;border:1px solid #99834c!important;border-radius:15px;color:#fff;box-shadow:0 3px 10px #0003}' +
     H + ' #hxRec{order:4!important}' + H + ' #hxLvW{order:5!important}' + H + ' #hxRt{order:6!important}' + H + ' #hxFrs{order:7!important}' +
-    '#hxMaster .hmTop{display:flex;gap:12px;align-items:center;min-width:0}#hxMaster .hmArt{flex:0 0 32%;width:32%;max-width:112px;aspect-ratio:1;border-radius:10px;object-fit:contain;object-position:center;background:#1a2419;display:grid;place-items:center;color:#e8c46a;font-size:32px;overflow:hidden;border:1px solid #a48a5044;box-sizing:border-box}#hxMaster .hmTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}#hxMaster .hmK{font-size:11px;font-weight:800;color:#e6c675;letter-spacing:.6px}#hxMaster .hmName{font-size:16px;font-weight:750;line-height:1.2;overflow-wrap:anywhere}#hxMaster .hmHost,#hxMaster .hmMeta{font-size:12px;color:#d4cbb9;line-height:1.3;overflow-wrap:anywhere}#hxMaster .hmPr{font-size:12px;color:#f5d78c;font-weight:650}#hxMaster .hmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;font-size:11px;color:#d9d3c5}#hxMaster .hmStatus{color:#b6d597;text-align:right}#hxMaster .hmStatus.live{color:#ffad91}#hxMaster .hmBar{height:3px;background:#ffffff16;border-radius:9px;overflow:hidden;margin-top:5px}#hxMaster .hmBar i{display:block;height:100%;background:#c9ad68;border-radius:9px}#hxMaster .hmActions{display:flex;align-items:stretch;gap:7px;margin-top:9px}#hxMaster .hmCTA,#hxMaster .hmWatch,#hxMaster .hmShare{box-sizing:border-box;margin:0!important;min-height:38px;padding:8px 10px!important;border-radius:9px!important;border:0!important;font-weight:750;font-size:13px;box-shadow:none!important;line-height:1.2}#hxMaster .hmCTA{flex:1;min-width:0;background:#80ae45!important;color:#fff!important}#hxMaster .hmCTA.secondary{background:#ffffff12!important;color:#e4d7b9!important}#hxMaster .hmCTA.pending{background:#b89b5126!important;color:#e8c675!important}#hxMaster .hmWatch{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:4px;background:#ffffff12!important;color:#e8d3a0!important;white-space:nowrap;padding:8px 7px!important}#hxMaster .hmWatch svg{width:16px;height:16px;flex:none}#hxMaster .hmShare{flex:0 0 38px;width:38px;display:grid;place-items:center;background:#ffffff12!important;color:#e8c675!important}#hxMaster .hmShare svg{width:19px;height:19px}' +
+    '#hxMaster .hmTop{display:flex;gap:12px;align-items:center;min-width:0}#hxMaster .hmArt{flex:0 0 32%;width:32%;max-width:112px;aspect-ratio:1;border-radius:10px;object-fit:contain;object-position:center;background:#1a2419;display:grid;place-items:center;color:#e8c46a;font-size:32px;overflow:hidden;border:1px solid #a48a5044;box-sizing:border-box}#hxMaster .hmTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}#hxMaster .hmK{font-size:11px;font-weight:800;color:#e6c675;letter-spacing:.6px}#hxMaster .hmName{font-size:16px;font-weight:750;line-height:1.2;overflow-wrap:anywhere}#hxMaster .hmHost,#hxMaster .hmMeta{font-size:12px;color:#d4cbb9;line-height:1.3;overflow-wrap:anywhere}#hxMaster .hmPr{font-size:12px;color:#f5d78c;font-weight:650}#hxMaster .hmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;font-size:11px;color:#d9d3c5}#hxMaster .hmStatus{color:#b6d597;text-align:right;min-width:0}#hxMaster .hmTimeLabel{display:block;color:#c9c4b5;font-size:10px;font-weight:400}#hxMaster .hmTimeLabel:empty{display:none}#hxMaster .hmTimeValue{display:block;font-variant-numeric:tabular-nums}#hxMaster .hmStatus.countdown .hmTimeValue{font-size:clamp(15px,5vw,24px);line-height:1.2;font-weight:750;white-space:nowrap;letter-spacing:.3px}#hxMaster .hmStatus.urgent .hmTimeValue{color:#f2c46e}#hxMaster .hmStatus.live{color:#ffad91}#hxMaster .hmBar{height:3px;background:#ffffff16;border-radius:9px;overflow:hidden;margin-top:5px}#hxMaster .hmBar i{display:block;height:100%;background:#c9ad68;border-radius:9px}#hxMaster .hmActions{display:flex;align-items:stretch;gap:7px;margin-top:9px}#hxMaster .hmCTA,#hxMaster .hmWatch,#hxMaster .hmShare{box-sizing:border-box;margin:0!important;min-height:38px;padding:8px 10px!important;border-radius:9px!important;border:0!important;font-weight:750;font-size:13px;box-shadow:none!important;line-height:1.2}#hxMaster .hmCTA{flex:1;min-width:0;background:#80ae45!important;color:#fff!important}#hxMaster .hmCTA.secondary{background:#ffffff12!important;color:#e4d7b9!important}#hxMaster .hmCTA.pending{background:#b89b5126!important;color:#e8c675!important}#hxMaster .hmWatch{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:4px;background:#ffffff12!important;color:#e8d3a0!important;white-space:nowrap;padding:8px 7px!important}#hxMaster .hmWatch svg{width:16px;height:16px;flex:none}#hxMaster .hmShare{flex:0 0 38px;width:38px;display:grid;place-items:center;background:#ffffff12!important;color:#e8c675!important}#hxMaster .hmShare svg{width:19px;height:19px}' +
     H + ' #hxLvW:not(:has(.hzLvC)){display:none!important}' +
     // ── 🏅 reyting lentasi (eng tepada, suzib yuradi; bosilsa — Reyting)
     H + ' #hxTick{grid-row:1;grid-column:1/-1;position:relative;overflow:hidden;height:36px;border-radius:12px;cursor:pointer;' + GL + '}' +
@@ -319,13 +319,23 @@
     return null;
   }
   function masterTime(ms,now){
-    if(ms.status==='running')return '🔴 JONLI';
-    if(!ms.startAt)return 'Ro‘yxat ochiq';
-    var left=Math.ceil((ms.startAt-now)/60000);
-    if(left<=0)return 'Boshlanishi kutilmoqda';
-    if(left>=1440)return Math.floor(left/1440)+' kun '+Math.floor(left%1440/60)+' soat qoldi';
-    if(left>=60)return Math.floor(left/60)+' soat '+left%60+' daq qoldi';
-    return left+' daq qoldi';
+    if(ms.status==='running')return {label:'',value:'🔴 JONLI',countdown:false};
+    var at=Number(ms.startAt);
+    if(!Number.isFinite(at)||at<=0)return {label:'',value:'Ro‘yxat ochiq',countdown:false};
+    var left=Math.ceil((at-now)/1000);
+    if(left<=0)return {label:'',value:'Boshlanishi kutilmoqda',countdown:false};
+    var day=Math.floor(left/86400),hour=Math.floor(left%86400/3600),minute=Math.floor(left%3600/60),second=left%60;
+    var pad=n=>String(n).padStart(2,'0');
+    return {label:'Boshlanishiga qoldi',value:(day?day+' kun ':'')+pad(hour)+':'+pad(minute)+':'+pad(second),countdown:true,urgent:left<=60};
+  }
+  function tickHomeMaster(mc,now){
+    if(!mc||!mc.__masterClock)return;
+    var el=mc.querySelector('.hmStatus');if(!el)return;
+    var t=masterTime(mc.__masterClock,now),label=el.querySelector('.hmTimeLabel'),value=el.querySelector('.hmTimeValue');
+    if(!label||!value)return;
+    if(label.textContent!==t.label)label.textContent=t.label;
+    if(value.textContent!==t.value)value.textContent=t.value;
+    el.classList.toggle('countdown',t.countdown);el.classList.toggle('urgent',!!t.urgent);
   }
   function renderHomeMaster(hero,sn){
     var ms=pickHomeMaster(sn),mc=$('hxMaster');
@@ -345,9 +355,10 @@
     var watchPrimary=ms.status==='running'&&!ms.test&&(!window.lbMasterRole||window.lbMasterRole(ms,uid)==='viewer');
     var watch='<button class="hmWatch" type="button" aria-label="Kuzatish" title="Kuzatish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Kuzatish</button>';
     var share='<button class="hmShare" type="button" aria-label="Ulashish" title="Ulashish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg></button>';
-    var mh='<div class="hmTop">'+art+'<div class="hmTxt"><span class="hmK">'+(ms.test?'🧪 YOPIQ SINOV':'♛ MASTER-KLASS')+'</span><b class="hmName">'+esc(ms.name||'Master-klass')+'</b><span class="hmHost">'+esc(ms.hostName||'')+'</span><span class="hmMeta">'+esc(meta)+'</span>'+(prize?'<span class="hmPr">'+prize+'</span>':'')+'</div></div><div class="hmRow"><span>Ishtirokchilar: <b>'+count+'/'+max+'</b></span><span class="hmStatus'+(ms.status==='running'?' live':'')+'">'+masterTime(ms,Date.now())+'</span></div><div class="hmBar"><i style="width:'+pct+'%"></i></div><div class="hmActions"><button type="button" class="hmCTA'+style+'">'+esc(cta)+'</button>'+(ms.test||watchPrimary?'':watch)+(ms.test?'':share)+'</div>';
-    mc.__sid=ms.id;mc.__join=js==='join'&&!ms.test;mc.__watchPrimary=watchPrimary;
+    var mh='<div class="hmTop">'+art+'<div class="hmTxt"><span class="hmK">'+(ms.test?'🧪 YOPIQ SINOV':'♛ MASTER-KLASS')+'</span><b class="hmName">'+esc(ms.name||'Master-klass')+'</b><span class="hmHost">'+esc(ms.hostName||'')+'</span><span class="hmMeta">'+esc(meta)+'</span>'+(prize?'<span class="hmPr">'+prize+'</span>':'')+'</div></div><div class="hmRow"><span>Ishtirokchilar: <b>'+count+'/'+max+'</b></span><span class="hmStatus'+(ms.status==='running'?' live':'')+'"><span class="hmTimeLabel"></span><b class="hmTimeValue"></b></span></div><div class="hmBar"><i style="width:'+pct+'%"></i></div><div class="hmActions"><button type="button" class="hmCTA'+style+'">'+esc(cta)+'</button>'+(ms.test||watchPrimary?'':watch)+(ms.test?'':share)+'</div>';
+    mc.__sid=ms.id;mc.__join=js==='join'&&!ms.test;mc.__watchPrimary=watchPrimary;mc.__masterClock={status:ms.status,startAt:ms.startAt};
     if(mc.__h!==mh){mc.innerHTML=mh;mc.__h=mh;var image=mc.querySelector("img.hmArt");if(image){var fallback=function(){if(!image.parentNode)return;var el=document.createElement("span");el.className="hmArt";el.textContent="♛";image.replaceWith(el);};image.onerror=fallback;if(image.complete&&!image.naturalWidth)fallback();}}
+    tickHomeMaster(mc,Date.now());
     if(mc.parentNode!==hero)hero.appendChild(mc);
     // Stable DOM position as a fallback for alternate home layouts.
     var duo=$('nvDuo');if(duo&&duo.parentNode===hero&&duo.nextSibling!==mc)hero.insertBefore(mc,duo.nextSibling);
@@ -488,7 +499,8 @@
   setInterval(function () { var hero = $('hzHero'); if (document.hidden || $('rcFrameOv') || $('mxOv') || !hero || !hero.offsetParent) return; load(); loadLd(); try { draw(); } catch (e) {} }, 1000);
   setTimeout(function(){if(!document.hidden && !$('rcFrameOv') && !$('mxOv')){if(window.spBuildHome)window.spBuildHome();window.spDrawHome();}},0);
   // o‘yindan qaytganda yangilaymiz
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { tickHomeMaster($('hxMaster'),Date.now());load(true); } });
+  setInterval(function(){var mc=$('hxMaster');if(!document.hidden&&mc&&mc.offsetParent&&!document.body.classList.contains('smPage'))tickHomeMaster(mc,Date.now());},1000);
   window.hxRefresh = function () { load(true); };
 })();
 
