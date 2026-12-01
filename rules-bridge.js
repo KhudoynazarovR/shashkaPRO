@@ -68,6 +68,15 @@ function applyMove(b,m){
   const n=clone(b),p=n[m.from.r][m.from.c];n[m.from.r][m.from.c]=EMPTY;m.captures.forEach(x=>n[x.r][x.c]=EMPTY);
   let q=p;const pr=r=>(p===WHITE&&r===0)||(p===BLACK&&r===7);if(pr(m.to.r)||(m.path&&m.path.some(x=>pr(x.r))))q=p===WHITE?WHITE_KING:p===BLACK?BLACK_KING:p;n[m.to.r][m.to.c]=q;return n
 }
+// Server position includes Turkish-capture blockers; hydrate without losing WeakMap metadata.
+function boardFromRoomState(position){
+  if(!position||!Array.isArray(position.b)||position.b.length!==8||!position.b.every((row,r)=>Array.isArray(row)&&row.length===8&&row.every((p,c)=>Number.isInteger(p)&&p>=0&&p<=4&&(!p||(r+c)%2===1))))return null;
+  const b=clone(position.b),dead=position.dead||[];
+  if(!Array.isArray(dead)||!dead.every(q=>q&&Number.isInteger(q.r)&&Number.isInteger(q.c)&&inside(q.r,q.c)&&b[q.r][q.c]))return null;
+  if(dead.length)DEADS.set(b,dead.map(q=>({r:q.r,c:q.c})));
+  return b;
+}
+window.rcBoardFromRoomState=boardFromRoomState;
 window.WHITE=WHITE;window.BLACK=BLACK;
 window.initialBoard=startPosition;
 window.applyStep=applyStep;window.captureSteps=captureSteps;
