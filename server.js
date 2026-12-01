@@ -354,7 +354,7 @@ const server = http.createServer((req, res) => {
 // ⚡ /api/boot — bosh sahifa ochilganda kerak bo'ladigan GET so'rovlar bitta so'rovda.
 // Telefon serverga 15 marta emas, bir marta boradi (har borish ~0.3 s). Har bir so'rov odatdagi yo'l bilan
 // (handleReq) bajariladi — javoblar o'zgarmaydi. Sekin javob 1.5 s dan oshsa kiritilmaydi, mijoz uni o'zi so'raydi.
-const BOOT_API = ["/api/uicfg", "/api/quests", "/api/botadmin", "/api/dragon", "/api/daraxt", "/api/shop", "/api/puzzles/day", "/api/archive", "/api/layout", "/api/home", "/api/leaders", "/api/balance", "/api/league", "/api/premium"];
+const BOOT_API = ["/api/uicfg", "/api/quests", "/api/botadmin", "/api/shop", "/api/puzzles/day", "/api/archive", "/api/layout", "/api/home", "/api/leaders", "/api/balance", "/api/league", "/api/premium"];
 function bootReq(req, res) {
   let me = null; try { me = require("./auth").verifyInitData(req.headers["x-init-data"] || "", process.env.BOT_TOKEN); } catch (e) {}
   if (!me) { res.writeHead(401, { "Content-Type": "application/json" }); return res.end('{"error":"auth"}'); }

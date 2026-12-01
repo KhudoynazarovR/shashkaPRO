@@ -603,8 +603,17 @@
     w.style.order = getComputedStyle(b).order || '1';
     b.parentNode.insertBefore(w, b);
     w.appendChild(m); w.appendChild(b);
-    var s = b.querySelector('small'); if (s) s.textContent = '8 ta bot';
+    var s = b.querySelector('small'); if (s) { s.textContent = botCount() + ' ta bot'; s.__botN = 1; }
   }
+  // 🤖 botlar soni — ro'yxatdan sanaladi (yopiq botlar hisobga olinmaydi)
+  function botCount() {
+    try { var p = window.lbPlay && window.lbPlay.snap && window.lbPlay.snap().players;
+      if (p && p.length) { var n = p.filter(function (x) { return x.bot && !x.adm; }).length; if (n) return n; } } catch (e) {}
+    return 10;
+  }
+  setInterval(function () {   // lobbi kechroq ulansa, sonni yangilaymiz
+    try { var s = document.querySelector('#nvBotRow small'); if (s && s.__botN) { var t = botCount() + ' ta bot'; if (s.textContent !== t) s.textContent = t; } } catch (e) {}
+  }, 4000);
   window.spGroupHomeRows = groupHomeRows;
   setInterval(groupHomeRows, 700);
 })();

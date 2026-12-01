@@ -31,8 +31,9 @@
     'body:not(.nvT) ' + H + '.hz{display:grid!important;grid-template-columns:minmax(0,1fr) 104px;gap:10px!important;align-items:stretch!important;align-content:start!important}' +
     H + '.hz>*,' + H + '.hz #hzRow2>*{grid-column:1/-1;min-width:0}' +
     H + ' #nvKK{display:none!important}' +
-    H + ' #nvDuo{order:2!important}' + H + ' #hxMaster{order:3!important;grid-column:1/-1!important;display:block!important;min-width:0;box-sizing:border-box;margin:0!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0;color:#fff;box-shadow:none}' +
-    H + ' #hxRec{order:4!important}' + H + ' #hxLvW{order:5!important}' + H + ' #hxRt{order:6!important}' + H + ' #hxFrs{order:7!important}' +
+    H + ' #nvDuo{order:2!important}' + H + ' #hxMaster{order:4!important;grid-column:1/-1!important;display:block!important;min-width:0;box-sizing:border-box;margin:0!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0;color:#fff;box-shadow:none}' +
+    H + ' #lbPl{order:3!important;grid-column:1/-1!important;min-width:0}' +   // 🌐 online o‘yinchilar — kartalardan keyin, yuqorida
+    H + ' #hxRec{order:5!important}' + H + ' #hxLvW{order:6!important}' + H + ' #hxRt{order:7!important}' + H + ' #hxFrs{order:8!important}' +
     '#hxMaster .hmStrip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#99834c transparent}#hxMaster .hmCard{box-sizing:border-box;flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:8px;background:linear-gradient(125deg,#22291e,#343020 80%);border:1px solid #99834c;border-radius:12px;color:#fff}#hxMaster .hmStrip.multi .hmCard{flex-basis:94%}#hxMaster .hmTop{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,auto);gap:7px;align-items:center;min-width:0}#hxMaster .hmArt{width:64px;height:64px;border-radius:8px;object-fit:contain;object-position:center;background:#1a2419;display:grid;place-items:center;color:#e8c46a;font-size:26px;overflow:hidden;border:1px solid #a48a5044;box-sizing:border-box}#hxMaster .hmTxt{min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}#hxMaster .hmK{font-size:10px;font-weight:800;color:#e6c675;letter-spacing:.15px;line-height:1.2}#hxMaster .hmName{font-size:15px;font-weight:750;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hxMaster .hmMeta{font-size:11px;color:#d4cbb9;line-height:1.25;overflow-wrap:anywhere}#hxMaster .hmPr{font-size:10px;color:#f5d78c;font-weight:650;line-height:1.2;overflow-wrap:anywhere}#hxMaster .hmRow{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11px;color:#d9d3c5;text-align:right;min-width:0;max-width:108px}#hxMaster .hmPeople{font-size:13px;color:#f4e4b5;white-space:nowrap}#hxMaster .hmStatus{color:#b6d597;text-align:right;min-width:0;max-width:100%}#hxMaster .hmTimeLabel{display:block;color:#c9c4b5;font-size:10px;font-weight:400;line-height:1.2}#hxMaster .hmTimeLabel:empty{display:none}#hxMaster .hmTimeValue{display:block;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:anywhere}#hxMaster .hmStatus.countdown .hmTimeValue{font-size:16px;font-weight:750;letter-spacing:0}#hxMaster .hmStatus.urgent .hmTimeValue{color:#f2c46e}#hxMaster .hmStatus.live{color:#ffad91}#hxMaster .hmBar{height:3px;background:#ffffff16;border-radius:9px;overflow:hidden;margin-top:6px}#hxMaster .hmBar i{display:block;height:100%;background:#c9ad68;border-radius:9px}#hxMaster .hmActions{display:flex;align-items:stretch;gap:5px;margin-top:6px}#hxMaster .hmCTA,#hxMaster .hmWatch,#hxMaster .hmShare{box-sizing:border-box;margin:0!important;min-height:40px;padding:5px 7px!important;border-radius:8px!important;border:0!important;font-weight:750;font-size:12px;box-shadow:none!important;line-height:1.2}#hxMaster .hmCTA{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;background:#80ae45!important;color:#fff!important}#hxMaster .hmCTA.secondary{background:#ffffff12!important;color:#e4d7b9!important}#hxMaster .hmCTA.pending{background:#b89b5126!important;color:#e8c675!important}#hxMaster .hmWatch{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:4px;background:#ffffff12!important;color:#e8d3a0!important;white-space:nowrap}#hxMaster .hmWatch svg{width:15px;height:15px;flex:none}#hxMaster .hmShare{flex:0 0 40px;width:40px;display:grid;place-items:center;background:#ffffff12!important;color:#e8c675!important}#hxMaster .hmShare svg{width:18px;height:18px}@media(max-width:350px){#hxMaster .hmTop{grid-template-columns:48px minmax(0,1fr) minmax(0,auto);gap:5px}#hxMaster .hmArt{width:48px;height:48px}#hxMaster .hmRow{max-width:88px}#hxMaster .hmK{font-size:9px}#hxMaster .hmStatus.countdown .hmTimeValue{font-size:14px}#hxMaster .hmStrip.multi .hmCard{flex-basis:100%}}' +
     H + ' #hxLvW:not(:has(.hzLvC)){display:none!important}' +
     // ── 🏅 reyting lentasi (eng tepada, suzib yuradi; bosilsa — Reyting)
@@ -71,9 +72,10 @@
     H + ' #hxFrB{position:relative;overflow:hidden}' + H + ' #hxFrB .hxEc{width:38px;height:38px;border-radius:50%;font-size:20px;background:linear-gradient(145deg,rgba(255,255,255,.45),rgba(255,255,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 3px 8px rgba(0,0,0,.25)}' +
     H + ' #hxFrB b{font-size:12.5px;line-height:1.2;font-weight:700}' + H + ' #hxFrB small{font-size:10px;line-height:1.2;color:#e4d9ff}' +
     // ── Mini o‘yinlar | Kunlik masala | Botlar
-    D3 + '{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.12fr);gap:6px!important;margin:0!important}' +
+    D3 + '{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;margin:0!important}' +
     D3 + ' #nvMemRow{order:1!important}' + D3 + ' #hxPzT{order:2!important}' + D3 + ' #nvBotRow{order:3!important}' + D3 + ' #nvStolRow{display:none!important}' +
-    D3 + ' #wgHome{order:4!important}' +
+    D3 + ' #wgHome{display:none!important}' + H + ' #wgHome{display:none!important}' +
+    H + ' #hxMaster{display:none!important}' +
     D3 + ' #nvMemRow,' + D3 + ' #hxPzT,' + D3 + ' #nvBotRow{padding-left:5px!important;padding-right:5px!important}' +
     D3 + ' #nvMemRow b,' + D3 + ' #hxPzT b,' + D3 + ' #nvBotRow b{font-size:clamp(10px,2.9vw,13px)!important;white-space:normal!important}' +
     D3 + ' #nvMemRow small,' + D3 + ' #hxPzT small,' + D3 + ' #nvBotRow small{font-size:clamp(9px,2.6vw,11px)!important}' +
@@ -84,7 +86,11 @@
     D3 + ' .hxIc{width:42px;height:42px;border-radius:13px;flex:none;display:flex!important;align-items:center;justify-content:center;font-size:24px!important;line-height:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 8px rgba(0,0,0,.28)}' +
     D3 + ' #nvMemRow .hxIc{background:linear-gradient(145deg,#d8b4fe,#8b5cf6)}' + D3 + ' #hxPzT .hxIc{background:linear-gradient(145deg,#bbf7d0,#22c55e)}' + D3 + ' #nvBotRow .hxIc{background:linear-gradient(145deg,#fde68a,#f97316)}' +
     D3 + '>div:active,' + H + ' #hxFrB:active{transform:scale(.97)!important}' +
-    D3 + ' #nvBotRow .st,' + D3 + ' #nvBotRow .ar,' + D3 + ' #nvMemRow div div{display:none!important}' +
+    D3 + ' #nvBotRow .ar,' + D3 + ' #nvMemRow div div{display:none!important}' +
+    D3 + ' #nvBotRow .hxIc{display:none!important}' +
+    D3 + ' #nvBotRow .st{display:flex!important;align-items:center;margin:0 0 auto!important;padding:0!important;height:34px}' +
+    D3 + ' #nvBotRow .st>*:nth-child(n+4){display:none!important}' +
+    D3 + ' #nvBotRow .st img,' + D3 + ' #nvBotRow .st i{width:30px!important;height:30px!important;min-width:30px;border-radius:50%!important;object-fit:cover;margin:0 -9px 0 0!important;border:2px solid rgba(26,19,13,.9)!important;box-shadow:0 2px 5px rgba(0,0,0,.45)!important;font-size:17px!important;display:flex!important;align-items:center;justify-content:center;background:#2a1f17}' +
     D3 + '>div>div{min-width:0;max-width:100%}' +
     D3 + ' b{display:block!important;font-size:clamp(12px,3.4vw,13px)!important;font-weight:700!important;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     D3 + ' small,' + D3 + ' small.hxSub{display:block!important;margin-top:2px;font-size:11px!important;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -377,8 +383,18 @@
     if(mc.__h!==mh){mc.innerHTML=mh;mc.__h=mh;var image=mc.querySelector("img.hmArt");if(image){var fallback=function(){if(!image.parentNode)return;var el=document.createElement("span");el.className="hmArt";el.textContent="♛";image.replaceWith(el);};image.onerror=fallback;if(image.complete&&!image.naturalWidth)fallback();}}
     tickMasterCard(mc,Date.now());
   }
+  // 🌐 online o‘yinchilar ro‘yxati bosh ekranning pastida turardi — setka ichiga, kartalar ostiga olamiz
+  function moveOnline() {
+    try {
+      var hz = document.querySelector('#lbPanel .hz'), pl = $('lbPl');
+      if (!hz || !pl || pl.parentElement === hz) return;
+      if (document.body.classList.contains('smPage') || $('rcFrameOv')) return;
+      hz.appendChild(pl);
+    } catch (e) {}
+  }
   function draw() {
     var hero = $('hzHero'); if (!hero || document.body.classList.contains('smPage') || document.hidden || $('rcFrameOv') || $('mxOv') || !hero.offsetParent) return;
+    moveOnline();
     if (window.spMountHomeProfile) window.spMountHomeProfile();
     if (window.spMountHomeRows) window.spMountHomeRows();
     if (window.spGroupHomeRows) window.spGroupHomeRows();
