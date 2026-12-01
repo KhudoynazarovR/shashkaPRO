@@ -24,6 +24,7 @@ bot-info*.txt
 bak_*/
 tozalash_zaxira/
 engine/*.bin
+engine/admiral/*.bin
 node_modules/
 *.log
 nohup.out
