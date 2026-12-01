@@ -11,7 +11,8 @@ const BOOK_PROTOCOL = !process.env.DRAGON_BIN || process.env.DRAGON_BOOK_PROTOCO
 const Opening = require("./dragonbook");
 const SRC = path.join(DIR, "dragon.c");
 
-let ready = false, child = null, buf = "", cur = null, queue = [];
+let ready = false, child = null, buf = "", cur = null, queue = [], trainingChild=null;
+const TRAIN_TOKEN=Symbol('internal Dragon training');
 const ENG = { ms: 0, n: 0, qmax: 0 };
 
 function fresh() {
@@ -54,6 +55,32 @@ function next() {
   child.stdin.write(cur.input);
 }
 function run(input, secs, cb) { queue.push({ input, secs, cb }); next(); }
+// Training gets a separate low-priority process, preempted by a real engine request.
+function runTraining(input,secs,cb){
+  if(trainingChild)return cb('busy');
+  let ch;try{ch=spawn(BIN,[],{cwd:DIR,stdio:['pipe','pipe','ignore']});}catch(e){return cb('spawn');}
+  let settled=false,buffer='',timer;
+  const task={cancel:()=>finishTraining('training_preempted')};trainingChild=task;
+  function finishTraining(err,val){
+    if(settled)return;settled=true;clearTimeout(timer);
+    if(trainingChild===task)trainingChild=null;
+    try{ch.kill('SIGKILL');}catch(e){}
+    cb(err,val);
+  }
+  try{require('os').setPriority(ch.pid,19);}catch(e){}
+  ch.on('error',()=>finishTraining('spawn'));
+  ch.on('close',()=>finishTraining('noout'));
+  ch.stdin.on('error',()=>{});
+  ch.stdout.on('data',d=>{
+    if(settled)return;buffer+=d;if(buffer.length>65536)return finishTraining('bad output');
+    const nl=buffer.indexOf('\n');if(nl<0)return;
+    const line=buffer.slice(0,nl).trim();
+    if(!/^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+){0,2}$/.test(line))return finishTraining('bad output');
+    finishTraining(null,line.split(' ').map(Number));
+  });
+  timer=setTimeout(()=>finishTraining('timeout'),(secs+8)*1000);
+  ch.stdin.end(input);
+}
 
 /* doska → dvigatel: kestoai bilan bir xil tartib (y qatorlar, x kamayib) */
 function encode(board, side, secs) {
@@ -82,6 +109,8 @@ function move(j, cb) {
   if (!ready) return cb({ error: "notready", code: 503 });
   const b = j && j.board, side = (j && j.side > 0) ? 1 : -1;
   if (!Array.isArray(b) || b.length !== 64 || !b.every(v => Number.isInteger(v) && v >= -2 && v <= 2)) return cb({ error: "bad", code: 400 });
+  const training=j.bookTrain===TRAIN_TOKEN;
+  if(!training&&trainingChild)trainingChild.cancel();
   let profile=null;
   if (!j.workshop && j.eng === 'dragon' && typeof j.dragonMode === 'string') {
     const defaults={Bullet:[12,250],Blits:[18,300],Rapid:[24,500],Klassik:[30,1000]};
@@ -124,7 +153,7 @@ function move(j, cb) {
   const t0=Date.now();
   const depth = Number.isInteger(j.maxDepth) ? Math.max(1, Math.min(40, j.maxDepth)) : profile ? Math.max(1,Math.min(40,Number(profile.depth)||40)) : 40;
   const hintCmd=BOOK_PROTOCOL ? "7 "+(hint?hintIndex(hint.from)*32+hintIndex(hint.to):-1)+"\n" : "";
-  run(((newGame(b)||j.bookTrain) ? "9 0\n" : "") + hintCmd + "8 " + depth + "\n" + encode(b, side, secs), secs, (err, v) => {
+  (training?runTraining:run)(((newGame(b)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + depth + "\n" + encode(b, side, secs), secs, (err, v) => {
     if (err) return cb({ error: err, code: 500 });
     const from = v[1] * 8 + (7 - v[0]), to = v[3] * 8 + (7 - v[2]);
     if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || from === to) return cb({ error: "nomove", code: 500 });
@@ -162,6 +191,7 @@ build();
 
 module.exports = {
   move,
+  trainMove:(j,cb)=>BOOK_PROTOCOL?move({...j,bookTrain:TRAIN_TOKEN},cb):cb({error:'training protocol unavailable'}),
   isReady: () => ready,
   load: () => (cur ? 1 : 0) + queue.length,
   engStat: () => { const o = Object.assign({}, ENG, { q: queue.length, pid: child ? child.pid : 0 }); ENG.ms = ENG.n = ENG.qmax = 0; return o; }
