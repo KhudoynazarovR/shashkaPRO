@@ -2,6 +2,10 @@
 // Theory supplies move ordering only. Direct moves require two independent native searches.
 const fs=require('fs'),path=require('path'),R=require('./kkrules');
 const VERSION=1,MAX_PLY=60,MAX_NODES=4000,MIN_DEPTH=10;
+// Native Dragon C, independent cold searches, 1.2s/2.5s; no fabricated scores.
+const NATIVE_SEEDS=[["11111111111122222222333333333333",1,[42,33,0,5,10],[42,33,0,5,10]],["11111111111122222232332333333333",-1,[21,30,0,-41,10],[21,30,0,-41,10]],["11111111111122222232333233333333",-1,[21,30,0,-14,10],[21,30,0,-4,11]],["11111111111122222322323333333333",-1,[21,30,0,-3,10],[21,30,0,-3,10]],["11111111111122222322332333333333",-1,[19,26,0,-19,10],[19,26,0,-19,10]],["11111111111122223222233333333333",-1,[17,24,0,-13,10],[17,24,0,-4,11]],["11111111111222212322323333333333",1,[46,39,0,17,10],[46,39,0,13,11]]];
+function seedBoard(s){let k=0;return Array.from({length:64},(_,i)=>((i>>3)+(i&7))%2?Number(s[k++])-2:0);}
+function seedReply(a){return {from:a[0],to:a[1],jumps:a[2],ev:a[3],depth:a[4]};}
 const key=(b,s)=>b.join(',')+'|'+s;
 const initial=()=>Array.from({length:64},(_,i)=>((i>>3)+(i&7))%2===1?i<24?-1:i>=40?1:0:0);
 const id=m=>[m.from,...m.path].join('-');
@@ -56,10 +60,14 @@ function store(){return require('./store');}
 function state(){
  const d=store().db;
  if(!d.dragonOpening||d.dragonOpening.version!==VERSION)d.dragonOpening={version:VERSION,enabled:true,auto:true,entries:{},extra:{},retry:{},usage:0,checks:0,errors:0};
- return d.dragonOpening;
+ const o=d.dragonOpening;
+ if(o.seedVersion!==1){let n=0;for(const [s,side,a,b] of NATIVE_SEEDS){const board=seedBoard(s),k=key(board,side),e=validated({b:board,s:side},seedReply(a),seedReply(b));if(e&&!o.entries[k]){e.seed=true;o.entries[k]=e;n++;}}o.seedVersion=1;if(n&&store().isReady())store().save();}
+ o.attempts||={};
+ return o;
 }
 function hint(b,s){
- if(!state().enabled)return null;
+ const d=state();if(!d.enabled)return null;
+ const e=d.entries[key(b,s)],saved=e&&!e.suspect?resolve(b,s,e):null;if(saved)return saved;
  const n=lib().nodes.get(key(b,s));if(!n)return null;
  const a=[...n.candidates.values()].sort((a,b)=>b.count-a.count||id(a.m).localeCompare(id(b.m)));
  return a.length?a[0].m:null;
@@ -79,7 +87,7 @@ function status(){
  const d=state(),l=lib(),rows=Object.values(d.entries);
  return {enabled:d.enabled,auto:d.auto,main:l.main,variants:l.variants,alternates:l.alternates,lines:l.lines,
  positions:l.nodes.size,extra:Object.keys(d.extra).length,invalid:l.errors.length,invalidLines:l.errors.slice(0,8),
- verified:rows.length,ready:rows.filter(x=>!x.suspect&&x.depth>=10).length,deep:rows.filter(x=>!x.suspect&&x.depth>=14).length,usage:d.usage,checks:d.checks,errors:d.errors,working,lastError,lastRun,maxPly:MAX_PLY};
+ seeded:rows.filter(x=>x.seed).length,verified:rows.length,ready:rows.filter(x=>!x.suspect&&x.depth>=10).length,deep:rows.filter(x=>!x.suspect&&x.depth>=14).length,usage:d.usage,checks:d.checks,errors:d.errors,working,lastError,lastRun,maxPly:MAX_PLY};
 }
 function config(j){const d=state();if(typeof j.enabled==='boolean')d.enabled=j.enabled;if(typeof j.auto==='boolean')d.auto=j.auto;store().save();return status();}
 function nextNode(d,now){
@@ -88,7 +96,7 @@ function nextNode(d,now){
  const cmp=(a,b)=>a[1].ply-b[1].ply||a[0].localeCompare(b[0]);
  return valid.filter(([k])=>d.entries[k]?.suspect).sort(cmp)[0]||valid.filter(([k])=>!d.entries[k]).sort(cmp)[0]||valid.filter(([k])=>d.entries[k].depth<14).sort(cmp)[0]||null;
 }
-function engineCall(E,n,time,depth){return new Promise(resolve=>E.move({board:n.b,side:n.s,time,maxDepth:depth,workshop:true,openingBook:false,bookTrain:true},resolve));}
+function engineCall(E,n,time,depth){return new Promise(resolve=>(E.trainMove||E.move)({board:n.b,side:n.s,time,maxDepth:depth,workshop:true,openingBook:false},resolve));}
 function validated(n,a,b){
  const m=resolve(n.b,n.s,a),z=resolve(n.b,n.s,b);
  if(!m||!z||id(m)!==id(z)||!Number.isInteger(a.depth)||!Number.isInteger(b.depth)||a.depth<MIN_DEPTH||b.depth<MIN_DEPTH||
@@ -103,13 +111,15 @@ async function train(E,manual=false){
  const q=nextNode(d,Date.now());if(!q)return {skip:'complete'};
  const [k,n]=q;working=true;
  try{
-   const deep=!!d.entries[k]||manual;
+   const deep=!!d.entries[k]||manual||!!d.attempts[k];
    const a=await engineCall(E,n,deep?3:1.2,deep?24:18);
-   if(E.load())return {skip:'live game'};
+   if(a?.error==='training_preempted'||E.load())return {skip:'live game'};
    const b=await engineCall(E,n,deep?6:2.5,deep?32:24);
+   if(b?.error==='training_preempted')return {skip:'live game'};
    d.checks++;lastRun=Date.now();
    const entry=validated(n,a,b);
-   if(!entry){d.retry[k]=Date.now()+3600000;d.errors++;lastError='Ikki tahlil mos kelmadi yoki chuqurlik yetarli emas';store().save();return {verified:false};}
+   if(!entry){d.attempts[k]=(d.attempts[k]||0)+1;d.retry[k]=Date.now()+Math.min(12,d.attempts[k])*3600000;d.errors++;lastError='Ikki tahlil mos kelmadi yoki chuqurlik yetarli emas';store().save();return {verified:false};}
+   delete d.attempts[k];
    const old=d.entries[k];
    if(!old||old.suspect||entry.depth>=old.depth)d.entries[k]=entry;
    if(deep&&entry.depth<14)d.retry[k]=Date.now()+3600000;else delete d.retry[k];lastError='';
@@ -117,9 +127,11 @@ async function train(E,manual=false){
    if(n.ply+1<MAX_PLY&&!lib().nodes.has(child)&&!d.extra[child]&&Object.keys(d.extra).length<MAX_NODES-lib().nodes.size)
      d.extra[child]={b:m.board,s:-n.s,ply:n.ply+1};
    store().save();return {verified:true,depth:d.entries[k].depth,ply:n.ply};
- }catch(e){d.errors++;d.retry[k]=Date.now()+3600000;lastError=e.message;store().save();return {verified:false,error:e.message};}
+ }catch(e){d.errors++;d.attempts[k]=(d.attempts[k]||0)+1;d.retry[k]=Date.now()+3600000;lastError=e.message;store().save();return {verified:false,error:e.message};}
  finally{working=false;}
 }
+// Paired A/B openings: identical two-ply theory position for both colors.
+function pairedStart(pair){const b=initial(),root=lib().nodes.get(key(b,1)),rows=[];for(const v of root.candidates.values()){const m=v.m,n=lib().nodes.get(key(m.board,-1));if(!n)continue;for(const w of n.candidates.values()){const z=w.m;rows.push({board:z.board,history:[{board:b,side:1},{board:m.board,side:-1,from:m.from,to:m.to,path:m.path,caps:m.caps,preset:true},{board:z.board,side:1,from:z.from,to:z.to,path:z.path,caps:z.caps,preset:true}]});}}rows.sort((a,b)=>key(a.board,1).localeCompare(key(b.board,1)));return rows.length?rows[pair%rows.length]:null;}
 function noteGame(g){
  if(g.result==='draw'||!Array.isArray(g.history)||!(g.white==='Dragon'||g.black==='Dragon')||g.result==='Dragon')return;
  const d=state();let changed=false;
@@ -137,4 +149,4 @@ function startWorker(E){
  timer=setInterval(()=>{try{const M=require.cache[require.resolve('./dragonmatch')];if(M?.exports?.state?.().running)return;train(E).catch(e=>{lastError=e.message;});}catch(e){lastError=e.message;}},30000);
  timer.unref();
 }
-module.exports={compile,parseLibrary,initial,key,resolve,validated,options,hint,pick,status,config,train,noteGame,startWorker};
+module.exports={compile,parseLibrary,initial,key,resolve,validated,options,hint,pick,status,config,train,noteGame,pairedStart,startWorker};
