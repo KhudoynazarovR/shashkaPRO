@@ -73,25 +73,30 @@ const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.u
 
 // ⏱ Telegram bitta guruhga tez-tez yozishga yo'l qo'ymaydi (429). Shuning uchun har xabar
 // uchun navbat: ketma-ket bosishlar bitta yangilanishga qo'shiladi, doim eng oxirgi holat ketadi.
-const MINGAP = 900;
-const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy }
+// Kutish doim emas: odatda darhol ketadi. Faqat 429 kelsa yoki bir daqiqada
+// BURST dan ko'p yangilanish bo'lsa — kutish yoqiladi.
+const MINGAP = 1200, BURST = 18, WIN = 60e3;
+const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy, hits, cool }
 const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0 };
 function push(g, v) {
   const k = v.chat + ':' + v.mid; let s = q.get(k);
-  if (!s) { s = { last: 0, tmr: null, busy: false }; q.set(k, s); }
+  if (!s) { s = { last: 0, tmr: null, busy: false, hits: [], cool: 0 }; q.set(k, s); }
   s.g = g; s.v = v;
   if (s.tmr || s.busy) return;                       // allaqachon navbatda — eng oxirgi holat o'zi ketadi
-  const wait = Math.max(0, MINGAP - (Date.now() - s.last));
+  const now = Date.now();
+  s.hits = s.hits.filter(t => now - t < WIN);
+  const hot = s.cool > now || s.hits.length >= BURST;
+  const wait = hot ? Math.max(0, MINGAP - (now - s.last), s.cool - now) : 0;
   if (wait) { ST.wait++; s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, wait); s.tmr.unref && s.tmr.unref(); }
   else flush(k, s);
 }
 async function flush(k, s) {
-  if (s.busy) return; s.busy = true; s.last = Date.now();
+  if (s.busy) return; s.busy = true; s.last = Date.now(); s.hits.push(s.last);
   const g = s.g, v = s.v, t0 = Date.now();
   try {
     const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) });
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
-    if (r && r.error_code === 429) { ST.e429++; s.last = Date.now() + ((r.parameters && r.parameters.retry_after) || 3) * 1000; }
+    if (r && r.error_code === 429) { ST.e429++; s.cool = Date.now() + (((r.parameters && r.parameters.retry_after) || 3) * 1000) + WIN; }
   } catch (e) { console.log('[gboard]', e.message); }
   s.busy = false; s.last = Math.max(s.last, Date.now());
 }
