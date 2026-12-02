@@ -227,6 +227,7 @@ function botMove(g) {
   } catch (e) { if (!done) { done = true; clearTimeout(tm); fail(); } }
 }
 function apply(g, m) {
+  if (g._selT) { clearTimeout(g._selT); g._selT = null; }
   g.b = RR.applyMove(g.b, m); g.n++; g.sel = null; g.at = Date.now();
   g.turn = g.turn === RR.WHITE ? RR.BLACK : RR.WHITE;
   if (endIfNoMoves(g)) return;
@@ -237,7 +238,7 @@ function scheduleBot(g) {
   if (g.st !== 'play' || turnSeat(g)?.uid !== BOT.uid || g._bw) return;
   g._bw = Date.now();
   setTimeout(() => { if (g.st === 'play' && games.get(g.id) === g) botMove(g); }, 0).unref();
-  const ply = g.n; setTimeout(() => { if (g.st === 'play' && g.n === ply && g._bw) draw(g); }, 400).unref();
+  const ply = g.n; setTimeout(() => { if (g.st === 'play' && g.n === ply && g._bw) draw(g); }, 2500).unref();
 }
 
 const ans = (q, text, alert) => G.tg('answerCallbackQuery', { callback_query_id: q.id, text: text || '', show_alert: !!alert });
@@ -370,12 +371,23 @@ async function onCallback(q, d, uid) {
       if (mid.length === 1) m = mid[0];
     }
     if (m) { const nt = sq(g.sel[0], g.sel[1]) + ((m.captures || []).length ? ':' : '–') + sq(m.to[0], m.to[1]); apply(g, m); ans(q, nt); if (!g._bw) draw(g); return true; }
-    if (g.sel[0] === r && g.sel[1] === c) { g.sel = null; ans(q, 'Bekor qilindi'); draw(g); return true; }
+    if (g.sel[0] === r && g.sel[1] === c) { g.sel = null; if (g._selT) { clearTimeout(g._selT); g._selT = null; } ans(q, 'Bekor qilindi'); draw(g); return true; }
   }
-  if (mv.some(x => x.from[0] === r && x.from[1] === c)) {
+  const own = mv.filter(x => x.from[0] === r && x.from[1] === c);
+  if (own.length) {
+    // Yagona yurish bo'lsa — darhol bajaramiz: ikki tahrir o'rniga bitta.
+    // Telegram guruhga yozishni cheklaydi, ortiqcha tahrir doskani muzlatadi.
+    if (own.length === 1) {
+      const m = own[0], nt = sq(r, c) + ((m.captures || []).length ? ':' : '–') + sq(m.to[0], m.to[1]);
+      g.sel = null; apply(g, m); ans(q, nt); if (!g._bw) draw(g); return true;
+    }
     g.sel = [r, c];
-    const to = mv.filter(x => x.from[0] === r && x.from[1] === c).map(x => sq(x.to[0], x.to[1]));
-    ans(q, sq(r, c) + ' → ' + to.join(', ')); draw(g);
+    ans(q, sq(r, c) + ' → ' + own.map(x => sq(x.to[0], x.to[1])).join(', '));
+    // Nishonlarni darhol chizmaymiz: javobda kataklar aytilgan. 1,5 soniya ichida
+    // yurilmasa — doska nishonlar bilan chiziladi.
+    if (g._selT) clearTimeout(g._selT);
+    g._selT = setTimeout(() => { g._selT = null; if (g.sel && g.sel[0] === r && g.sel[1] === c && g.st === 'play') draw(g); }, 1500);
+    g._selT.unref && g._selT.unref();
     return true;
   }
   const must = mv.filter(x => (x.captures || []).length);
