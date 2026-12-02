@@ -1457,6 +1457,20 @@
         st.anim = { from: mv.from, to: mv.to, caps: (mv.captures || []).map(function (q) { return { r: q.r, c: q.c, p: board && board[q.r] ? board[q.r][q.c] : 0 }; }) };
       } catch (e) {}
     }
+    // 🎯 Oldindan urish: tanlangan donadan raqib donasi orqali o'tadigan bo'sh katakni topamiz.
+    // Shunda o'yinchi "shu donani olaman" deb raqib donasining o'zini bosa oladi.
+    function preLand(from, at) {
+      try {
+        var dr = at.r - from.r, dc = at.c - from.c;
+        if (!dr || Math.abs(dr) !== Math.abs(dc)) return null;
+        var sr = dr > 0 ? 1 : -1, sc = dc > 0 ? 1 : -1, n = Math.abs(dr);
+        for (var i = 1; i < n; i++) if (st.board[from.r + sr * i][from.c + sc * i]) return null;   // orada dona bo'lmasin
+        var lr = at.r + sr, lc = at.c + sc;
+        if (lr < 0 || lr > 7 || lc < 0 || lc > 7) return null;
+        if (st.board[lr][lc]) return null;                                                        // orqasi bo'sh bo'lsin
+        return { r: lr, c: lc };
+      } catch (e) { return null; }
+    }
     function rcCell(r, c) { return elBoard.querySelector('.cell[data-r="' + r + '"][data-c="' + c + '"]'); }
     function rcAnim(A) {
       if (!A || !("translate" in document.body.style)) return;
@@ -1719,7 +1733,7 @@
       if (!st.joined || st.finished || st.pending || st.masterPaused || (st.vsBot && !st.botStarted)) return;
       if (st.voice && st.color !== "spectator") { if (window.spVoice) window.spVoice.hint("🎤 Ovozli bellashuv: yurishni 🎤 tugmasini bosib ayting (masalan: «c3 d4»)"); return; }
       if (st.color === "spectator" || !bothIn()) return;
-      if (st.turn !== st.color) { var pp = st.board[r][c]; if (sameSide(pp, myCode())) { st.pre = (st.pre && st.pre.from.r === r && st.pre.from.c === c) ? null : { from: { r: r, c: c } }; } else if (st.pre && !pp) { st.pre.to = { r: r, c: c }; } else { st.pre = null; } try { render(); } catch (e) {} return; }
+      if (st.turn !== st.color) { var pp = st.board[r][c]; if (sameSide(pp, myCode())) { st.pre = (st.pre && st.pre.from.r === r && st.pre.from.c === c) ? null : { from: { r: r, c: c } }; } else if (st.pre && !pp) { st.pre.to = { r: r, c: c }; } else if (st.pre && pp) { var _lt = preLand(st.pre.from, { r: r, c: c }); if (_lt) st.pre.to = _lt; else st.pre = null; } else { st.pre = null; } try { render(); } catch (e) {} return; }
       var me = myCode(), p = st.board[r][c], mv;
 
       if (st.forced) {
