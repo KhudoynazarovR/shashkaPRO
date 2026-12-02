@@ -12,8 +12,14 @@ const ME = require('crypto').randomBytes(6).toString('hex');
 
 let own = false, lastOk = 0;
 const S = { tries: 0, taken: 0, lost: 0, owner: '' };
+// BOT_POLL=off — bu nusxa Telegramdan yangilanish so'ramaydi (masalan mini-app xizmati).
+// BOT_POLL=on — doim so'raydi (qulfsiz). Belgilanmasa — qulf hal qiladi.
+const MODE = String(process.env.BOT_POLL || '').trim().toLowerCase();
+const OFF = /^(0|off|false|no|yo'q|yoq)$/.test(MODE), ON = /^(1|on|true|yes|ha)$/.test(MODE);
 
 async function claim() {
+  if (OFF) { own = false; return false; }
+  if (ON) { own = true; return true; }
   const Q = store.archiveQuery;
   if (typeof Q !== 'function') { own = true; return true; }   // baza yo'q — bitta nusxa
   S.tries++;
@@ -48,7 +54,7 @@ function start() {
   start._t.unref && start._t.unref();
 }
 const held = () => own;
-const stat = () => '🔒 Qulf: ' + (own ? 'bizda' : 'boshqa nusxada (' + (S.owner || '?') + ')')
+const stat = () => '🔒 Qulf: ' + (OFF ? 'o‘chirilgan (BOT_POLL=off)' : ON ? 'majburiy yoqilgan (BOT_POLL=on)' : own ? 'bizda' : 'boshqa nusxada (' + (S.owner || '?') + ')')
   + ' · men ' + ME + ' · olindi ' + S.taken + ' · yo‘qotildi ' + S.lost + ' · urinish ' + S.tries;
 
 module.exports = { claim, start, held, stat, ME };
