@@ -1,4 +1,4 @@
-// sound.js — ShashkaPRO ovozlari (Lichess / Lidraughts uslubida). Tashqi audio fayl kerak emas: hammasi Web Audio'da sintez qilinadi.
+// sound.js — ShashkaPRO mahalliy WAV ovozlari va Web Audio zaxirasi.
 // window.SPSound.play("move"|"capture"|"king"|"low"|"tick"), SPSound.count(n), SPSound.openSettings()
 (function () {
   "use strict";
@@ -25,6 +25,7 @@
         master = ac.createGain();
         master.connect(ac.destination);
         loadMove(ac);
+        loadCap(ac);
       }
       if (ac.state === "suspended" && ac.resume) ac.resume();
       master.gain.value = Math.max(0, Math.min(1, cfg.vol));
@@ -92,7 +93,7 @@
     if (moveBuf || moveLoading) return;
     moveLoading = true;
     try {
-      fetch("/sounds/move.wav?v=4").then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+      fetch("/sounds/move.wav?v=4").then(function (r) { if (!r.ok) throw new Error("move audio"); return r.arrayBuffer(); }).then(function (ab) {
         a.decodeAudioData(ab, function (b) { moveBuf = b; dbg("wav yuklandi " + b.duration.toFixed(2) + "s"); }, function () { moveLoading = false; dbg("wav dekod xato"); });
       }).catch(function () { moveLoading = false; dbg("wav fetch xato"); });
     } catch (e) { moveLoading = false; }
@@ -108,12 +109,12 @@
 
   var capBuf = null, capLoading = false;
   function loadCap(a) { if (capBuf || capLoading) return; capLoading = true;
-    try { fetch("/sounds/capture.wav?v=1").then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+    try { fetch("/sounds/capture.wav?v=1").then(function (r) { if (!r.ok) throw new Error("capture audio"); return r.arrayBuffer(); }).then(function (ab) {
       a.decodeAudioData(ab, function (b) { capBuf = b; }, function () { capLoading = false; }); }).catch(function () { capLoading = false; });
     } catch (e) { capLoading = false; } }
   var SOUNDS = {
     move: function (a, t) { loadCap(a); wood(a, t, 0.9, 1, 520, 0.3); },
-    capture: function (a, t) { if (!capBuf) { loadCap(a); wood(a, t, 1, 1.05, 620, 0.42); wood(a, t + 0.06, 0.7, 0.9, 430, 0.32); return; }
+    capture: function (a, t) { if (!capBuf) { loadCap(a); knock(a, t, 620, 0.42); return; }
       var s = a.createBufferSource(), g = a.createGain(); s.buffer = capBuf; g.gain.value = 1; s.connect(g); g.connect(master); s.start(t); },
     king: function (a, t) {
       wood(a, t, 0.8, 1, 520, 0.28);
@@ -129,6 +130,7 @@
   };
   var FLAG = { move: "move", capture: "capture", king: "king", low: "low", tick: "low", click: "btn" };
 
+  var lastBoardSound = { move: -Infinity, capture: -Infinity };
   function play(name, force) {
     if (!force) {
       if (!cfg.on) return;
@@ -136,6 +138,11 @@
     }
     var a = ctx();
     if (!a || !SOUNDS[name]) return;
+    if (!force && Object.prototype.hasOwnProperty.call(lastBoardSound, name)) {
+      var now = a.currentTime;
+      if (now - lastBoardSound[name] < 0.1) return;
+      lastBoardSound[name] = now;
+    }
     try { SOUNDS[name](a, a.currentTime + 0.005); } catch (e) {}
   }
 
