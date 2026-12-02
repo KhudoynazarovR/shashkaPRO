@@ -449,8 +449,8 @@ function qpick(s,t,i,test=false){
 }
 // Compact daily quiz using the exact piece palette and proportions of reelgen's analysis board.
 function qsvg(p,i,t){
- const W=906,H=780,Z=86,B=Z*8,X=(W-B)/2,Y=52,flip=p.side==='b',R=Z*.38,S=Z*4/117;
- let s='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><defs><linearGradient id="qgold" x2="1" y2="1"><stop stop-color="#926b2e"/><stop offset=".5" stop-color="#ffe7a1"/><stop offset="1" stop-color="#b98a36"/></linearGradient></defs><rect width="'+W+'" height="'+H+'" fill="#191510"/><rect x="8" y="8" width="890" height="764" rx="15" fill="none" stroke="url(#qgold)" stroke-width="2"/><text x="'+W/2+'" y="31" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" font-weight="700" fill="#f3ce71">Kunlik masala '+(i+1)+'/2</text><rect x="'+(X-18)+'" y="'+(Y-9)+'" width="'+(B+36)+'" height="'+(B+29)+'" rx="12" fill="#b58a43"/>';
+ const W=906,H=944,Z=110,B=Z*8,X=(W-B)/2,Y=44,flip=p.side==='b',R=Z*.38,S=Z*4/117;
+ let s='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><defs><linearGradient id="qgold" x2="1" y2="1"><stop stop-color="#926b2e"/><stop offset=".5" stop-color="#ffe7a1"/><stop offset="1" stop-color="#b98a36"/></linearGradient></defs><rect width="'+W+'" height="'+H+'" fill="#191510"/><rect x="1" y="1" width="904" height="942" rx="7" fill="none" stroke="url(#qgold)" stroke-width="2"/><text x="'+W/2+'" y="31" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" font-weight="700" fill="#f3ce71">Kunlik masala '+(i+1)+'/2</text><rect x="'+(X-12)+'" y="'+(Y-7)+'" width="'+(B+24)+'" height="'+(B+25)+'" rx="4" fill="#b58a43"/>';
  for(let vr=0;vr<8;vr++)for(let vc=0;vc<8;vc++){
   const r=flip?7-vr:vr,c=flip?7-vc:vc,x=X+vc*Z,y=Y+vr*Z,v=p.board[r][c];
   s+='<rect x="'+x+'" y="'+y+'" width="'+Z+'" height="'+Z+'" fill="'+((r+c)%2?'#B58863':'#EFD9B1')+'"/>';
@@ -461,7 +461,7 @@ function qsvg(p,i,t){
   s+='</g>';
  }
  for(let n=0;n<8;n++){
-  s+='<text x="'+(X-10)+'" y="'+(Y+n*Z+Z/2+5)+'" text-anchor="middle" fill="#25190e" font-size="14" font-family="DejaVu Sans" font-weight="700">'+(flip?n+1:8-n)+'</text><text x="'+(X+n*Z+Z/2)+'" y="'+(Y+B+15)+'" text-anchor="middle" fill="#25190e" font-size="14" font-family="DejaVu Sans" font-weight="700">'+'abcdefgh'[flip?7-n:n]+'</text>';
+  s+='<text x="'+(X-7)+'" y="'+(Y+n*Z+Z/2+5)+'" text-anchor="middle" fill="#25190e" font-size="12" font-family="DejaVu Sans" font-weight="700">'+(flip?n+1:8-n)+'</text><text x="'+(X+n*Z+Z/2)+'" y="'+(Y+B+15)+'" text-anchor="middle" fill="#25190e" font-size="12" font-family="DejaVu Sans" font-weight="700">'+'abcdefgh'[flip?7-n:n]+'</text>';
  }
  return s+'</svg>';
 }
