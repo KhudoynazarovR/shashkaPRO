@@ -245,11 +245,11 @@ async function find(g, u, q) {
 
 // eski xabar bosilsa (server qayta ishga tushgan bo'lsa) — shu xabarda yangi doska ochiladi
 function revive(q, id) {
-  const m = q.message; if (!m) return ans(q, 'Doska yangilandi — /doska yozing');
+  const m = q.message; if (!m) return ans(q, 'Doska yangilandi — /doska yozing'), null;
   const g = nw(); g.id = String(id || g.id); g.chat = m.chat.id; g.mid = m.message_id; g.ci = q.chat_instance || '';
   g.v = [{ chat: g.chat, mid: g.mid, uid: null, ci: g.ci }];
-  games.set(g.id, g); draw(g);
-  return ans(q, 'Yangi doska — joy oling');
+  games.set(g.id, g); save(true);
+  return g;
 }
 async function onCallback(q, d, uid) {
   ST.cb++;
@@ -259,7 +259,12 @@ async function onCallback(q, d, uid) {
       + ' | …' + t4(uid) + (g && g.st === 'play' ? ' | navbat ' + (g.turn === RR.WHITE ? 'oq …' + t4(g.w && g.w.uid) : 'qora …' + t4(g.k && g.k.uid)) : ''));
     if (LOG.length > 12) LOG.shift();
   } catch (e) {}
-  if (!g) return revive(q, d[2]), true;   // noma'lum doska: o'sha xabarning o'zi yangi doskaga aylanadi
+  if (!g) {   // noma'lum doska: shu xabarda yangi doska ochiladi va bosilgan amal bajariladi
+    const ng = revive(q, d[2]);
+    if (!ng) return true;
+    if (/^(jw|jb|bot|find|top)$/.test(d[3] || '')) return onCallback(q, d, uid);
+    draw(ng); return ans(q, 'Yangi doska — joy oling'), true;
+  }
   const a = d[3] || '', u = { uid: String(uid), name: nameOf(q.from) };
   if (!g.ci) g.ci = q.chat_instance || '';
   if (a === 'n') return ans(q, 'Oq katak — bu yerda o‘ynalmaydi'), true;   // bo'sh bosish ham javob bersin
@@ -271,7 +276,7 @@ async function onCallback(q, d, uid) {
     if (a === 'bot') {
       if (!g.w && !g.k) g.w = u; else if (g.w && g.w.uid === u.uid) { } else if (!g.w) g.w = u;
       if (g.w && g.w.uid === u.uid) g.k = BOT; else return ans(q, 'Joylar band'), true;
-      seekOff(g); g.st = 'play'; g.at = Date.now(); ans(q, 'KingKong bilan o‘ynaysiz'); draw(g); return true;
+      seekOff(g); g.st = 'play'; g.at = Date.now(); save(true); ans(q, 'KingKong bilan o‘ynaysiz'); draw(g); return true;
     }
     if (a === 'jw' || a === 'jb') {
       const mine = a === 'jw' ? 'w' : 'k', other = a === 'jw' ? 'k' : 'w';
@@ -279,7 +284,7 @@ async function onCallback(q, d, uid) {
       if (g[mine]) return ans(q, 'Bu tomon band'), true;
       if (g[other] && g[other].uid === u.uid) return ans(q, 'Siz boshqa tomondasiz'), true;
       g[mine] = u;
-      if (g.w && g.k) { g.st = 'play'; g.at = Date.now(); seekOff(g); }
+      if (g.w && g.k) { g.st = 'play'; g.at = Date.now(); seekOff(g); } save(true);
       ans(q, g.st === 'play' ? 'Boshladik!' : 'Joy oldingiz — raqib kutilmoqda'); draw(g); return true;
     }
     return ans(q, 'Avval joy oling'), true;
@@ -342,7 +347,7 @@ async function cmd(msg) {
   const v = await addView(g, g.chat, null, '');
   if (v && v.mid) g.mid = v.mid; else games.delete(g.id);
 }
-setInterval(() => { const t = Date.now(); let n = 0; for (const [id, g] of games) if (t - g.at > IDLE) { games.delete(id); n++; } if (n) save(true); }, 5 * 60e3).unref();
+setInterval(() => { const t = Date.now(); let n = 0; for (const [id, g] of games) { const lim = g.st === 'wait' ? 10 * 60e3 : IDLE; if (t - g.at > lim) { games.delete(id); n++; } } if (n) save(true); }, 5 * 60e3).unref();
 
 // 📈 /doskastat — haqiqiy o'lchov: yangilanish vaqti, kechikish, 429 soni
 function stat() {
