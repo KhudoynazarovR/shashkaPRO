@@ -2154,6 +2154,13 @@
     }
     function onMessage(m) {
       if(!m||(m.roomId&&m.roomId!==roomId))return;
+      if (m.type === "error" && m.code === "arenaGone") { rcExit(); return; }
+      if (m.type === "error" && m.code === "arenaLoading") {
+        clearTimeout(joinTimer);
+        showJoinStatus(m.message, false);
+        joinTimer = setTimeout(requestJoin, 1000);
+        return;
+      }
       if(m.type==="error"&&!st.joined){joinError=true;clearTimeout(joinTimer);showJoinStatus(m.message||"Xonaga kirib bo‘lmadi",true);return;}
       if(!st.joined&&m.type!=="roomState")return;
       if (m && m.type === "roomElo" && m.roomId === roomId) { st.eloD = m.eloD || null; try { rmPanel(); } catch (e) {} try { render(); } catch (e) {} }   // kartalarda yangi reyting

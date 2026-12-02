@@ -99,7 +99,14 @@
       o.querySelector('button').onclick = function () { o.remove(); };
       document.body.appendChild(o);
     };
-    function go(roomId, regionalServerGo) { if (!regionalServerGo) { var a = regionalAssignment(S); if (a) { roomId = a.id; try { sessionStorage.setItem('spOpenT', String(a.tid)); } catch(e) {} } } try { if (window.taClose) window.taClose(); } catch (e) {} if (/^mx:/.test(String(roomId)) && window.mxOpen) return window.mxOpen(roomId); if (window.rcOpen) return window.rcOpen(roomId); location.href = location.pathname + "?room=" + encodeURIComponent(roomId); }
+    var regionalTarget = null;
+    function go(roomId) {
+      if (regionalTarget) roomId = regionalTarget.id;
+      try { if (window.taClose) window.taClose(); } catch (e) {}
+      if (/^mx:/.test(String(roomId)) && window.mxOpen) return window.mxOpen(roomId);
+      if (window.rcOpen) return window.rcOpen(roomId);
+      location.href = location.pathname + "?room=" + encodeURIComponent(roomId);
+    }
     // 🪟 O'yin xonasi sahifa qayta yuklanmasdan — zal ustidagi oynada ochiladi va yopiladi (zal ulanishi uzilmaydi)
     var EMB = false; try { EMB = q.get("emb") === "1" && window.parent !== window && !!window.parent.rcOpen; } catch (e) {}
     if (EMB) {
@@ -107,7 +114,8 @@
       window.rcClose = function () { window.parent.rcClose(window); };
     } else if (!inRoom && !/[?&]pad=1/.test(location.search)) {
       window.rcOpen = function (id) {
-        id = String(id || ""); if (!ROOM_RE.test(id)) return;
+        id = regionalTarget ? regionalTarget.id : String(id || "");
+        if (!ROOM_RE.test(id)) return;
         var ov = $("rcFrameOv");
         if (!ov) { ov = document.createElement("div"); ov.id = "rcFrameOv"; ov.style.cssText = "position:fixed;inset:0;z-index:2147480000;background:#0b1017"; document.body.appendChild(ov); }
         var frame=ov.querySelector("iframe"),oldRoom=ov.dataset.room||"";
@@ -126,6 +134,7 @@
         if (sourceWindow && (!f || f.contentWindow !== sourceWindow)) return;
         var oldId = String(ov.dataset.room || "");
         if (Object.values(arenaLatest).indexOf(oldId) >= 0) arenaClosed = oldId;
+        if (regionalTarget && regionalTarget.id === oldId) regionalTarget = null;
         ov.remove();
         try { if (f) f.src = "about:blank"; } catch (e) {}
         smAutoRequest=null;sendMsg({ type: "lbInRoom", v: false });
@@ -368,19 +377,22 @@
       tid = String(tid || (id.match(/^A(.+)G\d+$/) || [])[1] || '');
       if (!tid || !arenaCurrent(id, tid)) return;
       arenaLatest[tid] = id;
+      regionalTarget = { id: id, tid: tid };
       var ov = $('rcFrameOv');
       var actual = ov ? String(ov.dataset.room || '') : curRoom;
       if (actual === id) return;
       try { sessionStorage.setItem('spOpenT', tid); } catch(e) {}
-      go(id, true);
+      go(id);
     }
     function recoverRegional(state) {
       if (EMB) return;
-      var a = regionalAssignment(state);
-      if (a) regionalGo(a.id, a.tid);
+      regionalTarget = regionalAssignment(state);
+      if (regionalTarget) regionalGo(regionalTarget.id, regionalTarget.tid);
     }
     function onGo(m) {
       if (m.reason === 'arena' && !m.mixArena && /^A.+G\d+$/.test(String(m.roomId))) {
+        // The server checked both seats before confirming that the closed board is still active.
+        if (m.resume && arenaClosed === m.roomId) arenaClosed = '';
         if (!EMB) regionalGo(m.roomId,m.tid);
         return;
       }
@@ -3487,8 +3499,9 @@ document.head.appendChild(_as); }
 /* ===== turnir o'yinidan keyin turnir oynasiga qaytish ===== */
 ;(function () {
   function run(wait) {
+    if (/[?&]room=|startapp=/.test(location.search)) return;
     var tid; try { tid = sessionStorage.getItem("spOpenT"); if (tid) sessionStorage.removeItem("spOpenT"); } catch (e) {}
-    if (!tid || /[?&]room=|startapp=/.test(location.search)) return;
+    if (!tid) return;
     var k = 0, iv = setInterval(function () {
       if (window.tvOpen && window.__lb) { clearInterval(iv); setTimeout(function () { try { if (!document.getElementById('rcFrameOv') && !document.getElementById('mxOv')) window.tvOpen(tid); } catch (e) {} }, wait); }
       else if (++k > 60) clearInterval(iv);

@@ -245,6 +245,7 @@ function createLobby({ send, clients, roomsApi }) {
   const _rep = (k, v) => v instanceof Map ? { __map: [...v] } : v instanceof Set ? { __set: [...v] } : v;
   const _rev = (k, v) => v && v.__map ? new Map(v.__map) : v && v.__set ? new Set(v.__set) : v;
   function saveTournaments() {
+    if (!tReady) return;
     try {
       const arr = [...tournaments.values()].filter(t => { if (t.status !== 'reg' && t.status !== 'finished' && !(t.type === 'arena' && t.status === 'running')) return false; /*TSAVE1*/ try { JSON.stringify(t, _rep); return true; } catch (e) { return false; } });
       fs.writeFileSync(T_FILE + '.tmp', JSON.stringify(arr, _rep));
@@ -257,31 +258,38 @@ function createLobby({ send, clients, roomsApi }) {
   var tReady = false;
   function tFix() { /*TFIX2*/
     const now = Date.now();
-    try { if (roomsApi.restore) roomsApi.restore(); } catch (e) {}
     for (const t of tournaments.values()) if (t.type === 'arena' && t.status === 'running') {
-      t.cur = (t.cur || []).filter(b => { const r = roomsApi.get(b.roomId); return r && !r.finished; });
+      t.cur = (t.cur || []).filter(b => {
+        const r = roomsApi.get(b.roomId);
+        return !b.done && r && r.arena && !r.finished && r.white && r.black &&
+          String(r.white.uid) === String(b.white) && String(r.black.uid) === String(b.black);
+      });
       const busy = new Set();
-      for (const b of t.cur) { roomToBoard.set(b.roomId, { t, b }); busy.add(b.white); busy.add(b.black); }
-      for (const p of t.players.values()) { p.busy = busy.has(p.uid); if (!p.busy) p.waitingSince = now; }
+      for (const b of t.cur) {
+        roomToBoard.set(b.roomId, { t, b });
+        busy.add(String(b.white)); busy.add(String(b.black));
+        if (roomsApi.get(b.roomId).plies < 2) watchArenaOpening(t, b);
+      }
+      for (const p of t.players.values()) { p.busy = busy.has(String(p.uid)); if (!p.busy) p.waitingSince = now; }
     }
   }
-  setTimeout(tFix, 0);
-  function tLoad(n) {
-    try {
-      const st = require('./store');
-      if (st.db && typeof st.db.tSave === 'string') {
-        if (!tournaments.size) {
-          for (const t of JSON.parse(st.db.tSave, _rev)) tournaments.set(t.id, t);
-          tFix(); console.log('[turnir] bazadan tiklandi:', tournaments.size);
-        }
-        tReady = true; try { push(); } catch (e) {} return;
-      }
-      if (st.db && st.db.users && Object.keys(st.db.users).length) { tReady = true; return; }
-    } catch (e) { console.log('[turnir] bazadan o‘qish xato:', e.message); }
-    if (n > 30) { tReady = true; return; }
-    setTimeout(() => tLoad(n + 1), 2000);
+  function tLoad() {
+    const st = require('./store');
+    if (!st.isReady() || (roomsApi.restore && !roomsApi.restore())) {
+      setTimeout(tLoad, 500);
+      return;
+    }
+    if (!tournaments.size && typeof st.db.tSave === 'string') {
+      try { for (const t of JSON.parse(st.db.tSave, _rev)) tournaments.set(t.id, t); }
+      catch (e) { console.log('[turnir] bazadan o‘qish xato:', e.message); }
+    }
+    tFix();
+    tReady = true;
+    push();
   }
-  setTimeout(() => tLoad(0), 1500); setInterval(saveTournaments, 5000);
+  setTimeout(tLoad, 0);
+  setInterval(saveTournaments, 5000);
+  require('./store').onShutdown(saveTournaments);
   const roomToBoard = new Map(); // roomId -> { t, b }
   const roomToSeries = new Map();
   const simuls = new Map();       // sid -> simul
@@ -1197,13 +1205,19 @@ function createLobby({ send, clients, roomsApi }) {
     push();
   }
 
+  function nextArenaRoomId(t) {
+    let id;
+    do { id = 'A' + t.id + 'G' + (++t.gameNo); } while (roomsApi.get(id));
+    return id;
+  }
+
   function startArenaGame(t, a, b) {
     const game = arenaGameAt(t, Date.now());
     const tc = t.mixArena ? MIX_G[game].tc : t.tc;
     const da = a.colors.w - a.colors.b, db = b.colors.w - b.colors.b;
     let w = a, k = b;
     if (db < da || (da === db && Math.random() < 0.5)) { w = b; k = a; }
-    const roomId = 'A' + t.id + 'G' + (++t.gameNo);
+    const roomId = nextArenaRoomId(t);
     w.colors.w++; k.colors.b++;
     w.busy = true; k.busy = true;
     if (game !== 'sh') {
@@ -1226,12 +1240,17 @@ function createLobby({ send, clients, roomsApi }) {
     const board = { board: t.gameNo, roomId, white: w.uid, black: k.uid, done: false, winner: null };
     t.cur.push(board);
     roomToBoard.set(roomId, { t, b: board });
-    const initialRoom = roomsApi.get(roomId);
-    if (initialRoom) initialRoom.arenaFirstDeadline = Date.now() + 30000;
+    watchArenaOpening(t, board);
     if (!w.bot) sendUid(w.uid, { type: 'lbGo', roomId, tid: t.id, regional: !!t.flag, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color: 'white', opponent: k.name, tc });
     if (!k.bot) sendUid(k.uid, { type: 'lbGo', roomId, tid: t.id, regional: !!t.flag, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color: 'black', opponent: w.name, tc });
-    // Arena: absolute 30s deadline per first move, even if a seat disconnects.
-    let ply = 0, deadline = initialRoom ? initialRoom.arenaFirstDeadline : Date.now() + 30000;
+  }
+
+  function watchArenaOpening(t, board) {
+    const roomId = board.roomId, initialRoom = roomsApi.get(roomId);
+    const w = t.players.get(board.white), k = t.players.get(board.black);
+    if (!initialRoom || !w || !k) return;
+    let ply = initialRoom.plies, deadline = Date.now() + 30000;
+    initialRoom.arenaFirstDeadline = deadline;
     const timer = setInterval(() => {
       const room = roomsApi.get(roomId);
       if (board.done || !room || room.finished || room.plies >= 2) { clearInterval(timer); return; }
@@ -1352,7 +1371,7 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function startBotBot(t, a, b) {
     let w = a, k = b; if (Math.random() < 0.5) { w = b; k = a; }
-    const roomId = 'A' + t.id + 'G' + (++t.gameNo);
+    const roomId = nextArenaRoomId(t);
     w.colors.w++; k.colors.b++; w.busy = true; k.busy = true;
     const board = { board: t.gameNo, roomId, white: w.uid, black: k.uid, done: false, winner: null, bb: true };
     t.cur.push(board);
@@ -1425,6 +1444,7 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   function arenaTick() {
+    if (!tReady) return;
     const now = Date.now();
     for (const t of tournaments.values()) {
       if (t.type !== 'arena') {
@@ -1705,16 +1725,18 @@ function createLobby({ send, clients, roomsApi }) {
   }
   // Re-send the actual assignment on lobby return/reconnect, not a spectator board.
   function resumeDraughtsArena(c) {
+    if (!tReady) return false;
     const uid = String(c.lb.uid);
     for (const t of tournaments.values()) {
       if (t.type !== 'arena' || t.mixArena || (t.game && t.game !== 'sh') || t.status !== 'running') continue;
       const b = (t.cur || []).find(x => !x.done && !x.bb && (String(x.white) === uid || String(x.black) === uid));
       if (!b) continue;
       const room = roomsApi.get(b.roomId);
-      if (!room || room.finished) continue;
+      if (!room || !room.arena || room.finished || !room.white || !room.black ||
+          String(room.white.uid) !== String(b.white) || String(room.black.uid) !== String(b.black)) continue;
       const color = String(b.white) === uid ? 'white' : 'black';
       const opp = t.players.get(color === 'white' ? b.black : b.white);
-      send(c.ws, { type: 'lbGo', roomId: b.roomId, tid: t.id, regional: !!t.flag, reason: 'arena', mixArena: false, tname: t.name, round: 0, color, opponent: opp ? opp.name : '', tc: t.tc });
+      send(c.ws, { type: 'lbGo', resume: true, roomId: b.roomId, tid: t.id, regional: !!t.flag, reason: 'arena', mixArena: false, tname: t.name, round: 0, color, opponent: opp ? opp.name : '', tc: t.tc });
       return true;
     }
     return false;

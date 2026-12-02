@@ -791,6 +791,16 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       }
 
       let room = rooms.get(roomId);
+      if (/^A[0-9a-f]{6}G\d+$/.test(roomId) && (!room || !room.arena)) {
+        // Arena IDs belong to the pairing service. A stale link must never claim a casual seat.
+        const ready = restore();
+        room = rooms.get(roomId);
+        if (!room || !room.arena) {
+          send(c.ws, { type: "error", roomId, code: ready ? "arenaGone" : "arenaLoading",
+            message: ready ? "Bu turnir doskasi yopilgan." : "Turnir doskasi yuklanmoqda…" });
+          return true;
+        }
+      }
       if(room&&room.masterTest&&!require("./economy").isAdmin(user.id)){err(c,"Yopiq admin sinovi");return true;}
       if(!room&&/^Sm[0-9a-f]{16}G\d+$/.test(roomId)){err(c,!require('./store').isReady()?"Baza yuklanmoqda. Qayta urinib ko‘ring.":"Master-klass doskasi topilmadi");return true;}
       let previous=null;
