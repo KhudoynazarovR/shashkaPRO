@@ -447,10 +447,23 @@ function qpick(s,t,i,test=false){
  const seen=new Set();for(const b of batches){for(let j=b.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[b[j],b[k]]=[b[k],b[j]];}for(const p of b){if(seen.has(p.id))continue;seen.add(p.id);const o=qoptions(p);if(o)return {p,...o};}}
  return null;
 }
-function qsvg(p,i,t){
+let qPieceCache;
+async function qPieces(){
+ if(qPieceCache)return qPieceCache;
+ const html=require('fs').readFileSync(require('path').join(__dirname,'index.html'),'utf8'),sh=sharp(),out={};
+ if(!sh)throw Error('sharp unavailable');
+ for(const m of html.matchAll(/\.pc\.(w|b)(\.k)?\{background-image:url\(data:image\/webp;base64,([A-Za-z0-9+/=]+)\)/g)){
+ const k=m[1]==='w'?(m[2]?3:1):(m[2]?4:2);
+ out[k]=(await sh(Buffer.from(m[3],'base64')).png().toBuffer()).toString('base64');
+ }
+ if(Object.keys(out).length!==4)throw Error('Game piece assets missing');
+ return qPieceCache=out;
+}
+async function qsvg(p,i,t){
+ const pieces=await qPieces();
  // Only the daily channel quiz and its admin preview use this theme.
- const W=906,H=780,Z=84,B=Z*8,X=(W-B)/2,Y=48,flip=p.side==='b';
- let s='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'
+ const W=906,H=780,Z=88,B=Z*8,X=(W-B)/2,Y=42,flip=p.side==='b';
+ let s='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'
  +'<defs><linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#4d321e"/><stop offset=".3" stop-color="#815936"/><stop offset=".52" stop-color="#654225"/><stop offset=".76" stop-color="#88603a"/><stop offset="1" stop-color="#4d321e"/></linearGradient>'
  +'<radialGradient id="w" cx=".34" cy=".25" r=".82"><stop stop-color="#fff"/><stop offset=".65" stop-color="#f8f8f8"/><stop offset=".86" stop-color="#d8d8d8"/><stop offset="1" stop-color="#a9a9a9"/></radialGradient>'
  +'<radialGradient id="b" cx=".34" cy=".25" r=".82"><stop stop-color="#414141"/><stop offset=".55" stop-color="#161616"/><stop offset=".82" stop-color="#050505"/><stop offset="1" stop-color="#242424"/></radialGradient>'
@@ -458,33 +471,26 @@ function qsvg(p,i,t){
  +'<linearGradient id="br" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#777"/><stop offset=".5" stop-color="#171717"/><stop offset="1" stop-color="#515151"/></linearGradient></defs>'
  +'<rect width="'+W+'" height="'+H+'" fill="url(#wood)"/>';
  for(let a=0;a<W;a+=12)s+='<rect x="'+a+'" width="'+(2+a%5)+'" height="'+H+'" fill="#21170f" opacity="'+(.035+(a%7)*.009)+'"/>';
- s+='<text x="'+W/2+'" y="30" text-anchor="middle" fill="#fff5e5" font-size="27" font-weight="700" font-family="DejaVu Sans">KUNNING VIKTORINASI · '+xml(t.dd)+'</text>'
+ s+='<text x="'+W/2+'" y="30" text-anchor="middle" fill="#fff5e5" font-size="27" font-weight="700" font-family="DejaVu Sans">Kunlik masala '+(i+1)+'/2'+'</text>'
  +'<rect x="'+(X-2)+'" y="'+(Y-2)+'" width="'+(B+4)+'" height="'+(B+4)+'" fill="#382619"/>';
  for(let vr=0;vr<8;vr++)for(let vc=0;vc<8;vc++){
   const r=flip?7-vr:vr,c=flip?7-vc:vc,x=X+vc*Z,y=Y+vr*Z,v=p.board[r][c];
   s+='<rect x="'+x+'" y="'+y+'" width="'+Z+'" height="'+Z+'" fill="'+((r+c)%2?'#4A9A93':'#D5F0EC')+'"/>';
   if(!v)continue;
-  const w=v===1||v===3,cx=x+Z/2,cy=y+Z/2,king=v>2;
-  s+='<g data-square="'+'abcdefgh'[c]+(8-r)+'" data-piece="'+v+'">'
-  +'<circle cx="'+(cx+2)+'" cy="'+(cy+4)+'" r="35" fill="#142c29" opacity=".24"/>'
-  +'<circle cx="'+cx+'" cy="'+cy+'" r="35" fill="url(#'+(w?'w':'b')+')" stroke="'+(w?'#c6c6c6':'#141414')+'" stroke-width="1.5"/>'
-  +'<circle cx="'+cx+'" cy="'+cy+'" r="28" fill="none" stroke="url(#'+(w?'wr':'br')+')" stroke-width="3"/>'
-  +'<circle cx="'+cx+'" cy="'+cy+'" r="22" fill="none" stroke="'+(w?'#d0d0d0':'#464646')+'" stroke-width="2"/>';
-  if(king)s+='<circle cx="'+cx+'" cy="'+cy+'" r="15" fill="url(#'+(w?'b':'w')+')" stroke="'+(w?'#222':'#ddd')+'" stroke-width="1"/>';
-  s+='</g>';
+  if(pieces[v])s+='<image x="'+(x+4)+'" y="'+(y+4)+'" width="80" height="80" xlink:href="data:image/png;base64,'+pieces[v]+'"/>';
  }
  for(let n=0;n<8;n++){
   s+='<text x="'+(X-11)+'" y="'+(Y+n*Z+Z/2+5)+'" text-anchor="middle" fill="#f4eadb" font-size="17" font-family="DejaVu Sans">'+(flip?n+1:8-n)+'</text>'
   +'<text x="'+(X+n*Z+Z/2)+'" y="'+(Y+B+19)+'" text-anchor="middle" fill="#f4eadb" font-size="17" font-family="DejaVu Sans">'+'abcdefgh'[flip?7-n:n]+'</text>';
  }
- return s+'<text x="'+W/2+'" y="763" text-anchor="middle" fill="#fff5e5" font-size="22" font-weight="700" font-family="DejaVu Sans">@'+xml(BOT)+' · '+(i+1)+'/2</text></svg>';
+ return s+'</svg>'; // <text x="'+W/2+'" y="763" text-anchor="middle" fill="#fff5e5" font-size="22" font-weight="700" font-family="DejaVu Sans">@'+xml(BOT)+' · '+(i+1)+'/2</text></svg>';
 }
 function qcap(P,closed=false){
  const i=P.slot,scheduled=P.scheduled||['09:00','14:00','21:00'][i],fresh=P.scheduleVersion===2;
  const next=scheduled<'12:00'?'Keyingi viktorina — 12:00 da.':scheduled<'17:00'?'Keyingi viktorina — 17:00 da.':'Ertaga 12:00 da yangi viktorina.';
  const label=fresh?(i+1)+'/2':'',level=fresh?QLEV[i]:['Oson','O‘rta','Qiyin'][i];
  const until=P.test?'Admin sinovi · 10 daqiqa':scheduled+'–'+T(P.end-60000).hm;
- return '🧩 <b>Kunlik viktorina '+label+' · '+scheduled+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+level+'\n\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':(P.native?'Bitta javob tanlang\nJavob berish vaqti: '+until:'Bitta urinish · +1 tanga'))+'\n⏰ '+next+'\n🏆 Kunlik natijalar — 22:00 da.'+(P.native?'\nOvozlar anonim, shaxsiy tanga hisoblanmaydi.':'')+(P.test?'\n🛠 ADMIN SINOVI · kunlik natijaga qo‘shilmaydi.':'');
+ return '🧩 <b>Kunlik masala '+label+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+level+'\n\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':(P.native?'Bitta javob tanlang\nJavob berish vaqti: '+until:'Bitta urinish · +1 tanga'))+'\n⏰ '+next+'\n🏆 Kunlik natijalar — 22:00 da.'+(P.native?'\nOvozlar anonim, shaxsiy tanga hisoblanmaydi.':'')+(P.test?'\n🛠 ADMIN SINOVI · kunlik natijaga qo‘shilmaydi.':'');
 }
 function qkb(key,P,closed=false){return {inline_keyboard:closed?[[{text:'🧩 To‘liq yechim',url:solveUrl(P.pid)}]]:P.opts.map((m,i)=>[{text:String.fromCharCode(65+i)+') '+m,callback_data:'kn:q:'+key+':'+i}])};}
 async function qsendPoll(P){
@@ -501,7 +507,7 @@ async function qpost(s,t,i,chat,test=false){
  const k=qkey(i);if(!test&&day.posts[k])return day.posts[k].native?qsendPoll(day.posts[k]):true;
  const q=qpick(s,t,i,test);if(!q){if(test)await tg('sendMessage',{chat_id:chat,text:'Sinov uchun 4–5 ta qonuniy variantli, yechimi tekshirilgan masala topilmadi.'});return false;}
  const key=test?'t'+Date.now().toString(36):t.day+'-'+k,P={slot:i,scheduleVersion:2,scheduled:QTIME[i],pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,answers:{},at:Date.now(),end:test?Date.now()+600000:Date.parse(t.day+'T'+QEND[i]+':00+05:00'),test,native:true};
- let buf;try{buf=await png(qsvg(q.p,i,t));}catch(e){return false;}if(!buf||Date.now()+5000>=P.end)return false;
+ let buf;try{buf=await png(await qsvg(q.p,i,t));}catch(e){return false;}if(!buf||Date.now()+5000>=P.end)return false;
  const r=await sendPhoto(chat||s.ch,buf,qcap(P),null);if(!r?.ok){if(test)await tg('sendMessage',{chat_id:chat,text:'Rasm yuborilmadi: '+(r?.description||'Telegram javob bermadi')});return false;}
  P.mid=r.result.message_id;P.chat=String(r.result.chat?.id||chat||s.ch);
  if(test)d.tests[key]=P;else{day.posts[k]=P;d.used.push(P.pid);d.used=d.used.slice(-6000);}store.save();
