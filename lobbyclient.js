@@ -99,7 +99,7 @@
       o.querySelector('button').onclick = function () { o.remove(); };
       document.body.appendChild(o);
     };
-    function go(roomId) { try { if (window.taClose) window.taClose(); } catch (e) {} if (/^mx:/.test(String(roomId)) && window.mxOpen) return window.mxOpen(roomId); if (window.rcOpen) return window.rcOpen(roomId); location.href = location.pathname + "?room=" + encodeURIComponent(roomId); }
+    function go(roomId, regionalServerGo) { if (!regionalServerGo) { var a = regionalAssignment(S); if (a) { roomId = a.id; try { sessionStorage.setItem('spOpenT', String(a.tid)); } catch(e) {} } } try { if (window.taClose) window.taClose(); } catch (e) {} if (/^mx:/.test(String(roomId)) && window.mxOpen) return window.mxOpen(roomId); if (window.rcOpen) return window.rcOpen(roomId); location.href = location.pathname + "?room=" + encodeURIComponent(roomId); }
     // 🪟 O'yin xonasi sahifa qayta yuklanmasdan — zal ustidagi oynada ochiladi va yopiladi (zal ulanishi uzilmaydi)
     var EMB = false; try { EMB = !!window.__spEmb && window.parent !== window && !!window.parent.rcOpen; } catch (e) {}
     if (EMB) {
@@ -334,22 +334,32 @@
       button.textContent = activePlayer.withdrawn ? '▶ Navbatga qaytish' : '⏸ Partiyadan keyin pauza';
       button.onclick = function () { sendMsg({type: activePlayer.withdrawn ? 'lbTJoin' : 'lbTLeave', tid: tour.id}); };
     }
-    var regionalOpened = '';
-    function regionalGo(id, tid) {
-      if (EMB || !id || id === curRoom || regionalOpened === id) return;
-      regionalOpened = id;
-      try { if (tid) sessionStorage.setItem('spOpenT', String(tid)); } catch(e) {}
-      go(id);
-    }
-    function recoverRegional(state) {
-      if (EMB || !state.me) return;
+    // Regional arena: the server's active assignment takes priority over spectator navigation.
+    function regionalAssignment(state) {
+      if (!state || !state.me) return null;
       var uid = String(state.me.uid);
       for (var tour of state.tournaments || []) {
         if (!tour.flag || tour.type !== 'arena' || tour.status !== 'running') continue;
-        var board = (tour.boards || []).find(function(b) { return !b.done && (String(b.white) === uid || String(b.black) === uid); });
-        if (board) { regionalGo(board.roomId, tour.id); return; }
+        var board = (tour.boards || []).find(function(b) {
+          return !b.done && (String(b.white) === uid || String(b.black) === uid);
+        });
+        if (board) return { id: String(board.roomId), tid: tour.id };
       }
-      regionalOpened = '';
+      return null;
+    }
+    function regionalGo(id, tid) {
+      if (EMB || !id) return;
+      id = String(id);
+      var ov = $('rcFrameOv');
+      var actual = ov ? String(ov.dataset.room || '') : curRoom;
+      if (actual === id) return;
+      try { if (tid) sessionStorage.setItem('spOpenT', String(tid)); } catch(e) {}
+      go(id, true);
+    }
+    function recoverRegional(state) {
+      if (EMB) return;
+      var a = regionalAssignment(state);
+      if (a) regionalGo(a.id, a.tid);
     }
     function onGo(m) {
       if (m.regional && m.reason === 'arena' && !m.mixArena) { regionalGo(m.roomId,m.tid); return; }
