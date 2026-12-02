@@ -21,7 +21,10 @@ async function claim() {
   if (OFF) { own = false; return false; }
   if (ON) { own = true; return true; }
   const Q = store.archiveQuery;
-  if (typeof Q !== 'function') { own = true; return true; }   // baza yo'q — bitta nusxa
+  // Baza ko'rinmasa, boshqa nusxa bilan kelisha olmaymiz. Shu holatda so'ramaymiz:
+  // aks holda ikkita nusxa bir vaqtda so'rab, Telegram 409 beradi va yangilanishlar
+  // ikkiga bo'linib ketadi. Yagona nusxa bo'lsa — BOT_POLL=on qo'yiladi.
+  if (typeof Q !== 'function') { if (own) S.lost++; own = false; S.owner = 'baza yo‘q'; return false; }
   S.tries++;
   const now = Date.now();
   try {
@@ -54,7 +57,7 @@ function start() {
   start._t.unref && start._t.unref();
 }
 const held = () => own;
-const stat = () => '🔒 Qulf: ' + (OFF ? 'o‘chirilgan (BOT_POLL=off)' : ON ? 'majburiy yoqilgan (BOT_POLL=on)' : own ? 'bizda' : 'boshqa nusxada (' + (S.owner || '?') + ')')
+const stat = () => '🔒 Qulf: ' + (OFF ? 'o‘chirilgan (BOT_POLL=off)' : ON ? 'majburiy yoqilgan (BOT_POLL=on)' : own ? 'bizda' : (S.owner === 'baza yo‘q' ? 'baza ko‘rinmadi — so‘ralmayapti (BOT_POLL=on kerak bo‘lsa)' : 'boshqa nusxada (' + (S.owner || '?') + ')'))
   + ' · men ' + ME + ' · olindi ' + S.taken + ' · yo‘qotildi ' + S.lost + ' · urinish ' + S.tries;
 
 module.exports = { claim, start, held, stat, ME };

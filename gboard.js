@@ -112,7 +112,11 @@ function head(g) {
   const who = turnSeat(g);
   t += 'Yuradi: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + esc(who ? who.name : '') + ' · ' + Math.ceil(g.n / 2 + 0.5) + '-yurish';
   if (g.sel) t += '\nTanlandi: <b>' + sq(g.sel[0], g.sel[1]) + '</b> — • katakni bosing';
-  if (moves(g).some(m => (m.captures || []).length)) t += '\n⚠️ Urish majburiy';
+  const cap = moves(g).filter(m => (m.captures || []).length);
+  if (cap.length) {   // qaysi dona urishi kerakligini aytamiz — aks holda o'yinchi boshqa donani bosib qoladi
+    const from = [...new Set(cap.map(m => sq(m.from[0], m.from[1])))];
+    t += '\n⚠️ Urish majburiy: <b>' + from.join('</b>, <b>') + '</b>';
+  }
   return t;
 }
 const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.uid));
