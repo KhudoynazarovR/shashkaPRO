@@ -1,0 +1,66 @@
+# ShashkaPRO — xarita
+
+Bu fayl qidiruvni qisqartirish uchun. **Qidirishdan oldin shu yerga qara.**
+Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
+
+## Qoidalar (o'zgarmas)
+
+- Javob **faqat o'zbekcha (lotin)**, qisqa, takrorsiz, bitta keyingi qadam.
+- Savol berilsa — so'z bilan javob. Avval ko'rinishini (rasm) ko'rsat, kod faqat so'ralganda.
+- **Patch yozishdan oldin so'ra.** O'zboshimchalik bilan ketma.
+- So'ralmagan emoji/bezak qo'shilmaydi.
+- Quruq va'da emas — o'lchangan "oldin/keyin" raqam.
+- **Chiqarish faqat «Chiqar» deyilganda.** Hook'ning "uncommitted changes" xabari ruxsat emas.
+- Chiqarish tartibi: `git checkout -- tournaments.json` → o'zbekcha commit xabari + attribution → `git push -q origin main`. Shox: **main** (Render avtomatik deploy qiladi).
+- Maxfiy kalitlar chat orqali o'tmaydi.
+- Terminal buyruqlari berilsa — oxiriga git add/commit/push qadamini qo'sh.
+
+## Qayerda nima bor
+
+### Mini-app ekranlari (mijoz)
+| Ekran | Fayl |
+|---|---|
+| Bosh sahifa (profil kartasi, Mini o'yinlar / Kunlik masala / Botlar, tavsiya etilgan raqib) | `homex.js` |
+| Pastki menyu, **botlar ro'yxati oynasi** (`nvBots`, `botRows`, `openBots`), bot bilan o'yin sozlamasi | `navbar.js` |
+| Onlayn zal: o'yinchilar, chaqiruv, tezkor o'yin | `lobbyclient.js` (server: `lobby.js`) |
+| **O'yin xonasi doskasi** (render, yurish, sudrash, premove, sozlamalar `rcm`) | `roomclient.js` |
+| AI/mahalliy doska | `appmain.js` + `app.css` + `index.html` |
+| Doska rangi/toshlar skini (`BOARDS`, Feruza, Oltin…) | `skin.js` |
+| Doska mavzulari (`data-th`: classic, edeon…) | `app.css`, `edeon` — `appmain.js` ichida |
+| Profil | `profile.js` · Reytinglar | `ratings.js` |
+| Turnirlar ro'yxati / ko'rinishi | `tlist.js`, `tview.js`, `tarena.js` |
+| Masalalar: xarita, ro'yxat, tur | `pzmapview.js`, `pzhub.js`, `pztview.js`, `pztour.js` |
+| Qahramon chizmalari (SVG, `heroSvg('g300')` = Qor malikasi) | `pzmapview.js` |
+| Mini o'yinlar markazi | `mghub.js` · Xotira: `memori.js`, `memroom.js` |
+| Debyutlar / tuzoqlar | `debyut.js`, `tuzoq.js`, `idf780.js` |
+| DragonBOT e'loni («TEZ KUNDA» qatori, `spDragonRow`) | `dragon.js` |
+| King Kong admin paneli / repertuar | `kkpanel.js`, `kkrep.js` |
+
+### Server
+| Vazifa | Fayl |
+|---|---|
+| HTTP + WebSocket, statik fayllar | `server.js` |
+| Baza: `kv(k, v)` jadvali, `store.db`, `store.save()`, `kvGet/kvSet`, `archiveQuery` | `store.js` |
+| **Avatar/rasm API** (`/api/av/<uid>`, `?botav=2` — botnikidir), do'kon, tangalar | `economy.js` |
+| Zal, Shveytsar va Arena turnirlari | `lobby.js` |
+| Xonalar (guruh o'yinlari) | `rooms.js` |
+| Telegram bot: `getUpdates`, buyruqlar (`/efir`, `/doska`, `/doskastat`) | `bot.js` |
+| Bitta nusxa qulfi (409 Conflict oldini oladi) | `botlock.js` |
+| Guruhga jonli efir | `tvgrp.js` · Guruh doskasi: `gboard.js` · Guruh kartasi: `gcard.js` |
+| Guruh reytingi (Elo K=20, `store.db.grpElo`) | `grp.js` |
+
+### Qoidalar va dvigatel
+| Vazifa | Fayl |
+|---|---|
+| Rus shashkasi qoidalari (`getAllMoves`) | `russian-rules.js` · brauzerda: `rules-bridge.js`, `vrules.js` |
+| IDF durang qoidalari (8.2.3–8.2.25) | `draw-rules.js` |
+| KingKong dvigateli | `kestoai.js` · Monster: `lidraughts.js` |
+
+## Bilib qo'yish kerak
+
+- `store.save()` **butun bazani** serializatsiya qiladi — yurish sayin chaqirilmaydi, o'yin qotadi. Tez-tez yoziladigan narsa uchun `store.kvSet` (checkpoint).
+- Bot rasmlari `store.db.botAv[uid]` da (base64 JPEG), admin yuklaydi.
+- Doskada o'ynaladigan katak: `(r + c) % 2 === 1` → CSS klassi `d`. `l` — oq xona, hech qachon belgilanmaydi.
+- Telegram: guruhda ~20 xabar/daqiqa, keyin 429 `retry_after`. `editMessageText` ovoz/bildirishnoma bermaydi.
+- Ovoz fayllari: `public/sounds/move.wav`, `capture.wav` (bor). Sintez: `sound.js`.
+- `tournaments.json` commit qilinmaydi — har chiqarishdan oldin `git checkout --`.
