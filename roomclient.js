@@ -1491,11 +1491,19 @@
       var opts = options();
       applySkin();
       var lastMv = st.moves.length ? st.moves[st.moves.length - 1] : null;
-      if (!elBoard._big) { elBoard._big = 1; var _bs = elBoard.style; _bs.setProperty("width", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("height", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("max-width", "none", "important"); _bs.setProperty("margin-left", root.classList.contains("rcMasterActive") ? "0" : "calc(50% - min(50vw, 280px))", "important"); _bs.setProperty("margin-right", "0", "important"); _bs.setProperty("border", "0", "important"); _bs.setProperty("border-radius", "0", "important"); _bs.setProperty("box-sizing", "border-box", "important"); try { elBoard.parentNode.style.setProperty("overflow", root.classList.contains("rcMasterActive") ? "auto" : "visible", "important"); } catch (e) {} } elBoard.innerHTML = "";
+      if (!elBoard._big) { elBoard._big = 1; var _bs = elBoard.style; _bs.setProperty("width", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("height", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("max-width", "none", "important"); _bs.setProperty("margin-left", root.classList.contains("rcMasterActive") ? "0" : "calc(50% - min(50vw, 280px))", "important"); _bs.setProperty("margin-right", "0", "important"); _bs.setProperty("border", "0", "important"); _bs.setProperty("border-radius", "0", "important"); _bs.setProperty("box-sizing", "border-box", "important"); try { elBoard.parentNode.style.setProperty("overflow", root.classList.contains("rcMasterActive") ? "auto" : "visible", "important"); } catch (e) {} }
+      // 🧱 Doskani har safar qaytadan yasamaymiz: 64 katak bir marta yaratiladi, keyin faqat
+      // o'zgargan joy yangilanadi. Shunda donalar DOM da saqlanib qoladi — rasm qayta
+      // yuklanmaydi, animatsiya uzilmaydi, arzon telefonda ham silliq ishlaydi.
+      var _skin = (window.spEqId || "") + "|" + (elBoard.dataset.ps || "") + "|" + (elBoard.dataset.th || "");
+      if (elBoard._flip !== fl || elBoard._skin !== _skin || !elBoard._cells || elBoard._cells.length !== 64 || elBoard.children.length !== 64) {
+        elBoard.innerHTML = ""; elBoard._flip = fl; elBoard._skin = _skin; elBoard._cells = [];
+        for (var _q = 0; _q < 64; _q++) { var _cc = document.createElement("div"); elBoard.appendChild(_cc); elBoard._cells.push(_cc); }
+      }
       for (var dr = 0; dr < 8; dr++) {
         for (var dc = 0; dc < 8; dc++) {
           var r = fl ? 7 - dr : dr, c = fl ? 7 - dc : dc;
-          var cell = document.createElement("div");
+          var cell = elBoard._cells[dr * 8 + dc];
           cell.className = "cell sq " + (((r + c) % 2) ? "d" : "l");
           cell.dataset.r = r; cell.dataset.c = c;
           if (lastMv && lastMv.from && lastMv.to &&
@@ -1507,16 +1515,19 @@
             if (opts[k].to.r === r && opts[k].to.c === c) cell.classList.add(opts[k].captures.length ? "cp" : "tg");
           }
           var p = st.board[r][c];
-          if (p) cell.appendChild(rcPieceEl(p));
-          if (st.pre && st.pre.to && st.pre.to.r === r && st.pre.to.c === c) { var pg = document.createElement("div"); pg.className = "preGhost"; cell.appendChild(pg); }   // ⏳ oldindan yurish qayerga tushishi
-          elBoard.appendChild(cell);
+          if (p) {
+            if (!cell._pc || cell._pv !== p || !cell._pc.parentNode) { if (cell._pc) { try { cell._pc.remove(); } catch (e) {} } cell._pc = rcPieceEl(p); cell._pv = p; cell.appendChild(cell._pc); }
+            else { var _st0 = cell._pc.style; if (_st0.visibility) _st0.visibility = ""; }   // sudrashdan qolgan yashirin holat tiklanadi
+          } else if (cell._pc) { try { cell._pc.remove(); } catch (e) {} cell._pc = null; cell._pv = 0; }
+          if (cell._pg) { try { cell._pg.remove(); } catch (e) {} cell._pg = null; }
+          if (st.pre && st.pre.to && st.pre.to.r === r && st.pre.to.c === c) { var pg = document.createElement("div"); pg.className = "preGhost"; cell._pg = pg; cell.appendChild(pg); }   // ⏳ oldindan yurish qayerga tushishi
         }
       }
 
       if (st.anim) { var _A = st.anim; st.anim = null; try { rcAnim(_A); } catch (e) {} }
       try { spSpecUI(); spDgArrows(); } catch (e) {}   // 👁 tomoshabin: tepa qator, Dragon kartasi va strelkalar
       if (!document.getElementById("rcPreCss")) { var pcs = document.createElement("style"); pcs.id = "rcPreCss"; pcs.textContent = ".cell.cand{box-shadow:inset 0 0 0 4px #ffd76a!important}" +
-        ".rcDragGhost{position:fixed;z-index:2147483000;pointer-events:none;transform:translate(-50%,-50%) scale(1.15);opacity:.95;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}" +
+        ".rcDragGhost{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;will-change:transform;transform:translate(-50%,-50%) scale(1.15);opacity:.95;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}" +
         ".cell.dhov{box-shadow:inset 0 0 0 5px #7dd3fc!important}" +                                  /* sudrayotganda barmoq ostidagi katak */
         ".cell.pre{box-shadow:inset 0 0 0 100px rgba(74,163,255,.28),inset 0 0 0 4px #4aa3ff!important;animation:rcPre 1.2s ease-in-out infinite}" +
         "@keyframes rcPre{50%{box-shadow:inset 0 0 0 100px rgba(74,163,255,.14),inset 0 0 0 4px #9ed0ff}}" +
@@ -1674,11 +1685,14 @@
           drag.ghost = src.cloneNode(true);
           drag.ghost.className = (drag.ghost.className || "") + " rcDragGhost";
           drag.ghost.style.width = rect.width + "px"; drag.ghost.style.height = rect.height + "px";
+          drag.ghost.style.left = "0px"; drag.ghost.style.top = "0px";
+          drag.ghost.style.transform = "translate3d(" + (rect.left + rect.width / 2) + "px," + (rect.top + rect.height / 2) + "px,0) translate(-50%,-50%) scale(1.15)";
           document.body.appendChild(drag.ghost);
           drag.src = src; src.style.visibility = "hidden";
         }
       }
-      if (drag.ghost) { drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px"; }
+      // 🪶 transform bilan suramiz: left/top har harakatda sahifani qayta o'lchatadi, transform esa faqat chiziladi
+      if (drag.ghost) { drag.ghost.style.transform = "translate3d(" + e.clientX + "px," + e.clientY + "px,0) translate(-50%,-50%) scale(1.15)"; }
       var hc = cellAt(e.clientX, e.clientY), hk = hc ? hc.r + "," + hc.c : "";
       if (hk !== drag.hov) {
         drag.hov = hk;
