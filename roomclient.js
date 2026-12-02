@@ -543,8 +543,11 @@
         var css = "";
         if (rcm.board >= 0 && RCM_BOARDS[rcm.board] && !(RCM_BOARDS[rcm.board][3] && window.rcIsPremium && !window.rcIsPremium())) {
           var b = RCM_BOARDS[rcm.board];
-          css += "#rcBoard .cell.sq.l:not(.lm):not(.sel){background:" + b[1] + " !important}";
-          css += "#rcBoard .cell.sq.d:not(.lm):not(.sel){background:" + b[2] + " !important}";
+          // ⚠️ .lm va .sel chetlab o'tilmaydi: ularning belgisi box-shadow bilan chiziladi va
+          // tanlangan doska rangi ustiga tushadi. Chetlab o'tilsa, o'sha kataklar eski yog'och
+          // rangida qolib ketardi (oxirgi yurish kataklari boshqa rangda ko'rinardi).
+          css += "#rcBoard .cell.sq.l{background:" + b[1] + " !important}";
+          css += "#rcBoard .cell.sq.d{background:" + b[2] + " !important}";
         }
         css += ".rcFlat .pc{background-image:none!important;box-shadow:none!important}";
         css += ".rcFlat .pc.w{background:#f4f4f4!important;border:2px solid #bbb!important}";
@@ -1470,6 +1473,21 @@
         return { r: lr, c: lc };
       } catch (e) { return null; }
     }
+    // ⛔ Oldindan yurish faqat o'ynaladigan (to'q) katakka va faqat diagonal bo'yicha qo'yiladi.
+    // Ilgari bosilgan har qanday bo'sh katak qabul qilinardi — oq xona ham, diagonal bo'lmagan
+    // katak ham belgilanib qolardi.
+    function preStep(from, to) {
+      try {
+        if ((to.r + to.c) % 2 !== 1) return false;                 // oq xona — hech qachon
+        var dr = to.r - from.r, dc = to.c - from.c;
+        if (!dr || Math.abs(dr) !== Math.abs(dc)) return false;    // diagonal bo'lmasa
+        var p = st.board[from.r][from.c];
+        if (!p) return false;
+        var king = false; try { king = !!(window.isKing && isKing(p)); } catch (e) {}
+        if (!king && Math.abs(dr) > 2) return false;               // oddiy dona: yurish yoki urish tushishi
+        return true;
+      } catch (e) { return false; }
+    }
     function rcCell(r, c) { return elBoard.querySelector('.cell[data-r="' + r + '"][data-c="' + c + '"]'); }
     function rcAnim(A) {
       if (!A || !("translate" in document.body.style)) return;
@@ -1732,7 +1750,7 @@
       if (!st.joined || st.finished || st.pending || st.masterPaused || (st.vsBot && !st.botStarted)) return;
       if (st.voice && st.color !== "spectator") { if (window.spVoice) window.spVoice.hint("🎤 Ovozli bellashuv: yurishni 🎤 tugmasini bosib ayting (masalan: «c3 d4»)"); return; }
       if (st.color === "spectator" || !bothIn()) return;
-      if (st.turn !== st.color) { var pp = st.board[r][c]; if (sameSide(pp, myCode())) { st.pre = (st.pre && st.pre.from.r === r && st.pre.from.c === c) ? null : { from: { r: r, c: c } }; } else if (st.pre && !pp) { st.pre.to = { r: r, c: c }; } else if (st.pre && pp) { var _lt = preLand(st.pre.from, { r: r, c: c }); if (_lt) st.pre.to = _lt; else st.pre = null; } else { st.pre = null; } try { render(); } catch (e) {} return; }
+      if (st.turn !== st.color) { var pp = st.board[r][c]; if (sameSide(pp, myCode())) { st.pre = (st.pre && st.pre.from.r === r && st.pre.from.c === c) ? null : { from: { r: r, c: c } }; } else if (st.pre && !pp) { if (preStep(st.pre.from, { r: r, c: c })) st.pre.to = { r: r, c: c }; else st.pre = null; } else if (st.pre && pp) { var _lt = preLand(st.pre.from, { r: r, c: c }); if (_lt) st.pre.to = _lt; else st.pre = null; } else { st.pre = null; } try { render(); } catch (e) {} return; }
       var me = myCode(), p = st.board[r][c], mv;
 
       if (st.forced) {

@@ -35,7 +35,8 @@
     if (b >= 0) {
       var B = BOARDS[b];
       SEL.forEach(function (s) {
-        t += s + ' .l:not(.lm):not(.sel){background:' + B[1] + '!important}' + s + ' .d:not(.lm):not(.sel){background:' + B[2] + '!important}';
+        // .lm/.sel chetlab o'tilmaydi — belgisi box-shadow, doska rangi ustiga tushadi
+        t += s + ' .l{background:' + B[1] + '!important}' + s + ' .d{background:' + B[2] + '!important}';
       });
       t += '#bzBoard .sq.l{background:' + B[1] + '!important}#bzBoard .sq.d{background:' + B[2] + '!important}#bzBoard{border:0!important;box-shadow:0 6px 20px #0005!important}';
     }
