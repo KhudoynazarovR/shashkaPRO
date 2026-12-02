@@ -12,7 +12,7 @@ const DRAW = require('./draw-rules.js');   // IDF durang qoidalari (8.2.3 – 8.
 const store = require('./store.js');
 
 const PC = { w: '⚪', W: '⬜', b: '⚫', B: '⬛' };
-const EMPTY = '·', LIGHT = '⠀', MARK = '•';
+const EMPTY = '·', LIGHT = '⠀', MARK = '•', LAST = '×';   // × — oxirgi yurish qayerdan boshlangani
 const IDLE = 30 * 60e3;        // shuncha jim tursa — o'yin bekor
 const BOT = { uid: 'bot_kingkong', name: 'KingKong' };
 const TC = { base: 180000, inc: 2000, name: '3+2' };   // qidiruv orqali topilgan o'yin soati
@@ -27,7 +27,7 @@ function nw() {
   return { id: rid(), b: RR.startPosition(), turn: RR.WHITE, w: null, k: null, sel: null, st: 'wait', over: null, at: Date.now(), chat: 0, mid: 0, ci: '', n: 0, v: [] };
 }
 // 💾 o'yinlar bazaga yoziladi — server qayta ishga tushsa ham davom etadi
-const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst', 'tc', 'clk', 'cat'];
+const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst', 'tc', 'clk', 'cat', 'last'];
 let svTmr = null, loaded = false, checkpoint = Promise.resolve(), stamp = 0;
 function persistCheckpoint(o) {
   if (typeof store.kvSet !== 'function') return;
@@ -84,7 +84,8 @@ function kb(g, flip) {
       const dark = (r + c) % 2 === 1;
       if (!dark) { row.push({ text: LIGHT, callback_data: 'g:gb:' + g.id + ':n' }); continue; }
       const p = g.b[r][c], hit = tg.some(t => t[0] === r && t[1] === c);
-      row.push({ text: hit ? MARK : (p ? (PC[p] || EMPTY) : EMPTY), callback_data: 'g:gb:' + g.id + ':' + r + c });
+      const lf = g.last && g.last.f[0] === r && g.last.f[1] === c;
+      row.push({ text: hit ? MARK : (p ? (PC[p] || EMPTY) : (lf ? LAST : EMPTY)), callback_data: 'g:gb:' + g.id + ':' + r + c });
     }
     rows.push(row);
   }
@@ -115,6 +116,7 @@ function head(g) {
   if (g.st === 'over') return t + (g.over || 'Tugadi');
   const who = turnSeat(g);
   t += 'Yuradi: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + esc(who ? who.name : '') + ' · ' + Math.ceil(g.n / 2 + 0.5) + '-yurish';
+  if (g.last) t += '\nOxirgi yurish: <b>' + sq(g.last.f[0], g.last.f[1]) + (g.last.cap ? ':' : '–') + sq(g.last.t[0], g.last.t[1]) + '</b>';
   if (g.dinfo) t += ' · 🤝 ' + esc(g.dinfo);
   if (g.sel) t += '\nTanlandi: <b>' + sq(g.sel[0], g.sel[1]) + '</b> — • katakni bosing';
   const cap = moves(g).filter(m => (m.captures || []).length);
@@ -255,6 +257,7 @@ function apply(g, m) {
   if (g._selT) { clearTimeout(g._selT); g._selT = null; }
   clockMove(g);
   const b0 = g.b, mover = g.turn;
+  g.last = { f: [m.from[0], m.from[1]], t: [m.to[0], m.to[1]], cap: (m.captures || []).length > 0 };
   g.b = RR.applyMove(g.b, m); g.n++; g.sel = null; g.at = Date.now();
   g.turn = g.turn === RR.WHITE ? RR.BLACK : RR.WHITE;
   if (endIfNoMoves(g)) return;
