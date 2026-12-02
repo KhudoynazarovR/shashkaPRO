@@ -8,6 +8,7 @@
 // Natija guruh TOP iga yoziladi (grp.record), asosiy ELO ga tegmaydi.
 const G = require('./gcard.js');
 const RR = require('./russian-rules.js');
+const DRAW = require('./draw-rules.js');   // IDF durang qoidalari (8.2.3 – 8.2.25)
 const store = require('./store.js');
 
 const PC = { w: '⚪', W: '⬜', b: '⚫', B: '⬛' };
@@ -24,7 +25,7 @@ function nw() {
   return { id: rid(), b: RR.startPosition(), turn: RR.WHITE, w: null, k: null, sel: null, st: 'wait', over: null, at: Date.now(), chat: 0, mid: 0, ci: '', n: 0, v: [] };
 }
 // 💾 o'yinlar bazaga yoziladi — server qayta ishga tushsa ham davom etadi
-const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch'];
+const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst'];
 let svTmr = null, loaded = false, checkpoint = Promise.resolve(), stamp = 0;
 function persistCheckpoint(o) {
   if (typeof store.kvSet !== 'function') return;
@@ -111,6 +112,7 @@ function head(g) {
   if (g.st === 'over') return t + (g.over || 'Tugadi');
   const who = turnSeat(g);
   t += 'Yuradi: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + esc(who ? who.name : '') + ' · ' + Math.ceil(g.n / 2 + 0.5) + '-yurish';
+  if (g.dinfo) t += ' · 🤝 ' + esc(g.dinfo);
   if (g.sel) t += '\nTanlandi: <b>' + sq(g.sel[0], g.sel[1]) + '</b> — • katakni bosing';
   const cap = moves(g).filter(m => (m.captures || []).length);
   if (cap.length) {   // qaysi dona urishi kerakligini aytamiz — aks holda o'yinchi boshqa donani bosib qoladi
@@ -228,9 +230,16 @@ function botMove(g) {
 }
 function apply(g, m) {
   if (g._selT) { clearTimeout(g._selT); g._selT = null; }
+  const b0 = g.b, mover = g.turn;
   g.b = RR.applyMove(g.b, m); g.n++; g.sel = null; g.at = Date.now();
   g.turn = g.turn === RR.WHITE ? RR.BLACK : RR.WHITE;
   if (endIfNoMoves(g)) return;
+  try {   // 🤝 IDF durang qoidalari: 3 marta takrorlanish, damkalar bilan 15 yurish va h.k.
+    if (!g.dst) g.dst = DRAW.createDrawState(b0, mover);
+    const dr = DRAW.updateDraw(g.dst, b0, { from: m.from, to: m.to, captures: m.captures || [] }, mover, g.b);
+    if (dr && dr.draw) { finish(g, '🤝 ' + (dr.reason || 'Durang'), null); return; }
+    g.dinfo = (dr && dr.info && dr.info.text) || '';
+  } catch (e) { console.log('[gboard] durang:', e.message); }
   save(true);
   scheduleBot(g);
 }
