@@ -525,8 +525,13 @@
       av.onclick = function (e) { if (window.spBotEdit && window.spBotEdit(b.uid)) { e.stopPropagation(); sheet.style.display = 'none'; } };   // admin: rasm/nomni o'zgartirish
       r.appendChild(av);
       var n = document.createElement('div'); n.className = 'n';
-      var nb = document.createElement('b'), parts = b.name.split(/\s+BOT\s*$/i);
-      nb.textContent = parts[0] + ' ';
+      // Nomdan «BOT» so'zi olib tashlanadi — qizil «BOT» yorlig'i baribir qo'shiladi.
+      // Ilgari /\s+BOT\s*$/ ishlatilardi: «Monster BOT 👑» (BOT dan keyin emoji) va
+      // «DragonBOT» (bo'shliqsiz) mos kelmay, «... BOT BOT» bo'lib chiqardi.
+      // (?![A-Za-z]) — «Botir» kabi ismlar buzilmasin.
+      var nb = document.createElement('b');
+      var core = String(b.name).replace(/\s*BOT(?![A-Za-z])/gi, '').replace(/\s+/g, ' ').trim();
+      nb.textContent = core ? core + ' ' : '';   // nomi faqat «BOT» bo'lsa — yolg'iz yorliq qoladi
       var em = document.createElement('em'); em.textContent = 'BOT'; nb.appendChild(em);
       var sm = document.createElement('small'); sm.textContent = b.info + (b.busy ? ' · band' : '');
       n.appendChild(nb); n.appendChild(sm); r.appendChild(n);
@@ -534,7 +539,10 @@
       bt.onclick = function () { sheet.style.display = 'none'; botSetup(b); };
       r.appendChild(bt); L.appendChild(r);
     });
-    if (window.spDragonRow) { try { L.appendChild(window.spDragonRow(function () { sheet.style.display = 'none'; })); } catch (e) {} }
+    // 🐉 «TEZ KUNDA» qatori faqat Dragon hali ro'yxatda bo'lmasa qo'shiladi.
+    // Bot ishga tushgandan keyin ham qo'shilaverib, ro'yxatda ikki marta chiqib qolgandi.
+    var hasDragon = rows.some(function (x) { return /dragon/i.test(String(x.uid)) || /dragon/i.test(String(x.name)); });
+    if (window.spDragonRow && !hasDragon) { try { L.appendChild(window.spDragonRow(function () { sheet.style.display = 'none'; })); } catch (e) {} }
     sheet.style.display = 'flex';
   }
   function mountHomeRows() {

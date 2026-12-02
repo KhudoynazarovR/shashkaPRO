@@ -330,8 +330,16 @@ function handle(req, res, url) {
     let uid; try { uid = decodeURIComponent(p.slice(8)); } catch (e) { res.writeHead(400, { 'Cache-Control': 'no-store' }); res.end(); return true; }
     const a = ((store.db.botAv || {})[uid]) || '';
     const m = /^data:image\/jpeg;base64,(.+)$/.exec(a);
-    if (!m) { res.writeHead(404, { 'Cache-Control': 'no-store' }); res.end(); return true; }
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' }); res.end(Buffer.from(m[1], 'base64')); return true;
+    if (!m) { res.writeHead(404, { 'Cache-Control': 'public, max-age=300' }); res.end(); return true; }
+    // 🗄 Ilgari no-store edi: botlar ro'yxati har ochilganda hamma rasm qaytadan yuklanardi.
+    // Endi klub rasmi kabi 1 soat keshlanadi; admin rasmni almashtirsa ETag o'zgaradi va
+    // brauzer yangisini oladi (shart bajarilmasa 304 — bayt ketmaydi).
+    const etag = 'W/"' + require('crypto').createHash('md5').update(a).digest('hex').slice(0, 16) + '"';
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { 'ETag': etag, 'Cache-Control': 'public, max-age=3600' }); res.end(); return true;
+    }
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600', 'ETag': etag });
+    res.end(Buffer.from(m[1], 'base64')); return true;
   }
   if (p.startsWith('/api/clubav/') && req.method === 'GET') {   // 🖼 klub rasmi — brauzer keshlaydi, holat yuborishda ketmaydi
     let a = ''; try { a = require('./clubs.js').imgOf(decodeURIComponent(p.slice(12).split('?')[0])); } catch (e) {}
