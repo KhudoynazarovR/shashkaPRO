@@ -10,8 +10,8 @@ const HOLD = 2 * 60e3;      // tugagan o'yin natijasi shuncha turadi
 const RESEND = 60 * 60e3;   // xabar shuncha eskirsa, yangi o'yin yangi xabarda
 const MINPLY = 0;           // nechta yurishdan keyin efirga chiqsin
 
-// ⛀ oddiy oq · ⛁ oq damka · ⛂ oddiy qora · ⛃ qora damka
-const PC = { w: '⛀', W: '⛁', b: '⛂', B: '⛃' };
+// ⚪ oddiy oq · ⬜ oq damka · ⚫ oddiy qora · ⬛ qora damka
+const PC = { w: '⚪', W: '⬜', b: '⚫', B: '⬛' };
 const EMPTY = '·', LIGHT = '⠀';   // bo'sh qora katak · oq katak (ko'rinmas belgi)
 
 const ADM = () => (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -72,12 +72,12 @@ function head(room, over) {
   const we = elo(room.white), be = elo(room.black);
   const n = Math.ceil((room.plies || (room.moves || []).length) / 2);
   let t = '📺 <b>Jonli efir</b> · ' + esc(String(room.tc || '')) + '\n'
-    + '⛀ ' + esc(w) + ' ' + we + '   ⛂ ' + esc(k) + ' ' + be + '\n';
+    + '⚪ ' + esc(w) + ' ' + we + '   ⚫ ' + esc(k) + ' ' + be + '\n';
   if (over) {
     const win = room.winner === 'white' ? w : room.winner === 'black' ? k : null;
     t += win ? '🏁 G‘olib: <b>' + esc(win) + '</b> · ' + n + '-yurish' : '🏁 Durang · ' + n + '-yurish';
   } else {
-    t += (room.turn === 'white' ? '⛀ ' + esc(w) : '⛂ ' + esc(k)) + ' yuradi · ' + n + '-yurish';
+    t += (room.turn === 'white' ? '⚪ ' + esc(w) : '⚫ ' + esc(k)) + ' yuradi · ' + n + '-yurish';
   }
   return t;
 }

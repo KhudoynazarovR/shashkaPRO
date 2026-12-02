@@ -9,7 +9,7 @@ const G = require('./gcard.js');
 const RR = require('./russian-rules.js');
 const store = require('./store.js');
 
-const PC = { w: '⛀', W: '⛁', b: '⛂', B: '⛃' };
+const PC = { w: '⚪', W: '⬜', b: '⚫', B: '⬛' };
 const EMPTY = '·', LIGHT = '⠀', MARK = '✳';
 const IDLE = 30 * 60e3;        // shuncha jim tursa — o'yin bekor
 const BOT = { uid: 'bot_kingkong', name: 'KingKong' };
@@ -40,8 +40,8 @@ function kb(g) {
     rows.push(row);
   }
   if (g.st === 'wait') {
-    rows.push([{ text: (g.w ? '✅ ' : '') + '⛀ Oq', callback_data: 'g:gb:' + g.id + ':jw' },
-               { text: (g.k ? '✅ ' : '') + '⛂ Qora', callback_data: 'g:gb:' + g.id + ':jb' }]);
+    rows.push([{ text: (g.w ? '✅ ' : '') + '⚪ Oq', callback_data: 'g:gb:' + g.id + ':jw' },
+               { text: (g.k ? '✅ ' : '') + '⚫ Qora', callback_data: 'g:gb:' + g.id + ':jb' }]);
     rows.push([{ text: '🤖 KingKong bilan', callback_data: 'g:gb:' + g.id + ':bot' },
                { text: '✖ Bekor', callback_data: 'g:gb:' + g.id + ':x' }]);
   } else if (g.st === 'play') {
@@ -54,11 +54,11 @@ function kb(g) {
 }
 function head(g) {
   const w = g.w ? esc(g.w.name) : '—', k = g.k ? esc(g.k.name) : '—';
-  let t = '🎲 <b>Doska</b>\n⛀ ' + w + '   ⛂ ' + k + '\n';
+  let t = '🎲 <b>Doska</b>\n⚪ ' + w + '   ⚫ ' + k + '\n';
   if (g.st === 'wait') return t + 'Joy oling — tugmani bosing.';
   if (g.st === 'over') return t + (g.over || 'Tugadi');
   const who = turnSeat(g);
-  t += (g.turn === RR.WHITE ? '⛀ ' : '⛂ ') + esc(who ? who.name : '') + ' yuradi · ' + Math.ceil(g.n / 2 + 0.5) + '-yurish';
+  t += (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + esc(who ? who.name : '') + ' yuradi · ' + Math.ceil(g.n / 2 + 0.5) + '-yurish';
   if (g.sel) t += '\nTanlandi: <b>' + sq(g.sel[0], g.sel[1]) + '</b> — ✳ katakni bosing';
   if (moves(g).some(m => (m.captures || []).length)) t += '\n⚠️ Urish majburiy';
   return t;
