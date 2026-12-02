@@ -359,7 +359,7 @@
     }
     adm = '';   // ⋯ Amallar endi turnir kartasida (tlist) — ichkarida takrorlanmaydi
     var own = (t.boards || []).find(function(b) { return !b.done && u && (String(b.white) === u || String(b.black) === u); });
-    if (own) jb = '<button class="taJ" data-a="watch" data-room="' + esc(own.roomId) + '">▶ O‘YINIM</button>' + jb;
+    if (own && !t.flag) jb = '<button class="taJ" data-a="watch" data-room="' + esc(own.roomId) + '">▶ O‘YINIM</button>' + jb;
     g('taJw').innerHTML = jb;
     g('taMenu').innerHTML = adm;
     // jadval
