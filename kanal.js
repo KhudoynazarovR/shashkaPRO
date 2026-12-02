@@ -467,12 +467,10 @@ function qsvg(p,i,t){
  }
  return s+'</svg>';
 }
-function qcap(P,closed=false){
- const i=P.slot,fresh=P.scheduleVersion===2;
- const label=fresh?(i+1)+'/2':'',level=fresh?QLEV[i]:['Oson','O‘rta','Qiyin'][i];
- return '🧩 <b>Kunlik masala '+label+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+level
-  +(closed?'\n✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':'')
-  +(P.test?'\n🛠 sinov':'');
+function qlev(P){const i=P.slot;return P.scheduleVersion===2?QLEV[i]:['Oson','O‘rta','Qiyin'][i];}
+function qcap(P,closed=false){   // bitta qator — uzun matn rasmni toraytiradi
+ return (P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+qlev(P)
+  +(closed?'\n✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':'')+(P.test?'\n🛠 sinov':'');
 }
 function qkb(key,P,closed=false){return {inline_keyboard:closed?[[{text:'🧩 To‘liq yechim',url:solveUrl(P.pid)}]]:P.opts.map((m,i)=>[{text:String.fromCharCode(65+i)+') '+m,callback_data:'kn:q:'+key+':'+i}])};}
 function qgroups(){try{return Array.from(new Set((store.db.groups||[]).map(String).concat(String(process.env.QUIZ_GROUPS||'').split(',')).map(z=>z.trim()).filter(Boolean)));}catch(e){return [];}}
