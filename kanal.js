@@ -483,14 +483,14 @@ function qcap(P,closed=false){
  const i=P.slot,scheduled=P.scheduled||['09:00','14:00','21:00'][i],fresh=P.scheduleVersion===2;
  const next=scheduled<'12:00'?'Keyingi viktorina — 12:00 da.':scheduled<'17:00'?'Keyingi viktorina — 17:00 da.':'Ertaga 12:00 da yangi viktorina.';
  const label=fresh?(i+1)+'/2':'',level=fresh?QLEV[i]:['Oson','O‘rta','Qiyin'][i];
- const until=P.test?'10 daqiqa':T(P.end).hm+' gacha';
- return '🧩 <b>Kunlik viktorina '+label+' · '+scheduled+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+level+'\n\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':(P.native?'Bitta javob tanlang · '+until:'Bitta urinish · +1 tanga'))+'\n⏰ '+next+'\n🏆 Kunlik natijalar — 22:00 da.'+(P.native?'\nOvozlar anonim, shaxsiy tanga hisoblanmaydi.':'')+(P.test?'\n🛠 ADMIN SINOVI · kunlik natijaga qo‘shilmaydi.':'');
+ const until=P.test?'Admin sinovi · 10 daqiqa':scheduled+'–'+T(P.end-60000).hm;
+ return '🧩 <b>Kunlik viktorina '+label+' · '+scheduled+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+level+'\n\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':(P.native?'Bitta javob tanlang\nJavob berish vaqti: '+until:'Bitta urinish · +1 tanga'))+'\n⏰ '+next+'\n🏆 Kunlik natijalar — 22:00 da.'+(P.native?'\nOvozlar anonim, shaxsiy tanga hisoblanmaydi.':'')+(P.test?'\n🛠 ADMIN SINOVI · kunlik natijaga qo‘shilmaydi.':'');
 }
 function qkb(key,P,closed=false){return {inline_keyboard:closed?[[{text:'🧩 To‘liq yechim',url:solveUrl(P.pid)}]]:P.opts.map((m,i)=>[{text:String.fromCharCode(65+i)+') '+m,callback_data:'kn:q:'+key+':'+i}])};}
 async function qsendPoll(P){
  if(P.pollMid)return true;
  if(Date.now()+5000>=P.end)return false;
- const args={chat_id:P.chat,question:'Kombinatsiyaning birinchi yurishini toping',options:P.opts.map(text=>({text})),type:'quiz',is_anonymous:true,correct_option_ids:[P.correct],allows_revoting:false,allows_multiple_answers:false,close_date:Math.floor(P.end/1000),explanation:'To‘g‘ri yurish: '+P.opts[P.correct],reply_parameters:{message_id:P.mid,allow_sending_without_reply:true}};
+ const args={chat_id:P.chat,question:'Kombinatsiyaning birinchi yurishini toping',options:P.opts.map(text=>({text})),type:'quiz',is_anonymous:true,correct_option_ids:[P.correct],allows_revoting:false,allows_multiple_answers:false,explanation:'To‘g‘ri yurish: '+P.opts[P.correct],reply_parameters:{message_id:P.mid,allow_sending_without_reply:true}};
  let r=await tg('sendPoll',args);
  if(r&&!r.ok&&/correct_option_id/i.test(r.description||'')){delete args.correct_option_ids;args.correct_option_id=P.correct;r=await tg('sendPoll',args);}
  if(!r?.ok||!r.result?.poll){console.log('[daily quiz] poll',r?.description);return false;}
@@ -558,7 +558,7 @@ async function qresult(s,t,day){
 }
 async function qtick(s,t){
  const d=qstate(s);for(const [day,v] of Object.entries(d.days))if(day<t.day&&Date.now()-v.at>7*864e5)delete d.days[day];
- for(const [k,v] of Object.entries(d.tests))if(Date.now()>=v.end){await qclose(v,k);delete d.tests[k];store.save();}
+ for(const [k,v] of Object.entries(d.tests))if(Date.now()>=v.end){await qclose(v,k);if(v.closedUI&&(!v.pollMid||v.pollStats?.closed)){delete d.tests[k];store.save();}}
  // Existing legacy post must not block today's new quizzes.
  const day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});
  for(const [i,P] of Object.entries(day.posts))if(Date.now()>=P.end&&(!P.closedUI||(P.native&&P.pollMid&&!P.pollStats?.closed)))await qclose(P,t.day+'-'+i);
