@@ -444,27 +444,47 @@ function qpick(s,t,i){
  return null;
 }
 function qsvg(p,i,t){
- const raw=require('./quiz.js')._t.svg(p,null,'green'),inner=raw.replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
- return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="936" viewBox="0 0 880 936"><rect width="880" height="936" rx="18" fill="#142e29"/><text x="40" y="42" fill="#f5f3e9" font-size="30" font-weight="700" font-family="DejaVu Sans">KUNNING VIKTORINASI</text><text x="840" y="42" text-anchor="end" fill="#b6d1c0" font-size="25" font-family="DejaVu Sans">'+xml(t.dd)+'</text><g transform="translate(40 65)">'+inner+'</g><text x="40" y="906" fill="#f5f3e9" font-size="24" font-weight="700" font-family="DejaVu Sans">'+(i+1)+'/3 · '+QLEV[i]+'</text><text x="840" y="906" fill="#b6d1c0" font-size="24" text-anchor="end" font-family="DejaVu Sans">@'+xml(BOT)+'</text></svg>';
+ const raw=require('./puzimg.js').svgBoard(p.board,p.side,null),B=+/width="(\d+)"/.exec(raw)[1],inner=raw.replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
+ const W=B+24,H=B+105;
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="'+W+'" height="'+H+'" fill="#21134f"/><text x="'+W/2+'" y="36" text-anchor="middle" fill="#ffd54a" font-size="29" font-weight="700" font-family="DejaVu Sans">KUNNING VIKTORINASI · '+xml(t.dd)+'</text><g transform="translate(12 49)">'+inner+'</g><text x="'+W/2+'" y="'+(B+84)+'" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="DejaVu Sans">@'+xml(BOT)+' · '+(i+1)+'/3</text></svg>';
 }
 function qcap(P,closed=false){
- const i=P.slot,next=i<2?'Keyingi viktorina — '+QTIME[i+1]+' da.':'Umumiy natijalar — 22:00 da.';
- return '🧩 <b>Kunlik viktorina '+(i+1)+'/3 · '+(P.scheduled||QTIME[i])+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+QLEV[i]+'\n\nKombinatsiyaning birinchi yurishini toping.\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>\nViktorina yakunlandi.':'🪙 To‘g‘ri javob: +1 tanga\nBitta urinish. Javobni o‘zgartirib bo‘lmaydi.\nJavob berish: '+(P.test?'10 daqiqa':QEND[i]+' gacha')+'.')+'\n\n'+next+(i<2?'\n🏆 Kunlik natijalar 22:00 da.':'')+(closed?'':'\nTo‘g‘ri javoblar soni va tezlik hisoblanadi. TOP ishtirokchilar ismlari kanalda e’lon qilinadi.')+(P.test?'\n🛠 Sinov — tanga berilmaydi.':'');
+ const i=P.slot,next=i<2?'Keyingi viktorina — '+QTIME[i+1]+' da.':'Ertaga 09:00 da yangi viktorina.';
+ if(!P.native)return '🧩 <b>Kunlik viktorina '+(i+1)+'/3 · '+(P.scheduled||QTIME[i])+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+QLEV[i]+'\n'+(closed?'✅ To‘g‘ri javob: '+esc(P.opts[P.correct]):'Bitta urinish · +1 tanga')+'\n'+next+'\n🏆 Kunlik natijalar — 22:00 da.';
+ return '🧩 <b>Kunlik viktorina '+(i+1)+'/3 · '+(P.scheduled||QTIME[i])+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+QLEV[i]+'\n\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':'Bitta javob tanlang · '+(P.test?'10 daqiqa':QEND[i]+' gacha'))+'\n⏰ '+next+'\n🏆 Kunlik natijalar — 22:00 da.\nOvozlar anonim, shaxsiy tanga hisoblanmaydi.';
 }
 function qkb(key,P,closed=false){return {inline_keyboard:closed?[[{text:'🧩 To‘liq yechim',url:solveUrl(P.pid)}]]:P.opts.map((m,i)=>[{text:String.fromCharCode(65+i)+') '+m,callback_data:'kn:q:'+key+':'+i}])};}
+async function qsendPoll(P){
+ if(P.pollMid)return true;
+ if(Date.now()+5000>=P.end)return false;
+ const args={chat_id:P.chat,question:'Kombinatsiyaning birinchi yurishini toping',options:P.opts.map(text=>({text})),type:'quiz',is_anonymous:true,correct_option_ids:[P.correct],allows_revoting:false,allows_multiple_answers:false,close_date:Math.floor(P.end/1000),explanation:'To‘g‘ri yurish: '+P.opts[P.correct],reply_parameters:{message_id:P.mid,allow_sending_without_reply:true}};
+ let r=await tg('sendPoll',args);
+ if(r&&!r.ok&&/correct_option_id/i.test(r.description||'')){delete args.correct_option_ids;args.correct_option_id=P.correct;r=await tg('sendPoll',args);}
+ if(!r?.ok||!r.result?.poll){console.log('[daily quiz] poll',r?.description);return false;}
+ P.pollMid=r.result.message_id;P.pollId=r.result.poll.id;store.save();return true;
+}
 async function qpost(s,t,i,chat,test=false){
- const d=qstate(s),day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});if(!test&&day.posts[i])return true;
+ const d=qstate(s),day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});
+ if(!test&&day.posts[i])return day.posts[i].native?qsendPoll(day.posts[i]):true;
  const q=qpick(s,t,i);if(!q)return false;
- const key=test?'t'+Date.now().toString(36):t.day+'-'+i,P={slot:i,scheduled:i===0&&t.day==='2026-12-02'&&!test?'11:10':QTIME[i],pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,answers:{},at:Date.now(),end:test?Date.now()+600000:Date.parse(t.day+'T'+QEND[i]+':00+05:00'),test};
- let buf;try{buf=await png(qsvg(q.p,i,t));}catch(e){return false;}if(!buf||Date.now()>=P.end)return false;
- const r=await sendPhoto(chat||s.ch,buf,qcap(P),qkb(key,P));if(!r?.ok)return false;
+ const key=test?'t'+Date.now().toString(36):t.day+'-'+i,P={slot:i,scheduled:i===0&&t.day==='2026-12-02'&&!test?'11:10':QTIME[i],pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,answers:{},at:Date.now(),end:test?Date.now()+600000:Date.parse(t.day+'T'+QEND[i]+':00+05:00'),test,native:true};
+ let buf;try{buf=await png(qsvg(q.p,i,t));}catch(e){return false;}if(!buf||Date.now()+5000>=P.end)return false;
+ const r=await sendPhoto(chat||s.ch,buf,qcap(P),null);if(!r?.ok)return false;
  P.mid=r.result.message_id;P.chat=String(r.result.chat?.id||chat||s.ch);
- if(test)d.tests[key]=P;else{day.posts[i]=P;d.used.push(P.pid);d.used=d.used.slice(-6000);}store.save();return true;
+ if(test)d.tests[key]=P;else{day.posts[i]=P;d.used.push(P.pid);d.used=d.used.slice(-6000);}store.save();
+ return qsendPoll(P);
+}
+function qpoll(p){
+ if(!p?.id)return false;
+ const d=qstate(S()),ps=[...Object.values(d.days).flatMap(day=>Object.values(day.posts)),...Object.values(d.tests)];
+ const P=ps.find(x=>x.pollId===p.id);if(!P)return false;
+ if(!Array.isArray(p.options)||p.options.length!==P.opts.length)return false;
+ P.pollStats={votes:Number(p.total_voter_count)||0,correct:Number(p.options[P.correct]?.voter_count)||0,closed:!!p.is_closed};store.save();return true;
 }
 function qvote(s,q,key,n,now=Date.now()){
  const d=qstate(s),m=/^(\d{4}-\d\d-\d\d)-([0-2])$/.exec(key),P=m?d.days[m[1]]?.posts[+m[2]]:d.tests[key];
  if(!P||String(q.message?.chat?.id)!==P.chat||q.message?.message_id!==P.mid)return 'Viktorina topilmadi.';
- if(now>=P.end)return 'Viktorina yakunlangan.';
+ if(P.native||now>=P.end)return 'Viktorina yakunlangan.';
  if(!Number.isInteger(n)||n<0||n>=P.opts.length||!q.from?.id)return 'Javob noto‘g‘ri.';
  const uid=String(q.from.id);if(P.answers[uid])return 'Siz avval javob bergansiz.';
  const ok=n===P.correct,name=String([q.from.first_name,q.from.last_name].filter(Boolean).join(' ')||q.from.username||'O‘yinchi').slice(0,40);
@@ -477,21 +497,39 @@ function qrank(day){
  return Object.values(rows).sort((a,b)=>b.ok-a.ok||a.ms-b.ms||a.uid.localeCompare(b.uid));
 }
 async function qclose(P,key){
+ if(P.native){
+  if(P.pollMid&&!P.pollStats?.closed){
+   const r=await tg('stopPoll',{chat_id:P.chat,message_id:P.pollMid});
+   if(r?.ok&&r.result)qpoll(r.result);
+   else if(/already closed/i.test(r?.description||'')&&P.pollStats){P.pollStats.closed=true;store.save();}
+  }
+  if(P.closedUI)return;
+  const r=await tg('editMessageCaption',{chat_id:P.chat,message_id:P.mid,caption:qcap(P,true),parse_mode:'HTML'});
+  if(r?.ok||/message is not modified/i.test(r?.description||'')){P.closedUI=true;store.save();}
+  return;
+ }
  if(P.closedUI)return;const r=await tg('editMessageCaption',{chat_id:P.chat,message_id:P.mid,caption:qcap(P,true),parse_mode:'HTML',reply_markup:qkb(key,P,true)});
  if(r?.ok||/message is not modified/i.test(r?.description||'')){P.closedUI=true;store.save();}
 }
+function qstats(day){
+ return Object.values(day.posts).filter(P=>!P.native||P.pollMid).sort((a,b)=>a.slot-b.slot).map(P=>{
+  if(P.native)return {slot:P.slot,time:P.scheduled||QTIME[P.slot],votes:P.pollStats?.votes??null,correct:P.pollStats?.correct??null,closed:!!P.pollStats?.closed};
+  const a=Object.values(P.answers||{});return {slot:P.slot,time:P.scheduled||QTIME[P.slot],votes:a.length,correct:a.filter(x=>x.ok).length,closed:true};
+ });
+}
 async function qresult(s,t,day){
- const rows=qrank(day),ps=Object.values(day.posts),lines=rows.slice(0,20).map((r,i)=>(['🥇','🥈','🥉'][i]||((i+1)+'.'))+' '+esc(r.name)+' — '+r.ok+'/3 · '+r.ok+' 🪙'),detail=ps.map(P=>(P.scheduled||QTIME[P.slot])+': '+Object.keys(P.answers).length+' javob · '+Object.values(P.answers).filter(a=>a.ok).length+' to‘g‘ri');
- const text='🏆 <b>KUNLIK VIKTORINA NATIJALARI · '+t.dd+'</b>\n\n'+(lines.join('\n')||'Bugun javoblar yo‘q.')+'\n\n'+detail.join('\n')+'\n👥 Ishtirokchilar: '+rows.length+'\n🪙 Berilgan tangalar: '+rows.reduce((n,r)=>n+r.ok,0)+'\n\nErtaga 09:00 da yangi viktorina!';
- const r=await tg('sendMessage',{chat_id:s.ch,text,parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'🎮 ShashkaPRO',url:APP}]]}});if(r?.ok){day.result=true;store.save();}
+ const ps=qstats(day),known=ps.filter(P=>P.votes!==null),total=known.reduce((n,P)=>n+P.votes,0),correct=known.reduce((n,P)=>n+P.correct,0);
+ const detail=ps.map(P=>P.time+': '+(P.votes===null?'Statistika olinmadi':P.votes+' javob · '+P.correct+' to‘g‘ri'+(P.closed?'':' (oraliq)')));
+ const text='🏆 <b>KUNLIK VIKTORINA NATIJALARI · '+t.dd+'</b>\n\n'+detail.join('\n')+'\n\n🧩 Viktorinalar: '+ps.length+'/3\n👥 Jami javoblar: '+total+'\n✅ To‘g‘ri: '+correct+'\n❌ Noto‘g‘ri: '+Math.max(0,total-correct)+(known.length<ps.length?'\n⚠️ Ayrim viktorinalarning statistikasi mavjud emas.':'')+'\n\nOvozlar anonim — individual reyting yo‘q.\nErtaga 09:00 da yangi viktorina!';
+ const r=await tg('sendMessage',{chat_id:s.ch,text,parse_mode:'HTML'});if(r?.ok){day.result=true;store.save();}
 }
 async function qtick(s,t){
  const d=qstate(s);for(const [day,v] of Object.entries(d.days))if(day<t.day&&Date.now()-v.at>7*864e5)delete d.days[day];
  for(const [k,v] of Object.entries(d.tests))if(Date.now()>=v.end){await qclose(v,k);delete d.tests[k];store.save();}
  // Existing legacy post must not block today's new quizzes.
  const day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});
- for(const [i,P] of Object.entries(day.posts))if(Date.now()>=P.end)await qclose(P,t.day+'-'+i);
- const i=qwindow(t.hm,t.day);if(i>=0&&!day.posts[i]&&Date.now()-(day.lastTry||0)>=60000){day.lastTry=Date.now();await qpost(s,t,i);}
+ for(const [i,P] of Object.entries(day.posts))if(Date.now()>=P.end&&(!P.closedUI||(P.native&&P.pollMid&&!P.pollStats?.closed)))await qclose(P,t.day+'-'+i);
+ const i=qwindow(t.hm,t.day),P=day.posts[i];if(i>=0&&(!P||(P.native&&!P.pollMid))&&Date.now()-(day.lastTry||0)>=60000){day.lastTry=Date.now();await qpost(s,t,i);}
  if(t.hm>='22:00'&&!day.result&&Object.keys(day.posts).length)await qresult(s,t,day);
 }
 
@@ -507,7 +545,7 @@ async function tick() {
       const key = t.day + '#' + i;
       const P = s.posts[key]; if (P && !P.ans && t.hm >= SLOTS[i][1]) { P.ans = 1; store.save(); }   // 🔒 javob kanalda e'lon qilinmaydi
     }
-    if (Object.keys(s.posts).some(k=>k.startsWith(t.day+'#')) && t.hm >= '21:00' && !s.done['d' + t.day]) { s.done['d' + t.day] = 1; store.save(); await topPost('d'); }
+    if (!qstate(s).days[t.day]?.posts[0]&&!qstate(s).days[t.day]?.posts[1]&&!qstate(s).days[t.day]?.posts[2]&&Object.keys(s.posts).some(k=>k.startsWith(t.day+'#')) && t.hm >= '21:00' && !s.done['d' + t.day]) { s.done['d' + t.day] = 1; store.save(); await topPost('d'); }
     if (t.dow === 0 && t.hm >= '22:55' && !s.done['w' + t.day]) { s.done['w' + t.day] = 1; store.save(); await topPost('w'); }
     if (t.lastDay && t.hm >= '23:00' && !s.done['m' + t.day]) { s.done['m' + t.day] = 1; store.save(); await topPost('m'); }
     prune(s);
@@ -537,4 +575,4 @@ async function cmd(msg, text) {
 }
 function folders() { return (S().folders || []).slice(); }
 function toggleFolder(f) { const s = S(); s.folders = s.folders || []; const i = s.folders.indexOf(f); if (i >= 0) s.folders.splice(i, 1); else s.folders.push(f); store.save(); return s.folders.slice(); }
-module.exports = { folders, toggleFolder, start, tick, onSolve, onCallback, shareStart, inlineResults, cmd, notation, refresh, replace, _t: { T, pick, pickChecked, engineOk, boardSvg, topSvg, rank, S, qstate, qwindow, qoptions, qvote, qrank, qcap, qkb, qsvg, qtick } };
+module.exports = { onPoll:qpoll, folders, toggleFolder, start, tick, onSolve, onCallback, shareStart, inlineResults, cmd, notation, refresh, replace, _t: { T, pick, pickChecked, engineOk, boardSvg, topSvg, rank, S, qstate, qwindow, qoptions, qvote, qrank, qcap, qkb, qsvg, qtick, qstats, qpoll, qsendPoll } };
