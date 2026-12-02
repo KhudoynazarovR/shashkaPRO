@@ -6,8 +6,8 @@
 // Baza yo'q bo'lsa (bitta mahalliy nusxa) qulf kerak emas — doim ruxsat.
 const store = require('./store.js');
 const KEY = 'x:botPoller';
-const TTL = 45000;        // shuncha vaqt yangilanmasa, qulf bo'sh hisoblanadi
-const REFRESH = 15000;    // egasi shu oraliqda yangilab turadi
+const TTL = 20000;        // shuncha vaqt yangilanmasa, qulf bo'sh hisoblanadi
+const REFRESH = 7000;     // egasi shu oraliqda yangilab turadi
 const ME = require('crypto').randomBytes(6).toString('hex');
 const QTIME = 5000;      // bazadan javob shuncha kutiladi, keyin kutmaymiz
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('baza javob bermadi')), ms).unref())]);
@@ -58,8 +58,22 @@ function start() {
   start._t = setInterval(claim, REFRESH);
   start._t.unref && start._t.unref();
 }
+// to'xtayotganda qulfni bo'shatamiz — yangi nusxa kutib qolmasin
+let released = false;
+async function release() {
+  if (released) return; released = true;
+  if (start._t) { clearInterval(start._t); start._t = null; }
+  own = false;
+  const Q = store.archiveQuery;
+  if (typeof Q !== 'function') return;
+  try { await withTimeout(Q("delete from kv where k = $1 and v->>'id' = $2", [KEY, ME]), 3000); } catch (e) {}
+}
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  try { process.on(sig, () => { release(); }); } catch (e) {}
+}
+try { if (store.onShutdown) store.onShutdown(() => release()); } catch (e) {}
 const held = () => own;
 const stat = () => '🔒 Qulf: ' + (OFF ? 'o‘chirilgan (BOT_POLL=off)' : ON ? 'majburiy yoqilgan (BOT_POLL=on)' : own ? 'bizda' : (S.owner === 'baza yo‘q' ? 'baza ko‘rinmadi — so‘ralmayapti (BOT_POLL=on kerak bo‘lsa)' : 'boshqa nusxada (' + (S.owner || '?') + ')'))
   + ' · men ' + ME + ' · olindi ' + S.taken + ' · yo‘qotildi ' + S.lost + ' · urinish ' + S.tries + (S.errs ? ' · baza xatosi ' + S.errs : '');
 
-module.exports = { claim, start, held, stat, ME };
+module.exports = { claim, start, held, stat, release, ME };
