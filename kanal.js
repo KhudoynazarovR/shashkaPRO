@@ -438,10 +438,13 @@ function qoptions(p){
  const opts=shuffle([cor,...shuffle(wrong).slice(0,4)]);return {opts,correct:opts.indexOf(cor)};
  }catch(e){return null;}
 }
-function qpick(s,t,i){
+function qpick(s,t,i,test=false){
  const d=qstate(s),used=new Set(d.used),today=new Set([...Object.values(d.days[t.day]?.posts||{}),...Object.entries(s.posts||{}).filter(([k])=>k.startsWith(t.day+'#')).map(([,v])=>v)].map(x=>x.pid)),fo=new Set(s.folders||[]);
- const a=(store.db.puzzles||[]).filter(p=>p?.id&&p.board&&!p.chBad&&!today.has(p.id)&&(!fo.size||fo.has(p.folder))&&(p.level||2)===QDIFF[i]);
- for(const reuse of [false,true]){const b=a.filter(p=>used.has(p.id)===reuse);for(let j=b.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[b[j],b[k]]=[b[k],b[j]];}for(const p of b){const o=qoptions(p);if(o)return {p,...o};}}
+ const all=(store.db.puzzles||[]).filter(p=>p?.id&&p.board&&!p.chBad);
+ const a=all.filter(p=>!today.has(p.id)&&(!fo.size||fo.has(p.folder))&&(p.level||2)===QDIFF[i]);
+ const batches=[a.filter(p=>!used.has(p.id)),a.filter(p=>used.has(p.id))];
+ if(test){batches.push(all.filter(p=>(p.level||2)===QDIFF[i]),all);}
+ const seen=new Set();for(const b of batches){for(let j=b.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[b[j],b[k]]=[b[k],b[j]];}for(const p of b){if(seen.has(p.id))continue;seen.add(p.id);const o=qoptions(p);if(o)return {p,...o};}}
  return null;
 }
 function qsvg(p,i,t){
@@ -454,7 +457,7 @@ function qcap(P,closed=false){
  const next=scheduled<'12:00'?'Keyingi viktorina — 12:00 da.':scheduled<'17:00'?'Keyingi viktorina — 17:00 da.':'Ertaga 12:00 da yangi viktorina.';
  const label=fresh?(i+1)+'/2':'',level=fresh?QLEV[i]:['Oson','O‘rta','Qiyin'][i];
  const until=P.test?'10 daqiqa':T(P.end).hm+' gacha';
- return '🧩 <b>Kunlik viktorina '+label+' · '+scheduled+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+level+'\n\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':(P.native?'Bitta javob tanlang · '+until:'Bitta urinish · +1 tanga'))+'\n⏰ '+next+'\n🏆 Kunlik natijalar — 22:00 da.'+(P.native?'\nOvozlar anonim, shaxsiy tanga hisoblanmaydi.':'');
+ return '🧩 <b>Kunlik viktorina '+label+' · '+scheduled+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+level+'\n\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>':(P.native?'Bitta javob tanlang · '+until:'Bitta urinish · +1 tanga'))+'\n⏰ '+next+'\n🏆 Kunlik natijalar — 22:00 da.'+(P.native?'\nOvozlar anonim, shaxsiy tanga hisoblanmaydi.':'')+(P.test?'\n🛠 ADMIN SINOVI · kunlik natijaga qo‘shilmaydi.':'');
 }
 function qkb(key,P,closed=false){return {inline_keyboard:closed?[[{text:'🧩 To‘liq yechim',url:solveUrl(P.pid)}]]:P.opts.map((m,i)=>[{text:String.fromCharCode(65+i)+') '+m,callback_data:'kn:q:'+key+':'+i}])};}
 async function qsendPoll(P){
@@ -469,13 +472,13 @@ async function qsendPoll(P){
 async function qpost(s,t,i,chat,test=false){
  const d=qstate(s),day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});
  const k=qkey(i);if(!test&&day.posts[k])return day.posts[k].native?qsendPoll(day.posts[k]):true;
- const q=qpick(s,t,i);if(!q)return false;
+ const q=qpick(s,t,i,test);if(!q){if(test)await tg('sendMessage',{chat_id:chat,text:'Sinov uchun 4–5 ta qonuniy variantli, yechimi tekshirilgan masala topilmadi.'});return false;}
  const key=test?'t'+Date.now().toString(36):t.day+'-'+k,P={slot:i,scheduleVersion:2,scheduled:QTIME[i],pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,answers:{},at:Date.now(),end:test?Date.now()+600000:Date.parse(t.day+'T'+QEND[i]+':00+05:00'),test,native:true};
  let buf;try{buf=await png(qsvg(q.p,i,t));}catch(e){return false;}if(!buf||Date.now()+5000>=P.end)return false;
- const r=await sendPhoto(chat||s.ch,buf,qcap(P),null);if(!r?.ok)return false;
+ const r=await sendPhoto(chat||s.ch,buf,qcap(P),null);if(!r?.ok){if(test)await tg('sendMessage',{chat_id:chat,text:'Rasm yuborilmadi: '+(r?.description||'Telegram javob bermadi')});return false;}
  P.mid=r.result.message_id;P.chat=String(r.result.chat?.id||chat||s.ch);
  if(test)d.tests[key]=P;else{day.posts[k]=P;d.used.push(P.pid);d.used=d.used.slice(-6000);}store.save();
- return qsendPoll(P);
+ const ok=await qsendPoll(P);if(test&&!ok)await tg('sendMessage',{chat_id:chat,text:'Rasm yuborildi, ammo Telegram Quiz qabul qilinmadi. Bot logini tekshiring.'});return ok;
 }
 function qpoll(p){
  if(!p?.id)return false;
@@ -569,7 +572,7 @@ async function cmd(msg, text) {
     await tg('sendMessage', { chat_id: c, text: a[0] === 'yangila' ? await refresh(key) : await replace(key) });
     return true;
   }
-  if (a[0] === 'test') { const i=Math.max(0,Math.min(1,(Number(a[1])||1)-1));if(!await qpost(s,t,i,c,true))await tg('sendMessage',{chat_id:c,text:'Sinov uchun yaroqli masala yoki rasm topilmadi.'});return true; }
+  if (a[0] === 'test') { const i=Math.max(0,Math.min(1,(Number(a[1])||1)-1));try{const ok=await qpost(s,t,i,c,true);if(!ok)await tg('sendMessage',{chat_id:c,text:'Sinov yakunlanmadi. Masala, rasm yoki Telegram API javobini tekshiring.'});}catch(e){await tg('sendMessage',{chat_id:c,text:'Sinov xatosi: '+String(e.message||e).slice(0,200)});}return true; }
   const td = QTIME.map((hm,i)=>{const P=qstate(s).days[t.day]?.posts[qkey(i)];return hm+' — '+(P?(P.pollMid?'✅ Viktorina yuborildi':'⏳ Viktorina yuborilmoqda'):(t.hm>=QEND[i]?'— o‘tib ketdi':'⏳'));}).join('\n');
   const fl = (s.folders || []).join(', ') || 'hamma papkalar';
   const top = rank(s.pts['d:' + t.day]).slice(0, 3).map((r, i) => (i + 1) + '. ' + nm(store.users()[r.u]) + ' — ' + r.p).join('\n');
