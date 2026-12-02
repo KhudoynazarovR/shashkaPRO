@@ -23,6 +23,39 @@ const nameOf = u => String((u && (u.first_name || u.username)) || 'O‘yinchi').
 function nw() {
   return { id: rid(), b: RR.startPosition(), turn: RR.WHITE, w: null, k: null, sel: null, st: 'wait', over: null, at: Date.now(), chat: 0, mid: 0, ci: '', n: 0, v: [] };
 }
+// 💾 o'yinlar bazaga yoziladi — server qayta ishga tushsa ham davom etadi
+const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v'];
+let svTmr = null, loaded = false;
+function save(now) {
+  if (!loaded) return;
+  const put = () => {
+    svTmr = null;
+    try {
+      const o = store.db.gb = {};
+      for (const g of games.values()) { const x = {}; for (const f of FLD) if (g[f] !== undefined) x[f] = g[f]; o[g.id] = x; }
+      store.save();
+    } catch (e) { console.log('[gboard]', e.message); }
+  };
+  if (now) { if (svTmr) { clearTimeout(svTmr); svTmr = null; } return put(); }
+  if (!svTmr) { svTmr = setTimeout(put, 1500); svTmr.unref && svTmr.unref(); }
+}
+function load() {
+  try {
+    const o = store.db.gb || {}, t = Date.now();
+    for (const k of Object.keys(o)) {
+      const x = o[k]; if (!x || !x.id || t - (x.at || 0) > IDLE) continue;
+      x.sel = null; x.v = x.v || []; games.set(x.id, x);
+    }
+    if (games.size) console.log('[gboard] tiklandi:', games.size, 'doska');
+  } catch (e) { console.log('[gboard]', e.message); }
+  loaded = true;
+}
+function boot(k) {   // baza tayyor bo'lgach o'qiymiz
+  try { if (store.isReady()) return load(); } catch (e) { return load(); }
+  if ((k || 0) > 60) return load();
+  setTimeout(() => boot((k || 0) + 1), 1000).unref();
+}
+boot(0);
 function moves(g) { try { return RR.getAllMoves(g.b, g.turn) || []; } catch (e) { return []; } }
 function seat(g, side) { return side === RR.WHITE ? g.w : g.k; }
 function turnSeat(g) { return seat(g, g.turn); }
@@ -93,7 +126,8 @@ function push(g, v) {
   const k = v.chat + ':' + v.mid; let s = q.get(k);
   if (!s) { s = { last: 0, tmr: null, busy: false, hits: [], cool: 0 }; q.set(k, s); }
   s.g = g; s.v = v;
-  if (s.tmr || s.busy) return;                       // allaqachon navbatda — eng oxirgi holat o'zi ketadi
+  if (s.tmr) return;                                 // navbatda turibdi — eng oxirgi holat o'zi ketadi
+  if (s.busy) { s.dirty = true; return; }            // so'rov ketyapti — tugagach yana yuboriladi
   const now = Date.now();
   s.hits = s.hits.filter(t => now - t < WIN);
   const hot = s.cool > now || s.hits.length >= BURST;
@@ -110,8 +144,10 @@ async function flush(k, s) {
     if (r && r.error_code === 429) { ST.e429++; s.cool = Date.now() + (((r.parameters && r.parameters.retry_after) || 3) * 1000) + WIN; }
   } catch (e) { console.log('[gboard]', e.message); }
   s.busy = false; s.last = Math.max(s.last, Date.now());
+  if (s.dirty) { s.dirty = false; push(s.g, s.v); }   // kutib turgan yangi holat bormi
 }
 function draw(g) {
+  save();
   const vs = g.v && g.v.length ? g.v : [{ chat: g.chat, mid: g.mid, uid: null }];
   vs.filter(v => v.mid).forEach(v => push(g, v));
 }
@@ -123,7 +159,7 @@ function addView(g, chat, uid, ci) {   // doskani yana bir guruhga qo'yish
 const dropViews = g => (g.v || []).forEach(v => v.mid && G.tg('deleteMessage', { chat_id: v.chat, message_id: v.mid }));
 
 function finish(g, txt, winner) {
-  g.st = 'over'; g.over = txt; g.sel = null;
+  g.st = 'over'; g.over = txt; g.sel = null; setTimeout(() => save(true), 50).unref && 0;
   if (winner !== undefined && g.w && g.k) {   // ikkala guruh TOP iga ham yoziladi
     const seen = {}, res = { white: g.w, black: g.k, winner };   // bitta obyekt — ball bir marta hisoblanadi
     for (const ci of [g.ci, g.ci2]) {
@@ -194,9 +230,17 @@ async function find(g, u, q) {
   }
 }
 
+// eski xabar bosilsa (server qayta ishga tushgan bo'lsa) — shu xabarda yangi doska ochiladi
+function revive(q, id) {
+  const m = q.message; if (!m) return ans(q, 'Doska yangilandi — /doska yozing');
+  const g = nw(); g.id = String(id || g.id); g.chat = m.chat.id; g.mid = m.message_id; g.ci = q.chat_instance || '';
+  g.v = [{ chat: g.chat, mid: g.mid, uid: null, ci: g.ci }];
+  games.set(g.id, g); draw(g);
+  return ans(q, 'Yangi doska — joy oling');
+}
 async function onCallback(q, d, uid) {
   const g = games.get(d[2]);
-  if (!g) return ans(q, 'Bu doska eskirgan — /doska yozing'), true;
+  if (!g) return revive(q, d[2]), true;   // noma'lum doska: o'sha xabarning o'zi yangi doskaga aylanadi
   const a = d[3] || '', u = { uid: String(uid), name: nameOf(q.from) };
   if (!g.ci) g.ci = q.chat_instance || '';
   if (a === 'n') return ans(q, 'Oq katak — bu yerda o‘ynalmaydi'), true;   // bo'sh bosish ham javob bersin
@@ -267,7 +311,7 @@ async function cmd(msg) {
   const v = await addView(g, g.chat, null, '');
   if (v && v.mid) g.mid = v.mid; else games.delete(g.id);
 }
-setInterval(() => { const t = Date.now(); for (const [id, g] of games) if (t - g.at > IDLE) games.delete(id); }, 5 * 60e3).unref();
+setInterval(() => { const t = Date.now(); let n = 0; for (const [id, g] of games) if (t - g.at > IDLE) { games.delete(id); n++; } if (n) save(true); }, 5 * 60e3).unref();
 
 // 📈 /doskastat — haqiqiy o'lchov: yangilanish vaqti, kechikish, 429 soni
 function stat() {
