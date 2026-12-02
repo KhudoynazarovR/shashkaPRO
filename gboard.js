@@ -106,7 +106,7 @@ function botMove(g) {
   let done = false;
   const tm = setTimeout(() => { if (!done) { done = true; play(L[Math.floor(Math.random() * L.length)]); } }, 9000);
   try {
-    require('./kestoai.js').move({ board: flat, side, time: 5, maxTime: 5, kk: true, book: true, tbAlways: true }, r => {
+    require('./kestoai.js').move({ board: flat, side, time: 3, maxTime: 3, kk: true, book: true, tbAlways: true }, r => {
       if (done) return; done = true; clearTimeout(tm);
       let m = null;
       if (r && typeof r.from === 'number') m = L.find(x => x.from[0] * 8 + x.from[1] === r.from && x.to[0] * 8 + x.to[1] === r.to);
@@ -119,7 +119,7 @@ function apply(g, m) {
   g.turn = g.turn === RR.WHITE ? RR.BLACK : RR.WHITE;
   if (endIfNoMoves(g)) return;
   const nx = turnSeat(g);
-  if (nx && nx.uid === BOT.uid) setTimeout(() => { try { botMove(g); } catch (e) { console.log('[gboard]', e.message); } }, 400);
+  if (nx && nx.uid === BOT.uid) setTimeout(() => { try { botMove(g); } catch (e) { console.log('[gboard]', e.message); } }, 100);
 }
 
 const ans = (q, text, alert) => G.tg('answerCallbackQuery', { callback_query_id: q.id, text: text || '', show_alert: !!alert });
