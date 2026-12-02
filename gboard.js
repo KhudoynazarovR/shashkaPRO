@@ -125,8 +125,10 @@ const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.u
 // uchun navbat: ketma-ket bosishlar bitta yangilanishga qo'shiladi, doim eng oxirgi holat ketadi.
 // Kutish doim emas: odatda darhol ketadi. Faqat 429 kelsa yoki bir daqiqada
 // BURST dan ko'p yangilanish bo'lsa — kutish yoqiladi.
-const MINGAP = 1200, BURST = 18, WIN = 60e3, BUDGET = 15;   // guruhga bir daqiqada ruxsat etilgan tahrir
+const MINGAP = 1200, BURST = 18, WIN = 60e3, BUDGET = 8;   // guruhga bir daqiqada ruxsat etilgan tahrir
 const chatHits = new Map();   // chat -> [vaqtlar]
+const chatCool = new Map();   // chat -> 429 tugaydigan vaqt
+const coolLeft = chat => Math.max(0, Math.ceil(((chatCool.get(String(chat)) || 0) - Date.now()) / 1000));
 function chatBusy(chat) {
   const now = Date.now(), a = (chatHits.get(chat) || []).filter(t => now - t < WIN);
   chatHits.set(chat, a); return a.length >= BUDGET;
@@ -164,7 +166,7 @@ async function flush(k, s) {
   try {
     const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) });
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
-    if (r && r.error_code === 429) { ST.e429++; s.cool = Date.now() + (((r.parameters && r.parameters.retry_after) || 2) * 1000) + 100; s.dirty = true; }
+    if (r && r.error_code === 429) { ST.e429++; const ra = ((r.parameters && r.parameters.retry_after) || 2) * 1000; s.cool = Date.now() + ra + 100; chatCool.set(String(v.chat), s.cool); s.dirty = true; }
     else if (!r || (r.error_code >= 500)) { s.cool = Date.now() + 2000; s.dirty = true; }
     else if (r && !r.ok && !/message is not modified/i.test(r.description || '')) console.log('[gboard] edit:', r.description);
   } catch (e) { console.log('[gboard]', e.message); s.cool = Date.now() + 2000; s.dirty = true; }
@@ -376,9 +378,15 @@ async function onCallback(q, d, uid) {
     ans(q, sq(r, c) + ' → ' + to.join(', ')); draw(g);
     return true;
   }
-  const must = mv.some(x => (x.captures || []).length);
-  note(g, u, sq(r, c), must ? 'URISH-MAJBURIY' : 'YURA-OLMAYDI');
-  return ans(q, must ? 'Urish majburiy' : 'Bu dona yura olmaydi'), true;
+  const must = mv.filter(x => (x.captures || []).length);
+  note(g, u, sq(r, c), must.length ? 'URISH-MAJBURIY' : 'YURA-OLMAYDI');
+  const cd = coolLeft(g.chat);
+  const hint = must.length
+    ? 'Urish majburiy: ' + [...new Set(must.map(x => sq(x.from[0], x.from[1])))].join(', ')
+    : 'Bu dona yura olmaydi';
+  ans(q, cd ? hint + ' · Telegram ' + cd + ' s kutishni so‘radi' : hint);
+  if (Date.now() - (g._redraw || 0) > 3000) { g._redraw = Date.now(); draw(g); }   // ekran eskirgan bo'lishi mumkin
+  return true;
 }
 // /doska
 async function cmd(msg) {
