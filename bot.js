@@ -338,21 +338,27 @@ async function start() {
     try { await api("answerCallbackQuery", { callback_query_id: q.id, text: txt, show_alert: true }); } catch (e) {}
   }
   let offset = 0;
+  const LP = global.__botLoop = { polls: 0, gapMax: 0, gapSum: 0, hMax: 0, hSum: 0, hN: 0, batchMax: 0, last: Date.now() };
   for (;;) {
     try {
+      const _g = Date.now() - LP.last; LP.polls++; LP.gapSum += _g; if (_g > LP.gapMax) LP.gapMax = _g;
       const r = await api("getUpdates", {
         offset: offset,
         timeout: 30,
         allowed_updates: ["message", "inline_query", "chosen_inline_result", "pre_checkout_query", "callback_query", "my_chat_member", "poll_answer", "poll"]
       });
       if (!r.ok) throw new Error(r.description || "getUpdates xato");
+      LP.last = Date.now(); if (r.result.length > LP.batchMax) LP.batchMax = r.result.length;
       for (const u of r.result) {
         offset = u.update_id + 1;
+        const _h = Date.now();
         try {
           if (u.pre_checkout_query) await pay.onPreCheckout(u.pre_checkout_query);
           else if (u.message && u.message.successful_payment) await pay.onPayment(u.message);
-          else if (u.message) await onMessage(u.message);
-          else if (u.inline_query) await onInline(u.inline_query);
+          // ⚡ oddiy xabar va inline so'rov ham kutilmaydi: halqa bo'shab turadi,
+          // aks holda guruhdagi bitta sekin xabar ortidan tugma bosishlari navbatda qoladi
+          else if (u.message) Promise.resolve().then(() => onMessage(u.message)).catch(e => console.log("[bot] msg xato:", e.message));
+          else if (u.inline_query) Promise.resolve().then(() => onInline(u.inline_query)).catch(e => console.log("[bot] inline xato:", e.message));
           else if (u.chosen_inline_result) { try { const cr = u.chosen_inline_result, pr = String(cr.result_id || '').split('_'); if (pr[0] === 'm' && pr[1]) { const MRm = require('./memroom.js'), nm0 = (cr.from && (cr.from.first_name || cr.from.username)) || ''; if (!MRm.rooms.has(pr[1])) { const r = MRm.createInline(cr.from.id, nm0, pr[2], MRm.normTc(String(pr[3] || '').replace('p', '+')), pr[4] === 'r' ? 'romantic' : 'animals'); MRm.rooms.delete(r.code); r.code = pr[1]; MRm.rooms.set(pr[1], r); } require('./gcard.js').mmChosen(pr[1], cr.inline_message_id, nm0, roomLink('mm_' + pr[1])); MRm.remember(pr[1], { uid: String(cr.from.id), name: String(nm0).slice(0, 20), size: pr[2], tc: MRm.normTc(String(pr[3] || '').replace('p', '+')), theme: pr[4] === 'r' ? 'romantic' : 'animals', imid: cr.inline_message_id, from: nm0, link: roomLink('mm_' + pr[1]) }); } if (pr[0] === 'u' && pr[1] && pr[2]) { try { require(pr[1] === 'ug' ? './ugroom.js' : pr[1] === 'rp' ? './rpsroom.js' : './duoroom.js').remember(pr[2], { imid: cr.inline_message_id }); } catch (e) {} } if (pr[0] === 'g' && pr[1]) { const tc = pr[2] && pr[2] !== '0' ? pr[2].replace('p', '+').replace('d', '.') : ''; require('./gcard.js').chosen(pr[1], cr.inline_message_id, (cr.from && (cr.from.first_name || cr.from.username)) || '', roomLink(pr[1]), cr.from && cr.from.id, tc, pr[3] || 'w'); } } catch (e) { console.log('[gcard]', e.message); } }
           // ⚡ tugma bosish kutilmaydi: halqa darhol keyingi yangilanishga o'tadi
           else if (u.callback_query) Promise.resolve().then(() => onCallback(u.callback_query)).catch(e => console.log("[bot] cb xato:", e.message));
@@ -362,6 +368,7 @@ async function start() {
         } catch (e) {
           console.log("[bot] xato:", e.message);
         }
+        const _d = Date.now() - _h; LP.hSum += _d; LP.hN++; if (_d > LP.hMax) LP.hMax = _d;
       }
     } catch (e) {
       console.log("[bot] polling xato:", e.message);

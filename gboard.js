@@ -112,7 +112,7 @@ const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.u
 // BURST dan ko'p yangilanish bo'lsa — kutish yoqiladi.
 const MINGAP = 1200, BURST = 18, WIN = 60e3;
 const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy, hits, cool }
-const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0, cb: 0 };
+const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0, cb: 0, lag: 0, lagMax: 0, lagN: 0 };
 const LOG = [];   // oxirgi bosishlar — sababni aniqlash uchun
 const t4 = x => String(x || '').slice(-4);
 function note(g, u, cell, why) {
@@ -134,6 +134,7 @@ function push(g, v) {
 async function flush(k, s) {
   if (s.busy) return; s.busy = true; s.last = Date.now(); s.hits.push(s.last);
   const g = s.g, v = s.v, t0 = Date.now();
+  if (g._t) { const lg = t0 - g._t; g._t = 0; ST.lag += lg; ST.lagN++; if (lg > ST.lagMax) ST.lagMax = lg; }
   try {
     const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) });
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
@@ -144,6 +145,7 @@ async function flush(k, s) {
 }
 function draw(g) {
   save();
+  if (!g._t) g._t = Date.now();   // holat o'zgardi — tahrir boshlangunicha qancha ketdi
   const vs = g.v && g.v.length ? g.v : [{ chat: g.chat, mid: g.mid, uid: null }];
   vs.filter(v => v.mid).forEach(v => push(g, v));
 }
@@ -325,6 +327,10 @@ function stat() {
     + 'Telegram cheklovi (429): ' + ST.e429 + ' ta\n'
     + 'Motor o‘rtacha: ' + (ST.en ? Math.round(ST.enms / ST.en) : 0) + ' ms (' + (ST.en || 0) + ' yurish)\n'
     + 'Kelgan bosish: ' + ST.cb + '\n'
+    + 'Navbat kechikishi: ' + (ST.lagN ? Math.round(ST.lag / ST.lagN) : 0) + ' ms · eng uzun: ' + ST.lagMax + ' ms\n'
+    + (() => { const L = global.__botLoop; if (!L) return ''; 
+        return 'Halqa: ' + L.polls + ' so‘rov · bo‘sh oraliq o‘rt ' + (L.polls ? Math.round(L.gapSum / L.polls) : 0) + ' ms, eng uzun ' + L.gapMax + ' ms\n'
+             + 'Yangilanish ishlovi: o‘rt ' + (L.hN ? Math.round(L.hSum / L.hN) : 0) + ' ms, eng uzun ' + L.hMax + ' ms · eng katta to‘p ' + L.batchMax + '\n'; })()
     + 'Faol doska: ' + games.size
     + (LOG.length ? '\n\nOxirgi bosishlar:\n' + LOG.join('\n') : '');
 }
