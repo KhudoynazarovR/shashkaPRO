@@ -449,8 +449,8 @@ function qpick(s,t,i,test=false){
 }
 function qsvg(p,i,t){
  const raw=require('./puzimg.js').svgBoard(p.board,p.side,null),B=+/width="(\d+)"/.exec(raw)[1],inner=raw.replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
- const W=B+24,H=B+105;
- return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="'+W+'" height="'+H+'" fill="#21134f"/><text x="'+W/2+'" y="36" text-anchor="middle" fill="#ffd54a" font-size="29" font-weight="700" font-family="DejaVu Sans">KUNNING VIKTORINASI · '+xml(t.dd)+'</text><g transform="translate(12 49)">'+inner+'</g><text x="'+W/2+'" y="'+(B+84)+'" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="DejaVu Sans">@'+xml(BOT)+' · '+(i+1)+'/2</text></svg>';
+ const H=B+84,W=Math.ceil(H*1.16/2)*2,X=(W-B)/2;
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="'+W+'" height="'+H+'" fill="#21134f"/><text x="'+W/2+'" y="28" text-anchor="middle" fill="#ffd54a" font-size="27" font-weight="700" font-family="DejaVu Sans">KUNNING VIKTORINASI · '+xml(t.dd)+'</text><g transform="translate('+X+' 38)">'+inner+'</g><text x="'+W/2+'" y="'+(B+69)+'" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="DejaVu Sans">@'+xml(BOT)+' · '+(i+1)+'/2</text></svg>';
 }
 function qcap(P,closed=false){
  const i=P.slot,scheduled=P.scheduled||['09:00','14:00','21:00'][i],fresh=P.scheduleVersion===2;
