@@ -447,43 +447,23 @@ function qpick(s,t,i,test=false){
  const seen=new Set();for(const b of batches){for(let j=b.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[b[j],b[k]]=[b[k],b[j]];}for(const p of b){if(seen.has(p.id))continue;seen.add(p.id);const o=qoptions(p);if(o)return {p,...o};}}
  return null;
 }
-let qPieceCache;
-async function qPieces(){
- if(qPieceCache)return qPieceCache;
- const html=require('fs').readFileSync(require('path').join(__dirname,'index.html'),'utf8'),sh=sharp(),out={};
- if(!sh)throw Error('sharp unavailable');
- for(const m of html.matchAll(/\.pc\.(w|b)(\.k)?\{background-image:url\(data:image\/webp;base64,([A-Za-z0-9+/=]+)\)/g)){
- const k=m[1]==='w'?(m[2]?3:1):(m[2]?4:2);
- out[k]=(await sh(Buffer.from(m[3],'base64')).png().toBuffer()).toString('base64');
- }
- if(Object.keys(out).length!==4)throw Error('Game piece assets missing');
- return qPieceCache=out;
-}
-async function qsvg(p,i,t){
- const pieces=await qPieces();
- // Only the daily channel quiz and its admin preview use this theme.
- const W=906,H=780,Z=88,B=Z*8,X=(W-B)/2,Y=42,flip=p.side==='b';
- let s='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'
- +'<defs><linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#4d321e"/><stop offset=".3" stop-color="#815936"/><stop offset=".52" stop-color="#654225"/><stop offset=".76" stop-color="#88603a"/><stop offset="1" stop-color="#4d321e"/></linearGradient>'
- +'<radialGradient id="w" cx=".34" cy=".25" r=".82"><stop stop-color="#fff"/><stop offset=".65" stop-color="#f8f8f8"/><stop offset=".86" stop-color="#d8d8d8"/><stop offset="1" stop-color="#a9a9a9"/></radialGradient>'
- +'<radialGradient id="b" cx=".34" cy=".25" r=".82"><stop stop-color="#414141"/><stop offset=".55" stop-color="#161616"/><stop offset=".82" stop-color="#050505"/><stop offset="1" stop-color="#242424"/></radialGradient>'
- +'<linearGradient id="wr" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#c7c7c7"/><stop offset="1" stop-color="#fff"/></linearGradient>'
- +'<linearGradient id="br" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#777"/><stop offset=".5" stop-color="#171717"/><stop offset="1" stop-color="#515151"/></linearGradient></defs>'
- +'<rect width="'+W+'" height="'+H+'" fill="url(#wood)"/>';
- for(let a=0;a<W;a+=12)s+='<rect x="'+a+'" width="'+(2+a%5)+'" height="'+H+'" fill="#21170f" opacity="'+(.035+(a%7)*.009)+'"/>';
- s+='<text x="'+W/2+'" y="30" text-anchor="middle" fill="#fff5e5" font-size="27" font-weight="700" font-family="DejaVu Sans">Kunlik masala '+(i+1)+'/2'+'</text>'
- +'<rect x="'+(X-2)+'" y="'+(Y-2)+'" width="'+(B+4)+'" height="'+(B+4)+'" fill="#382619"/>';
+// Compact daily quiz using the exact piece palette and proportions of reelgen's analysis board.
+function qsvg(p,i,t){
+ const W=906,H=780,Z=86,B=Z*8,X=(W-B)/2,Y=52,flip=p.side==='b',R=Z*.38,S=Z*4/117;
+ let s='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><defs><linearGradient id="qgold" x2="1" y2="1"><stop stop-color="#926b2e"/><stop offset=".5" stop-color="#ffe7a1"/><stop offset="1" stop-color="#b98a36"/></linearGradient></defs><rect width="'+W+'" height="'+H+'" fill="#191510"/><rect x="8" y="8" width="890" height="764" rx="15" fill="none" stroke="url(#qgold)" stroke-width="2"/><text x="'+W/2+'" y="31" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" font-weight="700" fill="#f3ce71">Kunlik masala '+(i+1)+'/2</text><rect x="'+(X-18)+'" y="'+(Y-9)+'" width="'+(B+36)+'" height="'+(B+29)+'" rx="12" fill="#b58a43"/>';
  for(let vr=0;vr<8;vr++)for(let vc=0;vc<8;vc++){
   const r=flip?7-vr:vr,c=flip?7-vc:vc,x=X+vc*Z,y=Y+vr*Z,v=p.board[r][c];
-  s+='<rect x="'+x+'" y="'+y+'" width="'+Z+'" height="'+Z+'" fill="'+((r+c)%2?'#4A9A93':'#D5F0EC')+'"/>';
+  s+='<rect x="'+x+'" y="'+y+'" width="'+Z+'" height="'+Z+'" fill="'+((r+c)%2?'#B58863':'#EFD9B1')+'"/>';
   if(!v)continue;
-  if(pieces[v])s+='<image x="'+(x+4)+'" y="'+(y+4)+'" width="80" height="80" xlink:href="data:image/png;base64,'+pieces[v]+'"/>';
+  const white=v===1||v===3,cx=x+Z/2,cy=y+Z/2;
+  s+='<g data-square="'+'abcdefgh'[c]+(8-r)+'" data-piece="'+v+'"><circle cx="'+(cx+S)+'" cy="'+(cy+Z*9/117)+'" r="'+R+'" fill="#000" fill-opacity=".35"/><circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="'+(white?'#eeeeea':'#222226')+'" stroke="'+(white?'#969696':'#000')+'" stroke-width="'+S+'"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(R*.62)+'" fill="none" stroke="'+(white?'#bebeba':'#505056')+'" stroke-width="'+S+'"/>';
+  if(v>2)s+='<text x="'+cx+'" y="'+(cy+R*.36)+'" font-family="DejaVu Sans, Arial, sans-serif" font-size="'+Math.round(R)+'" font-weight="700" text-anchor="middle" fill="#f5b72b">K</text>';
+  s+='</g>';
  }
  for(let n=0;n<8;n++){
-  s+='<text x="'+(X-11)+'" y="'+(Y+n*Z+Z/2+5)+'" text-anchor="middle" fill="#f4eadb" font-size="17" font-family="DejaVu Sans">'+(flip?n+1:8-n)+'</text>'
-  +'<text x="'+(X+n*Z+Z/2)+'" y="'+(Y+B+19)+'" text-anchor="middle" fill="#f4eadb" font-size="17" font-family="DejaVu Sans">'+'abcdefgh'[flip?7-n:n]+'</text>';
+  s+='<text x="'+(X-10)+'" y="'+(Y+n*Z+Z/2+5)+'" text-anchor="middle" fill="#25190e" font-size="14" font-family="DejaVu Sans" font-weight="700">'+(flip?n+1:8-n)+'</text><text x="'+(X+n*Z+Z/2)+'" y="'+(Y+B+15)+'" text-anchor="middle" fill="#25190e" font-size="14" font-family="DejaVu Sans" font-weight="700">'+'abcdefgh'[flip?7-n:n]+'</text>';
  }
- return s+'</svg>'; // <text x="'+W/2+'" y="763" text-anchor="middle" fill="#fff5e5" font-size="22" font-weight="700" font-family="DejaVu Sans">@'+xml(BOT)+' · '+(i+1)+'/2</text></svg>';
+ return s+'</svg>';
 }
 function qcap(P,closed=false){
  const i=P.slot,scheduled=P.scheduled||['09:00','14:00','21:00'][i],fresh=P.scheduleVersion===2;
