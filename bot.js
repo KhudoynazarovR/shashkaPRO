@@ -25,7 +25,8 @@ function api(method, params) {
   return fetch("https://api.telegram.org/bot" + TOKEN + "/" + method, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params || {})
+    body: JSON.stringify(params || {}),
+    ...(method === "getUpdates" ? { signal: AbortSignal.timeout(40000) } : method === "answerCallbackQuery" ? { signal: AbortSignal.timeout(6000) } : {})
   }).then(r => r.json());
 }
 
@@ -338,7 +339,7 @@ async function start() {
     try { await api("answerCallbackQuery", { callback_query_id: q.id, text: txt, show_alert: true }); } catch (e) {}
   }
   let offset = 0;
-  const LP = global.__botLoop = { polls: 0, gapMax: 0, gapSum: 0, hMax: 0, hSum: 0, hN: 0, batchMax: 0, last: Date.now() };
+  const LP = global.__botLoop = { polls: 0, gapMax: 0, gapSum: 0, hMax: 0, hSum: 0, hN: 0, batchMax: 0, last: Date.now(), errors: 0, conflicts: 0, timeouts: 0, consecutive: 0, lastError: "", callbackN: 0, callbackSum: 0, callbackMax: 0 };
   for (;;) {
     try {
       const _g = Date.now() - LP.last; LP.polls++; LP.gapSum += _g; if (_g > LP.gapMax) LP.gapMax = _g;
@@ -347,8 +348,8 @@ async function start() {
         timeout: 30,
         allowed_updates: ["message", "inline_query", "chosen_inline_result", "pre_checkout_query", "callback_query", "my_chat_member", "poll_answer", "poll"]
       });
-      if (!r.ok) throw new Error(r.description || "getUpdates xato");
-      LP.last = Date.now(); if (r.result.length > LP.batchMax) LP.batchMax = r.result.length;
+      if (!r.ok) { const e = new Error(r.description || "getUpdates xato"); e.code = r.error_code; e.retry = r.parameters && r.parameters.retry_after; throw e; }
+      LP.consecutive = 0; LP.last = Date.now(); if (r.result.length > LP.batchMax) LP.batchMax = r.result.length;
       for (const u of r.result) {
         offset = u.update_id + 1;
         const _h = Date.now();
@@ -361,7 +362,7 @@ async function start() {
           else if (u.inline_query) Promise.resolve().then(() => onInline(u.inline_query)).catch(e => console.log("[bot] inline xato:", e.message));
           else if (u.chosen_inline_result) { try { const cr = u.chosen_inline_result, pr = String(cr.result_id || '').split('_'); if (pr[0] === 'm' && pr[1]) { const MRm = require('./memroom.js'), nm0 = (cr.from && (cr.from.first_name || cr.from.username)) || ''; if (!MRm.rooms.has(pr[1])) { const r = MRm.createInline(cr.from.id, nm0, pr[2], MRm.normTc(String(pr[3] || '').replace('p', '+')), pr[4] === 'r' ? 'romantic' : 'animals'); MRm.rooms.delete(r.code); r.code = pr[1]; MRm.rooms.set(pr[1], r); } require('./gcard.js').mmChosen(pr[1], cr.inline_message_id, nm0, roomLink('mm_' + pr[1])); MRm.remember(pr[1], { uid: String(cr.from.id), name: String(nm0).slice(0, 20), size: pr[2], tc: MRm.normTc(String(pr[3] || '').replace('p', '+')), theme: pr[4] === 'r' ? 'romantic' : 'animals', imid: cr.inline_message_id, from: nm0, link: roomLink('mm_' + pr[1]) }); } if (pr[0] === 'u' && pr[1] && pr[2]) { try { require(pr[1] === 'ug' ? './ugroom.js' : pr[1] === 'rp' ? './rpsroom.js' : './duoroom.js').remember(pr[2], { imid: cr.inline_message_id }); } catch (e) {} } if (pr[0] === 'g' && pr[1]) { const tc = pr[2] && pr[2] !== '0' ? pr[2].replace('p', '+').replace('d', '.') : ''; require('./gcard.js').chosen(pr[1], cr.inline_message_id, (cr.from && (cr.from.first_name || cr.from.username)) || '', roomLink(pr[1]), cr.from && cr.from.id, tc, pr[3] || 'w'); } } catch (e) { console.log('[gcard]', e.message); } }
           // ⚡ tugma bosish kutilmaydi: halqa darhol keyingi yangilanishga o'tadi
-          else if (u.callback_query) Promise.resolve().then(() => onCallback(u.callback_query)).catch(e => console.log("[bot] cb xato:", e.message));
+          else if (u.callback_query) { const received = Date.now(); Promise.resolve().then(() => onCallback(u.callback_query)).catch(e => console.log("[bot] cb xato:", e.message)).finally(() => { const elapsed = Date.now() - received; LP.callbackN++; LP.callbackSum += elapsed; LP.callbackMax = Math.max(LP.callbackMax, elapsed); }); }
           else if (u.my_chat_member) onMyChat(u.my_chat_member);
           else if (u.poll) require('./kanal.js').onPoll(u.poll);
           else if (u.poll_answer) require('./quiz.js').onAnswer(u.poll_answer);   // 🧠 viktorina javobi
@@ -371,8 +372,11 @@ async function start() {
         const _d = Date.now() - _h; LP.hSum += _d; LP.hN++; if (_d > LP.hMax) LP.hMax = _d;
       }
     } catch (e) {
+      LP.errors++; LP.consecutive++; if (e.code === 409) LP.conflicts++; if (e.name === "TimeoutError" || e.name === "AbortError") LP.timeouts++;
+      LP.lastError = String(e.code || e.name || "error"); LP.last = Date.now();
       console.log("[bot] polling xato:", e.message);
-      await new Promise(res => setTimeout(res, 3000));
+      const delay = e.code === 429 ? Math.max(1000, (Number(e.retry) || 3) * 1000) : e.code === 409 ? 5000 : Math.min(5000, 500 * Math.pow(2, Math.min(4, LP.consecutive - 1)));
+      await new Promise(res => setTimeout(res, delay));
     }
   }
 }
