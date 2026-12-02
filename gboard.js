@@ -70,10 +70,34 @@ function head(g) {
   return t;
 }
 const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.uid));
+
+// ⏱ Telegram bitta guruhga tez-tez yozishga yo'l qo'ymaydi (429). Shuning uchun har xabar
+// uchun navbat: ketma-ket bosishlar bitta yangilanishga qo'shiladi, doim eng oxirgi holat ketadi.
+const MINGAP = 900;
+const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy }
+const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0 };
+function push(g, v) {
+  const k = v.chat + ':' + v.mid; let s = q.get(k);
+  if (!s) { s = { last: 0, tmr: null, busy: false }; q.set(k, s); }
+  s.g = g; s.v = v;
+  if (s.tmr || s.busy) return;                       // allaqachon navbatda — eng oxirgi holat o'zi ketadi
+  const wait = Math.max(0, MINGAP - (Date.now() - s.last));
+  if (wait) { ST.wait++; s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, wait); s.tmr.unref && s.tmr.unref(); }
+  else flush(k, s);
+}
+async function flush(k, s) {
+  if (s.busy) return; s.busy = true; s.last = Date.now();
+  const g = s.g, v = s.v, t0 = Date.now();
+  try {
+    const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) });
+    const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
+    if (r && r.error_code === 429) { ST.e429++; s.last = Date.now() + ((r.parameters && r.parameters.retry_after) || 3) * 1000; }
+  } catch (e) { console.log('[gboard]', e.message); }
+  s.busy = false; s.last = Math.max(s.last, Date.now());
+}
 function draw(g) {
   const vs = g.v && g.v.length ? g.v : [{ chat: g.chat, mid: g.mid, uid: null }];
-  return Promise.all(vs.filter(v => v.mid).map(v => G.tg('editMessageText',
-    { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) })));
+  vs.filter(v => v.mid).forEach(v => push(g, v));
 }
 function addView(g, chat, uid, ci) {   // doskani yana bir guruhga qo'yish
   const v = { chat, mid: 0, uid: uid || null, ci: ci || '' }; g.v.push(v);
@@ -103,11 +127,11 @@ function botMove(g) {
   const flat = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = g.b[r][c]; flat.push(p === 'w' ? 1 : p === 'b' ? -1 : p === 'W' ? 2 : p === 'B' ? -2 : 0); }
   const side = g.turn === RR.WHITE ? 1 : -1, L = moves(g);
   const play = m => { apply(g, m); draw(g); };
-  let done = false;
+  let done = false; const et0 = Date.now();
   const tm = setTimeout(() => { if (!done) { done = true; play(L[Math.floor(Math.random() * L.length)]); } }, 9000);
   try {
     require('./kestoai.js').move({ board: flat, side, time: 3, maxTime: 3, kk: true, book: true, tbAlways: true }, r => {
-      if (done) return; done = true; clearTimeout(tm);
+      if (done) return; done = true; clearTimeout(tm); ST.en = (ST.en || 0) + 1; ST.enms = (ST.enms || 0) + (Date.now() - et0);
       let m = null;
       if (r && typeof r.from === 'number') m = L.find(x => x.from[0] * 8 + x.from[1] === r.from && x.to[0] * 8 + x.to[1] === r.to);
       play(m || L[Math.floor(Math.random() * L.length)]);
@@ -221,4 +245,15 @@ async function cmd(msg) {
 }
 setInterval(() => { const t = Date.now(); for (const [id, g] of games) if (t - g.at > IDLE) games.delete(id); }, 5 * 60e3).unref();
 
-module.exports = { cmd, onCallback, games };
+// 📈 /doskastat — haqiqiy o'lchov: yangilanish vaqti, kechikish, 429 soni
+function stat() {
+  const a = ST.n ? Math.round(ST.ms / ST.n) : 0;
+  return '📈 Doska o‘lchovi\n'
+    + 'Yangilanish: ' + ST.n + ' ta\n'
+    + 'O‘rtacha: ' + a + ' ms · eng uzun: ' + ST.max + ' ms\n'
+    + 'Navbatda kutgan: ' + ST.wait + ' ta\n'
+    + 'Telegram cheklovi (429): ' + ST.e429 + ' ta\n'
+    + 'Motor o‘rtacha: ' + (ST.en ? Math.round(ST.enms / ST.en) : 0) + ' ms (' + (ST.en || 0) + ' yurish)\n'
+    + 'Faol doska: ' + games.size;
+}
+module.exports = { cmd, onCallback, games, stat };

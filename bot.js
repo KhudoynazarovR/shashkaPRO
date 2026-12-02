@@ -194,6 +194,7 @@ async function onMessage(msg) {
   if (name === "/kubok") { await require("./grp.js").cmdTour(msg, text.split(/\s+/).slice(1).join(" ")); return; }
   if (name === "/efir") { await require("./tvgrp.js").cmd(msg); return; }   // 📺 jonli efir (admin)
   if (name === "/doska") { await require("./gboard.js").cmd(msg); return; }   // 🎲 tugmali doska
+  if (name === "/doskastat") { await api("sendMessage", { chat_id: msg.chat.id, text: require("./gboard.js").stat() }); return; }   // 📈 o'lchov
   if (name === "/new" || name === "/shashka") {   // 🎞 GIF karta; xonadagi o'yin reytingga yoziladi (chatrate.js)
     const CR = require("./chatrate.js"), id = CR.newId();
     await CR.sendCard(msg.chat.id, TEXT + "\nNatija reytingga yoziladi.", playMarkup(id));
