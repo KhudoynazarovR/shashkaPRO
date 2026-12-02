@@ -386,7 +386,7 @@
       ];
       window.addEventListener("spEq", function () { try { render(); } catch (e) {} });
       window.addEventListener("spPrem", function () { try { rcmApply(); } catch (e) {} });
-      var rcm = { night: false, sound: true, flat: false, board: -1, pieces: -1, auto: false, autoPro: false, tapTo: true, drag: true, chat: true };
+      var rcm = { night: false, sound: true, flat: false, board: -1, pieces: -1, auto: false, autoPro: false, tapOne: false, tapTo: true, drag: true, chat: true };
       try { var rcmSv = JSON.parse(localStorage.getItem(RCM_KEY) || "{}"); for (var rcmK in rcmSv) rcm[rcmK] = rcmSv[rcmK]; } catch (e) {}
       function rcmSave() { try { localStorage.setItem(RCM_KEY, JSON.stringify(rcm)); } catch (e) {} }
       // hamma uchun asosiy doska — «Yog‘och» (tekis klassik ranglar) va odatiy donalar; o'zi boshqa doska tanlaganlarniki o'zgarmaydi
@@ -617,7 +617,8 @@
         var box = document.getElementById("rcmBox");
         var T = [
           ["night", "🌙 Tungi rejim", ""], ["sound", "🔊 Ovoz", ""], ["flat", "◐ Oddiy toshlar", ""],
-          ["auto", "⚡ Avtohod", "1 ta yurish yoki urish davomi bo‘lsa, o‘zi yuradi"],
+          ["auto", "⚡ Avtohod", "Butun pozitsiyada 1 ta yurish qolsa yoki urish davomi bo‘lsa, o‘zi yuradi"],
+          ["tapOne", "⚡⚡ Bir bosishda yurish", "Donaning yagona yurishi bo‘lsa, donani bosishning o‘zi yurishni bajaradi"],
           ["tapTo", "🎯 Katakni bosib yurish", "Donani tanlamasdan borish katagini bossangiz, o‘sha yerga bora oladigan dona yuradi"],
           ["drag", "✋ Sudrab yurish", "Donani barmoq bilan sudrab tashlash"],
           
@@ -1745,7 +1746,7 @@
         var caps = allCaptures(st.board, me);
         var ok = caps.length ? captureSteps(st.board, r, c).length : simpleSteps(st.board, r, c).length;
         st.selected = ok ? { r: r, c: c } : null;
-        if (st.selected && typeof rcm !== "undefined" && rcm.auto) { var o1 = options(); if (o1.length === 1) { sendMove(o1[0]); return; } }
+        if (st.selected && typeof rcm !== "undefined" && rcm.tapOne) { var o1 = options(); if (o1.length === 1) { sendMove(o1[0]); return; } }   // alohida sozlama: donani bosishning o'zi yurish qiladi
         render();
         return;
       }
