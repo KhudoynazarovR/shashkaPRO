@@ -1288,7 +1288,9 @@ function createLobby({ send, clients, roomsApi }) {
       if (r.finished || !r.white || !r.black) continue;
       occupied.add(String(r.white.uid)); occupied.add(String(r.black.uid));
     }
+    const now = Date.now();
     const avail = [...t.players.values()].filter(p => !p.withdrawn && !p.busy && !occupied.has(String(p.uid)) &&
+      now - (p.waitingSince || 0) >= ARENA_PAIR_DELAY_MS &&
       (p.bot || connsOf(p.uid).some(c => c.ws && c.ws.readyState === 1)));
     let made = false;
     for (const [a,b] of regionPairs(avail, regOf)) {
@@ -1698,7 +1700,24 @@ function createLobby({ send, clients, roomsApi }) {
     if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name }); } catch (e) {} }
     for (const t of tournaments.values()) { const p = t.players.get(uid); if (p) p.name = name; }
     push();
+    if (!c.lb.inRoom) resumeDraughtsArena(c);
     pendingGame(c);
+  }
+  // Re-send the actual assignment on lobby return/reconnect, not a spectator board.
+  function resumeDraughtsArena(c) {
+    const uid = String(c.lb.uid);
+    for (const t of tournaments.values()) {
+      if (t.type !== 'arena' || t.mixArena || (t.game && t.game !== 'sh') || t.status !== 'running') continue;
+      const b = (t.cur || []).find(x => !x.done && !x.bb && (String(x.white) === uid || String(x.black) === uid));
+      if (!b) continue;
+      const room = roomsApi.get(b.roomId);
+      if (!room || room.finished) continue;
+      const color = String(b.white) === uid ? 'white' : 'black';
+      const opp = t.players.get(color === 'white' ? b.black : b.white);
+      send(c.ws, { type: 'lbGo', roomId: b.roomId, tid: t.id, regional: !!t.flag, reason: 'arena', mixArena: false, tname: t.name, round: 0, color, opponent: opp ? opp.name : '', tc: t.tc });
+      return true;
+    }
+    return false;
   }
   // 📲 guruh kartasidagi o'yinga do'st qo'shilib, sizni kutyapti — ilova ochilishi (qayta ulanishi) bilan o'yinga o'tkazamiz
   function pendingGame(c) {
@@ -1982,7 +2001,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (!m || typeof m.type !== 'string' || !m.type.startsWith('lb')) return false;
     if (m.type === 'lbHello') { hello(c, m); return true; }
     if (!c.lb) { err(c, 'Avval kirish kerak'); return true; }
-    if (m.type === 'lbInRoom') { const v = !!m.v; if (c.lb.inRoom !== v) { c.lb.inRoom = v; push(); } return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
+    if (m.type === 'lbInRoom') { const v = !!m.v; if (c.lb.inRoom !== v) { c.lb.inRoom = v; push(); } if (!v) resumeDraughtsArena(c); return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
     const me = c.lb;
     {   // ⛔ o'yin taqiqi: odamlar bilan o'yin, turnir, simul yopiq (botlar va masalalar ochiq)
       const PB = ['lbQuick', 'lbChallenge', 'lbTblNew', 'lbTblSit', 'lbTblReady', 'lbFriendNew', 'lbFriendJoin', 'lbTJoin', 'lbTCreate', 'lbSJoin', 'lbSCreate'];

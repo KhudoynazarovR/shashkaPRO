@@ -101,10 +101,10 @@
     };
     function go(roomId, regionalServerGo) { if (!regionalServerGo) { var a = regionalAssignment(S); if (a) { roomId = a.id; try { sessionStorage.setItem('spOpenT', String(a.tid)); } catch(e) {} } } try { if (window.taClose) window.taClose(); } catch (e) {} if (/^mx:/.test(String(roomId)) && window.mxOpen) return window.mxOpen(roomId); if (window.rcOpen) return window.rcOpen(roomId); location.href = location.pathname + "?room=" + encodeURIComponent(roomId); }
     // 🪟 O'yin xonasi sahifa qayta yuklanmasdan — zal ustidagi oynada ochiladi va yopiladi (zal ulanishi uzilmaydi)
-    var EMB = false; try { EMB = !!window.__spEmb && window.parent !== window && !!window.parent.rcOpen; } catch (e) {}
+    var EMB = false; try { EMB = q.get("emb") === "1" && window.parent !== window && !!window.parent.rcOpen; } catch (e) {}
     if (EMB) {
       window.rcOpen = function (id) { window.parent.rcOpen(id); };
-      window.rcClose = function () { window.parent.rcClose(); };
+      window.rcClose = function () { window.parent.rcClose(window); };
     } else if (!inRoom && !/[?&]pad=1/.test(location.search)) {
       window.rcOpen = function (id) {
         id = String(id || ""); if (!ROOM_RE.test(id)) return;
@@ -119,10 +119,17 @@
         ov.innerHTML = "<iframe src=\"" + location.pathname + "?room=" + encodeURIComponent(id) + "&emb=1\" allow=\"autoplay; microphone; clipboard-read; clipboard-write\" style=\"position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b1017\"></iframe>";
         sendMsg({ type: "lbInRoom", v: true });
       };
-      window.rcClose = function () {
+      window.rcClose = function (sourceWindow) {
         var ov = $("rcFrameOv"); if (!ov) return;
-        try { var f = ov.querySelector("iframe"); if (f) f.src = "about:blank"; } catch (e) {}
-        ov.remove(); smAutoRequest=null;sendMsg({ type: "lbInRoom", v: false }); if (panelOpen) renderAll();updateSimulBtn();
+        var f = ov.querySelector("iframe");
+        // An old iframe must never close a newly assigned game.
+        if (sourceWindow && (!f || f.contentWindow !== sourceWindow)) return;
+        var oldId = String(ov.dataset.room || "");
+        if (Object.values(arenaLatest).indexOf(oldId) >= 0) arenaClosed = oldId;
+        ov.remove();
+        try { if (f) f.src = "about:blank"; } catch (e) {}
+        smAutoRequest=null;sendMsg({ type: "lbInRoom", v: false });
+        try { if (panelOpen) renderAll(); updateSimulBtn(); } catch (e) {}
         try { if (window.lbAfterRoom) window.lbAfterRoom(); } catch (e) {}
       };
     }
@@ -266,7 +273,7 @@
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
         S = m; recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
-        if (linkTid && !inRoom) openLinked("t");
+        if (linkTid && !inRoom && !$("rcFrameOv")) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
         if (linkFid && !inRoom) { var _fid = linkFid; linkFid = ""; sendMsg({ type: "lbFriendJoin", id: _fid }); }
@@ -334,14 +341,22 @@
       button.textContent = activePlayer.withdrawn ? '▶ Navbatga qaytish' : '⏸ Partiyadan keyin pauza';
       button.onclick = function () { sendMsg({type: activePlayer.withdrawn ? 'lbTJoin' : 'lbTLeave', tid: tour.id}); };
     }
-    // Regional arena: the server's active assignment takes priority over spectator navigation.
+    // The parent lobby owns navigation for all ordinary draughts arenas.
+    // Ignore stale snapshots and callbacks from the previous board.
+    var arenaLatest = Object.create(null), arenaClosed = '';
+    function arenaCurrent(id, tid) {
+      if (!id || !/^A.+G\d+$/.test(id) || id === arenaClosed) return false;
+      var prev = arenaLatest[String(tid)];
+      if (!prev || prev === id) return true;
+      return Number(id.match(/G(\d+)$/)[1]) > Number(prev.match(/G(\d+)$/)[1]);
+    }
     function regionalAssignment(state) {
       if (!state || !state.me) return null;
       var uid = String(state.me.uid);
       for (var tour of state.tournaments || []) {
-        if (!tour.flag || tour.type !== 'arena' || tour.status !== 'running') continue;
+        if (tour.type !== 'arena' || tour.status !== 'running' || tour.mixArena || (tour.game && tour.game !== 'sh')) continue;
         var board = (tour.boards || []).find(function(b) {
-          return !b.done && (String(b.white) === uid || String(b.black) === uid);
+          return !b.done && !b.bb && arenaCurrent(String(b.roomId), tour.id) && (String(b.white) === uid || String(b.black) === uid);
         });
         if (board) return { id: String(board.roomId), tid: tour.id };
       }
@@ -350,10 +365,13 @@
     function regionalGo(id, tid) {
       if (EMB || !id) return;
       id = String(id);
+      tid = String(tid || (id.match(/^A(.+)G\d+$/) || [])[1] || '');
+      if (!tid || !arenaCurrent(id, tid)) return;
+      arenaLatest[tid] = id;
       var ov = $('rcFrameOv');
       var actual = ov ? String(ov.dataset.room || '') : curRoom;
       if (actual === id) return;
-      try { if (tid) sessionStorage.setItem('spOpenT', String(tid)); } catch(e) {}
+      try { sessionStorage.setItem('spOpenT', tid); } catch(e) {}
       go(id, true);
     }
     function recoverRegional(state) {
@@ -362,7 +380,10 @@
       if (a) regionalGo(a.id, a.tid);
     }
     function onGo(m) {
-      if (m.regional && m.reason === 'arena' && !m.mixArena) { regionalGo(m.roomId,m.tid); return; }
+      if (m.reason === 'arena' && !m.mixArena && /^A.+G\d+$/.test(String(m.roomId))) {
+        if (!EMB) regionalGo(m.roomId,m.tid);
+        return;
+      }
       if (m.roomId === curRoom) return;
       if (m.mixArena) {
         if (EMB) return;
@@ -512,7 +533,7 @@
     }
     function openLinked(kind) {
       var id = kind === "t" ? linkTid : linkSid;
-      if (kind === "t") linkTid = ""; else linkSid = ""; /*TVOPENLINK*/ if (kind === "t" && id) { var _tvi = 0, _tvt = setInterval(function () { if (window.tvOpen) { clearInterval(_tvt); window.tvOpen(id); } else if (++_tvi > 20) clearInterval(_tvt); }, 150); }
+      if (kind === "t") linkTid = ""; else linkSid = ""; /*TVOPENLINK*/ if (kind === "t" && id) { var _tvi = 0, _tvt = setInterval(function () { if (window.tvOpen) { clearInterval(_tvt); if (!$("rcFrameOv")) window.tvOpen(id); } else if (++_tvi > 20) clearInterval(_tvt); }, 150); }
       if(kind==="s"){smRememberBack();smSelected=id;smHistory=false;}
       curTab = kind;
       openPanel();
