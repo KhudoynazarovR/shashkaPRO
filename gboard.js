@@ -126,7 +126,7 @@ function push(g, v) {
   if (s.busy) { s.dirty = true; return; }            // so'rov ketyapti — tugagach yana yuboriladi
   const now = Date.now();
   s.hits = s.hits.filter(t => now - t < WIN);
-  const hot = s.cool > now || s.hits.length >= BURST;
+  const hot = s.cool > now;   // faqat haqiqiy 429 dan keyin sekinlashtiramiz
   const wait = hot ? Math.max(0, MINGAP - (now - s.last), s.cool - now) : 0;
   if (wait) { ST.wait++; s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, wait); s.tmr.unref && s.tmr.unref(); }
   else flush(k, s);
