@@ -244,14 +244,8 @@ function createLobby({ send, clients, roomsApi }) {
   const T_FILE = path.join(__dirname, 'tournaments.json');
   const _rep = (k, v) => v instanceof Map ? { __map: [...v] } : v instanceof Set ? { __set: [...v] } : v;
   const _rev = (k, v) => v && v.__map ? new Map(v.__map) : v && v.__set ? new Set(v.__set) : v;
-  // 🔒 Ikkita nusxa bir vaqtda turnirni yuritsa, har biri o'z xotirasidagi holatni
-  // yozib, ikkinchisinikini o'chiradi: juftlik yo'qoladi, o'yinchi o'z o'yinini
-  // tomoshabin bo'lib ko'radi. Shuning uchun turnirni faqat bitta nusxa yuritadi —
-  // foydalanuvchilar ulangani (qulf egasi).
-  function primary() { try { return require('./botlock.js').held(); } catch (e) { return true; } }
   function saveTournaments() {
     if (!tReady) return;
-    if (!primary()) return;
     try {
       const arr = [...tournaments.values()].filter(t => { if (t.status !== 'reg' && t.status !== 'finished' && !(t.type === 'arena' && t.status === 'running')) return false; /*TSAVE1*/ try { JSON.stringify(t, _rep); return true; } catch (e) { return false; } });
       fs.writeFileSync(T_FILE + '.tmp', JSON.stringify(arr, _rep));
@@ -1451,7 +1445,6 @@ function createLobby({ send, clients, roomsApi }) {
 
   function arenaTick() {
     if (!tReady) return;
-    if (!primary()) return;   // juftlashtirish faqat bitta nusxada
     const now = Date.now();
     for (const t of tournaments.values()) {
       if (t.type !== 'arena') {
