@@ -15,6 +15,8 @@ const PC = { w: '⚪', W: '⬜', b: '⚫', B: '⬛' };
 const EMPTY = '·', LIGHT = '⠀', MARK = '•';
 const IDLE = 30 * 60e3;        // shuncha jim tursa — o'yin bekor
 const BOT = { uid: 'bot_kingkong', name: 'KingKong' };
+const TC = { base: 180000, inc: 2000, name: '3+2' };   // qidiruv orqali topilgan o'yin soati
+const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const games = new Map();       // gid -> o'yin
 const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const sq = (r, c) => 'abcdefgh'[c] + (8 - r);
@@ -25,7 +27,7 @@ function nw() {
   return { id: rid(), b: RR.startPosition(), turn: RR.WHITE, w: null, k: null, sel: null, st: 'wait', over: null, at: Date.now(), chat: 0, mid: 0, ci: '', n: 0, v: [] };
 }
 // 💾 o'yinlar bazaga yoziladi — server qayta ishga tushsa ham davom etadi
-const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst'];
+const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst', 'tc', 'clk', 'cat'];
 let svTmr = null, loaded = false, checkpoint = Promise.resolve(), stamp = 0;
 function persistCheckpoint(o) {
   if (typeof store.kvSet !== 'function') return;
@@ -107,7 +109,8 @@ function kb(g, flip) {
 function head(g) {
   const w = g.w ? esc(g.w.name) : '<i>bo‘sh</i>', k = g.k ? esc(g.k.name) : '<i>bo‘sh</i>';
   const rt = (p, side) => { if (!p) return ''; const r = g.rating && g.rating[side]; const n = r ? r.after : ((store.db.grpElo || {})[p.uid] || 1000); return ' · ' + n + (r ? ' (' + (r.delta >= 0 ? '+' : '') + r.delta + ')' : ''); };
-  let t = '<b>SHASHKAPRO | Doska</b>\n⚪ Oq: ' + w + rt(g.w, 'w') + '\n⚫ Qora: ' + k + rt(g.k, 'k') + '\n';
+  const ck = sd => g.clk ? ' · ⏱ ' + mmss(clockLeft(g, sd)) : '';
+  let t = '<b>SHASHKAPRO | Doska</b>' + (g.tc ? ' · ' + g.tc : '') + '\n⚪ Oq: ' + w + rt(g.w, 'w') + ck(RR.WHITE) + '\n⚫ Qora: ' + k + rt(g.k, 'k') + ck(RR.BLACK) + '\n';
   if (g.st === 'wait') return t + 'Joy oling — pastdagi tugmani bosing.';
   if (g.st === 'over') return t + (g.over || 'Tugadi');
   const who = turnSeat(g);
@@ -228,8 +231,29 @@ function botMove(g) {
     });
   } catch (e) { if (!done) { done = true; clearTimeout(tm); fail(); } }
 }
+function clockMove(g) {   // yurgan odamning vaqtidan o'tgani ayiriladi, ustiga qo'shimcha beriladi
+  if (!g.clk) return;
+  const now = Date.now(), k = g.turn === RR.WHITE ? 'w' : 'k';
+  if (g.cat) g.clk[k] = Math.max(0, g.clk[k] - (now - g.cat));
+  g.clk[k] += TC.inc; g.cat = now;
+}
+function clockLeft(g, side) {
+  if (!g.clk) return null;
+  const k = side === RR.WHITE ? 'w' : 'k';
+  const run = g.st === 'play' && g.turn === side && g.cat ? Date.now() - g.cat : 0;
+  return Math.max(0, g.clk[k] - run);
+}
+function flagged(g) {   // vaqti tugaganini tekshirish
+  if (!g.clk || g.st !== 'play') return false;
+  if (clockLeft(g, g.turn) > 0) return false;
+  const win = g.turn === RR.WHITE ? 'black' : 'white', sW = win === 'white' ? g.w : g.k;
+  finish(g, '⏱ Vaqt tugadi · G‘olib: <b>' + esc(sW ? sW.name : '') + '</b>', win);
+  draw(g); return true;
+}
+setInterval(() => { for (const g of games.values()) { try { flagged(g); } catch (e) {} } }, 3000).unref();
 function apply(g, m) {
   if (g._selT) { clearTimeout(g._selT); g._selT = null; }
+  clockMove(g);
   const b0 = g.b, mover = g.turn;
   g.b = RR.applyMove(g.b, m); g.n++; g.sel = null; g.at = Date.now();
   g.turn = g.turn === RR.WHITE ? RR.BLACK : RR.WHITE;
@@ -272,12 +296,12 @@ function allGroups() {
 async function find(g, u, q) {
   const mine = (g.w && g.w.uid === u.uid) || (g.k && g.k.uid === u.uid);
   if (!mine) { if (!g.w) g.w = u; else if (!g.k) g.k = u; else return ans(q, 'Joylar band'); }
-  if (g.w && g.k) { g.st = 'play'; g.at = Date.now(); seekOff(g); ans(q, 'Boshladik!'); return draw(g); }
+  if (g.w && g.k) { g.st = 'play'; g.at = Date.now(); g.tc = TC.name; g.clk = { w: TC.base, k: TC.base }; g.cat = Date.now(); seekOff(g); ans(q, 'Boshladik!'); return draw(g); }
   for (const o of games.values()) {   // kutayotgan doska — shu guruhda yoki boshqasida
     if (o.id === g.id || o.st !== 'wait' || !o.seek) continue;
     const free = !o.w ? 'w' : !o.k ? 'k' : null, has = o.w || o.k;
     if (!free || !has || has.uid === u.uid) continue;
-    o[free] = u; o.st = 'play'; o.at = Date.now(); seekOff(o);
+    o[free] = u; o.st = 'play'; o.at = Date.now(); o.tc = TC.name; o.clk = { w: TC.base, k: TC.base }; o.cat = Date.now(); seekOff(o);
     if (o.v[0]) o.v[0].uid = has.uid;                      // birinchi guruh — o'sha odamning tomoni
     games.delete(g.id); seekOff(g); dropViews(g);
     ans(q, 'Raqib topildi!');
@@ -345,6 +369,7 @@ async function onCallback(q, d, uid) {
       const free = !g.w ? 'w' : !g.k ? 'k' : null;
       if (!free) return ans(q, 'Joylar band — kech qoldingiz'), true;
       g[free] = u; g.st = 'play'; g.at = Date.now();
+      g.tc = TC.name; g.clk = { w: TC.base, k: TC.base }; g.cat = Date.now();
       if (g.v[0] && !g.v[0].uid) g.v[0].uid = (free === 'w' ? g.k : g.w).uid;   // birinchi guruh — izlagan odamniki
       const ch = q.message && q.message.chat && q.message.chat.id;
       seekOff(g);
