@@ -409,6 +409,7 @@ function stat() {
              + 'Yangilanish ishlovi: o‘rt ' + (L.hN ? Math.round(L.hSum / L.hN) : 0) + ' ms, eng uzun ' + L.hMax + ' ms · eng katta to‘p ' + L.batchMax + '\n'
              + 'Polling xatolari: ' + (L.errors || 0) + ' · 409: ' + (L.conflicts || 0) + ' · timeout: ' + (L.timeouts || 0) + ' · oxirgi: ' + (L.lastError || 'yo‘q') + '\n'
              + 'Callback ishlovi: o‘rt ' + (L.callbackN ? Math.round(L.callbackSum / L.callbackN) : 0) + ' ms · eng uzun ' + (L.callbackMax || 0) + ' ms\n'; })()
+    + (() => { try { return require('./botlock.js').stat() + '\n'; } catch (e) { return ''; } })()
     + 'Faol doska: ' + games.size
     + (LOG.length ? '\n\nOxirgi bosishlar:\n' + LOG.join('\n') : '');
 }

@@ -340,8 +340,12 @@ async function start() {
   }
   let offset = 0;
   const LP = global.__botLoop = { polls: 0, gapMax: 0, gapSum: 0, hMax: 0, hSum: 0, hN: 0, batchMax: 0, last: Date.now(), errors: 0, conflicts: 0, timeouts: 0, consecutive: 0, lastError: "", callbackN: 0, callbackSum: 0, callbackMax: 0 };
+  const LOCK = require('./botlock.js'); LOCK.start();
   for (;;) {
     try {
+      // 🔒 bir xil token bilan ikkita nusxa so'rasa Telegram 409 beradi va yangilanishlar
+      // ikkiga bo'linadi — shuning uchun faqat qulf egasi so'raydi
+      if (!LOCK.held()) { LP.idle = (LP.idle || 0) + 1; await new Promise(res => setTimeout(res, 3000)); await LOCK.claim(); continue; }
       const _g = Date.now() - LP.last; LP.polls++; LP.gapSum += _g; if (_g > LP.gapMax) LP.gapMax = _g;
       const r = await api("getUpdates", {
         offset: offset,
@@ -375,6 +379,7 @@ async function start() {
       LP.errors++; LP.consecutive++; if (e.code === 409) LP.conflicts++; if (e.name === "TimeoutError" || e.name === "AbortError") LP.timeouts++;
       LP.lastError = String(e.code || e.name || "error"); LP.last = Date.now();
       console.log("[bot] polling xato:", e.message);
+      if (e.code === 409) { try { await LOCK.claim(); } catch (_) {} }   // 🔒 qulfni qayta tekshiramiz
       const delay = e.code === 429 ? Math.max(1000, (Number(e.retry) || 3) * 1000) : e.code === 409 ? 5000 : Math.min(5000, 500 * Math.pow(2, Math.min(4, LP.consecutive - 1)));
       await new Promise(res => setTimeout(res, delay));
     }
