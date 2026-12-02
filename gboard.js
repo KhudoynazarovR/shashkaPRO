@@ -209,7 +209,7 @@ function finish(g, txt, winner) {
 function endIfNoMoves(g) {
   if (moves(g).length) return false;
   const win = g.turn === RR.WHITE ? 'black' : 'white', s = win === 'white' ? g.w : g.k;
-  finish(g, '🏁 G‘olib: <b>' + esc(s ? s.name : '') + '</b> — raqibda yurish qolmadi', win);
+  finish(g, '🏁 G‘olib: <b>' + esc(s ? s.name : '') + '</b> 🏆 — raqibda yurish qolmadi', win);
   return true;
 }
 // 🤖 KingKong yurishi
@@ -247,7 +247,7 @@ function flagged(g) {   // vaqti tugaganini tekshirish
   if (!g.clk || g.st !== 'play') return false;
   if (clockLeft(g, g.turn) > 0) return false;
   const win = g.turn === RR.WHITE ? 'black' : 'white', sW = win === 'white' ? g.w : g.k;
-  finish(g, '⏱ Vaqt tugadi · G‘olib: <b>' + esc(sW ? sW.name : '') + '</b>', win);
+  finish(g, '⏱ Vaqt tugadi · G‘olib: <b>' + esc(sW ? sW.name : '') + '</b> 🏆', win);
   draw(g); return true;
 }
 setInterval(() => { for (const g of games.values()) { try { flagged(g); } catch (e) {} } }, 3000).unref();
@@ -414,7 +414,7 @@ async function onCallback(q, d, uid) {
   if (a === 'gv') {
     if (!mine) return ans(q, 'Faqat o‘yinchilar'), true;
     const win = (g.w && g.w.uid === u.uid) ? 'black' : 'white', s = win === 'white' ? g.w : g.k;
-    finish(g, '🏳 Taslim · G‘olib: <b>' + esc(s ? s.name : '') + '</b>', win); ans(q, ''); draw(g); return true;
+    finish(g, '🏳 Taslim · G‘olib: <b>' + esc(s ? s.name : '') + '</b> 🏆', win); ans(q, ''); draw(g); return true;
   }
   if (a === 'dr') {
     if (!mine) return ans(q, 'Faqat o‘yinchilar'), true;
