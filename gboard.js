@@ -112,15 +112,11 @@ const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.u
 // BURST dan ko'p yangilanish bo'lsa — kutish yoqiladi.
 const MINGAP = 1200, BURST = 18, WIN = 60e3;
 const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy, hits, cool }
-const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0 };
-const LOG = [];   // oxirgi rad etilgan bosishlar — sababni aniqlash uchun
+const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0, cb: 0 };
+const LOG = [];   // oxirgi bosishlar — sababni aniqlash uchun
 const t4 = x => String(x || '').slice(-4);
 function note(g, u, cell, why) {
-  LOG.push(new Date().toTimeString().slice(0, 8) + ' ' + cell + ' ' + why
-    + ' | bosgan …' + t4(u && u.uid) + ' | navbat ' + (g.turn === RR.WHITE ? 'oq' : 'qora')
-    + ' | oq …' + t4(g.w && g.w.uid) + ' qora …' + t4(g.k && g.k.uid)
-    + ' | tanlangan ' + (g.sel ? sq(g.sel[0], g.sel[1]) : '-'));
-  if (LOG.length > 10) LOG.shift();
+  if (LOG.length) LOG[LOG.length - 1] += ' -> ' + why;
 }
 function push(g, v) {
   const k = v.chat + ':' + v.mid; let s = q.get(k);
@@ -239,7 +235,13 @@ function revive(q, id) {
   return ans(q, 'Yangi doska — joy oling');
 }
 async function onCallback(q, d, uid) {
+  ST.cb++;
   const g = games.get(d[2]);
+  try {
+    LOG.push(new Date().toTimeString().slice(0, 8) + ' ' + (d[3] || '?') + ' ' + (g ? g.st : 'DOSKA-YO‘Q')
+      + ' | …' + t4(uid) + (g && g.st === 'play' ? ' | navbat ' + (g.turn === RR.WHITE ? 'oq …' + t4(g.w && g.w.uid) : 'qora …' + t4(g.k && g.k.uid)) : ''));
+    if (LOG.length > 12) LOG.shift();
+  } catch (e) {}
   if (!g) return revive(q, d[2]), true;   // noma'lum doska: o'sha xabarning o'zi yangi doskaga aylanadi
   const a = d[3] || '', u = { uid: String(uid), name: nameOf(q.from) };
   if (!g.ci) g.ci = q.chat_instance || '';
@@ -322,7 +324,8 @@ function stat() {
     + 'Navbatda kutgan: ' + ST.wait + ' ta\n'
     + 'Telegram cheklovi (429): ' + ST.e429 + ' ta\n'
     + 'Motor o‘rtacha: ' + (ST.en ? Math.round(ST.enms / ST.en) : 0) + ' ms (' + (ST.en || 0) + ' yurish)\n'
+    + 'Kelgan bosish: ' + ST.cb + '\n'
     + 'Faol doska: ' + games.size
-    + (LOG.length ? '\n\nOxirgi rad etilgan bosishlar:\n' + LOG.join('\n') : '');
+    + (LOG.length ? '\n\nOxirgi bosishlar:\n' + LOG.join('\n') : '');
 }
 module.exports = { cmd, onCallback, games, stat };
