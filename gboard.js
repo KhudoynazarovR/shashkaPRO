@@ -42,7 +42,10 @@ function save(now) {
       const o = store.db.gb = {};
       for (const g of games.values()) { const x = {}; for (const f of FLD) if (g[f] !== undefined) x[f] = g[f]; o[g.id] = x; }
       store.db.gbAt = stamp = Math.max(Date.now(), stamp + 1);
-      store.save(); persistCheckpoint(o);
+      // store.save() CHAQIRILMAYDI: u butun bazani (hamma foydalanuvchilarni) JSON ga
+      // aylantirib yozadi va asosiy oqimni bloklaydi — ilovadagi jonli o'yinlar qotadi.
+      // Doska holati alohida kichik yozuvga (kv) saqlanadi, bu yetarli.
+      persistCheckpoint(o);
     } catch (e) { console.log('[gboard]', e.message); }
   };
   if (now) { if (svTmr) { clearTimeout(svTmr); svTmr = null; } return put(); }
