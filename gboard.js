@@ -29,7 +29,9 @@ function turnSeat(g) { return seat(g, g.turn); }
 
 function kb(g, flip) {
   const rows = [], mv = g.st === 'play' ? moves(g) : [];
-  const tg = g.sel ? mv.filter(m => m.from[0] === g.sel[0] && m.from[1] === g.sel[1]).map(m => m.to) : [];
+  // nishon kataklar: oddiy yurishda borar joyi, urishda butun zanjir
+  const tg = g.sel ? mv.filter(m => m.from[0] === g.sel[0] && m.from[1] === g.sel[1])
+    .reduce((a, m) => a.concat((m.path && m.path.length ? m.path : [m.to])), []) : [];
   for (let y = 0; y < 8; y++) {
     const row = [];
     for (let x = 0; x < 8; x++) {
@@ -78,6 +80,15 @@ const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.u
 const MINGAP = 1200, BURST = 18, WIN = 60e3;
 const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy, hits, cool }
 const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0 };
+const LOG = [];   // oxirgi rad etilgan bosishlar — sababni aniqlash uchun
+const t4 = x => String(x || '').slice(-4);
+function note(g, u, cell, why) {
+  LOG.push(new Date().toTimeString().slice(0, 8) + ' ' + cell + ' ' + why
+    + ' | bosgan …' + t4(u && u.uid) + ' | navbat ' + (g.turn === RR.WHITE ? 'oq' : 'qora')
+    + ' | oq …' + t4(g.w && g.w.uid) + ' qora …' + t4(g.k && g.k.uid)
+    + ' | tanlangan ' + (g.sel ? sq(g.sel[0], g.sel[1]) : '-'));
+  if (LOG.length > 10) LOG.shift();
+}
 function push(g, v) {
   const k = v.chat + ':' + v.mid; let s = q.get(k);
   if (!s) { s = { last: 0, tmr: null, busy: false, hits: [], cool: 0 }; q.set(k, s); }
@@ -230,16 +241,24 @@ async function onCallback(q, d, uid) {
     return ans(q, 'Durang taklif qilindi — raqib tasdiqlasin'), true;
   }
   if (!/^\d\d$/.test(a)) return ans(q, ''), true;
-  if (!me || me.uid !== u.uid) return ans(q, mine ? 'Navbat raqibda' : 'Siz bu o‘yinda emassiz'), true;
+  if (!me || me.uid !== u.uid) { note(g, u, a, mine ? 'NAVBAT-RAQIBDA' : 'O‘YINCHI-EMAS'); return ans(q, mine ? 'Navbat raqibda' : 'Siz bu o‘yinda emassiz'), true; }
   const r = +a[0], c = +a[1], mv = moves(g);
 
   if (g.sel) {
+    const from = x => x.from[0] === g.sel[0] && x.from[1] === g.sel[1];
+    // oxirgi katak; topilmasa — ketma-ket urishning o'rtadagi katagi ham qabul qilinadi
+    let m = mv.find(x => from(x) && x.to[0] === r && x.to[1] === c);
+    if (!m) {
+      const mid = mv.filter(x => from(x) && (x.path || []).some(s => s[0] === r && s[1] === c));
+      if (mid.length === 1) m = mid[0];
+    }
+    if (m) { const nt = sq(g.sel[0], g.sel[1]) + ((m.captures || []).length ? ':' : '–') + sq(m.to[0], m.to[1]); apply(g, m); ans(q, nt); draw(g); return true; }
     if (g.sel[0] === r && g.sel[1] === c) { g.sel = null; ans(q, 'Bekor qilindi'); draw(g); return true; }
-    const m = mv.find(x => x.from[0] === g.sel[0] && x.from[1] === g.sel[1] && x.to[0] === r && x.to[1] === c);
-    if (m) { const nt = sq(g.sel[0], g.sel[1]) + ((m.captures || []).length ? ':' : '–') + sq(r, c); apply(g, m); ans(q, nt); draw(g); return true; }
   }
   if (mv.some(x => x.from[0] === r && x.from[1] === c)) { g.sel = [r, c]; ans(q, sq(r, c)); draw(g); return true; }
-  return ans(q, mv.some(x => (x.captures || []).length) ? 'Urish majburiy' : 'Bu dona yura olmaydi'), true;
+  const must = mv.some(x => (x.captures || []).length);
+  note(g, u, sq(r, c), must ? 'URISH-MAJBURIY' : 'YURA-OLMAYDI');
+  return ans(q, must ? 'Urish majburiy' : 'Bu dona yura olmaydi'), true;
 }
 // /doska
 async function cmd(msg) {
@@ -259,6 +278,7 @@ function stat() {
     + 'Navbatda kutgan: ' + ST.wait + ' ta\n'
     + 'Telegram cheklovi (429): ' + ST.e429 + ' ta\n'
     + 'Motor o‘rtacha: ' + (ST.en ? Math.round(ST.enms / ST.en) : 0) + ' ms (' + (ST.en || 0) + ' yurish)\n'
-    + 'Faol doska: ' + games.size;
+    + 'Faol doska: ' + games.size
+    + (LOG.length ? '\n\nOxirgi rad etilgan bosishlar:\n' + LOG.join('\n') : '');
 }
 module.exports = { cmd, onCallback, games, stat };
