@@ -113,6 +113,7 @@ async function onCallback(q) {
     return answer(q, topText(q.chat_instance, 5), true), true;
   }
   if (d[1] === 'tv') return require('./tvgrp.js').onCallback(q);   // 📺 jonli efir doskasi
+  if (d[1] === 'gb') return require('./gboard.js').onCallback(q, d, uid);   // 🎲 guruhdagi tugmali doska
   if (d[1] === 'j' || d[1] === 's' || d[1] === 'x' || d[1] === 'l') return require('./gcup.js').onCallback(q, d, uid);   // 🏆 kubok
   return false;
 }
