@@ -345,7 +345,8 @@ async function start() {
     try {
       // 🔒 bir xil token bilan ikkita nusxa so'rasa Telegram 409 beradi va yangilanishlar
       // ikkiga bo'linadi — shuning uchun faqat qulf egasi so'raydi
-      if (!LOCK.held()) { LP.idle = (LP.idle || 0) + 1; await new Promise(res => setTimeout(res, 3000)); await LOCK.claim(); continue; }
+      // qulf halqani hech qachon to'sib qo'ymasin: claim() o'z vaqt chegarasi bilan ishlaydi
+      if (!LOCK.held()) { LP.idle = (LP.idle || 0) + 1; await new Promise(res => setTimeout(res, 3000)); try { await LOCK.claim(); } catch (_) {} LP.last = Date.now(); continue; }
       const _g = Date.now() - LP.last; LP.polls++; LP.gapSum += _g; if (_g > LP.gapMax) LP.gapMax = _g;
       const r = await api("getUpdates", {
         offset: offset,

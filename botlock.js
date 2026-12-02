@@ -9,6 +9,8 @@ const KEY = 'x:botPoller';
 const TTL = 45000;        // shuncha vaqt yangilanmasa, qulf bo'sh hisoblanadi
 const REFRESH = 15000;    // egasi shu oraliqda yangilab turadi
 const ME = require('crypto').randomBytes(6).toString('hex');
+const QTIME = 5000;      // bazadan javob shuncha kutiladi, keyin kutmaymiz
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('baza javob bermadi')), ms).unref())]);
 
 let own = false, lastOk = 0;
 const S = { tries: 0, taken: 0, lost: 0, owner: '' };
@@ -28,23 +30,23 @@ async function claim() {
   S.tries++;
   const now = Date.now();
   try {
-    const r = await Q(
+    const r = await withTimeout(Q(
       "insert into kv(k, v) values($1, $2::jsonb) " +
       "on conflict (k) do update set v = excluded.v " +
       "where (kv.v->>'at')::bigint < $3 or kv.v->>'id' = $4 " +
       "returning v",
       [KEY, JSON.stringify({ id: ME, at: now }), now - TTL, ME]
-    );
+    ), QTIME);
     const got = !!(r && r.rows && r.rows.length);
     if (got) { if (!own) S.taken++; own = true; lastOk = now; S.owner = ME; }
     else {
       if (own) S.lost++;
       own = false;
-      try { const c = await Q('select v from kv where k = $1', [KEY]); S.owner = (c && c.rows[0] && c.rows[0].v && c.rows[0].v.id) || '?'; } catch (e) {}
+      try { const c = await withTimeout(Q('select v from kv where k = $1', [KEY]), QTIME); S.owner = (c && c.rows[0] && c.rows[0].v && c.rows[0].v.id) || '?'; } catch (e) {}
     }
     return got;
   } catch (e) {
-    console.log('[botlock]', e.message);
+    S.errs = (S.errs || 0) + 1; console.log('[botlock]', e.message);
     // baza bilan gaplasha olmasak, oxirgi muvaffaqiyatli qulf hali amal qilsa — davom etamiz
     return own && (now - lastOk) < TTL;
   }
@@ -58,6 +60,6 @@ function start() {
 }
 const held = () => own;
 const stat = () => '🔒 Qulf: ' + (OFF ? 'o‘chirilgan (BOT_POLL=off)' : ON ? 'majburiy yoqilgan (BOT_POLL=on)' : own ? 'bizda' : (S.owner === 'baza yo‘q' ? 'baza ko‘rinmadi — so‘ralmayapti (BOT_POLL=on kerak bo‘lsa)' : 'boshqa nusxada (' + (S.owner || '?') + ')'))
-  + ' · men ' + ME + ' · olindi ' + S.taken + ' · yo‘qotildi ' + S.lost + ' · urinish ' + S.tries;
+  + ' · men ' + ME + ' · olindi ' + S.taken + ' · yo‘qotildi ' + S.lost + ' · urinish ' + S.tries + (S.errs ? ' · baza xatosi ' + S.errs : '');
 
 module.exports = { claim, start, held, stat, ME };
