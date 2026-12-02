@@ -422,7 +422,7 @@ function inlineResults(q) {
 
 const QTIME=['09:00','14:00','21:00'],QEND=['14:00','21:00','22:00'],QLEV=['Oson','O‘rta','Qiyin'];
 function qstate(s){return s.dailyQuiz||(s.dailyQuiz={days:{},used:[],tests:{}});}
-function qwindow(hm){return QTIME.findIndex((x,i)=>hm>=x&&hm<QEND[i]);}
+function qwindow(hm,day){return QTIME.findIndex((x,i)=>hm>=(i===0&&day==='2026-12-02'?'11:10':x)&&hm<QEND[i]);}
 function qoptions(p){
  try {
  const R=require('./kkrules.js'),b=p.board.flat().map(v=>v===1?1:v===2?-1:v===3?2:v===4?-2:0),side=p.side==='b'?-1:1;
@@ -449,13 +449,13 @@ function qsvg(p,i,t){
 }
 function qcap(P,closed=false){
  const i=P.slot,next=i<2?'Keyingi viktorina — '+QTIME[i+1]+' da.':'Umumiy natijalar — 22:00 da.';
- return '🧩 <b>Kunlik viktorina '+(i+1)+'/3 · '+QTIME[i]+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+QLEV[i]+'\n\nKombinatsiyaning birinchi yurishini toping.\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>\nViktorina yakunlandi.':'🪙 To‘g‘ri javob: +1 tanga\nBitta urinish. Javobni o‘zgartirib bo‘lmaydi.\nJavob berish: '+(P.test?'10 daqiqa':QEND[i]+' gacha')+'.')+'\n\n'+next+(i<2?'\n🏆 Kunlik natijalar 22:00 da.':'')+(closed?'':'\nTo‘g‘ri javoblar soni va tezlik hisoblanadi. TOP ishtirokchilar ismlari kanalda e’lon qilinadi.')+(P.test?'\n🛠 Sinov — tanga berilmaydi.':'');
+ return '🧩 <b>Kunlik viktorina '+(i+1)+'/3 · '+(P.scheduled||QTIME[i])+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+QLEV[i]+'\n\nKombinatsiyaning birinchi yurishini toping.\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>\nViktorina yakunlandi.':'🪙 To‘g‘ri javob: +1 tanga\nBitta urinish. Javobni o‘zgartirib bo‘lmaydi.\nJavob berish: '+(P.test?'10 daqiqa':QEND[i]+' gacha')+'.')+'\n\n'+next+(i<2?'\n🏆 Kunlik natijalar 22:00 da.':'')+(closed?'':'\nTo‘g‘ri javoblar soni va tezlik hisoblanadi. TOP ishtirokchilar ismlari kanalda e’lon qilinadi.')+(P.test?'\n🛠 Sinov — tanga berilmaydi.':'');
 }
 function qkb(key,P,closed=false){return {inline_keyboard:closed?[[{text:'🧩 To‘liq yechim',url:solveUrl(P.pid)}]]:P.opts.map((m,i)=>[{text:String.fromCharCode(65+i)+') '+m,callback_data:'kn:q:'+key+':'+i}])};}
 async function qpost(s,t,i,chat,test=false){
  const d=qstate(s),day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});if(!test&&day.posts[i])return true;
  const q=qpick(s,t,i);if(!q)return false;
- const key=test?'t'+Date.now().toString(36):t.day+'-'+i,P={slot:i,pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,answers:{},at:Date.now(),end:test?Date.now()+600000:Date.parse(t.day+'T'+QEND[i]+':00+05:00'),test};
+ const key=test?'t'+Date.now().toString(36):t.day+'-'+i,P={slot:i,scheduled:i===0&&t.day==='2026-12-02'&&!test?'11:10':QTIME[i],pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,answers:{},at:Date.now(),end:test?Date.now()+600000:Date.parse(t.day+'T'+QEND[i]+':00+05:00'),test};
  let buf;try{buf=await png(qsvg(q.p,i,t));}catch(e){return false;}if(!buf||Date.now()>=P.end)return false;
  const r=await sendPhoto(chat||s.ch,buf,qcap(P),qkb(key,P));if(!r?.ok)return false;
  P.mid=r.result.message_id;P.chat=String(r.result.chat?.id||chat||s.ch);
@@ -481,7 +481,7 @@ async function qclose(P,key){
  if(r?.ok||/message is not modified/i.test(r?.description||'')){P.closedUI=true;store.save();}
 }
 async function qresult(s,t,day){
- const rows=qrank(day),ps=Object.values(day.posts),lines=rows.slice(0,20).map((r,i)=>(['🥇','🥈','🥉'][i]||((i+1)+'.'))+' '+esc(r.name)+' — '+r.ok+'/3 · '+r.ok+' 🪙'),detail=ps.map(P=>QTIME[P.slot]+': '+Object.keys(P.answers).length+' javob · '+Object.values(P.answers).filter(a=>a.ok).length+' to‘g‘ri');
+ const rows=qrank(day),ps=Object.values(day.posts),lines=rows.slice(0,20).map((r,i)=>(['🥇','🥈','🥉'][i]||((i+1)+'.'))+' '+esc(r.name)+' — '+r.ok+'/3 · '+r.ok+' 🪙'),detail=ps.map(P=>(P.scheduled||QTIME[P.slot])+': '+Object.keys(P.answers).length+' javob · '+Object.values(P.answers).filter(a=>a.ok).length+' to‘g‘ri');
  const text='🏆 <b>KUNLIK VIKTORINA NATIJALARI · '+t.dd+'</b>\n\n'+(lines.join('\n')||'Bugun javoblar yo‘q.')+'\n\n'+detail.join('\n')+'\n👥 Ishtirokchilar: '+rows.length+'\n🪙 Berilgan tangalar: '+rows.reduce((n,r)=>n+r.ok,0)+'\n\nErtaga 09:00 da yangi viktorina!';
  const r=await tg('sendMessage',{chat_id:s.ch,text,parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'🎮 ShashkaPRO',url:APP}]]}});if(r?.ok){day.result=true;store.save();}
 }
@@ -491,7 +491,7 @@ async function qtick(s,t){
  // Existing legacy post must not block today's new quizzes.
  const day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});
  for(const [i,P] of Object.entries(day.posts))if(Date.now()>=P.end)await qclose(P,t.day+'-'+i);
- const i=qwindow(t.hm);if(i>=0&&!day.posts[i]&&Date.now()-(day.lastTry||0)>=60000){day.lastTry=Date.now();await qpost(s,t,i);}
+ const i=qwindow(t.hm,t.day);if(i>=0&&!day.posts[i]&&Date.now()-(day.lastTry||0)>=60000){day.lastTry=Date.now();await qpost(s,t,i);}
  if(t.hm>='22:00'&&!day.result&&Object.keys(day.posts).length)await qresult(s,t,day);
 }
 
