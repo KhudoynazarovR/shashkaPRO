@@ -86,8 +86,15 @@ const sigOf = (room, over) => String(room.id) + ':' + (room.moves || []).length 
 async function send(chat, room) {
   const r = await G.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: head(room, false), reply_markup: kb(room), disable_notification: true });
   if (!r || !r.ok) return null;
-  return { mid: r.result.message_id, room: String(room.id), sig: sigOf(room, false), at: Date.now(), over: 0 };
+  const mid = r.result.message_id;
+  // 📌 efir xabari tepada qadalib tursin (botda "xabarlarni qadash" huquqi bo'lsa).
+  // Ovozsiz qadaymiz — guruh a'zolariga bildirishnoma ketmaydi.
+  const pin = await G.tg('pinChatMessage', { chat_id: chat, message_id: mid, disable_notification: true });
+  const pinned = !!(pin && pin.ok);
+  if (!pinned && pin && pin.description) console.log('[tvgrp] qadash:', pin.description);
+  return { mid, room: String(room.id), sig: sigOf(room, false), at: Date.now(), over: 0, pinned };
 }
+function unpin(chat, m) { if (m && m.pinned) { try { G.tg('unpinChatMessage', { chat_id: chat, message_id: m.mid }); } catch (e) {} } }
 function edit(chat, m, room, over) {
   return G.tg('editMessageText', { chat_id: chat, message_id: m.mid, parse_mode: 'HTML', text: head(room, over), reply_markup: kb(room) });
 }
@@ -107,7 +114,7 @@ async function tick() {
         if (!m.over) { m.over = Date.now(); m.sig = sigOf(room, true); await edit(chat, m, room, true); continue; }
         if (Date.now() - m.over < HOLD) continue;
         const nx = pick(m.room); if (!nx) continue;
-        if (Date.now() - m.at > RESEND) { const nm = await send(chat, nx); if (nm) msgs.set(chat, nm); continue; }
+        if (Date.now() - m.at > RESEND) { unpin(chat, m); const nm = await send(chat, nx); if (nm) msgs.set(chat, nm); continue; }
         m.room = String(nx.id); m.sig = sigOf(nx, false); m.over = 0;
         await edit(chat, m, nx, false); continue;
       }
@@ -126,7 +133,7 @@ async function cmd(msg) {
   const uid = String(msg.from && msg.from.id || '');
   if (!ADM().includes(uid)) return G.tg('sendMessage', { chat_id: msg.chat.id, text: 'Bu buyruq faqat admin uchun.' });
   const s = S(); s.on = !s.on; try { store.save && store.save(); } catch (e) {}
-  if (!s.on) { for (const [chat, m] of msgs) { try { await G.tg('deleteMessage', { chat_id: chat, message_id: m.mid }); } catch (e) {} } msgs.clear(); }
+  if (!s.on) { for (const [chat, m] of msgs) { unpin(chat, m); try { await G.tg('deleteMessage', { chat_id: chat, message_id: m.mid }); } catch (e) {} } msgs.clear(); }
   return G.tg('sendMessage', { chat_id: msg.chat.id, text: s.on ? '📺 Jonli efir yoqildi — reytingi eng yuqori faol o‘yin shu yerda ko‘rsatiladi.' : '📺 Jonli efir o‘chirildi.' });
 }
 function onCallback(q) { try { G.tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Tomosha qilish uchun pastdagi tugmani bosing' }); } catch (e) {} return true; }
