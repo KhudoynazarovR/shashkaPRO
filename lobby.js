@@ -1227,16 +1227,16 @@ function createLobby({ send, clients, roomsApi }) {
     t.cur.push(board);
     roomToBoard.set(roomId, { t, b: board });
     const initialRoom = roomsApi.get(roomId);
-    if (initialRoom) initialRoom.arenaFirstDeadline = Date.now() + 15000;
-    if (!w.bot) sendUid(w.uid, { type: 'lbGo', roomId, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color: 'white', opponent: k.name, tc });
-    if (!k.bot) sendUid(k.uid, { type: 'lbGo', roomId, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color: 'black', opponent: w.name, tc });
-    // Arena: absolute 15s deadline per first move, even if a seat disconnects.
-    let ply = 0, deadline = initialRoom ? initialRoom.arenaFirstDeadline : Date.now() + 15000;
+    if (initialRoom) initialRoom.arenaFirstDeadline = Date.now() + 30000;
+    if (!w.bot) sendUid(w.uid, { type: 'lbGo', roomId, tid: t.id, regional: !!t.flag, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color: 'white', opponent: k.name, tc });
+    if (!k.bot) sendUid(k.uid, { type: 'lbGo', roomId, tid: t.id, regional: !!t.flag, reason: 'arena', mixArena: !!t.mixArena, tname: t.mixArena ? t.name + ' · ' + MIX_G[game].t : t.name, round: 0, color: 'black', opponent: w.name, tc });
+    // Arena: absolute 30s deadline per first move, even if a seat disconnects.
+    let ply = 0, deadline = initialRoom ? initialRoom.arenaFirstDeadline : Date.now() + 30000;
     const timer = setInterval(() => {
       const room = roomsApi.get(roomId);
       if (board.done || !room || room.finished || room.plies >= 2) { clearInterval(timer); return; }
       const now = Date.now();
-      if (ply !== room.plies) { ply = room.plies; deadline = room.arenaFirstDeadline || now + 15000; }
+      if (ply !== room.plies) { ply = room.plies; deadline = room.arenaFirstDeadline || now + 30000; }
       if (room.arenaFirstDeadline && room.arenaFirstDeadline !== deadline) deadline = room.arenaFirstDeadline;
       if (!room.arenaFirstDeadline) room.arenaFirstDeadline = deadline;
       if (now < deadline) return;
@@ -1256,9 +1256,54 @@ function createLobby({ send, clients, roomsApi }) {
     if (!p || p.bot || !/^\d+$/.test(String(p.uid)) || connsOf(p.uid).length) return;
     tgCall('sendMessage', { chat_id: Number(p.uid), text }).catch(() => {});
   }
+  function regionPairs(avail, regOf) {
+    const groups = new Map();
+    for (const p of avail) {
+      const reg = regOf(p.uid);
+      const key = reg ? 'r:' + reg : 'u:' + p.uid;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(p);
+    }
+    const byWait = (a,b) => (a.waitingSince || 0) - (b.waitingSince || 0);
+    for (const g of groups.values()) g.sort(byWait);
+    const out = [];
+    for (;;) {
+      const gs = [...groups.values()].filter(g => g.length).sort((a,b) => b.length-a.length || byWait(a[0],b[0]));
+      if (gs.length < 2) break;
+      const a = gs[0].shift(), g = gs[1];
+      let i = g.findIndex(b => a.lastOpp !== b.uid && b.lastOpp !== a.uid);
+      if (i < 0) i = 0;
+      out.push([a,g.splice(i,1)[0]]);
+    }
+    return out;
+  }
+  function regionalArenaPair(t, regOf) {
+    const occupied = new Set();
+    for (const tour of tournaments.values()) if (tour.status === 'running') {
+      for (const b of tour.cur || []) if (!b.done) {
+        occupied.add(String(b.white)); occupied.add(String(b.black));
+      }
+    }
+    if (roomsApi.rooms) for (const r of roomsApi.rooms.values()) {
+      if (r.finished || !r.white || !r.black) continue;
+      occupied.add(String(r.white.uid)); occupied.add(String(r.black.uid));
+    }
+    const avail = [...t.players.values()].filter(p => !p.withdrawn && !p.busy && !occupied.has(String(p.uid)) &&
+      (p.bot || connsOf(p.uid).some(c => c.ws && c.ws.readyState === 1)));
+    let made = false;
+    for (const [a,b] of regionPairs(avail, regOf)) {
+      if (a.bot && b.bot) {
+        if ((t.cur || []).filter(x => x.bb).length >= ARENA_BB_MAX) continue;
+        startBotBot(t,a,b);
+      } else startArenaGame(t,a,b);
+      made = true;
+    }
+    if (made) push();
+  }
   function arenaPair(t) {
     const now = Date.now();
     if (t.endAt && (t.mixArena ? now >= t.endAt : t.endAt - now < 60000)) return;   // oxirgi daqiqada yangi juftlik yo'q (lidraughts kabi)
+    if (t.flag && !t.mixArena) return regionalArenaPair(t, u => { const b = require('./flags.js').badge(u); return b ? b.reg : ''; });
     const avail = shuffle([...t.players.values()].filter(p =>
       !p.withdrawn && !p.busy && (t.mixArena || now - p.waitingSince >= ARENA_PAIR_DELAY_MS) && (t.mixArena ? !p.bot && connsOf(p.uid).some(c => c.ws.readyState === 1) : p.bot || connsOf(p.uid).length)
     )).sort((a, b) => (t.mixArena ? a.waitingSince - b.waitingSince : 0) || b.score - a.score || (!a.games && !b.games ? olyElo(b.uid) - olyElo(a.uid) : 0));   // lichess: birinchi tur — reytingi yaqinlar, keyin — turnirdagi o'rni yaqinlar

@@ -265,7 +265,7 @@
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs;   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
-        S = m; syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
+        S = m; recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
         if (linkTid && !inRoom) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
@@ -334,7 +334,25 @@
       button.textContent = activePlayer.withdrawn ? '▶ Navbatga qaytish' : '⏸ Partiyadan keyin pauza';
       button.onclick = function () { sendMsg({type: activePlayer.withdrawn ? 'lbTJoin' : 'lbTLeave', tid: tour.id}); };
     }
+    var regionalOpened = '';
+    function regionalGo(id, tid) {
+      if (EMB || !id || id === curRoom || regionalOpened === id) return;
+      regionalOpened = id;
+      try { if (tid) sessionStorage.setItem('spOpenT', String(tid)); } catch(e) {}
+      go(id);
+    }
+    function recoverRegional(state) {
+      if (EMB || !state.me) return;
+      var uid = String(state.me.uid);
+      for (var tour of state.tournaments || []) {
+        if (!tour.flag || tour.type !== 'arena' || tour.status !== 'running') continue;
+        var board = (tour.boards || []).find(function(b) { return !b.done && (String(b.white) === uid || String(b.black) === uid); });
+        if (board) { regionalGo(board.roomId, tour.id); return; }
+      }
+      regionalOpened = '';
+    }
     function onGo(m) {
+      if (m.regional && m.reason === 'arena' && !m.mixArena) { regionalGo(m.roomId,m.tid); return; }
       if (m.roomId === curRoom) return;
       if (m.mixArena) {
         if (EMB) return;
@@ -3441,7 +3459,7 @@ document.head.appendChild(_as); }
     var tid; try { tid = sessionStorage.getItem("spOpenT"); if (tid) sessionStorage.removeItem("spOpenT"); } catch (e) {}
     if (!tid || /[?&]room=|startapp=/.test(location.search)) return;
     var k = 0, iv = setInterval(function () {
-      if (window.tvOpen && window.__lb) { clearInterval(iv); setTimeout(function () { try { window.tvOpen(tid); } catch (e) {} }, wait); }
+      if (window.tvOpen && window.__lb) { clearInterval(iv); setTimeout(function () { try { if (!document.getElementById('rcFrameOv') && !document.getElementById('mxOv')) window.tvOpen(tid); } catch (e) {} }, wait); }
       else if (++k > 60) clearInterval(iv);
     }, 250);
   }
@@ -4411,7 +4429,7 @@ it.appendChild(ar);
 })();
 
 /* TARENA — arena turniri lidraughts uslubidagi sahifada (tarena.js) */
-;(function(){var s=document.createElement("script");s.src="/tarena.js?v=7";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tarena.js?v=8";document.head.appendChild(s)})();
 
 ;(function () {
   if (window.__tvAddBots) return; window.__tvAddBots = 1;

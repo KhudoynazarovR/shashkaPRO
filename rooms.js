@@ -702,7 +702,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (!m.keepTurn) {
         room.turn = other(room.turn); // ketma-ket olishda keepTurn:true yuboring
         room.plies++; room.waitSince = Date.now();
-        if (room.arena) room.arenaFirstDeadline = room.plies < 2 ? Date.now() + 15000 : 0;
+        if (room.arena) room.arenaFirstDeadline = room.plies < 2 ? Date.now() + 30000 : 0;
       }
       room.turnStartedAt = now;
       const dres = drawTrack(room, col, m);

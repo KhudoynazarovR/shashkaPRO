@@ -47,8 +47,8 @@
     '#taP .taTt{flex:1;min-width:0}#taP .taTt b{display:block;font-size:18px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '#taP .taTt small{display:block;font-size:12px;color:var(--spMute,#b9ab98);margin-top:2px}' +
     '#taP .taCd{font-size:20px;font-weight:800;color:#fff;flex:none}#taP .taCd:not(:empty){background:#5d8a2f;border-radius:10px;padding:5px 10px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}' +
-    '#taP .taSc{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(env(safe-area-inset-bottom,0px) + 18px)}' +
-    '#taP .taBar{display:flex;align-items:center;gap:4px;padding:8px 8px;background:rgba(18,13,9,.84);border-bottom:1px solid rgba(255,255,255,.09);position:sticky;top:0;z-index:2}' +
+    '#taP .taSc{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 0 calc(env(safe-area-inset-bottom,0px) + 18px)}' +
+    '#taP .taBar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 8px;background:rgba(18,13,9,.84);border-bottom:1px solid rgba(255,255,255,.09);position:sticky;top:0;z-index:2}' +
     '#taP .taBar button.n{border:0;background:transparent;color:#d6ccbd;font-size:17px;padding:6px 7px;border-radius:8px;flex:none}#taP .taBar button.n:disabled{opacity:.3}' +
     '#taP .taPg{font-size:14px;color:#d6ccbd;min-width:0;flex:1;text-align:center;white-space:nowrap}' +
     '#taP .taJ{margin-left:auto;flex:none;white-space:nowrap;border:0;border-radius:10px;padding:9px 12px;font-weight:800;font-size:14px;letter-spacing:.3px;color:#fff;background:#81b64c;box-shadow:0 3px 0 #5a8a2e}' +
@@ -62,7 +62,7 @@
     '#taP .taAv{width:28px;height:28px;border-radius:50%;overflow:hidden;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#4a3b2e;color:#fff;font-weight:800;font-size:13px;margin:0 8px 0 2px}#taP .taAv img{width:100%;height:100%;object-fit:cover;display:block}#taP .taAv i{font-style:normal}' +
     '#taP .taNm{min-width:0}#taP .taNm b{display:block;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '#taP .taNm small{font-size:12px;color:var(--spMute,#b9ab98)}#taP .taNm small .u{color:#6cc04a}#taP .taNm small .dn{color:#e5534b}#taP .taNm small .pl{color:#5fb3ff;margin-left:4px}' +
-    '#taP .taSh{max-width:44vw;overflow:hidden;white-space:nowrap;direction:rtl;text-align:left;font-size:15px;letter-spacing:1px}' +
+    '#taP .taSh{max-width:24vw;overflow:hidden;white-space:nowrap;direction:rtl;text-align:left;font-size:15px;letter-spacing:1px}' +
     '#taP .taSh span{direction:ltr;unicode-bidi:bidi-override}#taP .taSh i{font-style:normal}#taP .taSh i.w{color:#9fd36f}#taP .taSh i.d{color:#e2d9cc}#taP .taSh i.z{color:#7d6f60}#taP .taSh i.f{color:#ff9b2f;font-weight:800}' +
     '#taP .taPt{text-align:right;font-weight:800;font-size:16px}#taP .taPt.f{color:#ff9b2f}' +
     '#taP .taEm{padding:22px 14px;text-align:center;color:var(--spMute,#b9ab98)}' +
@@ -207,7 +207,7 @@
       sub = t.ending ? 'Oxirgi partiyalar tugashi kutilmoqda' : names[phase] + ' · Tugashiga';
     }
     g('taCd').textContent = cd; g('taSub').textContent = sub + ' · ' + (t.players || []).length + ' o‘yinchi';
-    var sig = JSON.stringify([t.status, t.ending, t.players, t.boards, page, me(), t.minGames, t.prize, t.clubs, t.awards, t.pay, !!(t.endAt && t.endAt - now < 60000)]);
+    var sig = JSON.stringify([t.status, t.ending, t.players, t.boards, page, me(), t.minGames, t.prize, t.clubs, t.regs, t.awards, t.pay, !!(t.endAt && t.endAt - now < 60000)]);
     if (sig !== sigMain) { sigMain = sig; renderMain(t); }
     var cs = JSON.stringify(t.chat || []); if (cs !== sigChat) { sigChat = cs; renderChat(t); }
   }
@@ -358,6 +358,8 @@
       else jb += t.status === 'running' ? '<button class="taJ p" data-a="pause">⏸ PAUZA</button>' : '<button class="taJ p" data-a="leave"><svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>TARK ETISH</button>';
     }
     adm = '';   // ⋯ Amallar endi turnir kartasida (tlist) — ichkarida takrorlanmaydi
+    var own = (t.boards || []).find(function(b) { return !b.done && u && (String(b.white) === u || String(b.black) === u); });
+    if (own) jb = '<button class="taJ" data-a="watch" data-room="' + esc(own.roomId) + '">▶ O‘YINIM</button>' + jb;
     g('taJw').innerHTML = jb;
     g('taMenu').innerHTML = adm;
     // jadval
@@ -404,10 +406,10 @@
     var rk = {}; ps.forEach(function (p, i) { rk[String(p.uid)] = i + 1; });
     var live = (t.boards || []).filter(function (b) { return !b.done; }).map(function (b) { return { b: b, r: Math.min(rk[String(b.white)] || 999, rk[String(b.black)] || 999) }; }).sort(function (a, b) { return (a.b.bb ? 1 : 0) - (b.b.bb ? 1 : 0) || a.r - b.r; });
     var pinB = pinR ? live.filter(function (x) { return x.b.roomId === pinR; })[0] : null; if (!pinB) pinR = '';
-    feat = pinB ? pinB.b : live.length ? live[0].b : null;
+    feat = own || (pinB ? pinB.b : live.length ? live[0].b : null);
     g('taFeatC').style.display = feat ? '' : 'none';
     g('taTopC').style.display = live.length > 1 ? '' : 'none';
-    g('taTop').innerHTML = live.slice(1, 9).map(function (x) {
+    g('taTop').innerHTML = live.filter(function(x) { return !feat || x.b.roomId !== feat.roomId; }).slice(0, 8).map(function (x) {
       var b = x.b;
       return '<div class="taTg"><div><span><i class="rk">#' + (rk[String(b.white)] || '–') + '</i>⚪ ' + nm(b.whiteName) + ' <small>' + (b.whiteElo || '') + '</small></span><span><i class="rk">#' + (rk[String(b.black)] || '–') + '</i>⚫ ' + nm(b.blackName) + ' <small>' + (b.blackElo || '') + '</small></span></div>' + (b.bb ? '<button data-a="bbw" data-room="' + esc(b.roomId) + '">👁 Ko‘rish</button>' : '<button data-a="watch" data-room="' + esc(b.roomId) + '">👁 Tomosha</button>') + '</div>';
     }).join('');
@@ -451,13 +453,14 @@
     try { for (var i = 0; i < (x.moves || []).length; i++) b = window.applyStep(b, x.moves[i]); } catch (e) {}
     return b;
   }
+  function ownBoard(b) { var u = me(); return !!(b && u && (String(b.white) === u || String(b.black) === u)); }
   function renderFeat() {
     if (!feat) { g('taFeat').innerHTML = ''; return; }
     if (feat.g && feat.g !== 'sh') {
       if (sigFeat !== feat.roomId) {
         sigFeat = feat.roomId;
         var label = ({mm:'Xotira', ug:'Ugolki', gomoku:'Gomoku', go:'Go 9×9'})[feat.g] || feat.g;
-        g('taFeat').innerHTML = '<b>' + esc(label) + '</b><div>' + nm(feat.whiteName) + ' · ' + nm(feat.blackName) + '</div><button class="taW" data-a="watch" data-room="' + esc(feat.roomId) + '">Tomosha qilish</button>';
+        g('taFeat').innerHTML = '<b>' + esc(label) + '</b><div>' + nm(feat.whiteName) + ' · ' + nm(feat.blackName) + '</div><button class="taW" data-a="watch" data-room="' + esc(feat.roomId) + '">' + (ownBoard(feat) ? 'O‘yinga kirish' : 'Tomosha qilish') + '</button>';
       }
       return;
     }
@@ -476,7 +479,7 @@
       var uid = col === 'w' ? feat.white : feat.black, n = col === 'w' ? feat.whiteName : feat.blackName, e = col === 'w' ? feat.whiteElo : feat.blackElo, t = col === 'w' ? ck.white : ck.black;
       return '<div class="taFp"><span><small>#' + (featRk[String(uid)] || '–') + '</small> <b>' + nm(n) + '</b> <small>' + (e || '') + '</small></span><span class="c">' + clk(t) + '</span></div>';
     }
-    g('taFeat').innerHTML = line('b') + '<div class="taFt" id="taFtB" data-th="' + GS.th + '" data-ps="' + GS.ps + '" style="--pz:' + GS.pz + '%;--km:\'' + GS.km + '\'">' + cells + '</div>' + line('w') + (feat.bb ? '<div style="text-align:center;color:var(--spMute,#b9ab98);font-size:13px;margin-top:8px">🤖 Botlar o‘yini — jonli</div>' : '<button class="taW" data-a="watch" data-room="' + esc(feat.roomId) + '">👁 Tomosha qilish</button>');
+    g('taFeat').innerHTML = line('b') + '<div class="taFt" id="taFtB" data-th="' + GS.th + '" data-ps="' + GS.ps + '" style="--pz:' + GS.pz + '%;--km:\'' + GS.km + '\'">' + cells + '</div>' + line('w') + (feat.bb ? '<div style="text-align:center;color:var(--spMute,#b9ab98);font-size:13px;margin-top:8px">🤖 Botlar o‘yini — jonli</div>' : '<button class="taW" data-a="watch" data-room="' + esc(feat.roomId) + '">' + (ownBoard(feat) ? '▶ O‘yinga kirish' : '👁 Tomosha qilish') + '</button>');
   }
 
   function open(id) {
