@@ -9,6 +9,7 @@ const KEY = 'x:botPoller';
 const TTL = 20000;        // shuncha vaqt yangilanmasa, qulf bo'sh hisoblanadi
 const REFRESH = 7000;     // egasi shu oraliqda yangilab turadi
 const ME = require('crypto').randomBytes(6).toString('hex');
+const weight = () => { try { return global.__spClients ? global.__spClients.size : 0; } catch (e) { return 0; } };
 const QTIME = 5000;      // bazadan javob shuncha kutiladi, keyin kutmaymiz
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('baza javob bermadi')), ms).unref())]);
 
@@ -34,8 +35,9 @@ async function claim() {
       "insert into kv(k, v) values($1, $2::jsonb) " +
       "on conflict (k) do update set v = excluded.v " +
       "where (kv.v->>'at')::bigint < $3 or kv.v->>'id' = $4 " +
+      "   or (coalesce((kv.v->>'w')::int, 0) = 0 and $5::int > 0) " +
       "returning v",
-      [KEY, JSON.stringify({ id: ME, at: now }), now - TTL, ME]
+      [KEY, JSON.stringify({ id: ME, at: now, w: weight() }), now - TTL, ME, weight()]
     ), QTIME);
     const got = !!(r && r.rows && r.rows.length);
     if (got) { if (!own) S.taken++; own = true; lastOk = now; S.owner = ME; }

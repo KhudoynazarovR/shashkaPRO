@@ -14,6 +14,7 @@ const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || "0.0.0.0";
 
 const clients = new Map();
+global.__spClients = clients;   // qulf: foydalanuvchilar qaysi nusxaga ulanganini bilish uchun
 const requests = new Map();
 const waiting = new Set();
 const matches = new Map();
