@@ -135,7 +135,7 @@ function botMove(g) {
   let done = false; const et0 = Date.now();
   const tm = setTimeout(() => { if (!done) { done = true; play(L[Math.floor(Math.random() * L.length)]); } }, 9000);
   try {
-    require('./kestoai.js').move({ board: flat, side, time: 3, maxTime: 3, kk: true, book: true, tbAlways: true }, r => {
+    require('./kestoai.js').move({ board: flat, side, time: 1, maxTime: 1, kk: true, book: true, tbAlways: true }, r => {
       if (done) return; done = true; clearTimeout(tm); ST.en = (ST.en || 0) + 1; ST.enms = (ST.enms || 0) + (Date.now() - et0);
       let m = null;
       if (r && typeof r.from === 'number') m = L.find(x => x.from[0] * 8 + x.from[1] === r.from && x.to[0] * 8 + x.to[1] === r.to);
@@ -188,7 +188,7 @@ async function onCallback(q, d, uid) {
   if (!g) return ans(q, 'Bu doska eskirgan — /doska yozing'), true;
   const a = d[3] || '', u = { uid: String(uid), name: nameOf(q.from) };
   if (!g.ci) g.ci = q.chat_instance || '';
-  if (a === 'n') return ans(q, ''), true;
+  if (a === 'n') return ans(q, 'Oq katak — bu yerda o‘ynalmaydi'), true;   // bo'sh bosish ham javob bersin
   if (a === 'top') { let t = '📊 Guruh TOP'; try { t = require('./grp.js').topText(g.ci, 10); } catch (e) {} return ans(q, t, true), true; }
 
   if (g.st === 'wait') {
@@ -236,7 +236,7 @@ async function onCallback(q, d, uid) {
   if (g.sel) {
     if (g.sel[0] === r && g.sel[1] === c) { g.sel = null; ans(q, 'Bekor qilindi'); draw(g); return true; }
     const m = mv.find(x => x.from[0] === g.sel[0] && x.from[1] === g.sel[1] && x.to[0] === r && x.to[1] === c);
-    if (m) { apply(g, m); ans(q, ''); draw(g); return true; }
+    if (m) { const nt = sq(g.sel[0], g.sel[1]) + ((m.captures || []).length ? ':' : '–') + sq(r, c); apply(g, m); ans(q, nt); draw(g); return true; }
   }
   if (mv.some(x => x.from[0] === r && x.from[1] === c)) { g.sel = [r, c]; ans(q, sq(r, c)); draw(g); return true; }
   return ans(q, mv.some(x => (x.captures || []).length) ? 'Urish majburiy' : 'Bu dona yura olmaydi'), true;
