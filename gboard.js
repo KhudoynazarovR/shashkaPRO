@@ -1,7 +1,7 @@
 'use strict';
 // gboard.js — 🎲 guruhda tugmali doska: odamlar xabar ichidan bosib o'ynaydi.
 // /doska — doska tushadi, ikki kishi joy oladi (yoki 🤖 KingKong bilan).
-// Yurish ikki bosish: avval o'z donangiz, keyin boradigan katak (✳ bilan ko'rsatiladi).
+// Yurish ikki bosish: avval o'z donangiz, keyin boradigan katak (• bilan ko'rsatiladi).
 // Qoidalar russian-rules.js dan (majburiy urish, uchuvchi damka, turk urishi) — bot kestoai (KingKong).
 // Raqib boshqa guruhdan topilsa — doska ikkala guruhga tushadi va bitta o'yin sifatida ishlaydi;
 // har bir guruhda doska o'sha guruh o'yinchisining tomonidan chiziladi (qora pastda bo'lsa teskari).
@@ -11,7 +11,7 @@ const RR = require('./russian-rules.js');
 const store = require('./store.js');
 
 const PC = { w: '⚪', W: '⬜', b: '⚫', B: '⬛' };
-const EMPTY = '·', LIGHT = '⠀', MARK = '✳';
+const EMPTY = '·', LIGHT = '⠀', MARK = '•';
 const IDLE = 30 * 60e3;        // shuncha jim tursa — o'yin bekor
 const BOT = { uid: 'bot_kingkong', name: 'KingKong' };
 const games = new Map();       // gid -> o'yin
@@ -100,7 +100,7 @@ function head(g) {
   if (g.st === 'over') return t + (g.over || 'Tugadi');
   const who = turnSeat(g);
   t += 'Yuradi: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + esc(who ? who.name : '') + ' · ' + Math.ceil(g.n / 2 + 0.5) + '-yurish';
-  if (g.sel) t += '\nTanlandi: <b>' + sq(g.sel[0], g.sel[1]) + '</b> — ✳ katakni bosing';
+  if (g.sel) t += '\nTanlandi: <b>' + sq(g.sel[0], g.sel[1]) + '</b> — • katakni bosing';
   if (moves(g).some(m => (m.captures || []).length)) t += '\n⚠️ Urish majburiy';
   return t;
 }
