@@ -15,9 +15,18 @@ const answer = (q, text, alert) => G.tg('answerCallbackQuery', { callback_query_
 function record(ci, room) {
   if (!ci || !room || !room.white || !room.black) return;
   const T = store.db.grpTop = store.db.grpTop || {}, t = T[ci] = T[ci] || {};
-  const put = (s, r) => { const x = t[s.uid] = t[s.uid] || { n: s.name, w: 0, d: 0, l: 0 }; x.n = s.name; x[r]++; };
+  const put = (s, r) => { const x = t[s.uid] = t[s.uid] || { n: s.name, w: 0, d: 0, l: 0 }; x.n = s.name; x[r]++; return x; };
   const w = room.winner === 'white' ? 'w' : room.winner === 'black' ? 'l' : 'd';
   put(room.white, w); put(room.black, w === 'w' ? 'l' : w === 'l' ? 'w' : 'd');
+  // 📈 reyting: hamma 1000 dan boshlaydi, K=20; ball hamma guruhda umumiy, bir o'yinga bir marta
+  if (!room._elo) {
+    room._elo = 1;
+    const E = store.db.grpElo = store.db.grpElo || {}, K = 20;
+    const a = String(room.white.uid), b = String(room.black.uid);
+    const ra = E[a] || 1000, rb = E[b] || 1000;
+    const ea = 1 / (1 + Math.pow(10, (rb - ra) / 400)), sa = w === 'w' ? 1 : w === 'l' ? 0 : 0.5;
+    E[a] = Math.round(ra + K * (sa - ea)); E[b] = Math.round(rb + K * ((1 - sa) - (1 - ea)));
+  }
   store.save();
 }
 function recordM(ci, s) {   // 🧠 Xotira natijasi
@@ -29,9 +38,11 @@ function recordM(ci, s) {   // 🧠 Xotira natijasi
 }
 function topText(ci, n, mm) {
   const t = ((mm ? store.db.grpTopM : store.db.grpTop) || {})[ci] || {};
-  const a = Object.values(t).map(x => Object.assign({ p: x.w * 2 + x.d }, x)).sort((x, y) => y.p - x.p || y.w - x.w).slice(0, n || 10);
+  const E = store.db.grpElo || {};
+  const a = Object.entries(t).map(([u, x]) => Object.assign({ p: x.w * 2 + x.d }, x, { r: E[u] || x.r || 1000 }))
+    .sort((x, y) => (mm ? y.p - x.p : y.r - x.r) || y.w - x.w).slice(0, n || 10);
   if (!a.length) return '📊 Bu guruhda hali o‘yin natijasi yo‘q.\n@DraughtsPRObot orqali doska tashlab o‘ynang!';
-  return (mm ? '🧠 Xotira — guruh TOP\n' : '📊 Guruh TOP\n') + a.map((x, i) => (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + ' ' + x.n + ' — ' + x.p + ' ochko (' + x.w + '/' + x.d + '/' + x.l + ')').join('\n');
+  return (mm ? '🧠 Xotira — guruh TOP\n' : '📊 Guruh TOP\n') + a.map((x, i) => (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + ' ' + x.n + ' — ' + (mm ? x.p + ' ochko' : x.r + ' ball') + ' (' + x.w + '/' + x.d + '/' + x.l + ')').join('\n');
 }
 function learnCi(m, q) {
   if (!m || !q.chat_instance || m.ci) return;
