@@ -110,7 +110,13 @@ const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.u
 // uchun navbat: ketma-ket bosishlar bitta yangilanishga qo'shiladi, doim eng oxirgi holat ketadi.
 // Kutish doim emas: odatda darhol ketadi. Faqat 429 kelsa yoki bir daqiqada
 // BURST dan ko'p yangilanish bo'lsa — kutish yoqiladi.
-const MINGAP = 1200, BURST = 18, WIN = 60e3;
+const MINGAP = 1200, BURST = 18, WIN = 60e3, BUDGET = 15;   // guruhga bir daqiqada ruxsat etilgan tahrir
+const chatHits = new Map();   // chat -> [vaqtlar]
+function chatBusy(chat) {
+  const now = Date.now(), a = (chatHits.get(chat) || []).filter(t => now - t < WIN);
+  chatHits.set(chat, a); return a.length >= BUDGET;
+}
+function chatHit(chat) { const a = chatHits.get(chat) || []; a.push(Date.now()); chatHits.set(chat, a); }
 const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy, hits, cool }
 const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0, cb: 0, lag: 0, lagMax: 0, lagN: 0 };
 const LOG = [];   // oxirgi bosishlar — sababni aniqlash uchun
@@ -132,13 +138,13 @@ function push(g, v) {
   else flush(k, s);
 }
 async function flush(k, s) {
-  if (s.busy) return; s.busy = true; s.last = Date.now(); s.hits.push(s.last);
+  if (s.busy) return; s.busy = true; s.last = Date.now(); s.hits.push(s.last); chatHit(s.v.chat);
   const g = s.g, v = s.v, t0 = Date.now();
   if (g._t) { const lg = t0 - g._t; g._t = 0; ST.lag += lg; ST.lagN++; if (lg > ST.lagMax) ST.lagMax = lg; }
   try {
     const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) });
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
-    if (r && r.error_code === 429) { ST.e429++; s.cool = Date.now() + (((r.parameters && r.parameters.retry_after) || 3) * 1000) + WIN; }
+    if (r && r.error_code === 429) { ST.e429++; s.cool = Date.now() + (((r.parameters && r.parameters.retry_after) || 2) * 1000) + 2000; }
   } catch (e) { console.log('[gboard]', e.message); }
   s.busy = false; s.last = Math.max(s.last, Date.now());
   if (s.dirty) { s.dirty = false; push(s.g, s.v); }   // kutib turgan yangi holat bormi
@@ -303,7 +309,14 @@ async function onCallback(q, d, uid) {
     if (m) { const nt = sq(g.sel[0], g.sel[1]) + ((m.captures || []).length ? ':' : '–') + sq(m.to[0], m.to[1]); apply(g, m); ans(q, nt); draw(g); return true; }
     if (g.sel[0] === r && g.sel[1] === c) { g.sel = null; ans(q, 'Bekor qilindi'); draw(g); return true; }
   }
-  if (mv.some(x => x.from[0] === r && x.from[1] === c)) { g.sel = [r, c]; ans(q, sq(r, c)); draw(g); return true; }
+  if (mv.some(x => x.from[0] === r && x.from[1] === c)) {
+    g.sel = [r, c];
+    if (chatBusy(g.chat)) {   // Telegram chegarasiga yaqinmiz — doskani chizmay, kataklarni javobda aytamiz
+      const to = mv.filter(x => x.from[0] === r && x.from[1] === c).map(x => sq(x.to[0], x.to[1]));
+      ans(q, sq(r, c) + ' → ' + to.join(', '));
+    } else { ans(q, sq(r, c)); draw(g); }
+    return true;
+  }
   const must = mv.some(x => (x.captures || []).length);
   note(g, u, sq(r, c), must ? 'URISH-MAJBURIY' : 'YURA-OLMAYDI');
   return ans(q, must ? 'Urish majburiy' : 'Bu dona yura olmaydi'), true;
@@ -311,6 +324,11 @@ async function onCallback(q, d, uid) {
 // /doska
 async function cmd(msg) {
   if (!msg.chat || msg.chat.type === 'private') return G.tg('sendMessage', { chat_id: msg.chat.id, text: 'Tugmali doska guruh uchun — guruhda /doska yozing.' });
+  for (const [id, o] of games) {   // guruhda bitta doska yetadi — eskisi olib tashlanadi
+    if (String(o.chat) !== String(msg.chat.id)) continue;
+    if (o.st === 'play' && o.w && o.k) continue;   // ketayotgan o'yin qoladi
+    games.delete(id); seekOff(o); dropViews(o);
+  }
   const g = nw(); g.chat = msg.chat.id; games.set(g.id, g);
   const v = await addView(g, g.chat, null, '');
   if (v && v.mid) g.mid = v.mid; else games.delete(g.id);
