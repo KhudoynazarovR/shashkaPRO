@@ -118,7 +118,12 @@ function chatBusy(chat) {
 }
 function chatHit(chat) { const a = chatHits.get(chat) || []; a.push(Date.now()); chatHits.set(chat, a); }
 const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy, hits, cool }
-const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0, cb: 0, lag: 0, lagMax: 0, lagN: 0 };
+const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0, cb: 0, lag: 0, lagMax: 0, lagN: 0, el: 0, elMax: 0, elN: 0 };
+// ⏱ asosiy oqim band bo'lsa, hamma narsa sekinlashadi — buni o'lchaymiz
+(function elMon() {
+  let t = Date.now();
+  setInterval(() => { const d = Date.now() - t - 200; t = Date.now(); if (d > 0) { ST.el += d; ST.elN++; if (d > ST.elMax) ST.elMax = d; } }, 200).unref();
+})();
 const LOG = [];   // oxirgi bosishlar — sababni aniqlash uchun
 const t4 = x => String(x || '').slice(-4);
 function note(g, u, cell, why) {
@@ -182,7 +187,7 @@ function endIfNoMoves(g) {
 function botMove(g) {
   const flat = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = g.b[r][c]; flat.push(p === 'w' ? 1 : p === 'b' ? -1 : p === 'W' ? 2 : p === 'B' ? -2 : 0); }
   const side = g.turn === RR.WHITE ? 1 : -1, L = moves(g);
-  const play = m => { apply(g, m); draw(g); };
+  const play = m => { apply(g, m); g._bw = 0; draw(g); };
   let done = false; const et0 = Date.now();
   const tm = setTimeout(() => { if (!done) { done = true; play(L[Math.floor(Math.random() * L.length)]); } }, 9000);
   try {
@@ -199,7 +204,11 @@ function apply(g, m) {
   g.turn = g.turn === RR.WHITE ? RR.BLACK : RR.WHITE;
   if (endIfNoMoves(g)) return;
   const nx = turnSeat(g);
-  if (nx && nx.uid === BOT.uid) setTimeout(() => { try { botMove(g); } catch (e) { console.log('[gboard]', e.message); } }, 100);
+  if (nx && nx.uid === BOT.uid) {
+    g._bw = Date.now();   // bot javobini kutamiz — ortiqcha tahrir yubormaymiz
+    setTimeout(() => { try { botMove(g); } catch (e) { console.log('[gboard]', e.message); } }, 60);
+    setTimeout(() => { if (g._bw) { g._bw = 0; draw(g); } }, 1500).unref();   // bot kechiksa — baribir chizamiz
+  }
 }
 
 const ans = (q, text, alert) => G.tg('answerCallbackQuery', { callback_query_id: q.id, text: text || '', show_alert: !!alert });
@@ -306,7 +315,7 @@ async function onCallback(q, d, uid) {
       const mid = mv.filter(x => from(x) && (x.path || []).some(s => s[0] === r && s[1] === c));
       if (mid.length === 1) m = mid[0];
     }
-    if (m) { const nt = sq(g.sel[0], g.sel[1]) + ((m.captures || []).length ? ':' : '–') + sq(m.to[0], m.to[1]); apply(g, m); ans(q, nt); draw(g); return true; }
+    if (m) { const nt = sq(g.sel[0], g.sel[1]) + ((m.captures || []).length ? ':' : '–') + sq(m.to[0], m.to[1]); apply(g, m); ans(q, nt); if (!g._bw) draw(g); return true; }
     if (g.sel[0] === r && g.sel[1] === c) { g.sel = null; ans(q, 'Bekor qilindi'); draw(g); return true; }
   }
   if (mv.some(x => x.from[0] === r && x.from[1] === c)) {
@@ -345,6 +354,7 @@ function stat() {
     + 'Telegram cheklovi (429): ' + ST.e429 + ' ta\n'
     + 'Motor o‘rtacha: ' + (ST.en ? Math.round(ST.enms / ST.en) : 0) + ' ms (' + (ST.en || 0) + ' yurish)\n'
     + 'Kelgan bosish: ' + ST.cb + '\n'
+    + 'Asosiy oqim bandligi: o‘rt ' + (ST.elN ? Math.round(ST.el / ST.elN) : 0) + ' ms · eng uzun: ' + ST.elMax + ' ms\n'
     + 'Navbat kechikishi: ' + (ST.lagN ? Math.round(ST.lag / ST.lagN) : 0) + ' ms · eng uzun: ' + ST.lagMax + ' ms\n'
     + (() => { const L = global.__botLoop; if (!L) return ''; 
         return 'Halqa: ' + L.polls + ' so‘rov · bo‘sh oraliq o‘rt ' + (L.polls ? Math.round(L.gapSum / L.polls) : 0) + ' ms, eng uzun ' + L.gapMax + ' ms\n'
