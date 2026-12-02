@@ -112,6 +112,7 @@ async function onCallback(q) {
     for (const id of [d[2]]) { const m = id && G.msgOf(id); learnCi(m, q); }
     return answer(q, topText(q.chat_instance, 5), true), true;
   }
+  if (d[1] === 'tv') return require('./tvgrp.js').onCallback(q);   // 📺 jonli efir doskasi
   if (d[1] === 'j' || d[1] === 's' || d[1] === 'x' || d[1] === 'l') return require('./gcup.js').onCallback(q, d, uid);   // 🏆 kubok
   return false;
 }

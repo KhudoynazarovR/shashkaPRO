@@ -35,6 +35,7 @@ const roomsApi = createRooms({ send, clients, onFinish: room => lobbyApi && lobb
 lobbyApi = createLobby({ send, clients, roomsApi });
 global.spLobby = lobbyApi;   // xona modullari (ugolki, duo, xotira, tosh-qaychi) ilova ichida xabar yuborishi uchun
 try { require('./gcard.js').setRooms(roomsApi.rooms); require('./gcard.js').setApi(roomsApi); } catch (e) { console.log('[gcard]', e.message); }
+try { require('./tvgrp.js').start(); } catch (e) { console.log('[tvgrp]', e.message); }   // 📺 guruhga jonli efir
 
 function broadcast(data, exceptId = null) {
   for (const c of clients.values()) {

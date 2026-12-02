@@ -295,4 +295,4 @@ function handleHttp(req, res, p) {
     .catch(e => { console.log('[gcard]', e.message); res.writeHead(500); res.end(); });
   return true;
 }
-module.exports = { MM_CAP, mmUrl, mmCaption, mmMarkup, mmChosen, mmTouch, mmNow, mmRender, setRooms: r => { ROOMS = r; }, setApi: a => { API = a; }, api: () => API, rooms: () => ROOMS, url, gifUrl, caption, markup, chosen, touch, now, msgOf, move, parseOpt, handleHttp, render, tg };
+module.exports = { MM_CAP, mmUrl, mmCaption, mmMarkup, mmChosen, mmTouch, mmNow, mmRender, setRooms: r => { ROOMS = r; }, setApi: a => { API = a; }, api: () => API, rooms: () => ROOMS, boardOf, url, gifUrl, caption, markup, chosen, touch, now, msgOf, move, parseOpt, handleHttp, render, tg };
