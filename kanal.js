@@ -438,7 +438,7 @@ function qoptions(p){
  }catch(e){return null;}
 }
 function qpick(s,t,i){
- const d=qstate(s),used=new Set(d.used),today=new Set(Object.values(d.days[t.day]?.posts||{}).map(x=>x.pid)),fo=new Set(s.folders||[]);
+ const d=qstate(s),used=new Set(d.used),today=new Set([...Object.values(d.days[t.day]?.posts||{}),...Object.entries(s.posts||{}).filter(([k])=>k.startsWith(t.day+'#')).map(([,v])=>v)].map(x=>x.pid)),fo=new Set(s.folders||[]);
  const a=(store.db.puzzles||[]).filter(p=>p?.id&&p.board&&!p.chBad&&!today.has(p.id)&&(!fo.size||fo.has(p.folder))&&(p.level||2)===i+1);
  for(const reuse of [false,true]){const b=a.filter(p=>used.has(p.id)===reuse);for(let j=b.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[b[j],b[k]]=[b[k],b[j]];}for(const p of b){const o=qoptions(p);if(o)return {p,...o};}}
  return null;
@@ -488,7 +488,7 @@ async function qresult(s,t,day){
 async function qtick(s,t){
  const d=qstate(s);for(const [day,v] of Object.entries(d.days))if(day<t.day&&Date.now()-v.at>7*864e5)delete d.days[day];
  for(const [k,v] of Object.entries(d.tests))if(Date.now()>=v.end){await qclose(v,k);delete d.tests[k];store.save();}
- if(Object.keys(s.posts).some(k=>k.startsWith(t.day+'#')))return;
+ // Existing legacy post must not block today's new quizzes.
  const day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});
  for(const [i,P] of Object.entries(day.posts))if(Date.now()>=P.end)await qclose(P,t.day+'-'+i);
  const i=qwindow(t.hm);if(i>=0&&!day.posts[i]&&Date.now()-(day.lastTry||0)>=60000){day.lastTry=Date.now();await qpost(s,t,i);}
