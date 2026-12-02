@@ -245,9 +245,20 @@ const ans = (q, text, alert) => G.tg('answerCallbackQuery', { callback_query_id:
 
 // 🔍 raqib izlash: joy olinadi, shu guruhda kutayotgan odam bo'lsa darhol juftlanadi
 function seekOff(g, txt) {
-  if (!g.smid) return; const mid = g.smid; g.smid = 0; g.seek = 0;
-  if (txt) G.tg('editMessageText', { chat_id: g.chat, message_id: mid, text: txt });
-  else G.tg('deleteMessage', { chat_id: g.chat, message_id: mid });
+  const list = (g.smids && g.smids.length) ? g.smids : (g.smid ? [{ chat: g.chat, mid: g.smid }] : []);
+  g.smid = 0; g.smids = []; g.seek = 0;
+  for (const x of list) {
+    if (txt) G.tg('editMessageText', { chat_id: x.chat, message_id: x.mid, text: txt });
+    else G.tg('deleteMessage', { chat_id: x.chat, message_id: x.mid });
+  }
+}
+// bot a'zo bo'lgan guruhlar
+function allGroups() {
+  try {
+    return Array.from(new Set((store.db.groups || []).map(String)
+      .concat(String(process.env.T_GROUPS || '').split(','))
+      .map(z => z.trim()).filter(Boolean)));
+  } catch (e) { return []; }
 }
 async function find(g, u, q) {
   const mine = (g.w && g.w.uid === u.uid) || (g.k && g.k.uid === u.uid);
@@ -264,12 +275,20 @@ async function find(g, u, q) {
     if (String(o.chat) !== String(g.chat)) { await addView(o, g.chat, u.uid, q.chat_instance || ''); o.ci2 = q.chat_instance || ''; }
     return draw(o);
   }
+  // e'lon: o'z guruhiga va bot a'zo bo'lgan boshqa guruhlarga. Kim bossa — o'sha raqib.
   g.seek = Date.now(); ans(q, 'Raqib izlanmoqda…'); draw(g);
-  const side = g.w ? 'jb' : 'jw', lbl = g.w ? '⚫ Qora bo‘lib kirish' : '⚪ Oq bo‘lib kirish';
-  const r = await G.tg('sendMessage', { chat_id: g.chat, parse_mode: 'HTML', text: '🔍 <b>' + esc(u.name) + '</b> raqib izlamoqda', reply_markup: { inline_keyboard: [[{ text: lbl, callback_data: 'g:gb:' + g.id + ':' + side }]] } });
-  if (r && r.ok) {
-    g.smid = r.result.message_id;
-    setTimeout(() => { if (games.get(g.id) === g && g.st === 'wait') seekOff(g, '🔍 Raqib topilmadi — doskadan «🤖 KingKong bilan» ni tanlang'); }, 120000).unref();
+  const lbl = (g.w ? '⚫ Qora' : '⚪ Oq') + ' bo‘lib o‘ynash';
+  const txt = '🔍 <b>' + esc(u.name) + '</b> raqib izlamoqda' + (g.wElo ? '' : '') + '\nTugmani bosgan odam bilan o‘ynaydi.';
+  const kbx = { inline_keyboard: [[{ text: lbl, callback_data: 'g:gb:' + g.id + ':jx' }]] };
+  const targets = [String(g.chat)].concat(allGroups().filter(x => x !== String(g.chat))).slice(0, 12);
+  g.smids = [];
+  for (const chat of targets) {
+    const r = await G.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: txt, reply_markup: kbx, disable_notification: String(chat) !== String(g.chat) });
+    if (r && r.ok) g.smids.push({ chat, mid: r.result.message_id });
+  }
+  if (g.smids.length) {
+    g.smid = 0;
+    setTimeout(() => { if (games.get(g.id) === g && g.st === 'wait') seekOff(g, '🔍 Raqib topilmadi'); }, 120000).unref();
   }
 }
 
@@ -296,7 +315,7 @@ async function onCallback(q, d, uid) {
     if (current) { draw(current); return ans(q, 'Doska yangilandi — yana bosing'), true; }
     const ng = revive(q, d[2]);
     if (!ng) return true;
-    if (/^(jw|jb|bot|find|top|\d\d)$/.test(d[3] || '')) return onCallback(q, d, uid);
+    if (/^(jw|jb|jx|bot|find|top|\d\d)$/.test(d[3] || '')) return onCallback(q, d, uid);
     draw(ng); return ans(q, 'Yangi doska — joy oling'), true;
   }
   const a = d[3] || '', u = { uid: String(uid), name: nameOf(q.from) };
@@ -311,6 +330,18 @@ async function onCallback(q, d, uid) {
       if (!g.w && !g.k) g.w = u; else if (g.w && g.w.uid === u.uid) { } else if (!g.w) g.w = u;
       if (g.w && g.w.uid === u.uid) g.k = BOT; else return ans(q, 'Joylar band'), true;
       seekOff(g); g.st = 'play'; g.at = Date.now(); save(true); ans(q, 'KingKong bilan o‘ynaysiz'); draw(g); return true;
+    }
+    if (a === 'jx') {   // e'londan kirish — har qanday guruhdan
+      if ((g.w && g.w.uid === u.uid) || (g.k && g.k.uid === u.uid)) return ans(q, 'Siz allaqachon shu o‘yindasiz'), true;
+      const free = !g.w ? 'w' : !g.k ? 'k' : null;
+      if (!free) return ans(q, 'Joylar band — kech qoldingiz'), true;
+      g[free] = u; g.st = 'play'; g.at = Date.now();
+      if (g.v[0] && !g.v[0].uid) g.v[0].uid = (free === 'w' ? g.k : g.w).uid;   // birinchi guruh — izlagan odamniki
+      const ch = q.message && q.message.chat && q.message.chat.id;
+      seekOff(g);
+      ans(q, 'Boshladik!');
+      if (ch && !g.v.some(v => String(v.chat) === String(ch))) { await addView(g, ch, u.uid, q.chat_instance || ''); g.ci2 = q.chat_instance || ''; }
+      save(true); draw(g); return true;
     }
     if (a === 'jw' || a === 'jb') {
       const mine = a === 'jw' ? 'w' : 'k', other = a === 'jw' ? 'k' : 'w';
