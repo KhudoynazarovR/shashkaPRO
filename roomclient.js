@@ -1239,7 +1239,7 @@
       if(position&&typeof window.rcBoardFromRoomState==='function')return window.rcBoardFromRoomState(position);
       return null;
     }
-    function clearPending(){clearTimeout(st.moveTimer);st.moveTimer=null;st.pendingMove=null;st.pending=false;st.optim=false;st.optN=0;}
+    function clearPending(){clearTimeout(st.moveTimer);st.moveTimer=null;st.pendingMove=null;st.pending=false;st.optim=false;st.optN=0;st.optMove=null;}
     function requireRoomSync(){clearPending();st.voiceQueue=null;st.needRebuild=true;st.pending=true;st.anim=null;st.selected=null;st.cand=null;send({type:'roomSync',roomId:roomId});}
     function rebuild(position) {
       var authoritative=confirmedBoard(position);if(authoritative){st.board=authoritative;st.forced=position.forced||null;st.selected=null;return;}
@@ -1758,7 +1758,15 @@
       var seq=st.moves.length,owner=st;
       st.pre=null;st.pending=true;st.optim=true;st.optN=1;st.pendingMove={seq:seq,move:mv};st.selected=null;
       if(!send({type:'roomMove',roomId:roomId,move:mv,keepTurn:keep,expectedPly:seq})){clearPending();st.voiceQueue=null;return false;}
-      // Do not alter any piece until the server has accepted this exact step.
+      // ⚡ Donani server javobini kutmay darhol siljitamiz (lichess/lidraughts shunday qiladi).
+      // Serverdan boshqa holat kelsa, quyidagi tiklash yo'li doskani o'z holiga qaytaradi.
+      try{
+        var _b0=st.board;
+        rcAnimReq(mv,_b0);                       // sirpanish darhol boshlanadi
+        try{soundForMove(mv,piece);}catch(e){}   // ovoz ham darhol
+        st.board=nb; st.forced=keep?computeForced(mv):null;
+        st.optMove={seq:seq,from:mv.from,to:mv.to};   // server javobida ikkinchi marta animatsiya qilinmasin
+      }catch(e){}
       st.moveTimer=setTimeout(function(){if(st===owner&&st.pendingMove&&st.pendingMove.seq===seq){requireRoomSync();render();}},2500);
       try{render();}catch(e){}
       try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred('light');}catch(e){}
@@ -2243,10 +2251,13 @@
         st.canDraw = !!m.canDraw;
         var _own=m.color===st.color, _pp=st.board[m.move.from.r]&&st.board[m.move.from.r][m.move.from.c];
         var sb=confirmedBoard(m.position);
-        if(_pp){rcAnimReq(m.move,st.board);soundForMove(m.move,_pp);}else st.anim=null;
+        var _already=_own&&st.optMove&&st.optMove.from.r===m.move.from.r&&st.optMove.from.c===m.move.from.c&&st.optMove.to.r===m.move.to.r&&st.optMove.to.c===m.move.to.c;
+        if(_already){st.optMove=null;st.anim=null;}   // bu yurishni allaqachon o'zimiz ko'rsatganmiz
+        else if(_pp){rcAnimReq(m.move,st.board);soundForMove(m.move,_pp);}else st.anim=null;
         if(!_own)st.oppAt=Date.now();
         st.turn=m.turn;
-        if(sb){st.board=sb;st.forced=m.position.forced||null;}else if(_pp){st.board=applyStep(st.board,m.move);st.forced=computeForced(m.move);}else{requireRoomSync();return;}
+        // _already bo'lsa dona allaqachon ko'chgan: _pp bo'sh chiqadi, lekin doska to'g'ri — qayta so'ramaymiz
+        if(sb){st.board=sb;st.forced=m.position.forced||null;}else if(_pp){st.board=applyStep(st.board,m.move);st.forced=computeForced(m.move);}else if(_already){st.forced=computeForced(m.move);}else{requireRoomSync();return;}
         clearPending();st.selected=null;st.cand=null;
         setClock(m.clock,m.clockRunning);
         render();
