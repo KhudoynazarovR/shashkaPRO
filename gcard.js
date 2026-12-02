@@ -213,14 +213,16 @@ function mmEdit(r, m) {
   const u = mmUrl(r.code, m.ver); if (!u) return;
   tg('editMessageText', { inline_message_id: m.imid, text: MM_CAP, link_preview_options: { url: mmUrl(r.code, m.ver + '_' + Date.now() % 1e6, m.from, r.theme === 'romantic'), prefer_large_media: true, show_above_text: true }, reply_markup: mmMarkup(m.link, r.code) });
 }
+// 🖼 Xotira kartasi — bitta o'zgarmas rasm.
+// Ilgari har holatda yangi rasm chizilib, havola ko'rinishi qayta yuklanardi:
+// server har safar rasm chizar, Telegram esa ulgurmay xira ko'rsatardi.
+// Endi karta bir marta tushadi va o'zgarmaydi; jonli ko'rish — «Tomosha qilish» tugmasida.
 function mmTouch(r) {
   const m = r && msgs.get('mm:' + r.code); if (!m) return;
   if (r.status === 'over' && !m.fin) { m.fin = true; try { require('./grp.js').mmOver(r, m); } catch (e) { console.log('[grp]', e.message); } }
   if (r.status !== 'over') m.fin = false;
-  if (m.tmr) return;
-  m.tmr = setTimeout(() => { m.tmr = null; mmEdit(r, m); }, Math.max(0, 3000 - (Date.now() - m.last)));
 }
-function mmNow(r) { const m = r && msgs.get('mm:' + r.code); if (m) { if (m.tmr) { clearTimeout(m.tmr); m.tmr = null; } mmEdit(r, m); } }
+function mmNow(r) { return; }
 const gifCache = new Map();
 try { require('./memguard.js').reg('karta_gif', gifCache); } catch (e) {}
 async function gifBuild(id, from, tc) {
