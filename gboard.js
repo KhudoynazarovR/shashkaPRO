@@ -289,7 +289,7 @@ async function onCallback(q, d, uid) {
     if (current) { draw(current); return ans(q, 'Doska yangilandi — yana bosing'), true; }
     const ng = revive(q, d[2]);
     if (!ng) return true;
-    if (/^(jw|jb|bot|find|top)$/.test(d[3] || '')) return onCallback(q, d, uid);
+    if (/^(jw|jb|bot|find|top|\d\d)$/.test(d[3] || '')) return onCallback(q, d, uid);
     draw(ng); return ans(q, 'Yangi doska — joy oling'), true;
   }
   const a = d[3] || '', u = { uid: String(uid), name: nameOf(q.from) };
@@ -313,6 +313,12 @@ async function onCallback(q, d, uid) {
       g[mine] = u;
       if (g.w && g.k) { g.st = 'play'; g.at = Date.now(); seekOff(g); } save(true);
       ans(q, g.st === 'play' ? 'Boshladik!' : 'Joy oldingiz — raqib kutilmoqda'); draw(g); return true;
+    }
+    // donani bosish ham joy olish: oq donani bossangiz oq, qora donani bossangiz qora bo'lasiz
+    if (/^\d\d$/.test(a)) {
+      const p = g.b[+a[0]][+a[1]];
+      if (!p) return ans(q, 'Bo‘sh katak — dona bosing yoki tugmadan joy oling'), true;
+      return onCallback(q, [d[0], d[1], d[2], (p === 'w' || p === 'W') ? 'jw' : 'jb'], uid);
     }
     return ans(q, 'Avval joy oling'), true;
   }
