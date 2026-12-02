@@ -24,8 +24,13 @@ function nw() {
   return { id: rid(), b: RR.startPosition(), turn: RR.WHITE, w: null, k: null, sel: null, st: 'wait', over: null, at: Date.now(), chat: 0, mid: 0, ci: '', n: 0, v: [] };
 }
 // 💾 o'yinlar bazaga yoziladi — server qayta ishga tushsa ham davom etadi
-const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v'];
-let svTmr = null, loaded = false;
+const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch'];
+let svTmr = null, loaded = false, checkpoint = Promise.resolve(), stamp = 0;
+function persistCheckpoint(o) {
+  if (typeof store.kvSet !== 'function') return;
+  const snapshot = JSON.parse(JSON.stringify({ at: stamp, games: o }));
+  checkpoint = checkpoint.catch(() => false).then(() => store.kvSet('gboardCheckpoint', snapshot));
+}
 function save(now) {
   if (!loaded) return;
   const put = () => {
@@ -33,15 +38,18 @@ function save(now) {
     try {
       const o = store.db.gb = {};
       for (const g of games.values()) { const x = {}; for (const f of FLD) if (g[f] !== undefined) x[f] = g[f]; o[g.id] = x; }
-      store.save();
+      store.db.gbAt = stamp = Math.max(Date.now(), stamp + 1);
+      store.save(); persistCheckpoint(o);
     } catch (e) { console.log('[gboard]', e.message); }
   };
   if (now) { if (svTmr) { clearTimeout(svTmr); svTmr = null; } return put(); }
   if (!svTmr) { svTmr = setTimeout(put, 1500); svTmr.unref && svTmr.unref(); }
 }
-function load() {
+async function load() {
   try {
-    const o = store.db.gb || {}, t = Date.now();
+    const cp = typeof store.kvGet === 'function' ? await store.kvGet('gboardCheckpoint') : null;
+    stamp = Number(store.db.gbAt) || 0;
+    const o = cp && cp.games && cp.at >= stamp ? (stamp = cp.at, cp.games) : store.db.gb || {}, t = Date.now();
     for (const k of Object.keys(o)) {
       const x = o[k]; if (!x || !x.id || t - (x.at || 0) > IDLE) continue;
       x.sel = null; x.v = x.v || []; games.set(x.id, x);
@@ -49,13 +57,14 @@ function load() {
     if (games.size) console.log('[gboard] tiklandi:', games.size, 'doska');
   } catch (e) { console.log('[gboard]', e.message); }
   loaded = true;
+  for (const g of games.values()) if (g.st === 'play' && turnSeat(g)?.uid === BOT.uid) scheduleBot(g);
 }
+if (store.onShutdown) store.onShutdown(async () => { save(true); await checkpoint; });
 function boot(k) {   // baza tayyor bo'lgach o'qiymiz
   try { if (store.isReady()) return load(); } catch (e) { return load(); }
-  if ((k || 0) > 60) return load();
   setTimeout(() => boot((k || 0) + 1), 1000).unref();
 }
-boot(0);
+setTimeout(() => boot(0), 0).unref();
 function moves(g) { try { return RR.getAllMoves(g.b, g.turn) || []; } catch (e) { return []; } }
 function seat(g, side) { return side === RR.WHITE ? g.w : g.k; }
 function turnSeat(g) { return seat(g, g.turn); }
@@ -88,14 +97,16 @@ function kb(g, flip) {
     rows.push([{ text: '🏳 Taslim', callback_data: 'g:gb:' + g.id + ':gv' },
                { text: '🤝 Durang', callback_data: 'g:gb:' + g.id + ':dr' }]);
   } else {
-    rows.push([{ text: '🔄 Yangi doska', callback_data: 'g:gb:' + g.id + ':new' },
+    if (g.w && g.k) rows.push([{ text: g.rematch && g.rematch.length ? '🔁 Revanshni tasdiqlash' : '🔁 Revansh', callback_data: 'g:gb:' + g.id + ':re' }]);
+    rows.push([{ text: '➕ Yangi doska', callback_data: 'g:gb:' + g.id + ':new' },
                { text: '📊 TOP', callback_data: 'g:gb:' + g.id + ':top' }]);
   }
   return { inline_keyboard: rows };
 }
 function head(g) {
   const w = g.w ? esc(g.w.name) : '<i>bo‘sh</i>', k = g.k ? esc(g.k.name) : '<i>bo‘sh</i>';
-  let t = '🎲 <b>Doska</b>\n⚪ Oq: ' + w + '\n⚫ Qora: ' + k + '\n';
+  const rt = (p, side) => { if (!p) return ''; const r = g.rating && g.rating[side]; const n = r ? r.after : ((store.db.grpElo || {})[p.uid] || 1000); return ' · ' + n + (r ? ' (' + (r.delta >= 0 ? '+' : '') + r.delta + ')' : ''); };
+  let t = '<b>SHASHKAPRO | Doska</b>\n⚪ Oq: ' + w + rt(g.w, 'w') + '\n⚫ Qora: ' + k + rt(g.k, 'k') + '\n';
   if (g.st === 'wait') return t + 'Joy oling — pastdagi tugmani bosing.';
   if (g.st === 'over') return t + (g.over || 'Tugadi');
   const who = turnSeat(g);
@@ -149,8 +160,10 @@ async function flush(k, s) {
   try {
     const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) });
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
-    if (r && r.error_code === 429) { ST.e429++; s.cool = Date.now() + (((r.parameters && r.parameters.retry_after) || 2) * 1000) + 2000; }
-  } catch (e) { console.log('[gboard]', e.message); }
+    if (r && r.error_code === 429) { ST.e429++; s.cool = Date.now() + (((r.parameters && r.parameters.retry_after) || 2) * 1000) + 100; s.dirty = true; }
+    else if (!r || (r.error_code >= 500)) { s.cool = Date.now() + 2000; s.dirty = true; }
+    else if (r && !r.ok && !/message is not modified/i.test(r.description || '')) console.log('[gboard] edit:', r.description);
+  } catch (e) { console.log('[gboard]', e.message); s.cool = Date.now() + 2000; s.dirty = true; }
   s.busy = false; s.last = Math.max(s.last, Date.now());
   if (s.dirty) { s.dirty = false; push(s.g, s.v); }   // kutib turgan yangi holat bormi
 }
@@ -168,14 +181,19 @@ function addView(g, chat, uid, ci) {   // doskani yana bir guruhga qo'yish
 const dropViews = g => (g.v || []).forEach(v => v.mid && G.tg('deleteMessage', { chat_id: v.chat, message_id: v.mid }));
 
 function finish(g, txt, winner) {
-  g.st = 'over'; g.over = txt; g.sel = null; setTimeout(() => save(true), 50).unref && 0;
+  if (g.st === 'over') return;
+  g.st = 'over'; g.over = txt; g.sel = null; g._bw = 0; g.at = Date.now();
   if (winner !== undefined && g.w && g.k) {   // ikkala guruh TOP iga ham yoziladi
+    const old = store.db.grpElo || {}, a = old[g.w.uid] || 1000, b = old[g.k.uid] || 1000;
     const seen = {}, res = { white: g.w, black: g.k, winner };   // bitta obyekt — ball bir marta hisoblanadi
     for (const ci of [g.ci, g.ci2]) {
       if (!ci || seen[ci]) continue; seen[ci] = 1;
       try { require('./grp.js').record(ci, res); } catch (e) { console.log('[gboard]', e.message); }
     }
+    const E = store.db.grpElo || {}, aw = E[g.w.uid] || 1000, bk = E[g.k.uid] || 1000;
+    g.rating = { w: { after: aw, delta: aw - a }, k: { after: bk, delta: bk - b } };
   }
+  save(true);
 }
 function endIfNoMoves(g) {
   if (moves(g).length) return false;
@@ -187,28 +205,33 @@ function endIfNoMoves(g) {
 function botMove(g) {
   const flat = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = g.b[r][c]; flat.push(p === 'w' ? 1 : p === 'b' ? -1 : p === 'W' ? 2 : p === 'B' ? -2 : 0); }
   const side = g.turn === RR.WHITE ? 1 : -1, L = moves(g);
-  const play = m => { apply(g, m); g._bw = 0; draw(g); };
+  const ply = g.n, valid = () => games.get(g.id) === g && g.st === 'play' && g.n === ply && turnSeat(g)?.uid === BOT.uid;
+  if (!valid() || !L.length) return;
+  const play = m => { if (!valid()) return; g._bw = 0; apply(g, m); draw(g); };
+  const fail = () => { ST.enfail = (ST.enfail || 0) + 1; console.log('[gboard] KingKong fallback'); play(L[0]); };
   let done = false; const et0 = Date.now();
-  const tm = setTimeout(() => { if (!done) { done = true; play(L[Math.floor(Math.random() * L.length)]); } }, 9000);
+  const tm = setTimeout(() => { if (!done) { done = true; fail(); } }, 5000);
   try {
     require('./kestoai.js').move({ board: flat, side, time: 1, maxTime: 1, kk: true, book: true, tbAlways: true }, r => {
       if (done) return; done = true; clearTimeout(tm); ST.en = (ST.en || 0) + 1; ST.enms = (ST.enms || 0) + (Date.now() - et0);
       let m = null;
       if (r && typeof r.from === 'number') m = L.find(x => x.from[0] * 8 + x.from[1] === r.from && x.to[0] * 8 + x.to[1] === r.to);
-      play(m || L[Math.floor(Math.random() * L.length)]);
+      if (m) play(m); else fail();
     });
-  } catch (e) { if (!done) { done = true; clearTimeout(tm); play(L[Math.floor(Math.random() * L.length)]); } }
+  } catch (e) { if (!done) { done = true; clearTimeout(tm); fail(); } }
 }
 function apply(g, m) {
   g.b = RR.applyMove(g.b, m); g.n++; g.sel = null; g.at = Date.now();
   g.turn = g.turn === RR.WHITE ? RR.BLACK : RR.WHITE;
   if (endIfNoMoves(g)) return;
-  const nx = turnSeat(g);
-  if (nx && nx.uid === BOT.uid) {
-    g._bw = Date.now();   // bot javobini kutamiz — ortiqcha tahrir yubormaymiz
-    setTimeout(() => { try { botMove(g); } catch (e) { console.log('[gboard]', e.message); } }, 60);
-    setTimeout(() => { if (g._bw) { g._bw = 0; draw(g); } }, 1500).unref();   // bot kechiksa — baribir chizamiz
-  }
+  save(true);
+  scheduleBot(g);
+}
+function scheduleBot(g) {
+  if (g.st !== 'play' || turnSeat(g)?.uid !== BOT.uid || g._bw) return;
+  g._bw = Date.now();
+  setTimeout(() => { if (g.st === 'play' && games.get(g.id) === g) botMove(g); }, 0).unref();
+  const ply = g.n; setTimeout(() => { if (g.st === 'play' && g.n === ply && g._bw) draw(g); }, 400).unref();
 }
 
 const ans = (q, text, alert) => G.tg('answerCallbackQuery', { callback_query_id: q.id, text: text || '', show_alert: !!alert });
@@ -253,6 +276,7 @@ function revive(q, id) {
 }
 async function onCallback(q, d, uid) {
   ST.cb++;
+  if (!loaded) return ans(q, 'Baza yuklanmoqda — qayta bosing'), true;
   const g = games.get(d[2]);
   try {
     LOG.push(new Date().toTimeString().slice(0, 8) + ' ' + (d[3] || '?') + ' ' + (g ? g.st : 'DOSKA-YO‘Q')
@@ -260,6 +284,9 @@ async function onCallback(q, d, uid) {
     if (LOG.length > 12) LOG.shift();
   } catch (e) {}
   if (!g) {   // noma'lum doska: shu xabarda yangi doska ochiladi va bosilgan amal bajariladi
+    const msg = q.message;
+    const current = msg && [...games.values()].find(x => (x.v || []).some(v => String(v.chat) === String(msg.chat.id) && v.mid === msg.message_id));
+    if (current) { draw(current); return ans(q, 'Doska yangilandi — yana bosing'), true; }
     const ng = revive(q, d[2]);
     if (!ng) return true;
     if (/^(jw|jb|bot|find|top)$/.test(d[3] || '')) return onCallback(q, d, uid);
@@ -290,7 +317,17 @@ async function onCallback(q, d, uid) {
     return ans(q, 'Avval joy oling'), true;
   }
   if (g.st === 'over') {
-    if (a === 'new') { const n2 = nw(); n2.chat = (q.message && q.message.chat.id) || g.chat; n2.ci = q.chat_instance || g.ci; games.set(n2.id, n2); const v2 = await addView(n2, n2.chat, null, n2.ci); if (v2) n2.mid = v2.mid; return ans(q, ''), true; }
+    if (a === 're') {
+      if (!g.w || !g.k || ![g.w.uid, g.k.uid].includes(u.uid)) return ans(q, 'Revansh — faqat o‘yinchilar'), true;
+      const bot = [g.w.uid, g.k.uid].includes(BOT.uid);
+      g.rematch = [...new Set([...(g.rematch || []), u.uid])];
+      if (!bot && g.rematch.length < 2) { ans(q, 'Revansh taklif qilindi'); draw(g); return true; }
+      const next = nw(); next.w = g.k; next.k = g.w; next.st = 'play';
+      next.chat = g.chat; next.mid = g.mid; next.ci = g.ci; next.ci2 = g.ci2; next.v = g.v;
+      games.delete(g.id); games.set(next.id, next);
+      save(true); ans(q, 'Revansh boshlandi!'); draw(next); scheduleBot(next); return true;
+    }
+    if (a === 'new') { const n2 = nw(); n2.chat = (q.message && q.message.chat.id) || g.chat; n2.ci = q.chat_instance || g.ci; games.set(n2.id, n2); const v2 = await addView(n2, n2.chat, null, n2.ci); if (v2 && v2.mid) { n2.mid = v2.mid; save(true); } else games.delete(n2.id); return ans(q, ''), true; }
     return ans(q, 'O‘yin tugagan'), true;
   }
 
@@ -303,7 +340,7 @@ async function onCallback(q, d, uid) {
   }
   if (a === 'dr') {
     if (!mine) return ans(q, 'Faqat o‘yinchilar'), true;
-    if (g.k && g.k.uid === BOT.uid) return ans(q, 'Bot durangga rozi emas'), true;
+    if ([g.w?.uid, g.k?.uid].includes(BOT.uid)) return ans(q, 'Bot durangga rozi emas'), true;
     g.dr = g.dr || {}; g.dr[u.uid] = 1;
     if (Object.keys(g.dr).length >= 2) { finish(g, '🤝 Durang', null); ans(q, ''); draw(g); return true; }
     return ans(q, 'Durang taklif qilindi — raqib tasdiqlasin'), true;
@@ -325,10 +362,8 @@ async function onCallback(q, d, uid) {
   }
   if (mv.some(x => x.from[0] === r && x.from[1] === c)) {
     g.sel = [r, c];
-    if (chatBusy(g.chat)) {   // Telegram chegarasiga yaqinmiz — doskani chizmay, kataklarni javobda aytamiz
-      const to = mv.filter(x => x.from[0] === r && x.from[1] === c).map(x => sq(x.to[0], x.to[1]));
-      ans(q, sq(r, c) + ' → ' + to.join(', '));
-    } else { ans(q, sq(r, c)); draw(g); }
+    const to = mv.filter(x => x.from[0] === r && x.from[1] === c).map(x => sq(x.to[0], x.to[1]));
+    ans(q, sq(r, c) + ' → ' + to.join(', ')); draw(g);
     return true;
   }
   const must = mv.some(x => (x.captures || []).length);
@@ -337,6 +372,7 @@ async function onCallback(q, d, uid) {
 }
 // /doska
 async function cmd(msg) {
+  if (!loaded) return G.tg('sendMessage', { chat_id: msg.chat.id, text: 'Baza yuklanmoqda — birozdan so‘ng /doska yozing.' });
   if (!msg.chat || msg.chat.type === 'private') return G.tg('sendMessage', { chat_id: msg.chat.id, text: 'Tugmali doska guruh uchun — guruhda /doska yozing.' });
   for (const [id, o] of games) {   // guruhda bitta doska yetadi — eskisi olib tashlanadi
     if (String(o.chat) !== String(msg.chat.id)) continue;
@@ -345,7 +381,7 @@ async function cmd(msg) {
   }
   const g = nw(); g.chat = msg.chat.id; games.set(g.id, g);
   const v = await addView(g, g.chat, null, '');
-  if (v && v.mid) g.mid = v.mid; else games.delete(g.id);
+  if (v && v.mid) { g.mid = v.mid; save(true); } else games.delete(g.id);
 }
 setInterval(() => { const t = Date.now(); let n = 0; for (const [id, g] of games) { const lim = g.st === 'wait' ? 10 * 60e3 : IDLE; if (t - g.at > lim) { games.delete(id); n++; } } if (n) save(true); }, 5 * 60e3).unref();
 
@@ -358,6 +394,7 @@ function stat() {
     + 'Navbatda kutgan: ' + ST.wait + ' ta\n'
     + 'Telegram cheklovi (429): ' + ST.e429 + ' ta\n'
     + 'Motor o‘rtacha: ' + (ST.en ? Math.round(ST.enms / ST.en) : 0) + ' ms (' + (ST.en || 0) + ' yurish)\n'
+    + 'Motor zaxira yurishlari: ' + (ST.enfail || 0) + '\n'
     + 'Kelgan bosish: ' + ST.cb + '\n'
     + 'Asosiy oqim bandligi: o‘rt ' + (ST.elN ? Math.round(ST.el / ST.elN) : 0) + ' ms · eng uzun: ' + ST.elMax + ' ms\n'
     + 'Navbat kechikishi: ' + (ST.lagN ? Math.round(ST.lag / ST.lagN) : 0) + ' ms · eng uzun: ' + ST.lagMax + ' ms\n'
