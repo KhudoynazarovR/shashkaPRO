@@ -236,6 +236,8 @@ async function replace(key) {
   return r && r.ok ? '✅ Almashtirildi: yangi masala kanalga chiqdi' : '⚠️ Yangi masala chiqmadi: ' + ((r && r.description) || '');
 }
 async function onCallback(q) {
+  const v=/^kn:q:([\w-]+):([0-4])$/.exec(String(q.data||''));
+  if(v){const text=qvote(S(),q,v[1],+v[2]);await tg('answerCallbackQuery',{callback_query_id:q.id,text,show_alert:true});return true;}
   const m = /^kn:([ur]):(\d{4}-\d\d-\d\d#\d)$/.exec(String(q.data || '')); if (!m) return false;
   const ans = (t, alert) => tg('answerCallbackQuery', { callback_query_id: q.id, text: t, show_alert: !!alert });
   if (!ADM().includes(String(q.from && q.from.id))) { await ans('Faqat admin'); return true; }
@@ -417,6 +419,82 @@ function inlineResults(q) {
   return [{ type: 'article', id: 'pz' + p.id.slice(0, 40), title: '🧩 Masalani yuborish', description: goTxt(p), input_message_content: { message_text: cap, parse_mode: 'HTML' }, reply_markup: kb }];
 }
 
+
+const QTIME=['09:00','14:00','21:00'],QEND=['14:00','21:00','22:00'],QLEV=['Oson','O‘rta','Qiyin'];
+function qstate(s){return s.dailyQuiz||(s.dailyQuiz={days:{},used:[],tests:{}});}
+function qwindow(hm){return QTIME.findIndex((x,i)=>hm>=x&&hm<QEND[i]);}
+function qoptions(p){
+ try {
+ const R=require('./kkrules.js'),b=p.board.flat().map(v=>v===1?1:v===2?-1:v===3?2:v===4?-2:0),side=p.side==='b'?-1:1;
+ if(b.length!==64||p.goal==='draw'||p.goal==='d'||finalOk(p)!==1)return null;
+ const ms=R.moves(b,side),sq=i=>'abcdefgh'[i&7]+(8-(i>>3)),label=m=>[m.from,...m.path].map(sq).join(m.caps.length?':':'-');
+ const sols=[p.sol,...(Array.isArray(p.sols)?p.sols:[])].filter(a=>Array.isArray(a)&&a.length),good=new Set();
+ if(!sols.length)return null;
+ for(const sol of sols){const hits=ms.filter(m=>m.path.every((to,i)=>{const st=sol[i],from=i?m.path[i-1]:m.from;return st&&st[0]*8+st[1]===from&&st[2]*8+st[3]===to;}));if(hits.length!==1)return null;good.add(label(hits[0]));}
+ if(good.size!==1)return null;
+ const cor=[...good][0],wrong=[...new Set(ms.map(label))].filter(x=>x!==cor&&x.length<=100);if(wrong.length<3||cor.length>100)return null;
+ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+ const opts=shuffle([cor,...shuffle(wrong).slice(0,4)]);return {opts,correct:opts.indexOf(cor)};
+ }catch(e){return null;}
+}
+function qpick(s,t,i){
+ const d=qstate(s),used=new Set(d.used),today=new Set(Object.values(d.days[t.day]?.posts||{}).map(x=>x.pid)),fo=new Set(s.folders||[]);
+ const a=(store.db.puzzles||[]).filter(p=>p?.id&&p.board&&!p.chBad&&!today.has(p.id)&&(!fo.size||fo.has(p.folder))&&(p.level||2)===i+1);
+ for(const reuse of [false,true]){const b=a.filter(p=>used.has(p.id)===reuse);for(let j=b.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[b[j],b[k]]=[b[k],b[j]];}for(const p of b){const o=qoptions(p);if(o)return {p,...o};}}
+ return null;
+}
+function qsvg(p,i,t){
+ const raw=require('./quiz.js')._t.svg(p,null,'green'),inner=raw.replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="936" viewBox="0 0 880 936"><rect width="880" height="936" rx="18" fill="#142e29"/><text x="40" y="42" fill="#f5f3e9" font-size="30" font-weight="700" font-family="DejaVu Sans">KUNNING VIKTORINASI</text><text x="840" y="42" text-anchor="end" fill="#b6d1c0" font-size="25" font-family="DejaVu Sans">'+xml(t.dd)+'</text><g transform="translate(40 65)">'+inner+'</g><text x="40" y="906" fill="#f5f3e9" font-size="24" font-weight="700" font-family="DejaVu Sans">'+(i+1)+'/3 · '+QLEV[i]+'</text><text x="840" y="906" fill="#b6d1c0" font-size="24" text-anchor="end" font-family="DejaVu Sans">@'+xml(BOT)+'</text></svg>';
+}
+function qcap(P,closed=false){
+ const i=P.slot,next=i<2?'Keyingi viktorina — '+QTIME[i+1]+' da.':'Umumiy natijalar — 22:00 da.';
+ return '🧩 <b>Kunlik viktorina '+(i+1)+'/3 · '+QTIME[i]+'</b>\n'+(P.side==='b'?'⚫ Qora':'⚪ Oq')+' yuradi va yutadi · '+QLEV[i]+'\n\nKombinatsiyaning birinchi yurishini toping.\n'+(closed?'✅ To‘g‘ri javob: <b>'+esc(P.opts[P.correct])+'</b>\nViktorina yakunlandi.':'🪙 To‘g‘ri javob: +1 tanga\nBitta urinish. Javobni o‘zgartirib bo‘lmaydi.\nJavob berish: '+(P.test?'10 daqiqa':QEND[i]+' gacha')+'.')+'\n\n'+next+(i<2?'\n🏆 Kunlik natijalar 22:00 da.':'')+(closed?'':'\nTo‘g‘ri javoblar soni va tezlik hisoblanadi. TOP ishtirokchilar ismlari kanalda e’lon qilinadi.')+(P.test?'\n🛠 Sinov — tanga berilmaydi.':'');
+}
+function qkb(key,P,closed=false){return {inline_keyboard:closed?[[{text:'🧩 To‘liq yechim',url:solveUrl(P.pid)}]]:P.opts.map((m,i)=>[{text:String.fromCharCode(65+i)+') '+m,callback_data:'kn:q:'+key+':'+i}])};}
+async function qpost(s,t,i,chat,test=false){
+ const d=qstate(s),day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});if(!test&&day.posts[i])return true;
+ const q=qpick(s,t,i);if(!q)return false;
+ const key=test?'t'+Date.now().toString(36):t.day+'-'+i,P={slot:i,pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,answers:{},at:Date.now(),end:test?Date.now()+600000:Date.parse(t.day+'T'+QEND[i]+':00+05:00'),test};
+ let buf;try{buf=await png(qsvg(q.p,i,t));}catch(e){return false;}if(!buf||Date.now()>=P.end)return false;
+ const r=await sendPhoto(chat||s.ch,buf,qcap(P),qkb(key,P));if(!r?.ok)return false;
+ P.mid=r.result.message_id;P.chat=String(r.result.chat?.id||chat||s.ch);
+ if(test)d.tests[key]=P;else{day.posts[i]=P;d.used.push(P.pid);d.used=d.used.slice(-6000);}store.save();return true;
+}
+function qvote(s,q,key,n,now=Date.now()){
+ const d=qstate(s),m=/^(\d{4}-\d\d-\d\d)-([0-2])$/.exec(key),P=m?d.days[m[1]]?.posts[+m[2]]:d.tests[key];
+ if(!P||String(q.message?.chat?.id)!==P.chat||q.message?.message_id!==P.mid)return 'Viktorina topilmadi.';
+ if(now>=P.end)return 'Viktorina yakunlangan.';
+ if(!Number.isInteger(n)||n<0||n>=P.opts.length||!q.from?.id)return 'Javob noto‘g‘ri.';
+ const uid=String(q.from.id);if(P.answers[uid])return 'Siz avval javob bergansiz.';
+ const ok=n===P.correct,name=String([q.from.first_name,q.from.last_name].filter(Boolean).join(' ')||q.from.username||'O‘yinchi').slice(0,40);
+ P.answers[uid]={choice:n,ok,ms:Math.max(0,now-P.at),name};
+ if(ok&&!P.test&&!require('./economy.js').add(uid,1,'daily_channel_quiz')){const z=store.db.quiz||(store.db.quiz={});z.pend=z.pend||{};z.pend[uid]=(z.pend[uid]||0)+1;}
+ store.save();return ok?(P.test?'✅ To‘g‘ri! Sinov rejimi.':'✅ To‘g‘ri! +1 tanga. Ilovaga kirmagan bo‘lsangiz, birinchi kirishda tushadi.'):'❌ Noto‘g‘ri. To‘g‘ri javob viktorina tugagach e’lon qilinadi.';
+}
+function qrank(day){
+ const rows={};for(const P of Object.values(day.posts))for(const [uid,a] of Object.entries(P.answers||{})){const r=rows[uid]||(rows[uid]={uid,name:a.name,ok:0,attempts:0,ms:0});r.name=a.name;r.attempts++;if(a.ok){r.ok++;r.ms+=a.ms;}}
+ return Object.values(rows).sort((a,b)=>b.ok-a.ok||a.ms-b.ms||a.uid.localeCompare(b.uid));
+}
+async function qclose(P,key){
+ if(P.closedUI)return;const r=await tg('editMessageCaption',{chat_id:P.chat,message_id:P.mid,caption:qcap(P,true),parse_mode:'HTML',reply_markup:qkb(key,P,true)});
+ if(r?.ok||/message is not modified/i.test(r?.description||'')){P.closedUI=true;store.save();}
+}
+async function qresult(s,t,day){
+ const rows=qrank(day),ps=Object.values(day.posts),lines=rows.slice(0,20).map((r,i)=>(['🥇','🥈','🥉'][i]||((i+1)+'.'))+' '+esc(r.name)+' — '+r.ok+'/3 · '+r.ok+' 🪙'),detail=ps.map(P=>QTIME[P.slot]+': '+Object.keys(P.answers).length+' javob · '+Object.values(P.answers).filter(a=>a.ok).length+' to‘g‘ri');
+ const text='🏆 <b>KUNLIK VIKTORINA NATIJALARI · '+t.dd+'</b>\n\n'+(lines.join('\n')||'Bugun javoblar yo‘q.')+'\n\n'+detail.join('\n')+'\n👥 Ishtirokchilar: '+rows.length+'\n🪙 Berilgan tangalar: '+rows.reduce((n,r)=>n+r.ok,0)+'\n\nErtaga 09:00 da yangi viktorina!';
+ const r=await tg('sendMessage',{chat_id:s.ch,text,parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'🎮 ShashkaPRO',url:APP}]]}});if(r?.ok){day.result=true;store.save();}
+}
+async function qtick(s,t){
+ const d=qstate(s);for(const [day,v] of Object.entries(d.days))if(day<t.day&&Date.now()-v.at>7*864e5)delete d.days[day];
+ for(const [k,v] of Object.entries(d.tests))if(Date.now()>=v.end){await qclose(v,k);delete d.tests[k];store.save();}
+ if(Object.keys(s.posts).some(k=>k.startsWith(t.day+'#')))return;
+ const day=d.days[t.day]||(d.days[t.day]={posts:{},at:Date.now()});
+ for(const [i,P] of Object.entries(day.posts))if(Date.now()>=P.end)await qclose(P,t.day+'-'+i);
+ const i=qwindow(t.hm);if(i>=0&&!day.posts[i]&&Date.now()-(day.lastTry||0)>=60000){day.lastTry=Date.now();await qpost(s,t,i);}
+ if(t.hm>='22:00'&&!day.result&&Object.keys(day.posts).length)await qresult(s,t,day);
+}
+
 // ---------- jadval
 let busy = false;
 async function tick() {
@@ -424,12 +502,12 @@ async function tick() {
   try {
     const s = S(); if (!s.on || !process.env.BOT_TOKEN) return;
     const t = T();
+    await qtick(s,t);
     for (let i = 0; i < SLOTS.length; i++) {
-      const key = t.day + '#' + i, dk = 'p' + key;
-      if (t.hm >= SLOTS[i][0] && t.hm < SLOTS[i][1] && !s.posts[key] && !s.done[dk]) { s.done[dk] = 1; store.save(); await postSlot(i); }
+      const key = t.day + '#' + i;
       const P = s.posts[key]; if (P && !P.ans && t.hm >= SLOTS[i][1]) { P.ans = 1; store.save(); }   // 🔒 javob kanalda e'lon qilinmaydi
     }
-    if (t.hm >= '21:00' && !s.done['d' + t.day]) { s.done['d' + t.day] = 1; store.save(); await topPost('d'); }
+    if (Object.keys(s.posts).some(k=>k.startsWith(t.day+'#')) && t.hm >= '21:00' && !s.done['d' + t.day]) { s.done['d' + t.day] = 1; store.save(); await topPost('d'); }
     if (t.dow === 0 && t.hm >= '22:55' && !s.done['w' + t.day]) { s.done['w' + t.day] = 1; store.save(); await topPost('w'); }
     if (t.lastDay && t.hm >= '23:00' && !s.done['m' + t.day]) { s.done['m' + t.day] = 1; store.save(); await topPost('m'); }
     prune(s);
@@ -450,7 +528,7 @@ async function cmd(msg, text) {
     await tg('sendMessage', { chat_id: c, text: a[0] === 'yangila' ? await refresh(key) : await replace(key) });
     return true;
   }
-  if (a[0] === 'test') { await postSlot(Math.min(4, Number(a[1]) || 0), c, true); await topPost('d', String(c)); return true; }
+  if (a[0] === 'test') { const i=Math.max(0,Math.min(2,(Number(a[1])||1)-1));if(!await qpost(s,t,i,c,true))await tg('sendMessage',{chat_id:c,text:'Sinov uchun yaroqli masala yoki rasm topilmadi.'});return true; }
   const td = SLOTS.map((x, i) => { const P = s.posts[t.day + '#' + i]; return x[0] + ' — ' + (P ? '✅ ' + Object.keys(P.sv).length + ' yechdi' + (P.ans ? ', javob berildi' : '') : (t.hm >= x[1] ? '— o‘tib ketdi' : '⏳')); }).join('\n');
   const fl = (s.folders || []).join(', ') || 'hamma papkalar';
   const top = rank(s.pts['d:' + t.day]).slice(0, 3).map((r, i) => (i + 1) + '. ' + nm(store.users()[r.u]) + ' — ' + r.p).join('\n');
@@ -459,4 +537,4 @@ async function cmd(msg, text) {
 }
 function folders() { return (S().folders || []).slice(); }
 function toggleFolder(f) { const s = S(); s.folders = s.folders || []; const i = s.folders.indexOf(f); if (i >= 0) s.folders.splice(i, 1); else s.folders.push(f); store.save(); return s.folders.slice(); }
-module.exports = { folders, toggleFolder, start, tick, onSolve, onCallback, shareStart, inlineResults, cmd, notation, refresh, replace, _t: { T, pick, pickChecked, engineOk, boardSvg, topSvg, rank, S } };
+module.exports = { folders, toggleFolder, start, tick, onSolve, onCallback, shareStart, inlineResults, cmd, notation, refresh, replace, _t: { T, pick, pickChecked, engineOk, boardSvg, topSvg, rank, S, qstate, qwindow, qoptions, qvote, qrank, qcap, qkb, qsvg, qtick } };
