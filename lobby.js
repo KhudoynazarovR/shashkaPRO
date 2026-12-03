@@ -20,6 +20,9 @@ const TCS = ['1+1', '2+2', '3+2', '5+3'];
 const DEFAULT_TC = '5+3';
 const tcOk = s => { const m = /^(\d{1,2}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(s || '')); if (!m) return false; const a = +m[1], b = +m[2]; return (a === 0 && b > 0 && b <= 30) || ([0.25, 0.5, 0.75, 1.5].includes(a) || (Number.isInteger(a) && a >= 1 && a <= 60)) && b <= 30 && (a >= 1 || b <= 30); };
 const tcOf = s => tcOk(s) ? String(s) : DEFAULT_TC;
+// Master-class host controls are independent; legacy bonus records still work.
+const smHostTcOk = s => { const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(s||'')); if(!m)return false;const a=+m[1],b=+m[2];return b<=30&&((a===0&&b>0)||(a>=0.25&&a<=180&&Number.isInteger(a*60))); };
+const smHostTc = sm => { if(sm.hostTc)return sm.hostTc;const [a,b]=String(sm.tc).split('+').map(Number);return (a+(Number(sm.bonus)||0))+'+'+b; };
 // 🤖 Botlar: kuch pog'onasi. secs = dvigatelga beriladigan o'ylash vaqti, blunder = tasodifiy yurish ehtimoli
 const BOTS = [
   { uid: 'bot_easy', name: 'Shogird BOT', secs: 0.1, blunder: 0.08 },
@@ -1611,7 +1614,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (g.result === 'host') w++; else if (g.result === 'draw') d++; else l++;
     }
     return {
-      id: sm.id, name: sm.name, hostUid: sm.hostUid, hostName: sm.hostName, tc: sm.tc, bonus: sm.bonus,
+      id: sm.id, name: sm.name, hostUid: sm.hostUid, hostName: sm.hostName, tc: sm.tc, bonus: sm.bonus, hostTc: sm.master ? smHostTc(sm) : undefined,
       color: sm.color, pos: sm.pos, max: sm.max, status: sm.status, master: !!sm.master, test:!!sm.test, coverUrl: sm.master&&sm.cover?'/api/master-cover?id='+encodeURIComponent(sm.id)+(sm.coverRev?'&v='+sm.coverRev:''):'', startAt: sm.startAt || 0, weekly: !!sm.weekly, winReward: sm.winReward || 0, drawReward: sm.drawReward || 0, interrupted: !!sm.interrupted, finishedAt: sm.finishedAt || 0, minElo: sm.minElo || 0, maxElo: sm.maxElo || 0,
       paused:!!sm.paused, pendingCount:sm.master?smRequests(sm).length:0, players: [...sm.players.values()].map(p => ({ uid: p.uid, name: p.name, elo:p.elo||eloOf(p.uid), ready:!!p.ready })),
       games, score: { w, d, l }
@@ -1635,7 +1638,8 @@ function createLobby({ send, clients, roomsApi }) {
       const seat=x=>({uid:x.uid,name:x.name,...(bt&&x===p?{clientId:'ai_'+bt.uid}:{})});
       const room=roomsApi.create(roomId, {
         tc: sm.tc, locked: true, opening, masterSimul:!!sm.master,noBerserk:!!sm.master, masterTest:!!sm.test, vsBot:!!bt, botCfg:bt?Object.assign({id:bt.uid,ponder:false,eng:bt.eng||''},botPow(bt)):null,
-        bonus: sm.bonus ? { color: hostWhite ? 'white' : 'black', ms: sm.bonus * 60000 } : null,
+        bonus: !sm.hostTc && sm.bonus ? { color: hostWhite ? 'white' : 'black', ms: sm.bonus * 60000 } : null,
+        masterHostClock: sm.master && sm.hostTc ? {color:hostWhite?'white':'black',tc:sm.hostTc} : null,
         white:seat(w),black:seat(b)
       });
       if(!room)return;
@@ -1837,13 +1841,16 @@ function createLobby({ send, clients, roomsApi }) {
           toast(uid,'E’lon yuborishga topshirildi');
         }else if(m.type==='lbSMEdit'){
           if(sm.status!=='reg'||sm.test)return true;
-          const at=Number(m.startAt)||0,max=Number(m.max),bonus=Number(m.bonus);
+          const at=Number(m.startAt)||0,max=Number(m.max),explicit=m.hostTc!==undefined,bonus=explicit?0:Number(m.bonus);
+          if(explicit&&!smHostTcOk(m.hostTc))return err(c,'Mezbon vaqti noto‘g‘ri'),true;
+          if(!explicit&&sm.hostTc)return err(c,'Vaqt sozlamalarini yangilash uchun ilovani qayta oching'),true;
+          const keepLegacy=explicit&&!sm.hostTc&&String(m.tc)===sm.tc&&String(m.hostTc)===smHostTc(sm);
           if((at&&(!Number.isFinite(at)||at<=Date.now()||at>Date.now()+90*86400000))||!SIMUL_MAXES.includes(max)||max<sm.players.size||!SIMUL_BONUS.includes(bonus)||!tcOk(m.tc))return err(c,'Sana, vaqt yoki joylar soni noto‘g‘ri'),true;
           if(m.weekly&&!at)return err(c,'Haftalik sians uchun sana kerak'),true;
           const cover=m.cover===undefined?sm.cover:masterCover(m.cover);
           if(cover===null)return err(c,'Rasm noto‘g‘ri'),true;
           if(cover!==sm.cover)sm.coverRev=Date.now();
-          Object.assign(sm,{name:cleanTitle(m.name)||sm.name,cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
+          Object.assign(sm,{name:cleanTitle(m.name)||sm.name,cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus:keepLegacy?sm.bonus:bonus,hostTc:explicit&&!keepLegacy?String(m.hostTc):undefined,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
           for(const p of sm.players.values())p.ready=false;
           smNotify(sm,'♛ '+sm.name+' — sozlamalari yangilandi. Tayyorlikni qayta tasdiqlang.',false);
           send(c.ws,{type:'lbSMEdited',sid:sm.id});
@@ -2404,6 +2411,7 @@ function createLobby({ send, clients, roomsApi }) {
         const master = !!m.master;
         if (master && !economy.isAdmin(me.uid)) return err(c, 'Master-klassni faqat admin yaratadi'), true;
         const test=master&&m.test===true;
+        if(master&&m.hostTc!==undefined&&(!tcOk(m.tc)||!smHostTcOk(m.hostTc)))return err(c,'Ishtirokchi yoki mezbon vaqti noto‘g‘ri'),true;
         const cover=master&&!test?masterCover(m.cover):'';
         if(cover===null)return err(c,'Master-klass rasmi noto‘g‘ri yoki juda katta'),true;
         const startAt = master&&!test ? Number(m.startAt) || 0 : 0;
@@ -2417,7 +2425,8 @@ function createLobby({ send, clients, roomsApi }) {
           id: master ? 'm'+hex(8) : hex(3), name: cleanTitle(m.name) || (master ? 'Master-klass' : 'Simul '+me.name), hostUid, hostName: hostUid === me.uid ? me.name : hostUser.name,
           master, test, cover, startAt, weekly: master&&!test && !!startAt && !!m.weekly, announce: master&&!test && !!m.announce, winReward: master ? smAmount(m.winReward) : 0, drawReward: master ? smAmount(m.drawReward) : 0, minElo: master ? smAmount(m.minElo) : 0, maxElo: master ? smAmount(m.maxElo) : 0,
           tc: tcOf(m.tc),
-          bonus: SIMUL_BONUS.includes(Number(m.bonus)) ? Number(m.bonus) : 0,
+          bonus: master&&m.hostTc!==undefined?0:SIMUL_BONUS.includes(Number(m.bonus)) ? Number(m.bonus) : 0,
+          hostTc: master&&m.hostTc!==undefined?String(m.hostTc):undefined,
           color: ['w', 'b', 'alt'].includes(m.color) ? m.color : 'alt',
           pos: m.pos === 'idf' ? 'idf' : 'std',
           max: SIMUL_MAXES.includes(Number(m.max)) ? Number(m.max) : 10,

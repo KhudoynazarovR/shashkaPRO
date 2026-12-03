@@ -414,7 +414,7 @@
     var when=date&&!isNaN(date)?String(date.getUTCDate()).padStart(2,'0')+'.'+String(date.getUTCMonth()+1).padStart(2,'0')+' · '+date.toISOString().slice(11,16)+' · ':'';
     var art=typeof ms.coverUrl==='string'&&/^\/api\/master-cover\?id=m[0-9a-f]{16}(?:&v=\d+)?$/.test(ms.coverUrl)?'<img class="hmArt" src="'+esc(ms.coverUrl)+'" alt="Master-klass">':'<span class="hmArt" aria-hidden="true">♛</span>';
     var prize=ms.test?'Haqiqiy mukofot yo‘q':(ms.winReward||ms.drawReward)?'🏆 '+(Number(ms.winReward)||0)+' · 🤝 '+(Number(ms.drawReward)||0)+' 🪙':'';
-    var meta=when+'⏱ '+(ms.tc||'');
+    var meta=when+'⏱ Ishtirokchi '+(ms.tc||'')+(ms.hostTc?' · Mezbon '+ms.hostTc:'');
     var active=js==='join'||ms.status==='running'||js==='host'||ms.test;
     var style=active?'':js==='pending'?' pending':' secondary';
     var watchPrimary=ms.status==='running'&&!ms.test&&(!window.lbMasterRole||window.lbMasterRole(ms,uid)==='viewer');

@@ -248,6 +248,7 @@ function createRooms({ send, clients, onFinish }) {
       clockRunning: clockRunning(room), masterPaused:!!room.masterPaused,
       timeMs: room.timeMs,
       incMs: room.incMs,
+      incByColor:room.incByColor||null,masterHostTc:room.masterHostTc||null,masterHostColor:room.masterHostColor||null,
       tc: room.tc,
       tcs: room.vsBot ? BOT_TCS : Object.keys(TCS).filter(k => k !== "0.5+0" && k !== "7+5"),
       vsBot: !!room.vsBot, etude: room.etude || null, botUid: (room.vsBot ? ((botColorOf(room) === 'white' ? room.white : room.black) || {}).uid : null) || null, botStarted: !!room.botStarted, botColor: botColorOf(room),
@@ -507,6 +508,10 @@ function createRooms({ send, clients, onFinish }) {
       const bc = opts.bonus.color === "black" ? "black" : "white";
       room.clock[bc] += Number(opts.bonus.ms);
     }
+    if(room.masterSimul&&opts.masterHostClock){
+      const h=opts.masterHostClock, t=tcParse(h.tc);
+      if(t){const col=h.color==='black'?'black':'white';room.clock[col]=t[0]*1000;room.incByColor={white:room.incMs,black:room.incMs};room.incByColor[col]=t[1]*1000;room.masterHostTc=h.tc;room.masterHostColor=col;}
+    }
     if (opts && opts.opening && opts.opening.board) {
       room.opening = { id: String(opts.opening.id), board: String(opts.opening.board), side: opts.opening.side === "b" ? "b" : "w" };
       room.turn = room.opening.side === "b" ? "black" : "white";
@@ -690,7 +695,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
           return true;
         }
       }
-      if (wasRunning && !m.keepTurn && !room.berserk[col] && !kkFrozen(room, col)) room.clock[col] += room.incMs; // inkrement (berserkda yo'q)
+      if (wasRunning && !m.keepTurn && !room.berserk[col] && !kkFrozen(room, col)) room.clock[col] += room.incByColor ? room.incByColor[col] : room.incMs; // inkrement (berserkda yo'q)
       room.moves.push(m.move);
       if (!room.firstMoved) room.firstMoved = {white:false,black:false};
       room.firstMoved[col] = true;
