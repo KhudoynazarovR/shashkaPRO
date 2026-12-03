@@ -731,6 +731,8 @@
         var t = e.target; if (!t || !t.getAttribute) return;
         var mb=t.closest&&t.closest(".smBoardCard[data-a]");if(mb)t=mb;
         var cb=t.closest&&t.closest(".smChatBtn[data-a]");if(cb)t=cb;
+        // Resolve taps on the SVG/path inside Master-class approval buttons.
+        var sb=t.closest&&t.closest('button[data-a="smdecide"]');if(sb)t=sb;
         var act = t.getAttribute("data-a"), id = t.getAttribute("data-id");
         if (!act) return;
         if (act === "stk") { var _r2 = t.closest(".lbp"), _n2 = _r2 && _r2.querySelector(".lbinf b"); window.lbStakeInvite(id, _n2 ? _n2.textContent.replace(/\s+/g, " ").trim() : "", 50); return; }
