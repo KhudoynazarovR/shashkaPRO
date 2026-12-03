@@ -1009,6 +1009,20 @@
       return "join";
     }
     window.lbMasterJoinState=masterJoinState;
+    // ✕ Ro'yxatdan chiqish — turnir ro'yxati ochiq bo'lganda
+    window.lbMasterLeave=function(id){ sendMsg({type:"lbSLeave",sid:String(id)}); };
+    // ➤ Guruhga yuborish — havola to'g'ridan-to'g'ri shu master-klassni ochadi (startapp=lbs_<id>)
+    window.lbMasterShare=function(id){
+      var sm=(S.simuls||[]).find(function(x){return String(x.id)===String(id);})||{};
+      var base=(window.TG_APP_LINK||'https://t.me/DraughtsPRObot/play').replace(/\/$/,'');
+      var link=base+'?startapp=lbs_'+encodeURIComponent(String(id));
+      var txt='\u265B Master-klass: '+(sm.name||'turnir')
+        +(sm.tc?' \u00B7 '+sm.tc:'')
+        +(sm.startAt?' \u00B7 '+new Date(sm.startAt+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent)':'')
+        +'\nRo\u2018yxatdan o\u2018tish uchun bosing';
+      var u='https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(txt);
+      try{ var T=window.Telegram&&Telegram.WebApp; if(T&&T.openTelegramLink)T.openTelegramLink(u); else window.open(u,'_blank','noopener'); }catch(e){ window.open(u,'_blank','noopener'); }
+    };
     window.lbMasterOpen=function(id,join,watch){
       var sm=(S.simuls||[]).find(x=>String(x.id)===String(id));
       if(!watch&&join&&masterJoinState(sm,S.me&&S.me.uid)==="join")sendMsg({type:"lbSJoin",sid:id});

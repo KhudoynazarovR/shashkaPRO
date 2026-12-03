@@ -83,6 +83,10 @@
 #tlList .r .btns{display:flex;gap:8px;margin-top:14px}
 #tlList .r .btns button{flex:1;border:0;border-radius:14px;height:46px;font-size:15px;font-weight:700;color:#fff;background:rgba(255,255,255,.09)}
 #tlList .r .btns .cta{flex:2;background:linear-gradient(90deg,#6366f1,#8b5cf6)}
+#tlList .r[data-master] .btns{flex-wrap:wrap}
+#tlList .r[data-master] .btns .cta{flex:1 1 100%}
+#tlList .r .btns .cta2{flex:1;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.18);font-size:14px}
+#tlList .r .btns .cta2.danger{background:rgba(190,60,60,.20);border-color:rgba(226,110,110,.42);color:#ffd9d9}
 #tlList .r .btns button:active{filter:brightness(.88);transform:translateY(1px)}
 `; document.head.appendChild(c4);
   var c5 = document.createElement('style'); c5.textContent = `/*tlCardV5*/
@@ -522,7 +526,13 @@
       tb.onclick = function (e) { var b = e.target.closest('[data-tb]'); if (!b) return; tab = b.getAttribute('data-tb'); [].forEach.call(tb.children, function (x) { x.classList.toggle('on', x === b); }); sig = ''; render(); };
       tb.__set = function (k) { tab = k; [].forEach.call(tb.children, function (x) { x.classList.toggle('on', x.getAttribute('data-tb') === k); }); };
       ls.onclick = function (e) {
-        var masterCard=e.target.closest('[data-master]');if(masterCard){if(window.lbMasterOpen)window.lbMasterOpen(masterCard.getAttribute('data-master'),!!e.target.closest('[data-master-join]'));else if(window.lbNav)window.lbNav.open('s');return;}
+        var masterCard=e.target.closest('[data-master]');if(masterCard){
+          var _mid=masterCard.getAttribute('data-master');
+          if(e.target.closest('[data-master-leave]')){ if(window.lbMasterLeave&&confirm('Ro\u2018yxatdan chiqasizmi?'))window.lbMasterLeave(_mid); return; }
+          // ➤ Guruhga yuborish — Telegram ulashish oynasi, havola turnirni ochadi
+          if(e.target.closest('[data-master-share]')){ if(window.lbMasterShare)window.lbMasterShare(_mid); return; }
+          var _watch=!!e.target.closest('[data-master-watch]');
+          if(window.lbMasterOpen)window.lbMasterOpen(_mid,!!e.target.closest('[data-master-join]'),_watch);else if(window.lbNav)window.lbNav.open('s');return;}
         var spb = e.target.closest('[data-spn]'); if (spb) { e.preventDefault(); sponsor(spb.getAttribute('data-spn')); return; }
         var acb = e.target.closest('[data-act]'); if (acb) { e.preventDefault(); actions(acb.getAttribute('data-act')); return; }
         var tkc = e.target.closest('[data-tk]'); if (tkc) { e.preventDefault(); tkBuy(); return; } var bl = e.target.closest('[data-bell]'); if (bl) { var bid = bl.getAttribute('data-bell'), k = 'tBell_' + bid, on = true; try { on = localStorage.getItem(k) !== '1'; if (on) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (x) {} bl.classList.toggle('on', on); bl.textContent = on ? '🔔✓' : '🔔'; if (window.lbSend) window.lbSend({ type: 'lbTNotify', tid: bid, on: on }); return; } var sh = e.target.closest('[data-share]'); if (sh) { var rr = sh.closest('[data-tid]'); var tid = sh.getAttribute('data-share'); var nm = ((rr && rr.querySelector('.nm')) || {}).textContent || 'Turnir'; var sb = ((rr && rr.querySelector('.sbar')) || {}).textContent || ''; var base = window.TG_APP_LINK || 'https://t.me/DraughtsPRObot/play'; var _tw = window.Telegram && window.Telegram.WebApp, _uid = _tw && _tw.initDataUnsafe && _tw.initDataUnsafe.user && _tw.initDataUnsafe.user.id; var url = base + '?startapp=lbt_' + encodeURIComponent(tid) + (_uid ? '_r' + _uid : ''); var txt = '🏆 ' + nm + '\n' + sb.replace('⏳', '').trim() + '\nShashkaPRO turniriga qo‘shiling!'; var su = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(txt); try { var tgw = window.Telegram && window.Telegram.WebApp; if (tgw && tgw.openTelegramLink) tgw.openTelegramLink(su); else window.open(su, '_blank'); } catch (x) { window.open(su, '_blank'); } return; } var jb2 = e.target.closest('.cta[data-join]'); if (jb2) { e.preventDefault(); if (window.lbSend) window.lbSend({ type: 'lbTJoin', tid: jb2.getAttribute('data-join') }); return; } var r = e.target.closest('[data-tid]'); if (!r) return; var id = r.getAttribute('data-tid'); if (window.tvOpen) window.tvOpen(id); };
@@ -550,7 +560,13 @@
       var fin = T.filter(function (t) { return t.status === 'finished'; }).sort(function (a, b) { return (b.endAt || b.startAt || 0) - (a.endAt || a.startAt || 0); });
       h = fin.length ? fin.map(function (t) { return rowOf(t, u); }).join('') : '<div class="e">Tugagan turnirlar hali yo‘q.</div>';
     }
-    if(masters.length){var mh='<h5>♛ MASTER-KLASS</h5>'+masters.map(function(x){var js=window.lbMasterJoinState?window.lbMasterJoinState(x,u):'closed',cta=window.lbMasterAction?window.lbMasterAction(x,u):'Batafsil';return '<div class="r" data-master="'+esc(x.id)+'" style="--ac:#d6ae64;border-color:#8e7044">'+(x.coverUrl?'<img src="'+esc(x.coverUrl)+'" alt="" loading="lazy" style="width:100%;max-height:210px;object-fit:cover;border-radius:12px;margin-bottom:8px">':'')+'<b>♛ '+esc(x.name)+(x.test?' · Yopiq sinov':'')+'</b><div>'+esc(x.hostName)+' · '+esc(x.tc)+' · '+x.players.length+'/'+x.max+'</div><small>'+ (x.status==='running'?'🔴 JONLI':x.status==='cancelled'?'Bekor qilingan':x.status==='finished'?'Natijalar':x.startAt?esc(new Date(x.startAt+18000000).toISOString().slice(0,16).replace('T',' '))+' (Toshkent)':'Ro‘yxat ochiq')+' · 🏆 '+x.winReward+' · 🤝 '+x.drawReward+'</small><div class="btns"><button type="button" class="cta"'+(js==='join'?' data-master-join="1"':'')+'>'+cta+'</button></div></div>';}).join('');h=mh+(T.some(function(q){return tab==='fin'?q.status==='finished':q.status!=='finished';})?h:'');}
+    if(masters.length){var mh='<h5>♛ MASTER-KLASS</h5>'+masters.map(function(x){var js=window.lbMasterJoinState?window.lbMasterJoinState(x,u):'closed',cta=window.lbMasterAction?window.lbMasterAction(x,u):'Batafsil';return '<div class="r" data-master="'+esc(x.id)+'" style="--ac:#d6ae64;border-color:#8e7044">'+(x.coverUrl?'<img src="'+esc(x.coverUrl)+'" alt="" loading="lazy" style="width:100%;aspect-ratio:16/7;max-height:150px;object-fit:cover;object-position:center 62%;border-radius:12px;margin-bottom:8px;display:block">':'')+'<b>♛ '+esc(x.name)+(x.test?' · Yopiq sinov':'')+'</b><div>'+esc(x.hostName)+' · '+esc(x.tc)+' · '+x.players.length+'/'+x.max+'</div><small>'+ (x.status==='running'?'🔴 JONLI':x.status==='cancelled'?'Bekor qilingan':x.status==='finished'?'Natijalar':x.startAt?esc(new Date(x.startAt+18000000).toISOString().slice(0,16).replace('T',' '))+' (Toshkent)':'Ro‘yxat ochiq')+' · 🏆 '+x.winReward+' · 🤝 '+x.drawReward+'</small><div class="btns"><button type="button" class="cta"'+(js==='join'?' data-master-join="1"':'')+'>'+cta+'</button>'
+      // 👁 Tomosha — har doim ochiq: ro'yxatdan o'tgan ham turnirni ochib ko'ra oladi.
+      // ✕ Chiqish — faqat ro'yxat ochiqligida va o'zi yozilgan bo'lsa.
+      +'<button type="button" class="cta2" data-master-watch="1">👁 Kuzatish</button>'
+      +'<button type="button" class="cta2" data-master-share="1">➤ Ulashish</button>'
+      +((x.status==='reg'&&(js==='joined'||js==='pending'))?'<button type="button" class="cta2 danger" data-master-leave="1">✕ Chiqish</button>':'')
+      +'</div></div>';}).join('');h=mh+(T.some(function(q){return tab==='fin'?q.status==='finished':q.status!=='finished';})?h:'');}
     g('tlList').innerHTML = h;
   }
   // ---- ➕ Turnir yaratish formasi: ochiladigan ro'yxatlar o'rniga bosiladigan tugmalar (select'lar joyida qoladi — eski mantiq ishlaydi)
