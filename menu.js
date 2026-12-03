@@ -1,5 +1,7 @@
 ;(function () {
-  if (window.spSettings) return;
+  // ⚠️ Ilgari bu yerda `if (window.spSettings) return;` turardi. `profile.js` ham shu nomni
+  // ishlatadi, shuning uchun yuklanish tartibiga qarab menu.js butunlay ishga tushmay qolardi.
+  if (window.spMenuReady) return; window.spMenuReady = 1;
   window.spNotify = function () {   // 🔔 bot xabarlari turlari
     var tw = window.Telegram && Telegram.WebApp, id = (tw && tw.initData) || "";
     var ov = document.createElement("div"); ov.style.cssText = "position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center";
@@ -19,7 +21,9 @@
     bx.innerHTML = "<div style='padding:20px;opacity:.7;text-align:center'>Yuklanmoqda…</div>";
     fetch("/api/notify", { headers: { "x-init-data": id } }).then(function (r) { return r.json(); }).then(draw).catch(function () { draw(null); });
   };
-  window.spSettings = function () {
+  // 🛠 Ilova sozlamalari (til, ovoz, mavzu, AI). Profil sozlamasi — boshqa oyna (profile.js).
+  // Nomlar ajratildi: ikkalasi `spSettings` deb atalganda biri ikkinchisini bosib ketardi.
+  window.spAppSettings = function () {
     var old = document.getElementById("spSetSheet"); if (old) old.remove();
     var ov = document.createElement("div"); ov.id = "spSetSheet";
     ov.style.cssText = "position:fixed;inset:0;z-index:2147482500;background:rgba(0,0,0,.55);display:flex;align-items:flex-end";
@@ -262,7 +266,7 @@
     if (a === "@eg") { close(); if (window.egOpen) window.egOpen(); else { var _eg = document.createElement("script"); _eg.src = "/egpanel.js?v=" + Date.now(); _eg.onload = function () { window.egOpen(); }; document.head.appendChild(_eg); } return; }
     if (a === "@reg") { close(); if (window.regOpen) window.regOpen(); else { var _rg = document.createElement("script"); _rg.src = "/regionpanel.js?v=" + Date.now(); _rg.onload = function () { window.regOpen(); }; document.head.appendChild(_rg); } return; }
     if (a === "@ref") { close(); window.refGo(); return; }
-    if (a === "@gomoku") { close(); var _o = document.createElement("div"); _o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#161512"; _o.innerHTML = "<iframe src='/gomoku.html' style='position:absolute;inset:0;width:100%;height:100%;border:0'></iframe><button style='position:absolute;top:8px;right:8px;z-index:2;width:40px;height:40px;border:0;border-radius:50%;background:#000a;color:#fff;font-size:20px'>✕</button>"; _o.querySelector("button").onclick = function () { _o.remove(); }; document.body.appendChild(_o); return; } if (a === "@set") { close(); if (window.spSettings) window.spSettings(); return; } if (a.indexOf("@ai:") === 0) { close(); if (window.aiShow) window.aiShow(a.slice(4)); return; }
+    if (a === "@gomoku") { close(); var _o = document.createElement("div"); _o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#161512"; _o.innerHTML = "<iframe src='/gomoku.html' style='position:absolute;inset:0;width:100%;height:100%;border:0'></iframe><button style='position:absolute;top:8px;right:8px;z-index:2;width:40px;height:40px;border:0;border-radius:50%;background:#000a;color:#fff;font-size:20px'>✕</button>"; _o.querySelector("button").onclick = function () { _o.remove(); }; document.body.appendChild(_o); return; } if (a === "@set") { close(); if (window.spAppSettings) window.spAppSettings(); else if (window.spSettings) window.spSettings(); return; } if (a.indexOf("@ai:") === 0) { close(); if (window.aiShow) window.aiShow(a.slice(4)); return; }
     if (a === "@live") { close(); liveOpen(); return; }
     if (a === "@deb") { close(); if (window.spDebut) window.spDebut(); else { var _d = document.createElement('script'); _d.src = '/debyut.js?v=3'; _d.onload = function () { window.spDebut(); }; document.head.appendChild(_d); } return; }
     if (a === "@stats") { close(); if (window.spStats) window.spStats(); else { var _s = document.createElement('script'); _s.src = '/statsview.js?v=2'; _s.onload = function () { window.spStats(); }; document.head.appendChild(_s); } return; }

@@ -127,7 +127,7 @@
     [/bot|kompyuter|компьютер|бот|computer|ai\b/, function () { if (W.lbNav) { try { W.lbNav.close(); } catch (e) {} } if (W.aiShow) W.aiShow('play'); }],
     [/o'?yna|o'?ynash|игра(ть)?|play|start/, function () { var b = document.getElementById('nvPlayBtn'); if (b) b.click(); }],
     [/reyting|рейтинг|rating|leaderboard/, function () { navK('rk'); }],
-    [/sozlama|настрой|setting/, function () { if (W.spSettings) W.spSettings(); }],
+    [/sozlama|настрой|setting/, function () { if (W.spAppSettings) W.spAppSettings(); else if (W.spSettings) W.spSettings(); }],
     [/menyu|меню|menu/, function () { navK('mn'); }],
     [/profil|профиль|profile/, function () { navK('pf'); }],
     [/bosh|главн|home/, function () { navK('pl'); }],
