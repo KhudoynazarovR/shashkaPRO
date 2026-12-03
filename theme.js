@@ -6,8 +6,10 @@
 ;(function () {
   if (window.__spTheme) return; window.__spTheme = 1;
   var T = {
-    w: { name: 'Yog‘och', icon: '', hdr: '#2a1d14', bg1: '#2a1d14', bg2: '#1b130d', nav: '#16100b', pat: 'wood', acc: '#81b64c', h: null, line: 'rgba(255,255,255,.08)',
-      v: { card: 'rgba(38,27,19,.66)', cline: 'rgba(255,255,255,.10)', mute: '#cdbfae', mute2: '#a89886', on: 'rgba(93,138,47,.35)', onl: 'rgba(129,182,76,.7)', pill: '#5d8a2f', fade: 'rgba(38,27,19,1)', btn: '#2a1f17', btnSh: '#120c08' } },
+    // Fon yorug'lashtirildi (bo'g'iq ko'rinmasin). hdr/bg/nav rasmning yangi yorug'ligiga moslandi;
+    // kartalar biroz to'qroq qilindi, aks holda yorug' yog'ochda yo'qolib ketardi.
+    w: { name: 'Yog‘och', icon: '', hdr: '#6b4726', bg1: '#8a5a2d', bg2: '#6d4522', nav: '#432d18', pat: 'wood', acc: '#81b64c', h: null, line: 'rgba(255,255,255,.14)',
+      v: { card: 'rgba(32,22,15,.72)', cline: 'rgba(255,255,255,.16)', mute: '#d8cbbb', mute2: '#b7a895', on: 'rgba(93,138,47,.35)', onl: 'rgba(129,182,76,.7)', pill: '#5d8a2f', fade: 'rgba(109,69,34,1)', btn: '#3a2819', btnSh: '#201409' } },
     e: { name: 'Samarqand', icon: '', hdr: '#121c63', bg1: '#121c63', mid: '#0b1240', bg2: '#070a28', nav: '#0a0d33', pat: 'sam', acc: '#3fa34d', h: null, line: 'rgba(232,196,106,.28)' },
     a: { name: 'Tungi ko‘k', icon: '🌙', bg1: '#1c1854', bg2: '#110e33', nav: '#0e0c2b', chk: 'rgba(255,255,255,.035)', acc: '#3fa34d', h: null },
     b: { name: 'Grafit', icon: '⚫', bg1: '#22201d', bg2: '#161512', nav: '#121110', chk: 'rgba(255,255,255,.03)', acc: '#629924', h: 38, s: 0.07, tx: 0.05 },
@@ -22,7 +24,15 @@
   if (!ls('spThMig')) { if (ls('spTheme') === 'a') ls('spTheme', 'e'); ls('spThMig', '1'); }
   // bir martalik: «Yog‘och» hamma uchun standart — avvalgi standartlar (Tungi ko‘k, Samarqand) saqlangan telefonlar ham o‘tadi
   if (!ls('spThMig2')) { var _k = ls('spTheme'); if (_k === 'a' || _k === 'e') ls('spTheme', 'w'); ls('spThMig2', '1'); }
-  function cur() { var k = ls('spTheme') || DEF; if (k === 'auto') return tgLight() ? 'd' : DEF; return T[k] ? k : DEF; }
+  // 🎨 Standart mavzu: admin platforma fonini belgilagan bo'lsa — o'sha.
+  // Foydalanuvchi o'zi tanlagan bo'lsa (spThUser), uniki ustun turadi; eski ko'chirishlar
+  // saqlab qo'ygan qiymat tanlov hisoblanmaydi, aks holda admin foni hech kimga tegmasdi.
+  function platDef() { var p = window.spPlatformTheme; return (p && T[p]) ? p : DEF; }
+  function cur() {
+    var own = ls('spThUser') === '1', k = (own && ls('spTheme')) || platDef();
+    if (k === 'auto') return tgLight() ? 'd' : platDef();
+    return T[k] ? k : platDef();
+  }
   var FONT = '"Roboto","Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Text","Noto Sans",system-ui,Arial,sans-serif';
 
   // ---- asosiy CSS: shrift, fon, pastki menyu
@@ -43,7 +53,10 @@
   // Samarqand: tepada xira oltin nur + butun fonda xira sakkiz qirrali yulduz naqshi
   var STAR = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2756%27 height=%2756%27 viewBox=%270 0 56 56%27%3E%3Cg fill=%27none%27 stroke=%27%23e8c46a%27 stroke-opacity=%27.13%27 stroke-width=%271%27%3E%3Crect x=%2717%27 y=%2717%27 width=%2722%27 height=%2722%27/%3E%3Crect x=%2717%27 y=%2717%27 width=%2722%27 height=%2722%27 transform=%27rotate(45 28 28)%27/%3E%3Cpath d=%27M0 28h12.4M43.6 28H56M28 0v12.4M28 43.6V56%27/%3E%3C/g%3E%3C/svg%3E";
   function bgImg(t) {
-    if (t.pat === 'wood') return 'linear-gradient(180deg,rgba(0,0,0,.10),rgba(0,0,0,.28)),url("/wood.webp?v=1") center top/cover';   // tekstura orqada tursin: kartalar va yozuvlar aniq ko'rinadi
+    // Ilgari rasm ustiga 10–28% qora tushardi — ekran bo'g'iq ko'rinardi.
+    // Endi aksincha: iliq yorug'lik tushadi, yog'och stol yorug' xonada turgandek bo'ladi.
+    // O'lchandi: oq matn kontrasti tepada 4.8, pastda 8.2 (me'yor 4.5).
+    if (t.pat === 'wood') return 'linear-gradient(180deg,rgba(255,241,218,.36),rgba(255,234,205,.26) 55%,rgba(255,228,196,.20)),url("/wood.webp?v=1") center top/cover';
     if (t.pat === 'sam') return 'radial-gradient(120% 360px at 50% -40px,rgba(232,196,106,.18),rgba(232,196,106,0) 70%),url("' + STAR + '") 0 0/56px 56px,linear-gradient(180deg,' + t.bg1 + ' 0,' + t.mid + ' 55%,' + t.bg2 + ' 100%)';
     var c = t.chk;
     return 'linear-gradient(180deg,transparent 0,' + t.bg1 + ' 260px,' + t.bg2 + ' 100%),' +
@@ -169,7 +182,8 @@
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     sweep();
   }
-  function set(k) { ls('spTheme', k); st.textContent = css(cur()); unpaint(); watch(); tgColors(); }
+  // spThUser — foydalanuvchi mavzuni o'zi tanlaganining belgisi (admin fonidan ustun turadi)
+  function set(k) { ls('spTheme', k); ls('spThUser', '1'); st.textContent = css(cur()); unpaint(); watch(); tgColors(); }
   function start() {
     if (!document.body) return setTimeout(start, 50);
     watch(); setInterval(function () { if (active()) sweep(); }, 4000);
@@ -182,7 +196,7 @@
     var old = document.getElementById('spThSheet'); if (old) { old.remove(); return; }
     var ov = document.createElement('div'); ov.id = 'spThSheet'; ov.setAttribute('data-nott', '1');
     ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:flex-end';
-    var k0 = ls('spTheme') || DEF, h = '<div style="width:100%;background:#17133f;color:#fff;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box">' +
+    var k0 = cur(), h = '<div style="width:100%;background:#17133f;color:#fff;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box">' +
       '<div style="display:flex;align-items:center;margin-bottom:12px"><b style="font-size:19px">🎨 Mavzu</b><span id="spThX" style="margin-left:auto;font-size:22px;padding:2px 8px;cursor:pointer">✕</span></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">';
     ['auto', 'w', 'e', 'a', 'b', 'c', 'd'].forEach(function (k) {
@@ -202,5 +216,48 @@
     ov.querySelector('#spThBg').onclick = function () { ov.remove(); if (window.spBgPicker) window.spBgPicker(); };
     [].forEach.call(ov.querySelectorAll('[data-th]'), function (el) { el.onclick = function () { set(el.getAttribute('data-th')); ov.remove(); }; });
   }
+  // 🛠 Admin: platforma foni — hamma uchun standart mavzu.
+  // O'zi mavzu tanlagan foydalanuvchiga tegmaydi, faqat tanlamaganlar ko'radi.
+  function platPicker() {
+    var old = document.getElementById('spPlThSheet'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'spPlThSheet';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147482600;background:rgba(0,0,0,.55);display:flex;align-items:flex-end';
+    var now = window.spPlatformTheme || '';
+    var h = '<div style="width:100%;background:#17133f;color:#fff;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;font-family:' + FONT + '">' +
+      '<div style="display:flex;align-items:center;margin-bottom:4px"><b style="font-size:19px">🛠 Platforma foni</b>' +
+      '<span id="spPlX" style="margin-left:auto;font-size:24px;padding:4px 8px;cursor:pointer">✕</span></div>' +
+      '<div style="font-size:13px;opacity:.75;margin-bottom:12px">Hamma uchun standart mavzu. O‘zi mavzu tanlagan o‘yinchi o‘zinikida qoladi.</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px">';
+    Object.keys(T).forEach(function (k) {
+      var t = T[k], on = k === now;
+      h += '<div data-k="' + k + '" style="cursor:pointer;border-radius:13px;padding:9px;text-align:center;' +
+        'border:2px solid ' + (on ? '#8ac24a' : 'rgba(255,255,255,.14)') + ';background:linear-gradient(160deg,' + t.bg1 + ',' + t.bg2 + ')">' +
+        '<div style="height:34px;border-radius:8px;background:linear-gradient(160deg,' + t.bg1 + ',' + t.bg2 + ');box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)"></div>' +
+        // yorug' mavzuda (Kunduzgi) oq yozuv o'qilmaydi — matn to'q rangga o'tadi
+        '<div style="margin-top:7px;font-size:12.5px;font-weight:600;color:' + (t.mode === 'light' ? '#23201a' : '#fff') + '">' + (t.icon ? t.icon + ' ' : '') + t.name + '</div>' +
+        (on ? '<div style="font-size:11px;color:#a3d86b;margin-top:2px">tanlangan</div>' : '') + '</div>';
+    });
+    h += '</div><button id="spPlOff" style="margin-top:14px;width:100%;border:0;border-radius:12px;padding:12px;background:#2d2775;color:#fff;font-size:14px;font-weight:600">Bekor qilish — har kim o‘zi tanlasin</button>' +
+      '<div id="spPlMsg" style="font-size:12.5px;opacity:.8;margin-top:9px;min-height:16px"></div></div>';
+    ov.innerHTML = h; document.body.appendChild(ov);
+    ov.onclick = function (e) { if (e.target === ov || e.target.id === 'spPlX') ov.remove(); };
+    function save(k) {
+      var msg = ov.querySelector('#spPlMsg'); msg.textContent = 'Saqlanmoqda…';
+      var tw = window.Telegram && Telegram.WebApp;
+      fetch('/api/platformtheme', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-init-data': (tw && tw.initData) || '' }, body: JSON.stringify({ theme: k }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.error) { msg.textContent = 'Xato: ' + d.error; return; }
+          window.spPlatformTheme = k;
+          msg.textContent = k ? 'Saqlandi. Yangi ochganlar shu fonni ko‘radi.' : 'Bekor qilindi.';
+          st.textContent = css(cur()); unpaint(); watch(); tgColors();
+          setTimeout(function () { ov.remove(); }, 900);
+        })
+        .catch(function () { msg.textContent = 'Serverga ulanib bo‘lmadi.'; });
+    }
+    Array.prototype.forEach.call(ov.querySelectorAll('[data-k]'), function (el) { el.onclick = function () { save(el.getAttribute('data-k')); }; });
+    ov.querySelector('#spPlOff').onclick = function () { save(''); };
+  }
+  window.spPlatformThemePicker = platPicker;
   window.spThemePicker = picker; window.spThemeSet = set;
 })();

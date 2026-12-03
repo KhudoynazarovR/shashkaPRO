@@ -64,3 +64,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 - Telegram: guruhda ~20 xabar/daqiqa, keyin 429 `retry_after`. `editMessageText` ovoz/bildirishnoma bermaydi.
 - Ovoz fayllari: `public/sounds/move.wav`, `capture.wav` (bor). Sintez: `sound.js`.
 - `tournaments.json` commit qilinmaydi — har chiqarishdan oldin `git checkout --`.
+- Ikkita sozlama oynasi bor: **ilova** sozlamasi `menu.js` → `window.spAppSettings` (til, ovoz, mavzu, AI), **profil** sozlamasi `profile.js` → `window.spSettings`. Ilgari ikkalasi `spSettings` deb atalgan va bir-birini bosib ketgan.
+- Menyudagi tugmalar `mnA('@...')` orqali ishlaydi (`menu.js`), ishlovchilari bitta uzun qatorda — `grep` ni `-o` yoki kengroq kesish bilan ishlating, aks holda ko'rinmaydi.
+- `menu.js` boshida `window.spMenuReady` qo'riqchisi — `spSettings` ga bog'lamang.
+- `homex.js` da `D3 + ' #nvBotRow{background:...!important}'` turibdi: kartaga rasm qo'yish uchun `setProperty(..., 'important')` shart.

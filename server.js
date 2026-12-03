@@ -333,6 +333,12 @@ function serveFile(req, res) {
     html = html.replace(/(lobbyclient|roomclient|sound)\.js(\?v=[0-9a-zA-Z]+)?/g, "$1.js?v=" + VER);
     // ⚡ mahalliy skript/uslublar: ?h=<mazmun xeshi> (uzoq keshlanadi)
     html = html.replace(/(src|href)="\/([A-Za-z0-9_\-\/]+\.(?:js|css))(\?[^"]*)?"/g, (m0, a, f) => { const h = fileHash(f); return h ? a + '="/' + f + "?h=" + h + '"' : m0; });
+    // 🎨 Admin tanlagan platforma foni sahifa bilan birga yuboriladi — qo'shimcha so'rov
+    // ham, mavzu almashganda ko'z ilg'aydigan sakrash ham bo'lmaydi.
+    try {
+      const _pth = (require('./store').db || {}).platformTheme || '';
+      if (_pth) html = html.replace('<script src="/theme.js', '<script>window.spPlatformTheme=' + JSON.stringify(_pth) + '</script><script src="/theme.js');
+    } catch (e) {}
     // ⏳ Birinchi ekranga kerak bo'lmagan skriptlar sahifa ochilgandan keyin yuklanadi.
     // Ilgari hammasi defer bilan birga kelardi: 29 ta skript, DCL 3,1 s. Bular faqat
     // o'yin xonasi, menyu, turnir, profil va reyting ochilganda kerak — bosh ekran

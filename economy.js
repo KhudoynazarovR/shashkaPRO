@@ -286,6 +286,26 @@ function handle(req, res, url) {
   const _ADM = tg => !!(tg && (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean).includes(String(tg.id)));
   if (p === '/api/botadmin' && req.method === 'GET') { const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN); send(res, 200, { admin: _ADM(tg) }); return true; }
   if (p === '/api/botpower' && req.method === 'GET') { send(res, 200, { power: (store.db && store.db.botPower) || {} }); return true; }
+  // 🎨 Platforma foni — admin hamma uchun standart mavzuni belgilaydi.
+  // O'zi mavzu tanlagan foydalanuvchi o'zinikida qoladi (theme.js dagi spThUser bayrog'i).
+  const _THK = ['w', 'e', 'a', 'b', 'c', 'd'];
+  if (p === '/api/platformtheme' && req.method === 'GET') {
+    const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    send(res, 200, { theme: (store.db && store.db.platformTheme) || '', admin: _ADM(tg) }); return true;
+  }
+  if (p === '/api/platformtheme' && req.method === 'POST') {
+    const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    if (!_ADM(tg)) { send(res, 403, { error: 'admin emassiz' }); return true; }
+    readBody(req, 500, body => {
+      let j = {}; try { j = JSON.parse(body); } catch (e) {}
+      const k = String(j.theme || '');
+      if (k && !_THK.includes(k)) { send(res, 400, { error: 'noto‘g‘ri mavzu' }); return; }
+      if (!store.db) { send(res, 400, { error: 'baza tayyor emas' }); return; }
+      if (k) store.db.platformTheme = k; else delete store.db.platformTheme;
+      store.save(); send(res, 200, { ok: 1, theme: k });
+    });
+    return true;
+  }
   if (p === '/api/botpower' && req.method === 'POST') {
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_ADM(tg)) { send(res, 403, { error: 'admin emassiz' }); return true; }

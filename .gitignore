@@ -35,3 +35,6 @@ bak_*/
 zaxira_zal/
 *.db
 patch-*.js
+
+# ishlash paytida hosil bo'ladigan ma'lumot fayllari (serverni mahalliy ko'targanda yoziladi)
+clubs-data.json
