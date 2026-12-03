@@ -370,7 +370,7 @@ async function start() {
           else if (u.callback_query) { const received = Date.now(); Promise.resolve().then(() => onCallback(u.callback_query)).catch(e => console.log("[bot] cb xato:", e.message)).finally(() => { const elapsed = Date.now() - received; LP.callbackN++; LP.callbackSum += elapsed; LP.callbackMax = Math.max(LP.callbackMax, elapsed); }); }
           else if (u.my_chat_member) onMyChat(u.my_chat_member);
           else if (u.poll) require('./kanal.js').onPoll(u.poll);
-          else if (u.poll_answer) require('./quiz.js').onAnswer(u.poll_answer);   // 🧠 viktorina javobi
+          else if (u.poll_answer) { if(!require('./kanal.js').onPollAnswer(u.poll_answer)) require('./quiz.js').onAnswer(u.poll_answer); }   // 🧠 viktorina javobi
         } catch (e) {
           console.log("[bot] xato:", e.message);
         }
