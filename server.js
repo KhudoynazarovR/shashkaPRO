@@ -415,6 +415,18 @@ function bootReq(req, res) {
 function handleReq(req, res) {
   const url = new URL(req.url, "http://localhost");
 
+  if (url.pathname === "/api/master-share.jpg" && (req.method === "GET" || req.method === "HEAD")) {
+    const st=require('./store'),id=url.searchParams.get('id')||'';
+    if(!st.isReady()){res.writeHead(503,{'Cache-Control':'no-store'});return res.end();}
+    const sm=/^m[0-9a-f]{16}$/.test(id)&&(st.db.masterSimuls||[]).find(x=>x.master&&!x.test&&x.id===id&&x.status!=='cancelled');
+    if(!sm){res.writeHead(404,{'Cache-Control':'no-store'});return res.end();}
+    const ms=require('./mastershare'),ver=ms.version(sm),key=id+':'+ver;
+    const cache=handleReq.masterShareCache||(handleReq.masterShareCache=new Map());
+    let job=cache.get(key);
+    if(!job){job=ms.jpeg(sm);cache.set(key,job);while(cache.size>24)cache.delete(cache.keys().next().value);}
+    job.then(buf=>{res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':buf.length,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'});res.end(req.method==='HEAD'?undefined:buf);}).catch(e=>{cache.delete(key);console.log('[master-share]',e.message);res.writeHead(503,{'Cache-Control':'no-store'});res.end();});
+    return;
+  }
   if (url.pathname === "/api/master-cover" && req.method === "GET") {
     const id=url.searchParams.get('id')||'';
     const st=require('./store');

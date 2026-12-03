@@ -745,7 +745,7 @@
         else if (act === "acc") sendMsg({ type: "lbRespond", id: id, accept: true });
         else if (act === "rej") sendMsg({ type: "lbRespond", id: id, accept: false });
         else if (act === "tlink") shareLink("lbt_", "t", id, "🏆 " + (t.getAttribute("data-n") || "Turnir") + " turniriga qo‘shiling — ShashkaPRO");
-        else if (act === "slink") shareLink("lbs_", "s", id, "🎭 " + (t.getAttribute("data-n") || "Sians") + " siansiga qo‘shiling — ShashkaPRO");
+        else if (act === "slink") {var sm=(S.simuls||[]).find(x=>String(x.id)===String(id));var txt=sm&&sm.master?'♛ MASTER-KLASS · '+sm.name+'\nMezbon: '+(sm.hostTc||sm.tc)+' · Ishtirokchi: '+sm.tc+'\nJoylar: '+sm.max+' · G‘alaba: '+sm.winReward+' · Durrang: '+sm.drawReward+' tanga':'🎭 '+(t.getAttribute("data-n")||"Sians")+' siansiga qo‘shiling — ShashkaPRO';shareLink("lbs_","s",id,txt);}
         else if(act==="smchat"){smChatOpen(id);}
         else if(act==="smreview"){if(confirm(t.getAttribute("data-ok")==="1"?"Mukofotni tasdiqlaysizmi?":"Mukofotni rad etasizmi?")){sendMsg({type:"lbSMReview",sid:id,roomId:t.getAttribute("data-room"),approve:t.getAttribute("data-ok")==="1"});sendMsg({type:"lbSMStats",period:masterPeriod});}}
         else if(act==="smview"){smListMode[id]=smListMode[id]==="table"?"boards":"table";renderSimuls();}
@@ -759,7 +759,7 @@
         else if(act==="smready")sendMsg({type:"lbSMReady",sid:id,ready:t.getAttribute("data-ok")==="1"});
         else if(act==="smremind")sendMsg({type:"lbSMRemind",sid:id,on:t.getAttribute("data-ok")==="1"});
         else if(act==="smpause"){if(confirm(t.getAttribute("data-ok")==="1"?"Barcha doskalar pauzaga qo‘yilsinmi?":"O‘yin davom ettirilsinmi?"))sendMsg({type:"lbSMPause",sid:id,pause:t.getAttribute("data-ok")==="1"});}
-        else if(act==="smannounce"){if(confirm("Guruh va kanallarga e’lon yuborilsinmi?"))sendMsg({type:"lbSMAnnounce",sid:id});}
+        else if(act==="smannounce"){if(confirm("Guruhlarga master-klass e’loni yuborilsinmi?"))sendMsg({type:"lbSMAnnounce",sid:id});}
         else if(act==="smedit")smEditForm((S.simuls||[]).find(x=>x.id===id));
         else if (act === "sj") sendMsg({ type: "lbSJoin", sid: id });
         else if (act === "sl") sendMsg({ type: "lbSLeave", sid: id });

@@ -1558,14 +1558,16 @@ function createLobby({ send, clients, roomsApi }) {
   function smNotify(sm, txt, groups) {
     if (sm.test || (groups && !sm.announce)) return;
     const ids = groups ? (smStore.db.groups || []).map(String) : [...sm.players.keys(), sm.hostUid,...(sm.subscribers||[])];
+    const ms=require('./mastershare');
     const base=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'';
     const link=process.env.TG_APP_LINK||process.env.APP_LINK||'';
-    const url=link?link+(link.includes('?')?'&':'?')+'startapp=lbs_'+encodeURIComponent(sm.id):'';
-    const keyboard=url?{inline_keyboard:[[{text:'Master-klass',url}]]}:undefined;
-    const photo=groups&&sm.cover&&/^https:\/\//.test(base)?base.replace(/\/$/,'')+'/api/master-cover?id='+encodeURIComponent(sm.id)+(sm.coverRev?'&v='+sm.coverRev:''):'';
+    const url=ms.link(sm,link);
+    const keyboard=url?{inline_keyboard:[[{text:'♟ Master-klassga qo‘shilish',url}]]}:undefined;
+    const photo=groups?ms.imageUrl(sm,base):'';
+    if(groups)txt=ms.caption(sm);
     for(const id of new Set(ids))if(/^-?\d+$/.test(String(id))){
       const body={chat_id:Number(id),text:txt,reply_markup:keyboard};
-      if(photo)tgCall('sendPhoto',{chat_id:Number(id),photo,caption:txt.slice(0,950),reply_markup:keyboard}).then(z=>{if(!z||!z.ok)return tgCall('sendMessage',body);}).catch(()=>{tgCall('sendMessage',body).catch(()=>{});});
+      if(photo)tgCall('sendPhoto',{chat_id:Number(id),photo,caption:txt.slice(0,1024),reply_markup:keyboard}).then(z=>{if(!z||!z.ok)return tgCall('sendMessage',body);}).catch(()=>{tgCall('sendMessage',body).catch(()=>{});});
       else tgCall('sendMessage',body).catch(()=>{});
     }
   }
@@ -2728,10 +2730,10 @@ function createLobby({ send, clients, roomsApi }) {
     try {
       if (!me.tg || !/^\d+$/.test(String(me.uid))) return fail('tg');
       const appLink = process.env.TG_APP_LINK || process.env.APP_LINK || '';
-      const img = shareImageUrl();
-      if (!appLink || !img) return fail('config');
+      let img = shareImageUrl();
+      if (!appLink) return fail('config');
       const id = String(m.id || '');
-      let title, text, prefix;
+      let title, text, prefix, master=null;
       if (m.kind === 't') {
         const t = tournaments.get(id);
         if (!t) return fail('notfound');
@@ -2743,16 +2745,21 @@ function createLobby({ send, clients, roomsApi }) {
         const sm = simuls.get(id);
         if (!sm) return fail('notfound');
         prefix = 'lbs_';
-        title = '🎭 ' + sm.name;
-        text = title + ' siansiga qo‘shiling!\nMezbon: ' + sm.hostName + ' · ' + sm.tc;
+        if(sm.master){
+          if(sm.test||sm.status==='cancelled')return fail('notfound');
+          master=sm;const ms=require('./mastershare');title='♛ Master-klass · '+sm.name;text=ms.caption(sm);
+          img=ms.imageUrl(sm,process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'');
+        }else{title='🎭 '+sm.name;text=title+' siansiga qo‘shiling!\nMezbon: '+sm.hostName+' · '+sm.tc;}
       } else return fail('kind');
-      const url = appLink.replace(/\/$/, '') + '?startapp=' + prefix + id;
+      if(!img)return fail('config');
+      const url = master?require('./mastershare').link(master,appLink):appLink.replace(/\/$/, '') + '?startapp=' + prefix + id;
+      if(!url)return fail('config');
       const r = await tgCall('savePreparedInlineMessage', {
         user_id: Number(me.uid),
         result: {
           type: 'photo', id: hex(8), photo_url: img, thumbnail_url: img,
           title, caption: text,
-          reply_markup: { inline_keyboard: [[{ text: '▶ Qo‘shilish', url }]] }
+          reply_markup: { inline_keyboard: [[{ text: master?'♟ Master-klassga qo‘shilish':'▶ Qo‘shilish', url }]] }
         },
         allow_user_chats: true, allow_bot_chats: false, allow_group_chats: true, allow_channel_chats: true
       });
