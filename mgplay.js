@@ -1,7 +1,7 @@
 'use strict';
 // mgplay.js — 🎮 Mini o'yinlar markazi: 🧠 Xotira, 🏁 Ugolki, ⭕ Gomoku, ⚪ Go 9×9.
 // • Reyting: har o'yinning o'z Glicko-2 reytingi (1500 dan, glicko.js bilan bir xil usul). Do'st bilan onlayn o'yinlar yoziladi
-//   (bot bilan — yo'q). Yozilmaydi: kelmaganlik, juda qisqa o'yin, bir raqib bilan kuniga PAIR_DAY dan ortig'i (kelishib reyting yig'masin).
+//   (bot bilan — yo'q). Yozilmaydi: kelmaganlik, juda qisqa o'yin, Xotiradan tashqari bir raqib bilan kuniga PAIR_DAY dan ortig'i (kelishib reyting yig'masin).
 // • «O‘ynash»: o'yin + vaqt bo'yicha navbat — mos raqib bo'lsa ikkalasiga xona ochiladi (mgGo). «Kutayotganlar» — navbatdagilar.
 // • «⚔ Chaqirish»: onlayn o'yinchiga taklif — ilovada oyna va Telegramda bot xabari (Qabul / Rad), INV_MS ichida.
 // Xabarlar (WebSocket, zal ulanishi orqali, c.lb): mgInfo, mgQueue, mgJoinQ, mgCancel, mgInvite, mgInvCancel, mgAccept, mgDecline.
@@ -53,11 +53,14 @@ function rated(g, a, b, res, info) {
     if (!G || !isTg(a) || !isTg(b) || a === b) return null;
     const U = store.users(); if (!U[a] || !U[b]) return null;
     if (info.noshow || info.why === 'noshow' || (info.plies || 0) < G.min) return null;
-    const d = store.db, day = tday();
-    if (!d.mgPair || d.mgPair.day !== day) d.mgPair = { day, n: {} };
-    const k = g + '|' + [a, b].sort().join('|');
-    if ((d.mgPair.n[k] || 0) >= PAIR_DAY) return { capped: 1 };
-    d.mgPair.n[k] = (d.mgPair.n[k] || 0) + 1;
+    // Xotirada bir raqib bilan reytingli o'yinlar soni cheklanmaydi.
+    if (g !== 'mm') {
+      const d = store.db, day = tday();
+      if (!d.mgPair || d.mgPair.day !== day) d.mgPair = { day, n: {} };
+      const k = g + '|' + [a, b].sort().join('|');
+      if ((d.mgPair.n[k] || 0) >= PAIR_DAY) return { capped: 1 };
+      d.mgPair.n[k] = (d.mgPair.n[k] || 0) + 1;
+    }
     const now = Date.now(), A = rec(g, a), B = rec(g, b);
     GL.age(A, now); GL.age(B, now);
     const sa = res === 1 ? 1 : res === 2 ? 0 : 0.5;
