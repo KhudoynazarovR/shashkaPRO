@@ -88,6 +88,13 @@
     D3 + '>div:active,' + H + ' #hxFrB:active{transform:scale(.97)!important}' +
     D3 + ' #nvBotRow .ar,' + D3 + ' #nvMemRow div div{display:none!important}' +
     D3 + ' #nvBotRow .hxIc{display:none!important}' +
+    // 🤖 yirik bot rasmli karta
+    D3 + ' #nvBotRow.hxBotBig{background-size:132% auto!important;background-position:center 10%!important;background-repeat:no-repeat!important;position:relative;overflow:hidden}' +
+    D3 + ' #nvBotRow.hxBotBig .st{display:none!important}' +
+    D3 + ' #nvBotRow.hxBotBig::after{content:"";position:absolute;left:0;right:0;bottom:0;height:64%;background:linear-gradient(to top,rgba(4,12,26,.95) 16%,rgba(4,12,26,.55) 54%,transparent);pointer-events:none;z-index:0}' +
+    D3 + ' #nvBotRow.hxBotBig>div{position:relative;z-index:1}' +
+    D3 + ' #nvBotRow.hxBotBig b{text-shadow:0 1px 4px rgba(0,0,0,.85)}' +
+    D3 + ' #nvBotRow.hxBotBig .hxBotElo{position:absolute;right:7px;top:7px;z-index:2;background:rgba(4,14,30,.62);border:1px solid rgba(255,255,255,.26);color:#eaf6ff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;line-height:1}' +
     D3 + ' #nvBotRow .st{display:flex!important;align-items:center;margin:0 0 auto!important;padding:0!important;height:34px}' +
     D3 + ' #nvBotRow .st>*:nth-child(n+4){display:none!important}' +
     D3 + ' #nvBotRow .st img,' + D3 + ' #nvBotRow .st i{width:30px!important;height:30px!important;min-width:30px;border-radius:50%!important;object-fit:cover;margin:0 -9px 0 0!important;border:2px solid rgba(26,19,13,.9)!important;box-shadow:0 2px 5px rgba(0,0,0,.45)!important;font-size:17px!important;display:flex!important;align-items:center;justify-content:center;background:#2a1f17}' +
@@ -241,6 +248,26 @@
       (hasAv ? '<img src="/api/av/' + encodeURIComponent(uid) + '" alt="" onerror="this.remove()">' : '') + '</span>' + (on ? '<i class="on"></i>' : '') + '</span>';
   }
   function snap() { try { return window.lbPlay && window.lbPlay.snap ? window.lbPlay.snap() : null; } catch (e) { return null; } }
+  // 🤖 Botlar kartasi: uchta kichik medal o'rniga bitta yirik bot rasmi.
+  // Qor Malikasi tanlanadi; topilmasa — rasmi bor eng kuchli bot.
+  function hxBotFace(bt) {
+    try {
+      var s = snap(), L = ((s && s.players) || []).filter(function (p) { return p.bot && p.hasAv && !p.adm; });
+      if (!L.length) return;
+      var pick = L.filter(function (p) { return /qor/i.test(p.name || ''); })[0];
+      if (!pick) pick = L.slice().sort(function (a, b) { return (b.elo || 0) - (a.elo || 0); })[0];
+      if (!pick || bt.__face === pick.uid) return;
+      bt.__face = pick.uid;
+      bt.classList.add('hxBotBig');
+      bt.style.backgroundImage = 'url(/api/av/' + encodeURIComponent(pick.uid) + '?botav=2)';
+      var nm = String(pick.name || '').replace(/\s*BOT(?![A-Za-z])/gi, '').replace(/\s+/g, ' ').trim();
+      var b1 = bt.querySelector('div b'); if (b1) b1.textContent = nm || 'Botlar';
+      var sub = bt.querySelector('div div'); if (sub) sub.textContent = '10 ta botdan biri';
+      var el = bt.querySelector('.hxBotElo');
+      if (!el) { el = document.createElement('span'); el.className = 'hxBotElo'; bt.appendChild(el); }
+      el.textContent = pick.elo ? String(pick.elo) : '';
+    } catch (e) {}
+  }
   // 🧩 masala darajalari: jami yechilgan masalalar soni bo‘yicha
   var LV = [0, 5, 15, 30, 50, 80, 120, 170, 230, 300, 400, 520, 660, 820, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7000, 10000];
   function lvOf(n) { var i = 0; while (i + 1 < LV.length && n >= LV[i + 1]) i++; var lo = LV[i], hi = LV[i + 1]; return { lv: i + 1, pct: hi ? Math.max(3, Math.round((n - lo) * 100 / (hi - lo))) : 100 }; }
@@ -451,8 +478,10 @@
         var ib = document.createElement('span'); ib.className = 'hxIc'; ib.textContent = '🤖'; bt.insertBefore(ib, bt.firstChild);
         var b1 = bt.querySelector('div b'); if (b1) b1.textContent = 'Botlar';
       }
+      if (bt) hxBotFace(bt);
     }
-    if(window.spWeekly)window.spWeekly.mount(hero);
+    // 🏆 «Haftaning eng chiroyli o'yini» bosh ekrandan olib tashlandi — u Menyuda qoladi.
+    try { var _wg = document.getElementById('wgHome'); if (_wg) _wg.remove(); } catch (e) {}
     renderHomeMaster(hero,snap());
     // 🔔 bildirishnomalar tugmasi
     var bell = $('hxBell');
