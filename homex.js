@@ -89,7 +89,9 @@
     D3 + ' #nvBotRow .ar,' + D3 + ' #nvMemRow div div{display:none!important}' +
     D3 + ' #nvBotRow .hxIc{display:none!important}' +
     // 🤖 yirik bot rasmli karta
-    D3 + ' #nvBotRow.hxBotBig{background-size:132% auto!important;background-position:center 10%!important;background-repeat:no-repeat!important;position:relative;overflow:hidden}' +
+    // 85-qatordagi `background: ...!important` qisqartmasi rasmni ham o'chiradi,
+    // shuning uchun bu yerda background-color va rasm alohida, !important bilan beriladi.
+    D3 + ' #nvBotRow.hxBotBig{background-color:#0b1e3a!important;background-size:132% auto!important;background-position:center 10%!important;background-repeat:no-repeat!important;position:relative;overflow:hidden}' +
     D3 + ' #nvBotRow.hxBotBig .st{display:none!important}' +
     D3 + ' #nvBotRow.hxBotBig::after{content:"";position:absolute;left:0;right:0;bottom:0;height:64%;background:linear-gradient(to top,rgba(4,12,26,.95) 16%,rgba(4,12,26,.55) 54%,transparent);pointer-events:none;z-index:0}' +
     D3 + ' #nvBotRow.hxBotBig>div{position:relative;z-index:1}' +
@@ -253,13 +255,26 @@
   function hxBotFace(bt) {
     try {
       var s = snap(), L = ((s && s.players) || []).filter(function (p) { return p.bot && p.hasAv && !p.adm; });
-      if (!L.length) return;
+      // Zal ro'yxati hali kelmagan bo'lsa — reyting API'sidan bir marta olamiz
+      if (!L.length) {
+        if (hxBotFace._l) L = hxBotFace._l;
+        else if (!hxBotFace._q) {
+          hxBotFace._q = 1;
+          fetch('/api/rating').then(function (r) { return r.json(); }).then(function (d) {
+            hxBotFace._l = (d && d.bots || []).filter(function (b) { return b.hasAv; })
+              .map(function (b) { return { uid: b.id, name: b.name, elo: b.r || b.elo, bot: 1, hasAv: 1 }; });
+            try { draw(); } catch (e) {}
+          }).catch(function () {});
+        }
+        if (!L.length) return;
+      }
       var pick = L.filter(function (p) { return /qor/i.test(p.name || ''); })[0];
       if (!pick) pick = L.slice().sort(function (a, b) { return (b.elo || 0) - (a.elo || 0); })[0];
       if (!pick || bt.__face === pick.uid) return;
       bt.__face = pick.uid;
       bt.classList.add('hxBotBig');
-      bt.style.backgroundImage = 'url(/api/av/' + encodeURIComponent(pick.uid) + '?botav=2)';
+      // !important shart: #nvBotRow da background qisqartmasi !important bilan turibdi
+      bt.style.setProperty('background-image', 'url(/api/av/' + encodeURIComponent(pick.uid) + '?botav=2)', 'important');
       var nm = String(pick.name || '').replace(/\s*BOT(?![A-Za-z])/gi, '').replace(/\s+/g, ' ').trim();
       var b1 = bt.querySelector('div b'); if (b1) b1.textContent = nm || 'Botlar';
       var sub = bt.querySelector('div div'); if (sub) sub.textContent = '10 ta botdan biri';
