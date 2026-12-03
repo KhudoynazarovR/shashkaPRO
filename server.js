@@ -333,6 +333,22 @@ function serveFile(req, res) {
     html = html.replace(/(lobbyclient|roomclient|sound)\.js(\?v=[0-9a-zA-Z]+)?/g, "$1.js?v=" + VER);
     // ⚡ mahalliy skript/uslublar: ?h=<mazmun xeshi> (uzoq keshlanadi)
     html = html.replace(/(src|href)="\/([A-Za-z0-9_\-\/]+\.(?:js|css))(\?[^"]*)?"/g, (m0, a, f) => { const h = fileHash(f); return h ? a + '="/' + f + "?h=" + h + '"' : m0; });
+    // ⏳ Birinchi ekranga kerak bo'lmagan skriptlar sahifa ochilgandan keyin yuklanadi.
+    // Ilgari hammasi defer bilan birga kelardi: 29 ta skript, DCL 3,1 s. Bular faqat
+    // o'yin xonasi, menyu, turnir, profil va reyting ochilganda kerak — bosh ekran
+    // chizilgach, orqa fonda tartib bilan yuklanadi (async=false tartibni saqlaydi).
+    // ?pad=1 da bu skriptlar baribir olib tashlangan — u yerga tegmaydi.
+    if (!/[?&]pad=1/.test(req.url || "")) {
+      const LAZY = /\/(roomclient|menu|profile|ratings|weeklyview|sharecard|dailyq|arenaview|leagueview|tlist|tarena|tform|dragon|daraxt)\.js/;
+      const lazy = [];
+      html = html.replace(/<script src="(\/[^"]+\.js[^"]*)"[^>]*>\s*<\/script>\s*/g, (m0, src) => {
+        if (!LAZY.test(src)) return m0;
+        lazy.push(src); return "";
+      });
+      if (lazy.length) html = html.replace("</body>", '<script>(function(){var L=' + JSON.stringify(lazy) +
+        ';function go(){for(var i=0;i<L.length;i++){var e=document.createElement("script");e.src=L[i];e.async=false;document.body.appendChild(e)}}' +
+        'if(document.readyState==="complete")setTimeout(go,0);else addEventListener("load",function(){setTimeout(go,0)})})();</script>\n</body>');
+    }
     // 🪟 o'yin xonasi zal ichidagi oynada (emb=1): Telegram obyekti asosiy sahifadan olinadi (qayta yuklanmaydi, tebranish va h.k. ishlaydi)
     if (/[?&]emb=1/.test(req.url || "")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script>try{if(window.parent!==window&&window.parent.Telegram&&window.parent.Telegram.WebApp){window.Telegram=window.parent.Telegram;window.__spEmb=1}}catch(e){}</script>');
     return sendSmart(req, res, { "Content-Type": types[".html"], "Cache-Control": "no-cache" }, "h-" + _cr.createHash("md5").update(html).digest("hex"), () => Buffer.from(html));
