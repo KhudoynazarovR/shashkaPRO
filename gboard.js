@@ -456,22 +456,43 @@ async function openMatchedViews(g, otherChat, otherUid, ci) {
   }
   save(true);
 }
+// Commands always explain their status; retry only an explicit Telegram flood limit.
+async function sendSeekStatus(chat, text, extra = {}) {
+  const payload = { chat_id: chat, text, ...extra };
+  let r = await G.tg('sendMessage', payload);
+  if (r?.error_code === 429) {
+    const delay = Math.max(1, Number(r.parameters?.retry_after) || 2);
+    if (delay <= 60) {
+      await new Promise(resolve => setTimeout(resolve, delay * 1000 + 250));
+      r = await G.tg('sendMessage', payload);
+    }
+  }
+  return r;
+}
 async function cmdSeek(msg) {
   if (!msg?.chat || !msg.from) return;
   const uid = String(msg.from.id), chat = msg.chat.id;
   if (!loaded) return G.tg('sendMessage', { chat_id: chat, text: 'Baza yuklanmoqda. /raqib ni qayta yozing.' });
   for (const g of games.values()) {
-    if (ownedSearch(g, uid)) return; // repeated command does not create another announcement
+    if (ownedSearch(g, uid)) return sendSeekStatus(chat, '🔍 Raqib qidiruvi allaqachon faol. To‘xtatish: /stop');
     if (g.st === 'play' && [g.w?.uid, g.k?.uid].includes(uid)) {
       const view = (g.v || []).find(v => v.mid && String(v.chat) === String(chat));
-      if (view) { push(g, view); return; }
-      return G.tg('sendMessage', { chat_id: chat, text: 'Avval davom etayotgan o‘yinni yakunlang.' });
+      if (view) {
+        push(g, view);
+        return sendSeekStatus(chat, 'Sizda davom etayotgan o‘yin bor. Doskaga qayting yoki o‘yinni yakunlang.', { reply_parameters: { message_id: view.mid, allow_sending_without_reply: true } });
+      }
+      return sendSeekStatus(chat, 'Avval davom etayotgan o‘yinni yakunlang.');
     }
   }
   const g = nw(), u = { uid, name: nameOf(msg.from) };
   g.chat = chat; g.private = msg.chat.type === 'private'; g.ci = String(chat);
   g.tc = TC.name; g.cmdSeek = true; games.set(g.id, g);
-  await find(g, u, { command: true, chat_instance: g.ci });
+  try { await find(g, u, { command: true, chat_instance: g.ci }); }
+  catch (e) {
+    console.log('[gboard] /raqib:', e.message);
+    if (g.st === 'wait') { seekOff(g); if (!g.v.length) games.delete(g.id); save(true); }
+    return sendSeekStatus(chat, 'Qidiruvni ochishda xato yuz berdi. /raqib ni qayta yozing.');
+  }
 }
 async function cmdStop(msg) {
   if (!msg?.chat || !msg.from) return;
@@ -521,15 +542,26 @@ async function find(g, u, q) {
   setTimeout(() => { if (active()) { seekOff(g); draw(g); } }, 120000).unref();
   for (const chat of targets) {
     if (!active()) break;
-    if (coolLeft(chat)) continue;
-    const r = await G.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: txt, reply_markup: kbx, disable_notification: String(chat) !== String(g.chat) });
+    const origin = String(chat) === String(g.chat);
+    if (coolLeft(chat) && !(origin && g.cmdSeek)) continue;
+    const payload = { parse_mode: 'HTML', reply_markup: kbx, disable_notification: !origin };
+    let r;
+    if (origin && g.cmdSeek) r = await sendSeekStatus(chat, txt, payload);
+    else r = await G.tg('sendMessage', { chat_id: chat, text: txt, ...payload });
     if (r && r.ok) {
       const mid = r.result.message_id;
       if (active()) { g.smids.push({ chat, mid }); save(true); }
       else queueSeekDelete(chat, mid);
     }
   }
-  if (g.cmdSeek && active() && !g.smids.length) { seekOff(g); games.delete(g.id); save(true); }
+  if (g.cmdSeek && active()) {
+    if (!g.smids.length) {
+      seekOff(g); games.delete(g.id); save(true);
+      await sendSeekStatus(g.chat, '⚠️ Qidiruv e’lonini yuborib bo‘lmadi. /raqib ni qayta yozing.');
+    } else if (!g.smids.some(v => String(v.chat) === String(g.chat))) {
+      await sendSeekStatus(g.chat, '🔍 Qidiruv boshqa guruhlarda faol. To‘xtatish: /stop');
+    }
+  }
 }
 
 // eski xabar bosilsa (server qayta ishga tushgan bo'lsa) — shu xabarda yangi doska ochiladi
