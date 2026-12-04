@@ -130,8 +130,9 @@ function kb(g, flip) {
     rows.push([{ text: '📊 TOP 50', callback_data: 'g:gb:' + g.id + ':top' },
                { text: '✖ Bekor', callback_data: 'g:gb:' + g.id + ':x' }]);
   } else if (g.st === 'play') {
-    rows.push([{ text: '🏳 Taslim', callback_data: 'g:gb:' + g.id + ':gv' },
-               { text: '🤝 Durang', callback_data: 'g:gb:' + g.id + ':dr' }]);
+    rows.push([{ text: '🏳', callback_data: 'g:gb:' + g.id + ':gv' },
+               { text: '🤝', callback_data: 'g:gb:' + g.id + ':dr' }]);
+    rows.push([{ text: 'Reyting rejimi', callback_data: 'g:gb:' + g.id + ':ri' }]);
   } else {
     if (g.w && g.k) rows.push([{ text: g.rematch && g.rematch.length ? '🔁 Revanshni tasdiqlash' : '🔁 Revansh', callback_data: 'g:gb:' + g.id + ':re' }]);
     rows.push([{ text: '➕ Yangi doska', callback_data: 'g:gb:' + g.id + ':new' },
@@ -142,7 +143,8 @@ function kb(g, flip) {
 function head(g) {
   if (g.st === 'play') {
     const who = turnSeat(g);
-    return (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + '<b>' + esc(who ? who.name : 'O‘yinchi') + '</b>';
+    const w = esc(g.w ? g.w.name : 'O‘yinchi'), b = esc(g.k ? g.k.name : 'O‘yinchi');
+    return 'O‘ynaydi: ⚪ ' + w + ' · ⚫ ' + b + '\n\nNavbat: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + '<b>' + esc(who ? who.name : 'O‘yinchi') + '</b>';
   }
   const w = g.w ? esc(g.w.name) : 'bo‘sh', k = g.k ? esc(g.k.name) : 'bo‘sh';
   if (g.st === 'over') {
@@ -415,6 +417,7 @@ async function onCallback(q, d, uid) {
     await require('./grp.js').showTop(chat, uid);
     return true;
   }
+  if (d[3] === 'ri') return ans(q, 'Reyting: umumiy TOP 50 uchun hisoblanadi'), true;
   if (d[3] === 'sx') {
     if (!g || !g.seek || g.st !== 'wait') return ans(q, 'Qidiruv yakunlangan'), true;
     if (![g.w?.uid, g.k?.uid].includes(String(uid))) return ans(q, 'Qidiruvni boshlagan odam yopadi'), true;
