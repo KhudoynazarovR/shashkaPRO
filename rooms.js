@@ -97,7 +97,7 @@ function createRooms({ send, clients, onFinish }) {
   function clockRunning(room) {
     if(room.masterPaused)return false;
     if (room.vsBot && room.tc === "∞") return false;   // bot bilan vaqtsiz o'yin
-    if (room.gt) return !!(room.white && room.black && !room.finished && room.turnStartedAt > 0);   // 🏆 guruh kubogi: soat o'yin boshlanishi bilan yuradi (kelmagan vaqtdan yutqazadi)
+    if (room.gt || room.masterSimul) return !!(room.white && room.black && !room.finished && room.turnStartedAt > 0);   // 🏆 guruh kubogi: soat o'yin boshlanishi bilan yuradi (kelmagan vaqtdan yutqazadi)
     return !!(room.white && room.black && !room.finished && room.plies >= 2);
   }
 
@@ -245,7 +245,7 @@ function createRooms({ send, clients, onFinish }) {
       winner: room.winner,
       reason: room.reason,
       clock: currentClock(room),
-      clockRunning: clockRunning(room), masterPaused:!!room.masterPaused,
+      clockRunning: clockRunning(room), masterPaused:!!room.masterPaused, masterSimul:!!room.masterSimul,
       timeMs: room.timeMs,
       incMs: room.incMs,
       incByColor:room.incByColor||null,masterHostTc:room.masterHostTc||null,masterHostColor:room.masterHostColor||null,
@@ -519,6 +519,7 @@ function createRooms({ send, clients, onFinish }) {
     }
     if (opts && opts.white) room.white = { uid: String(opts.white.uid), name: opts.white.name, clientId: opts.white.clientId || null };
     if (opts && opts.black) room.black = { uid: String(opts.black.uid), name: opts.black.name, clientId: opts.black.clientId || null };
+    if (room.masterSimul && room.white && room.black) room.turnStartedAt = Date.now();
     rooms.set(roomId, room);
     return room;
   }
@@ -1129,7 +1130,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     const now = Date.now();
     for (const room of rooms.values()) {
       // Seriyaning 2+ o'yinida birinchi yurish uchun 30 soniya
-      if (room.white && room.black && !room.finished && room.plies < 2 && room.gamesTotal > 1 && (room.played || 0) > 0 && !room.arena) {
+      if (!room.masterSimul && room.white && room.black && !room.finished && room.plies < 2 && room.gamesTotal > 1 && (room.played || 0) > 0 && !room.arena) {
         const k = room.played + ":" + room.plies + ":" + room.turn;
         if (room._fmKey !== k) { room._fmKey = k; room._fmSince = now; }
         else if (now - room._fmSince >= 30000) { finish(room, other(room.turn), "timeout"); continue; }
@@ -1160,7 +1161,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     const now = Date.now();
     for (const [rid, room] of rooms) {
       if (!global.__spFM) global.__spFM = setInterval(() => { const t0 = Date.now(); for (const rm of rooms.values()) { try {
-        if (rm.gt || rm.arena) continue;   // 🏆 guruh kubogi — bu qoida yo'q, soat o'zi hal qiladi
+        if (rm.gt || rm.arena || rm.masterSimul) continue;   // 🏆 guruh kubogi — bu qoida yo'q, soat o'zi hal qiladi
         if (rm.finished || rm.vsBot || rm.simul || /^S/.test(String(rm.id || "")) || !rm.white || !rm.black || rm.plies >= 2) { if (rm.finished || rm.plies >= 2) rm.waitSince = 0; continue; }
         // 15 soniya har bir birinchi yurish uchun alohida, va faqat navbatdagi o'yinchi xonaga kirgandan keyin sanaladi
         if (rm._fmP !== rm.plies) { rm._fmP = rm.plies; rm.waitSince = 0; }
@@ -1168,7 +1169,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         if (!rm.waitSince) { if (isOnline(rm[rm.turn]) || t0 - rm._crAt > 60000) rm.waitSince = t0; continue; }
         if (t0 - rm.waitSince >= 15000) { rm.waitSince = 0; finish(rm, rm.turn === "white" ? "black" : "white", "noshow"); }
       } catch (e) {} } }, 1000);
-      if (now - room.lastActive > IDLE_MS) rooms.delete(rid);
+      if (now - room.lastActive > IDLE_MS && !(room.masterSimul && !room.finished)) rooms.delete(rid);
     }
   }, 10 * 60 * 1000).unref();
 
