@@ -32,7 +32,7 @@ function nw() {
   return { id: rid(), b: RR.startPosition(), turn: RR.WHITE, w: null, k: null, sel: null, st: 'wait', over: null, at: Date.now(), chat: 0, mid: 0, ci: '', n: 0, v: [] };
 }
 // 💾 o'yinlar bazaga yoziladi — server qayta ishga tushsa ham davom etadi
-const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst', 'tc', 'clk', 'cat', 'last', 'sel', 'chain', 'private', 'seek', 'smids', 'smid', 'cmdSeek'];
+const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'startRating', 'rematch', 'dst', 'tc', 'clk', 'cat', 'last', 'sel', 'chain', 'private', 'seek', 'smids', 'smid', 'cmdSeek'];
 let svTmr = null, loaded = false, checkpoint = Promise.resolve(), stamp = 0;
 function persistCheckpoint(o) {
   if (typeof store.kvSet !== 'function') return;
@@ -121,6 +121,22 @@ function preview(g, mv) {
   return b;
 }
 function inlineView(g) { return (g.v || []).find(v => v.imid); }
+function playerRating(p) {
+  if (!p) return null;
+  const r=Number((store.db.grpElo || {})[String(p.uid)]);
+  return Number.isFinite(r) && r>0 ? Math.round(r) : 1000;
+}
+function freezeRatings(g) {
+  if (!g.startRating && g.w && g.k) g.startRating={w:playerRating(g.w),k:playerRating(g.k)};
+  return g.startRating;
+}
+function shortBoardName(p) {
+  const name=String(p?.name || 'O‘yinchi').replace(/\s+/g,' ').trim() || 'O‘yinchi';
+  const a=Array.from(name); return esc(a.length>12?a.slice(0,11).join('')+'…':name);
+}
+function displayRating(g,side) {
+  return (g.startRating || {})[side] ?? playerRating(g[side]);
+}
 function inlineTC(value) {
   const m = /^(\d{1,2})\+(\d{1,2})$/.exec(String(value || ''));
   if (!m || +m[1] > 60 || (+m[1] === 0 && +m[2] === 0)) return TC;
@@ -138,6 +154,11 @@ function inlineResult(id, opt, thumb) {
 function kb(g, flip) {
   if (inlineView(g) && g.st === 'wait') return {inline_keyboard:[[{text:'O‘yinga qo‘shilish',callback_data:'g:gb:'+g.id+':ij'}],[{text:'Bekor qilish',callback_data:'g:gb:'+g.id+':x'}]]};
   const rows = [], mv = g.st === 'play' ? moves(g) : [];
+  if(inlineView(g) && g.st === 'play' && g.clk) {
+    const active = side => g.turn === side ? '▶ ' : '　';
+    const timer = (side, icon) => ({text:active(side)+icon+' '+mmss(clockLeft(g,side)),callback_data:'g:gb:'+g.id+':clock'});
+    rows.push([timer(RR.WHITE,'⚪'),timer(RR.BLACK,'⚫')]);
+  }
   // Faqat navbatdagi qonuniy qo'nish katagi.
   const step = (g.chain || []).length;
   const tg = step ? selectedMoves(g, mv).map(m => pathOf(m)[step]).filter(Boolean) : [];
@@ -176,6 +197,11 @@ function kb(g, flip) {
 }
 function head(g) {
   if (g.st === 'play') {
+    if (inlineView(g)) {
+      freezeRatings(g);
+      // Keep the message text stable; only the keyboard changes during play.
+      return '⚪ '+shortBoardName(g.w)+' · '+displayRating(g,'w')+'\n⚫ '+shortBoardName(g.k)+' · '+displayRating(g,'k');
+    }
     const who = turnSeat(g);
     const w = esc(g.w ? g.w.name : 'O‘yinchi'), b = esc(g.k ? g.k.name : 'O‘yinchi');
     const wt = g.clk ? ' · ' + (g.turn === RR.WHITE ? (g.cat ? '⏳ ' : '⏸ ') : '⏱ ') + mmss(clockLeft(g, RR.WHITE)) : '';
@@ -187,7 +213,7 @@ function head(g) {
     const rt = (p, side) => { const r = g.rating && g.rating[side]; return p && r ? ' · ' + r.after + ' (' + (r.delta >= 0 ? '+' : '') + r.delta + ')' : ''; };
     return '⚪ ' + w + rt(g.w, 'w') + '\n⚫ ' + k + rt(g.k, 'k') + '\n' + (g.over || 'Tugadi');
   }
-  if (inlineView(g)) return '⚪⚫ <b>ShashkaPRO</b> · ⏱ ' + esc(g.tc) + '\n<b>' + esc((g.w || g.k || {}).name || 'O‘yinchi') + '</b> raqib kutmoqda…';
+  if (inlineView(g)) return '⚪⚫ <b>ShashkaPRO</b> · ⏱ ' + esc(g.tc) + '\n' + (g.w?'⚪ ':'⚫ ') + '<b>' + shortBoardName(g.w || g.k) + '</b> · ' + playerRating(g.w || g.k) + '\nRaqib kutilmoqda…';
   return g.seek ? '🔍 Raqib izlanmoqda…' : '⚪ ' + w + ' · ⚫ ' + k;
 }
 const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.uid));
@@ -790,6 +816,7 @@ async function onCallback(q, d, uid) {
   }
   const a = d[3] || '', u = { uid: String(uid), name: nameOf(q.from) };
   if (!g.ci) g.ci = q.chat_instance || '';
+  if (a === 'clock') return ans(q, g.st==='play' ? 'Navbat: '+(g.turn===RR.WHITE?'⚪ ':'⚫ ')+(turnSeat(g)?.name||'') : 'O‘yin tugagan'),true;
   if (a === 'n') return ans(q, 'Oq katak — bu yerda o‘ynalmaydi'), true;   // bo'sh bosish ham javob bersin
 
   if (g.st === 'wait') {
@@ -803,7 +830,7 @@ async function onCallback(q, d, uid) {
       if(owner?.uid===u.uid) return ans(q,'O‘zingizga raqib bo‘la olmaysiz'),true;
       if(!owner || (g.w&&g.k)) return ans(q,'Joylar band'),true;
       g[g.w?'k':'w']=u; const tc=inlineTC(g.tc);
-      g.st='play'; g.at=Date.now(); g.clk={w:tc.base,k:tc.base};g.cat=0;
+      g.st='play'; g.at=Date.now(); g.clk={w:tc.base,k:tc.base};g.cat=0; freezeRatings(g);
       save(true); ans(q,'Boshladik!'); draw(g); syncBoardClock(g); return true;
     }
     if (a === 'find') return find(g, u, q), true;
@@ -855,6 +882,7 @@ async function onCallback(q, d, uid) {
       const tc = inlineView(g) ? inlineTC(g.tc) : TC;
       const next = nw(); next.w = g.k; next.k = g.w; next.st = 'play'; next.tc = tc.name; next.clk = { w: tc.base, k: tc.base }; next.cat = Date.now();
       next.chat = g.chat; next.private = g.private; next.mid = g.mid; next.ci = g.ci; next.ci2 = g.ci2; next.v = g.v;
+      if(inlineView(next)) freezeRatings(next);
       games.delete(g.id); games.set(next.id, next);
       save(true); ans(q, 'Revansh boshlandi!'); draw(next); scheduleBot(next); return true;
     }
