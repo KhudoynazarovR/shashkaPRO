@@ -494,6 +494,58 @@ function revive(q, id) {
   games.set(g.id, g); save(true);
   return g;
 }
+// KingKong draw decision: actual side to move, tablebase first, engine second.
+// No material-only automatic agreement and no agreement on analysis failure.
+async function kingDrawDecision(g, TB, engine) {
+  const map = { w: 1, W: 2, b: -1, B: -2 };
+  const board = g.b.flat().map(p => map[p] || 0);
+  const side = g.turn === RR.WHITE ? 1 : -1;
+  const botSide = g.w?.uid === BOT.uid ? 1 : -1;
+  const nw = board.filter(p => p > 0).length, nb = board.filter(p => p < 0).length;
+  if (nw > 3 || nb > 3 || !nw || !nb) return { accept: false, reason: 'endgame' };
+  function exact(result) {
+    const botResult = side === botSide || result === 'draw' ? result : result === 'win' ? 'loss' : 'win';
+    return { accept: botResult !== 'win', reason: 'tablebase', result: botResult };
+  }
+  try {
+    if (TB.ready() && board.filter(Boolean).length <= TB.max()) {
+      const v = TB.value(board, side);
+      if (Number.isInteger(v) && v >= 0 && v < 255) return exact(v === 0 ? 'draw' : v < 128 ? 'win' : 'loss');
+    }
+  } catch (_) {}
+  const result = await new Promise(resolve => {
+    let done = false;
+    const finish = v => { if (done) return; done = true; clearTimeout(timer); resolve(v); };
+    const timer = setTimeout(() => finish(null), 4500);
+    try { engine.move({ board, side, time: 2, maxTime: 2, wait: 4, book: false, tbAlways: true }, finish); }
+    catch (_) { finish(null); }
+  });
+  if (!result || result.error) return { accept: false, reason: 'unavailable' };
+  if (['win', 'loss', 'draw'].includes(result.tb)) return exact(result.tb);
+  if (!Number.isFinite(result.ev)) return { accept: false, reason: 'unavailable' };
+  const ev = result.ev * (side === botSide ? 1 : -1);
+  // Same tolerance as the existing Mini App draw policy. This is an estimate.
+  return { accept: ev <= 60, reason: 'engine', ev };
+}
+async function offerKingDraw(g, q) {
+  if (g._drawCheck) return ans(q, 'KingKong vaziyatni tekshirmoqda');
+  if ((g.chain || []).length) return ans(q, 'Avval urishni yakunlang');
+  const token = {}; g._drawCheck = token;
+  const ply = g.n, turn = g.turn;
+  let verdict;
+  try {
+    verdict = await kingDrawDecision(g, require('./tbprobe.js'), require('./kestoai.js'));
+  } catch (_) { verdict = { accept: false, reason: 'unavailable' }; }
+  finally { if (g._drawCheck === token) g._drawCheck = null; }
+  if (games.get(g.id) !== g || g.st !== 'play' || g.n !== ply || g.turn !== turn || (g.chain || []).length) return ans(q, 'Vaziyat o‘zgardi — qayta taklif qiling');
+  if (flagged(g)) return ans(q, 'Vaqt tugadi');
+  if (verdict.accept) {
+    finish(g, '🤝 Durang — KingKong qabul qildi', null); draw(g); return ans(q, '🤝 Durang qabul qilindi');
+  }
+  if (verdict.reason === 'unavailable') return ans(q, 'Tahlil hozir mavjud emas — qayta urinib ko‘ring');
+  if (verdict.reason === 'endgame') return ans(q, 'KingKong 3 ga 3 yoki kamroq donada durangni tekshiradi');
+  return ans(q, 'KingKong durangga rozi emas');
+}
 async function onCallback(q, d, uid) {
   ST.cb++;
   if (!loaded) return ans(q, 'Baza yuklanmoqda — qayta bosing'), true;
@@ -618,7 +670,7 @@ async function onCallback(q, d, uid) {
   }
   if (a === 'dr') {
     if (!mine) return ans(q, 'Faqat o‘yinchilar'), true;
-    if ([g.w?.uid, g.k?.uid].includes(BOT.uid)) return ans(q, 'Bot durangga rozi emas'), true;
+    if ([g.w?.uid, g.k?.uid].includes(BOT.uid)) { await offerKingDraw(g, q); return true; }
     g.dr = g.dr || {}; g.dr[u.uid] = 1;
     if (Object.keys(g.dr).length >= 2) { finish(g, '🤝 Durang', null); ans(q, ''); draw(g); return true; }
     return ans(q, 'Durang taklif qilindi — raqib tasdiqlasin'), true;
