@@ -21,6 +21,8 @@ const pendingBoards = new Map(), openingBoards = new Set();
 const topPanels = new Map(); // one TOP per chat/requester
 const closingPanels = new Set();
 const games = new Map();       // gid -> o'yin
+const seekDeletes = new Map();
+let seekDeleteTimer = null, seekDeleteBusy = false, seekSeq = 0;
 const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const sq = (r, c) => 'abcdefgh'[c] + (8 - r);
 const rid = () => require('crypto').randomBytes(4).toString('hex').slice(0, 6);
@@ -34,7 +36,7 @@ const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci
 let svTmr = null, loaded = false, checkpoint = Promise.resolve(), stamp = 0;
 function persistCheckpoint(o) {
   if (typeof store.kvSet !== 'function') return;
-  const snapshot = JSON.parse(JSON.stringify({ at: stamp, games: o }));
+  const snapshot = JSON.parse(JSON.stringify({ at: stamp, games: o, seekDeletes: Array.from(seekDeletes.values()) }));
   checkpoint = checkpoint.catch(() => false).then(() => store.kvSet('gboardCheckpoint', snapshot));
 }
 function save(now) {
@@ -48,7 +50,9 @@ function save(now) {
       // store.save() CHAQIRILMAYDI: u butun bazani (hamma foydalanuvchilarni) JSON ga
       // aylantirib yozadi va asosiy oqimni bloklaydi — ilovadagi jonli o'yinlar qotadi.
       // Doska holati alohida kichik yozuvga (kv) saqlanadi, bu yetarli.
+      store.db.gbSeekDeletes = Array.from(seekDeletes.values());
       persistCheckpoint(o);
+      if (!store.archiveQuery) store.save();
     } catch (e) { console.log('[gboard]', e.message); }
   };
   if (now) { if (svTmr) { clearTimeout(svTmr); svTmr = null; } return put(); }
@@ -58,14 +62,21 @@ async function load() {
   try {
     const cp = typeof store.kvGet === 'function' ? await store.kvGet('gboardCheckpoint') : null;
     stamp = Number(store.db.gbAt) || 0;
-    const o = cp && cp.games && cp.at >= stamp ? (stamp = cp.at, cp.games) : store.db.gb || {}, t = Date.now();
+    const useCp = cp && cp.games && cp.at >= stamp;
+    const o = useCp ? (stamp = cp.at, cp.games) : store.db.gb || {}, t = Date.now();
+    for (const x of (useCp ? cp.seekDeletes || store.db.gbSeekDeletes : store.db.gbSeekDeletes) || []) {
+      if (x && x.chat && x.mid) seekDeletes.set(seekDeleteKey(x.chat, x.mid), x);
+    }
     for (const k of Object.keys(o)) {
-      const x = o[k]; if (!x || !x.id || t - (x.at || 0) > IDLE) continue;
-      if (!x.chain || !x.chain.length) { x.sel = null; x.chain = []; } x.v = x.v || []; if (x.seek) seekOff(x); games.set(x.id, x);
+      const x = o[k]; if (!x || !x.id) continue;
+      if (x.seek || x.smid || (x.smids || []).length) seekOff(x);
+      if (t - (x.at || 0) > IDLE) continue;
+      if (!x.chain || !x.chain.length) { x.sel = null; x.chain = []; } x.v = x.v || []; games.set(x.id, x);
     }
     if (games.size) console.log('[gboard] tiklandi:', games.size, 'doska');
   } catch (e) { console.log('[gboard]', e.message); }
   loaded = true;
+  if (seekDeletes.size) { save(true); scheduleSeekDeletes(); }
   const pending = [...pendingBoards.values()]; pendingBoards.clear();
   for (const msg of pending) cmd(msg).catch(e => console.log('[gboard] pending:', e.message));
   for (const g of games.values()) if (g.st === 'play' && turnSeat(g)?.uid === BOT.uid) scheduleBot(g);
@@ -125,7 +136,7 @@ function kb(g, flip) {
     const btn = (s, ic, lb) => ic + ' ' + (s ? '✅ ' + String(s.name).slice(0, 12) : lb);
     rows.push([{ text: btn(g.w, '⚪', 'Oq bo‘lib kirish'), callback_data: 'g:gb:' + g.id + ':jw' },
                { text: btn(g.k, '⚫', 'Qora bo‘lib kirish'), callback_data: 'g:gb:' + g.id + ':jb' }]);
-    rows.push([{ text: '🔍 Raqib izlash', callback_data: 'g:gb:' + g.id + ':find' },
+    rows.push([{ text: g.seek ? '🛑 Qidirishni to‘xtatish' : '🔍 Raqib qidirish', callback_data: 'g:gb:' + g.id + (g.seek ? ':stop:' + g.seek : ':find') },
                { text: '🤖 KingKong bilan', callback_data: 'g:gb:' + g.id + ':bot' }]);
     rows.push([{ text: '📊 TOP 50', callback_data: 'g:gb:' + g.id + ':top' },
                { text: '✖ Bekor', callback_data: 'g:gb:' + g.id + ':x' }]);
@@ -328,12 +339,61 @@ function scheduleBot(g) {
 const ans = (q, text, alert) => G.tg('answerCallbackQuery', { callback_query_id: q.id, text: text || '', show_alert: !!alert });
 
 // 🔍 raqib izlash: joy olinadi, shu guruhda kutayotgan odam bo'lsa darhol juftlanadi
-function seekOff(g, txt) {
+const seekDeleteKey = (chat, mid) => String(chat) + ':' + String(mid);
+function queueSeekDelete(chat, mid) {
+  if (!chat || !mid) return;
+  const key = seekDeleteKey(chat, mid);
+  if (!seekDeletes.has(key)) seekDeletes.set(key, { chat, mid, at: Date.now(), next: 0, tries: 0 });
+  if (loaded) { save(true); scheduleSeekDeletes(); }
+}
+function scheduleSeekDeletes() {
+  if (!loaded || seekDeleteBusy || seekDeleteTimer || !seekDeletes.size) return;
+  const now = Date.now();
+  const next = Math.min(...Array.from(seekDeletes.values(), x => x.next || 0));
+  seekDeleteTimer = setTimeout(() => { seekDeleteTimer = null; drainSeekDeletes().catch(e => console.log('[seek delete]', e.message)); }, Math.max(0, next - now));
+  seekDeleteTimer.unref();
+}
+async function drainSeekDeletes() {
+  if (seekDeleteBusy) return;
+  seekDeleteBusy = true;
+  try {
+    const now = Date.now();
+    const jobs = Array.from(seekDeletes.entries()).filter(([, x]) => (x.next || 0) <= now).slice(0, 12);
+    for (const [key, x] of jobs) {
+      if (coolLeft(x.chat)) { x.next = Date.now() + coolLeft(x.chat) * 1000 + 250; continue; }
+      let r = null;
+      try { r = await G.tg('deleteMessage', { chat_id: x.chat, message_id: x.mid }); } catch (e) {}
+      if (r && (r.ok || /message to delete not found/i.test(r.description || ''))) { seekDeletes.delete(key); continue; }
+      if (r && r.error_code === 429) {
+        const until = Date.now() + Math.max(1, Number(r.parameters && r.parameters.retry_after) || 2) * 1000 + 250;
+        chatCool.set(String(x.chat), Math.max(chatCool.get(String(x.chat)) || 0, until));
+        x.next = until; continue;
+      }
+      // Telegram eski xabarni o'chirishga ruxsat bermasa, tugmalarini olib tashlashga urin.
+      if (r && (r.error_code === 400 || r.error_code === 403)) {
+        let e = null;
+        try { e = await G.tg('editMessageText', { chat_id: x.chat, message_id: x.mid, text: 'Qidiruv yakunlangan.', reply_markup: { inline_keyboard: [] } }); } catch (_) {}
+        if (e && (e.ok || /message is not modified|message to edit not found/i.test(e.description || ''))) { seekDeletes.delete(key); continue; }
+        if (e && e.error_code === 429) { x.next = Date.now() + Math.max(1, Number(e.parameters && e.parameters.retry_after) || 2) * 1000 + 250; continue; }
+      }
+      x.tries = (x.tries || 0) + 1;
+      x.next = Date.now() + Math.min(3600000, 2000 * Math.pow(2, Math.min(x.tries, 11)));
+    }
+    if (jobs.length) save(true);
+  } finally { seekDeleteBusy = false; scheduleSeekDeletes(); }
+}
+function seekOff(g) {
   const list = (g.smids && g.smids.length) ? g.smids : (g.smid ? [{ chat: g.chat, mid: g.smid }] : []);
   g.smid = 0; g.smids = []; g.seek = 0;
-  for (const x of list) {
-    G.tg('deleteMessage', { chat_id: x.chat, message_id: x.mid });
-  }
+  for (const x of list) queueSeekDelete(x.chat, x.mid);
+  if (loaded) save(true);
+}
+function seekRating(uid) {
+  const n = Number((store.db.grpElo || {})[String(uid)] ?? 1000);
+  return Number.isFinite(n) ? Math.round(n) : 1000;
+}
+function seekText(u) {
+  return '🔍 <b>' + esc(u.name) + '</b> · <b>' + seekRating(u.uid) + ' ELO</b>\nRaqib qidirmoqda.';
 }
 // bot a'zo bo'lgan guruhlar
 function allGroups() {
@@ -360,7 +420,7 @@ async function find(g, u, q) {
     return draw(o);
   }
   // e'lon: o'z guruhiga va bot a'zo bo'lgan boshqa guruhlarga. Kim bossa — o'sha raqib.
-  g.seek = Date.now(); ans(q, 'Raqib izlanmoqda…'); draw(g);
+  g.seek = seekSeq = Math.max(Date.now(), seekSeq + 1); g.at = Date.now(); ans(q, 'Raqib izlanmoqda…'); draw(g); save(true);
   if (g.private) {
     const seek = g.seek;
     setTimeout(() => {
@@ -369,8 +429,8 @@ async function find(g, u, q) {
     return;
   }
   const lbl = (g.w ? '⚫ Qora' : '⚪ Oq') + ' bo‘lib o‘ynash';
-  const txt = '🔍 <b>' + esc(u.name) + '</b> raqib izlamoqda' + (g.wElo ? '' : '') + '\nTugmani bosgan odam bilan o‘ynaydi.';
-  const kbx = { inline_keyboard: [[{ text: lbl, callback_data: 'g:gb:' + g.id + ':jx' }], [{ text: '✅ OK', callback_data: 'g:gb:' + g.id + ':sx' }]] };
+  const txt = seekText(u);
+  const kbx = { inline_keyboard: [[{ text: lbl, callback_data: 'g:gb:' + g.id + ':jx:' + g.seek }], [{ text: '✅ OK', callback_data: 'g:gb:' + g.id + ':sx:' + g.seek }]] };
   const targets = [String(g.chat)].concat(allGroups().filter(x => x !== String(g.chat))).slice(0, 12);
   const token = g.seek;
   const active = () => games.get(g.id) === g && g.st === 'wait' && g.seek === token;
@@ -382,8 +442,8 @@ async function find(g, u, q) {
     const r = await G.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: txt, reply_markup: kbx, disable_notification: String(chat) !== String(g.chat) });
     if (r && r.ok) {
       const mid = r.result.message_id;
-      if (active()) { g.smids.push({ chat, mid }); save(); }
-      else G.tg('deleteMessage', { chat_id: chat, message_id: mid });
+      if (active()) { g.smids.push({ chat, mid }); save(true); }
+      else queueSeekDelete(chat, mid);
     }
   }
 }
@@ -422,12 +482,20 @@ async function onCallback(q, d, uid) {
     return true;
   }
   if (d[3] === 'ri') return ans(q, 'Reyting: umumiy TOP 50 uchun hisoblanadi'), true;
-  if (d[3] === 'sx') {
-    if (!g || !g.seek || g.st !== 'wait') return ans(q, 'Qidiruv yakunlangan'), true;
-    if (![g.w?.uid, g.k?.uid].includes(String(uid))) return ans(q, 'Qidiruvni boshlagan odam yopadi'), true;
-    seekOff(g); ans(q, 'Qidiruv yopildi'); draw(g); return true;
+  if (d[3] === 'sx' || d[3] === 'stop' || d[3] === 'jx') {
+    const msg = q.message, ad = d[3] !== 'stop';
+    const matching = g && g.st === 'wait' && g.seek && (d[4] ? String(g.seek) === d[4] :
+      (ad && msg && (g.smids || []).some(v => String(v.chat) === String(msg.chat.id) && v.mid === msg.message_id)));
+    if (!matching) {
+      // Eski e'lon bosilsa, yangi qidiruvga yoki o'yinga ulanmasin.
+      if (ad && msg) queueSeekDelete(msg.chat.id, msg.message_id);
+      return ans(q, 'Qidiruv yakunlangan'), true;
+    }
+    if (d[3] !== 'jx') {
+      if (![g.w?.uid, g.k?.uid].includes(String(uid))) return ans(q, 'Qidiruvni boshlagan odam to‘xtatadi'), true;
+      seekOff(g); ans(q, 'Qidiruv to‘xtatildi'); draw(g); return true;
+    }
   }
-  if (d[3] === 'jx' && (!g || !g.seek || g.st !== 'wait')) return ans(q, 'Qidiruv yakunlangan'), true;
   try {
     LOG.push(new Date().toTimeString().slice(0, 8) + ' ' + (d[3] || '?') + ' ' + (g ? g.st : 'DOSKA-YO‘Q')
       + ' | …' + t4(uid) + (g && g.st === 'play' ? ' | navbat ' + (g.turn === RR.WHITE ? 'oq …' + t4(g.w && g.w.uid) : 'qora …' + t4(g.k && g.k.uid)) : ''));
