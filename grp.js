@@ -11,12 +11,80 @@ function nm(u) { return String((u && (u.first_name || u.username)) || 'O‘yinch
 function coins(uid, n) { const u = store.users()[String(uid)]; if (!u) return false; u.diamonds = (u.diamonds || 0) + n; return true; }
 const answer = (q, text, alert) => G.tg('answerCallbackQuery', { callback_query_id: q.id, text: String(text || '').slice(0, 195), show_alert: !!alert });
 
+// Telegram profile: unique new results, conservative legacy baseline.
+function legacyProfile(db, uid) {
+  const out = { n: '', w: 0, d: 0, l: 0, legacyApprox: false };
+  let groups = 0;
+  for (const t of Object.values(db.grpTop || {})) {
+    const p = t && t[uid]; if (!p) continue;
+    if (p.n) out.n = p.n;
+    const cnt = k => Math.max(0, Math.floor(Number(p[k]) || 0));
+    if (cnt('w') + cnt('d') + cnt('l') > 0) groups++;
+    for (const k of ['w','d','l']) out[k] = Math.max(out[k], cnt(k));
+  }
+  out.legacyApprox = groups > 1;
+  return out;
+}
+function profileStats(db, uid, fallback) {
+  uid = String(uid);
+  const p = (db.grpProfile || {})[uid] || legacyProfile(db, uid);
+  const w = Number(p.w) || 0, d = Number(p.d) || 0, l = Number(p.l) || 0, total = w+d+l;
+  const rating = Number((db.grpElo || {})[uid] ?? 1000);
+  return { name: fallback || p.n || 'O‘yinchi', rating: Number.isFinite(rating) ? Math.round(rating) : 1000,
+    w,d,l,total,success: total ? Math.round(100*(w+d/2)/total) : 0, legacyApprox: !!p.legacyApprox };
+}
+function recordProfile(db, room, w) {
+  if (room._profileRecorded) return;
+  const a=String(room.white.uid), b=String(room.black.uid);
+  if (a === b) return;
+  const key = room.profileGameId || (room.id ? 'room:'+room.id : '');
+  const seen = db.grpProfileSeen = db.grpProfileSeen || {};
+  if (key && Object.prototype.hasOwnProperty.call(seen,key)) { room._profileRecorded=true; return; }
+  const P = db.grpProfile = db.grpProfile || {};
+  for (const [id,seat,result] of [[a,room.white,w],[b,room.black,w==='w'?'l':w==='l'?'w':'d']]) {
+    if (!Object.prototype.hasOwnProperty.call(P,id)) P[id]=legacyProfile(db,id);
+    const p=P[id]; p.n=seat.name || p.n; p[result]=(Number(p[result])||0)+1;
+  }
+  room._profileRecorded=true;
+  if(key) seen[key]=1;
+}
+function profileText(uid, fallback) {
+  const p=profileStats(store.db,uid,fallback);
+  const suffix=p.legacyApprox?'\n\nℹ️ Eski guruh natijalari takrorlangan bo‘lishi mumkin. Tarixiy sonlar kamida ko‘rsatilgan miqdorda; foiz taxminiy. Yangi o‘yinlar bir marta hisoblanadi.':'';
+  return '👤 O‘yinchi: '+p.name+'\n📊 Reyting: '+p.rating+' ELO\n📈 Muvaffaqiyat: '+p.success+'%\n📚 Jami o‘yinlar soni: '+p.total+'\n🏆 G‘alaba: '+p.w+'\n🤝 Durang: '+p.d+'\n🏳 Mag‘lubiyat: '+p.l+suffix;
+}
+const profilePanels=new Map(), profileBusy=new Set();
+async function showProfile(chat, uid, name, refreshMid) {
+  uid=String(uid); const key=String(chat)+':'+uid;
+  if(profileBusy.has(key)) return;
+  profileBusy.add(key);
+  try {
+    const text=profileText(uid,name);
+    const reply_markup={inline_keyboard:[[{text:'🔄 Yangilash',callback_data:'g:pr:'+uid},{text:'✅ OK',callback_data:'g:pc:'+uid}]]};
+    const mid=refreshMid || profilePanels.get(key);
+    if(mid){
+      const r=await G.tg('editMessageText',{chat_id:chat,message_id:mid,text,reply_markup});
+      if(r&&(r.ok||/message is not modified/i.test(r.description||''))){profilePanels.set(key,mid);return r;}
+      if(!r||!/message to edit not found|message can.t be edited/i.test(r.description||''))return r;
+      profilePanels.delete(key);
+    }
+    const r=await G.tg('sendMessage',{chat_id:chat,text,reply_markup});
+    if(r?.ok)profilePanels.set(key,r.result.message_id);
+    return r;
+  } finally {profileBusy.delete(key);}
+}
+async function cmdProfile(msg) {
+  if(!msg?.chat||!msg.from)return;
+  return showProfile(msg.chat.id,String(msg.from.id),nm(msg.from));
+}
+
 // ---------- 📊 guruh reytingi
 function record(ci, room) {
   if (!ci || !room || !room.white || !room.black) return;
   const T = store.db.grpTop = store.db.grpTop || {}, t = T[ci] = T[ci] || {};
   const put = (s, r) => { const x = t[s.uid] = t[s.uid] || { n: s.name, w: 0, d: 0, l: 0 }; x.n = s.name; x[r]++; return x; };
   const w = room.winner === 'white' ? 'w' : room.winner === 'black' ? 'l' : 'd';
+  recordProfile(store.db, room, w); // seed from old totals BEFORE adding this game
   put(room.white, w); put(room.black, w === 'w' ? 'l' : w === 'l' ? 'w' : 'd');
   // 📈 reyting: hamma 1000 dan boshlaydi, K=20; ball hamma guruhda umumiy, bir o'yinga bir marta
   if (!room._elo) {
@@ -60,7 +128,7 @@ function globalTopText() {
   return '📊 UMUMIY TOP 50\n\n' + (rows.length ? rows.map((p, i) => (i + 1) + '. ' + p.rating + ' ' + p.name).join('\n') : 'Hali o‘yin natijasi yo‘q.');
 }
 function topMarkup(uid) {
-  return { inline_keyboard: [[{ text: '🔄 Yangilash', callback_data: 'g:t:' + uid }, { text: '✅ OK', callback_data: 'g:tc:' + uid }]] };
+  return { inline_keyboard: [[{ text: '👤 Profil', callback_data: 'g:p' }], [{ text: '🔄 Yangilash', callback_data: 'g:t:' + uid }, { text: '✅ OK', callback_data: 'g:tc:' + uid }]] };
 }
 async function showTop(chat, uid) {
   const key = topKey(chat, uid);
@@ -100,7 +168,7 @@ function gameOver(room, m) {
   const win = room.winner === 'white' ? 'w' : room.winner === 'black' ? 'b' : null;
   if (room.votes && win) { let ch = false; for (const [uid, v] of Object.entries(room.votes)) if (v === win && coins(uid, 5)) ch = true; if (ch) store.save(); }
   // 📊 natija (guruh noma'lum bo'lsa — keyinroq, birinchi tugma bosilganda yoziladi)
-  const snap = { white: room.white && { uid: room.white.uid, name: room.white.name }, black: room.black && { uid: room.black.uid, name: room.black.name }, winner: room.winner };
+  const snap = { profileGameId: room.id ? 'room:'+room.id : '', white: room.white && { uid: room.white.uid, name: room.white.name }, black: room.black && { uid: room.black.uid, name: room.black.name }, winner: room.winner };
   if (m.ci) record(m.ci, snap); else m.result = snap;
 }
 
@@ -120,6 +188,23 @@ function roomFinished(room) { try { require('./gcup.js').roomFinished(room); } c
 async function onCallback(q) {
   const d = String(q.data || '').split(':'), uid = String(q.from.id);
   if (d[0] !== 'g') return false;
+  if (d[1] === 'p' || d[1] === 'pr' || d[1] === 'pc') {
+    if (!q.message) return answer(q,'Profilni botda /profil orqali oching'),true;
+    if (d[1] !== 'p' && uid !== d[2]) return answer(q,'Faqat profil egasi'),true;
+    const chat=q.message.chat.id, mid=q.message.message_id, key=String(chat)+':'+uid;
+    if(d[1]==='pc'){
+      if(profileBusy.has(key))return answer(q,'Profil yangilanmoqda'),true;
+      profileBusy.add(key); answer(q,'');
+      try {
+        const r=await G.tg('deleteMessage',{chat_id:chat,message_id:mid});
+        if(r&&(r.ok||/message to delete not found/i.test(r.description||''))&&profilePanels.get(key)===mid)profilePanels.delete(key);
+      } finally {profileBusy.delete(key);}
+      return true;
+    }
+    answer(q,'');
+    await showProfile(chat,uid,nm(q.from),d[1]==='pr'?mid:undefined);
+    return true;
+  }
   const R = G.rooms();
   if (d[1] === 'v') {   // 🗳 ovoz
     const room = R && R.get(d[2]); learnCi(G.msgOf(d[2]), q);
@@ -190,4 +275,4 @@ async function onCallback(q) {
   return false;
 }
 async function cmdTop(msg) { return showTop(msg.chat.id, String(msg.from.id)); }
-module.exports = { record, recordM, mmOver, mmFinished, setLink: f => { LINK = f; try { require('./gcup.js').setLink(f); } catch (e) {} }, gameOver, roomFinished, onCallback, cmdTop, cmdTour, topText, showTop, globalTopRows, globalTopText };
+module.exports = { record, recordM, mmOver, mmFinished, setLink: f => { LINK = f; try { require('./gcup.js').setLink(f); } catch (e) {} }, gameOver, roomFinished, onCallback, cmdTop, cmdTour, topText, showTop, globalTopRows, globalTopText, cmdProfile, showProfile, profileStats };
