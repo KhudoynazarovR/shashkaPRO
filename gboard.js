@@ -32,7 +32,7 @@ function nw() {
   return { id: rid(), b: RR.startPosition(), turn: RR.WHITE, w: null, k: null, sel: null, st: 'wait', over: null, at: Date.now(), chat: 0, mid: 0, ci: '', n: 0, v: [] };
 }
 // 💾 o'yinlar bazaga yoziladi — server qayta ishga tushsa ham davom etadi
-const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst', 'tc', 'clk', 'cat', 'last', 'sel', 'chain', 'private', 'seek', 'smids', 'smid'];
+const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst', 'tc', 'clk', 'cat', 'last', 'sel', 'chain', 'private', 'seek', 'smids', 'smid', 'cmdSeek'];
 let svTmr = null, loaded = false, checkpoint = Promise.resolve(), stamp = 0;
 function persistCheckpoint(o) {
   if (typeof store.kvSet !== 'function') return;
@@ -441,11 +441,56 @@ function allGroups() {
       .map(z => z.trim()).filter(Boolean)));
   } catch (e) { return []; }
 }
+// /raqib — no board until an opponent joins. Reuse the same cross-chat queue.
+function ownedSearch(g, uid) { return g.st === 'wait' && g.seek && [g.w?.uid, g.k?.uid].includes(uid); }
+async function openMatchedViews(g, otherChat, otherUid, ci) {
+  const first = g.w?.uid === otherUid ? g.k : g.w;
+  const same = String(g.chat) === String(otherChat);
+  if (!g.v.some(v => v.mid && String(v.chat) === String(g.chat))) {
+    const v = await addView(g, g.chat, same && !g.private ? null : first?.uid, g.ci);
+    if (v?.mid) g.mid = v.mid;
+  }
+  if (!same && otherChat && !g.v.some(v => v.mid && String(v.chat) === String(otherChat))) {
+    g.ci2 = ci || String(otherChat);
+    await addView(g, otherChat, otherUid, g.ci2);
+  }
+  save(true);
+}
+async function cmdSeek(msg) {
+  if (!msg?.chat || !msg.from) return;
+  const uid = String(msg.from.id), chat = msg.chat.id;
+  if (!loaded) return G.tg('sendMessage', { chat_id: chat, text: 'Baza yuklanmoqda. /raqib ni qayta yozing.' });
+  for (const g of games.values()) {
+    if (ownedSearch(g, uid)) return; // repeated command does not create another announcement
+    if (g.st === 'play' && [g.w?.uid, g.k?.uid].includes(uid)) {
+      const view = (g.v || []).find(v => v.mid && String(v.chat) === String(chat));
+      if (view) { push(g, view); return; }
+      return G.tg('sendMessage', { chat_id: chat, text: 'Avval davom etayotgan o‘yinni yakunlang.' });
+    }
+  }
+  const g = nw(), u = { uid, name: nameOf(msg.from) };
+  g.chat = chat; g.private = msg.chat.type === 'private'; g.ci = String(chat);
+  g.tc = TC.name; g.cmdSeek = true; games.set(g.id, g);
+  await find(g, u, { command: true, chat_instance: g.ci });
+}
+async function cmdStop(msg) {
+  if (!msg?.chat || !msg.from) return;
+  if (!loaded) return G.tg('sendMessage', { chat_id: msg.chat.id, text: 'Baza yuklanmoqda. /stop ni qayta yozing.' });
+  const uid = String(msg.from.id); let stopped = 0;
+  for (const g of games.values()) {
+    if (!ownedSearch(g, uid)) continue;
+    seekOff(g); stopped++;
+    if (g.cmdSeek && !g.v.length) games.delete(g.id); else draw(g);
+  }
+  if (stopped) save(true);
+  return G.tg('sendMessage', { chat_id: msg.chat.id, text: stopped ? '🛑 Qidiruv to‘xtatildi.' : 'Faol qidiruv yo‘q.' });
+}
 async function find(g, u, q) {
-  if (g.seek) return ans(q, 'Raqib izlanmoqda…');
+  const reply = text => q.command ? Promise.resolve() : ans(q, text);
+  if (g.seek) return reply('Raqib izlanmoqda…');
   const mine = (g.w && g.w.uid === u.uid) || (g.k && g.k.uid === u.uid);
-  if (!mine) { if (!g.w) g.w = u; else if (!g.k) g.k = u; else return ans(q, 'Joylar band'); }
-  if (g.w && g.k) { g.st = 'play'; g.at = Date.now(); g.tc = TC.name; g.clk = { w: TC.base, k: TC.base }; g.cat = Date.now(); seekOff(g); ans(q, 'Boshladik!'); return draw(g); }
+  if (!mine) { if (!g.w) g.w = u; else if (!g.k) g.k = u; else return reply('Joylar band'); }
+  if (g.w && g.k) { g.st = 'play'; g.at = Date.now(); g.tc = TC.name; g.clk = { w: TC.base, k: TC.base }; g.cat = Date.now(); seekOff(g); reply('Boshladik!'); return draw(g); }
   for (const o of games.values()) {   // kutayotgan doska — shu guruhda yoki boshqasida
     if (o.id === g.id || o.st !== 'wait' || !o.seek) continue;
     const free = !o.w ? 'w' : !o.k ? 'k' : null, has = o.w || o.k;
@@ -453,22 +498,22 @@ async function find(g, u, q) {
     o[free] = u; o.st = 'play'; o.at = Date.now(); o.tc = TC.name; o.clk = { w: TC.base, k: TC.base }; o.cat = Date.now(); seekOff(o);
     if (o.v[0]) o.v[0].uid = has.uid;                      // birinchi guruh — o'sha odamning tomoni
     games.delete(g.id); seekOff(g); dropViews(g);
-    ans(q, 'Raqib topildi!');
-    if (String(o.chat) !== String(g.chat)) { await addView(o, g.chat, u.uid, q.chat_instance || ''); o.ci2 = q.chat_instance || ''; }
+    reply('Raqib topildi!');
+    await openMatchedViews(o, g.chat, u.uid, q.chat_instance || g.ci || '');
     return draw(o);
   }
   // e'lon: o'z guruhiga va bot a'zo bo'lgan boshqa guruhlarga. Kim bossa — o'sha raqib.
-  g.seek = seekSeq = Math.max(Date.now(), seekSeq + 1); g.at = Date.now(); ans(q, 'Raqib izlanmoqda…'); draw(g); save(true);
-  if (g.private) {
+  g.seek = seekSeq = Math.max(Date.now(), seekSeq + 1); g.at = Date.now(); reply('Raqib izlanmoqda…'); draw(g); save(true);
+  if (g.private && !g.cmdSeek) {
     const seek = g.seek;
     setTimeout(() => {
       if (games.get(g.id) === g && g.st === 'wait' && g.seek === seek) { seekOff(g); draw(g); }
     }, 120000).unref();
     return;
   }
-  const lbl = (g.w ? '⚫ Qora' : '⚪ Oq') + ' bo‘lib o‘ynash';
+  const lbl = g.cmdSeek ? '🎮 O‘ynash' : (g.w ? '⚫ Qora' : '⚪ Oq') + ' bo‘lib o‘ynash';
   const txt = seekText(u);
-  const kbx = { inline_keyboard: [[{ text: lbl, callback_data: 'g:gb:' + g.id + ':jx:' + g.seek }], [{ text: '✅ OK', callback_data: 'g:gb:' + g.id + ':sx:' + g.seek }]] };
+  const kbx = { inline_keyboard: [[{ text: lbl, callback_data: 'g:gb:' + g.id + ':jx:' + g.seek }], [{ text: '🛑 Qidirishni to‘xtatish', callback_data: 'g:gb:' + g.id + ':sx:' + g.seek }]] };
   const targets = [String(g.chat)].concat(allGroups().filter(x => x !== String(g.chat))).slice(0, 12);
   const token = g.seek;
   const active = () => games.get(g.id) === g && g.st === 'wait' && g.seek === token;
@@ -484,6 +529,7 @@ async function find(g, u, q) {
       else queueSeekDelete(chat, mid);
     }
   }
+  if (g.cmdSeek && active() && !g.smids.length) { seekOff(g); games.delete(g.id); save(true); }
 }
 
 // eski xabar bosilsa (server qayta ishga tushgan bo'lsa) — shu xabarda yangi doska ochiladi
@@ -624,8 +670,8 @@ async function onCallback(q, d, uid) {
       const ch = q.message && q.message.chat && q.message.chat.id;
       seekOff(g);
       ans(q, 'Boshladik!');
-      if (ch && !g.v.some(v => String(v.chat) === String(ch))) { await addView(g, ch, u.uid, q.chat_instance || ''); g.ci2 = q.chat_instance || ''; }
-      save(true); draw(g); return true;
+      await openMatchedViews(g, ch, u.uid, q.chat_instance || '');
+      draw(g); return true;
     }
     if (a === 'jw' || a === 'jb') {
       const mine = a === 'jw' ? 'w' : 'k', other = a === 'jw' ? 'k' : 'w';
@@ -737,6 +783,7 @@ async function cmd(msg) {
         return G.tg('sendMessage', { chat_id: msg.chat.id, text: 'Sizda davom etayotgan doska bor. O‘yinni davom ettiring.' });
       }
       if (!ownChat) continue;
+      if (o.cmdSeek && o.seek) continue;
       if (o.st === 'play' && o.w && o.k) continue;
       games.delete(id); seekOff(o); dropViews(o);
     }
@@ -770,4 +817,4 @@ function stat() {
     + 'Faol doska: ' + games.size
     + (LOG.length ? '\n\nOxirgi bosishlar:\n' + LOG.join('\n') : '');
 }
-module.exports = { cmd, onCallback, games, stat };
+module.exports = { cmd, cmdSeek, cmdStop, onCallback, games, stat };
