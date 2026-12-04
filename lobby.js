@@ -1505,7 +1505,7 @@ function createLobby({ send, clients, roomsApi }) {
         for(const g of sm.games){
           if(g.done)continue;
           const rm=roomsApi.get(g.roomId);
-          if(rm&&!rm.finished){roomToSimul.set(g.roomId,{sm,g});if(!sm.test){const timer=setTimeout(()=>simulNoShow(g,sm),SIMUL_NOSHOW_MS);if(timer.unref)timer.unref();}}
+          if(rm&&!rm.finished){roomToSimul.set(g.roomId,{sm,g});if(!sm.master&&!sm.test){const timer=setTimeout(()=>simulNoShow(g,sm),SIMUL_NOSHOW_MS);if(timer.unref)timer.unref();}}
           else {g.done=true;g.result='none';g.reason='restore_missing';sm.interrupted=true;}
         }
         if(sm.games.every(g=>g.done)){sm.status='finished';sm.finishedAt=Date.now();}
@@ -1650,7 +1650,7 @@ function createLobby({ send, clients, roomsApi }) {
       roomToSimul.set(roomId, { sm, g });
       if (hostWhite && !firstHostWhite) firstHostWhite = roomId;
       if(!sm.test)sendUid(p.uid, { type: 'lbGo', roomId, reason: 'simul', tname: sm.name, round: 0, color: hostWhite ? 'black' : 'white', opponent: sm.hostName, tc: sm.tc });
-      if(!sm.test){const timer=setTimeout(()=>simulNoShow(g,sm),SIMUL_NOSHOW_MS);if(timer.unref)timer.unref();}
+      if(!sm.master&&!sm.test){const timer=setTimeout(()=>simulNoShow(g,sm),SIMUL_NOSHOW_MS);if(timer.unref)timer.unref();}
     });
     toast(sm.hostUid, '🎭 ' + sm.name + ': ' + list.length + ' ta taxta ochildi');
     const first = sm.games.find(g => g.roomId === firstHostWhite) || sm.games[0];
@@ -1660,7 +1660,7 @@ function createLobby({ send, clients, roomsApi }) {
 
   // o'yinchi taxtaga umuman kirmagan bo'lsa, xo'jayin yutadi (xo'jayin hamma taxtada bir vaqtda bo'la olmaydi, shuning uchun faqat o'yinchi tekshiriladi)
   function simulNoShow(g, sm) {
-    if (g.done) return;
+    if (sm.master || g.done) return;
     if(sm.paused){const timer=setTimeout(()=>simulNoShow(g,sm),SIMUL_NOSHOW_MS);if(timer.unref)timer.unref();return;}
     const room = roomsApi.get(g.roomId);
     if (!room || room.finished || room.plies >= 1) return;
