@@ -140,23 +140,16 @@ function kb(g, flip) {
   return { inline_keyboard: rows };
 }
 function head(g) {
-  const w = g.w ? esc(g.w.name) : '<i>bo‘sh</i>', k = g.k ? esc(g.k.name) : '<i>bo‘sh</i>';
-  const rt = (p, side) => { if (!p) return ''; const r = g.rating && g.rating[side]; const n = r ? r.after : ((store.db.grpElo || {})[p.uid] || 1000); return ' · ' + n + (r ? ' (' + (r.delta >= 0 ? '+' : '') + r.delta + ')' : ''); };
-  const ck = sd => g.clk ? ' · ' + (g.st === 'play' && g.turn === sd ? '⏳ ' : '⏱ ') + mmss(clockLeft(g, sd)) : '';
-  let t = '<b>SHASHKAPRO | Doska</b>' + (g.tc ? ' · ' + g.tc : '') + '\n⚪ Oq: ' + w + rt(g.w, 'w') + ck(RR.WHITE) + '\n⚫ Qora: ' + k + rt(g.k, 'k') + ck(RR.BLACK) + '\n';
-  if (g.st === 'wait') return t + (g.seek ? '🔍 Raqib izlanmoqda…' : g.private ? 'Rang tanlang yoki raqib / KingKong bilan o‘ynang.' : 'Joy oling — pastdagi tugmani bosing.');
-  if (g.st === 'over') return t + (g.over || 'Tugadi');
-  const who = turnSeat(g);
-  t += 'Yuradi: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + esc(who ? who.name : '') + ' · ' + Math.ceil(g.n / 2 + 0.5) + '-yurish';
-  if (g.last) t += '\nOxirgi yurish: <b>' + sq(g.last.f[0], g.last.f[1]) + (g.last.cap ? ':' : '–') + sq(g.last.t[0], g.last.t[1]) + '</b>';
-  if (g.dinfo) t += ' · 🤝 ' + esc(g.dinfo);
-  if (g.sel) { const p = (g.chain || []).slice(-1)[0] || g.sel; t += '\nTanlandi: <b>' + sq(p[0], p[1]) + '</b> — • katakni bosing'; }
-  const cap = moves(g).filter(m => (m.captures || []).length);
-  if (cap.length) {   // qaysi dona urishi kerakligini aytamiz — aks holda o'yinchi boshqa donani bosib qoladi
-    const from = [...new Set(cap.map(m => sq(m.from[0], m.from[1])))];
-    t += '\n⚠️ Urish majburiy: <b>' + from.join('</b>, <b>') + '</b>';
+  if (g.st === 'play') {
+    const who = turnSeat(g);
+    return (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + '<b>' + esc(who ? who.name : 'O‘yinchi') + '</b>';
   }
-  return t;
+  const w = g.w ? esc(g.w.name) : 'bo‘sh', k = g.k ? esc(g.k.name) : 'bo‘sh';
+  if (g.st === 'over') {
+    const rt = (p, side) => { const r = g.rating && g.rating[side]; return p && r ? ' · ' + r.after + ' (' + (r.delta >= 0 ? '+' : '') + r.delta + ')' : ''; };
+    return '⚪ ' + w + rt(g.w, 'w') + '\n⚫ ' + k + rt(g.k, 'k') + '\n' + (g.over || 'Tugadi');
+  }
+  return g.seek ? '🔍 Raqib izlanmoqda…' : '⚪ ' + w + ' · ⚫ ' + k;
 }
 const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.uid));
 
@@ -201,15 +194,20 @@ async function flush(k, s) {
   if (s.busy) return;
   const wait = Math.max(0, s.cool - Date.now(), (chatCool.get(String(s.v.chat)) || 0) - Date.now());
   if (wait) { if (!s.tmr) { s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, wait); s.tmr.unref(); } return; }
-  s.busy = true; s.last = Date.now(); s.hits.push(s.last); chatHit(s.v.chat);
   const g = s.g, v = s.v, t0 = Date.now();
+  const text = head(g), reply_markup = kb(g, flipFor(g, v));
+  const sig = JSON.stringify([text, reply_markup]);
+  // Aynan bir xil doskani qayta yubormaymiz: Telegram limitini tejaydi.
+  if (s.sent === sig) { s.dirty = false; return; }
+  s.busy = true; s.dirty = false; s.last = Date.now(); s.hits.push(s.last); chatHit(s.v.chat);
   if (g._t) { const lg = t0 - g._t; g._t = 0; ST.lag += lg; ST.lagN++; if (lg > ST.lagMax) ST.lagMax = lg; }
   try {
-    const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) });
+    const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text, reply_markup });
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
     if (r && r.error_code === 429) { ST.e429++; const ra = ((r.parameters && r.parameters.retry_after) || 2) * 1000; s.cool = Date.now() + ra + 100; chatCool.set(String(v.chat), Math.max(chatCool.get(String(v.chat)) || 0, s.cool)); s.dirty = true; }
     else if (!r || (r.error_code >= 500)) { s.cool = Date.now() + 2000; s.dirty = true; }
-    else if (r && !r.ok && !/message is not modified/i.test(r.description || '')) console.log('[gboard] edit:', r.description);
+    else if (r && (r.ok || /message is not modified/i.test(r.description || ''))) s.sent = sig;
+    else if (r && !r.ok) console.log('[gboard] edit:', r.description);
   } catch (e) { console.log('[gboard]', e.message); s.cool = Date.now() + 2000; s.dirty = true; }
   s.busy = false; s.last = Math.max(s.last, Date.now());
   if (s.dirty) { s.dirty = false; push(s.g, s.v); }   // kutib turgan yangi holat bormi
@@ -290,20 +288,11 @@ function flagged(g) {   // vaqti tugaganini tekshirish
   finish(g, '⏱ Vaqt tugadi · G‘olib: <b>' + esc(sW ? sW.name : '') + '</b> 🏆', win);
   draw(g); return true;
 }
+// Soat serverda ishlashda davom etadi; vaqt uchun Telegram xabari tahrirlanmaydi.
 setInterval(() => {
   for (const g of games.values()) {
-    try {
-      if (flagged(g) || g.st !== 'play' || !g.clk) continue;
-      const vs = g.v && g.v.length ? g.v : [{ chat: g.chat, mid: g.mid, uid: null }];
-      for (const v of vs) {
-        if (!v.mid) continue;
-        const st = q.get(v.chat + ':' + v.mid);
-        // Refresh idle clock without flooding Telegram or delaying actual moves.
-        if (st && (st.busy || st.tmr || Date.now() - st.last < 30000)) continue;
-        if (coolLeft(v.chat) || chatBusy(v.chat)) continue;
-        push(g, v);
-      }
-    } catch (e) { console.log('[gboard] clock:', e.message); }
+    try { if (g.st === 'play') flagged(g); }
+    catch (e) { console.log('[gboard] clock:', e.message); }
   }
 }, 1000).unref();
 function apply(g, m) {
@@ -523,6 +512,8 @@ async function onCallback(q, d, uid) {
   }
   if (!/^\d\d$/.test(a)) return ans(q, ''), true;
   if (!me || me.uid !== u.uid) { note(g, u, a, mine ? 'NAVBAT-RAQIBDA' : 'O‘YINCHI-EMAS'); return ans(q, mine ? 'Navbat raqibda' : 'Siz bu o‘yinda emassiz'), true; }
+  const viewChat = q.message && q.message.chat ? q.message.chat.id : g.chat;
+  if (coolLeft(viewChat)) return ans(q, 'Doska yangilanmoqda'), true;
   const r = +a[0], c = +a[1], mv = moves(g);
 
   if (r > 7 || c > 7) return ans(q, 'Noto‘g‘ri katak'), true;
@@ -555,8 +546,8 @@ async function onCallback(q, d, uid) {
   const hint = must.length
     ? 'Urish majburiy: ' + [...new Set(must.map(x => sq(x.from[0], x.from[1])))].join(', ')
     : 'Bu dona yura olmaydi';
-  ans(q, cd ? hint + ' · Telegram ' + cd + ' s kutishni so‘radi' : hint);
-  if (!cd && Date.now() - (g._redraw || 0) > 15000) { g._redraw = Date.now(); draw(g); }   // eskirgan ekran: cheklov paytida ortiqcha tahrir yubormaymiz
+  ans(q, cd ? 'Doska yangilanmoqda' : hint);
+  // Noto‘g‘ri katak uchun yangi doska tahriri yuborilmaydi.
   return true;
 }
 // /doska — command is queued once while database loads.
