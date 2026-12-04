@@ -1187,13 +1187,13 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
   }
   function masterRoomSnapshots(ids){
     const out=[];
-    for(const id of ids){const rm=rooms.get(id);if(rm&&rm.masterSimul&&(!rm.vsBot||rm.masterTest)&&!rm.finished&&rm.white&&rm.black)out.push(JSON.parse(JSON.stringify(roomSaveCopy(rm),_rrep)));}
+    for(const id of ids){const rm=rooms.get(id);if(rm&&rm.masterSimul&&(!rm.vsBot||rm.masterTest)&&rm.white&&rm.black)out.push(JSON.parse(JSON.stringify(roomSaveCopy(rm),_rrep)));}
     return out;
   }
   function restoreMasterRooms(arr){
     const now=Date.now();
     for(const raw of arr||[]){
-      if(!raw||!/^Sm[0-9a-f]{16}G\d+$/.test(raw.id)||raw.finished||!raw.white||!raw.black||!Array.isArray(raw.moves))continue;
+      if(!raw||!/^Sm[0-9a-f]{16}G\d+$/.test(raw.id)||!raw.white||!raw.black||!Array.isArray(raw.moves)|| (raw.finished && !['white','black','draw'].includes(raw.winner)))continue;
       const o=JSON.parse(JSON.stringify(raw),_rrev),ex=rooms.get(o.id);
       o.members=ex?ex.members:new Set();o.names=ex?ex.names:new Map();
       for(const col of ['white','black']){
@@ -1203,7 +1203,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       o.masterSimul=true;o._tmp=false;o.turnStartedAt=now;o.lastActive=now;o.nextTimer=null;delete o._vs;
       if(o.masterTest){const bc=botColorOf(o);if(bc)o[bc].clientId='ai_'+o[bc].uid;o._sbBusy=0;}
       rooms.set(o.id,o);
-      if(o.masterTest&&srvBotOn(o))setTimeout(()=>srvBotKick(o),1500);
+      if(!o.finished&&o.masterTest&&srvBotOn(o))setTimeout(()=>srvBotKick(o),1500);
     }
   }
   function rSnap() {
