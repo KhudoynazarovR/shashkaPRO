@@ -36,13 +36,56 @@ function recordM(ci, s) {   // 🧠 Xotira natijasi
   put(s.a, s.win === 0 ? 'w' : s.win === 1 ? 'l' : 'd'); put(s.b, s.win === 1 ? 'w' : s.win === 0 ? 'l' : 'd');
   store.save();
 }
+// Barcha Telegram doskalari uchun bitta umumiy TOP 50.
+const topPanels = new Map(), topBusy = new Set();
+const topKey = (chat, uid) => String(chat) + ':' + String(uid);
+function globalTopRows(db, users) {
+  const E = db.grpElo || {}, people = new Map();
+  for (const group of Object.values(db.grpTop || {})) {
+    for (const [id, p] of Object.entries(group || {})) {
+      if (!p) continue;
+      const old = people.get(id);
+      if (!old || Number(p.r || 1000) > old.r) people.set(id, { name: p.n, r: Number(p.r || 1000) });
+      else if (!old.name && p.n) old.name = p.n;
+    }
+  }
+  for (const id of Object.keys(E)) if (!people.has(id)) people.set(id, { r: 1000 });
+  return Array.from(people, ([id, p]) => ({
+    id, name: Array.from(String((users[id] || {}).name || p.name || (id === 'bot_kingkong' ? 'KingKong' : 'O‘yinchi')).replace(/[\r\n]+/g, ' ')).slice(0, 36).join(''),
+    rating: Number(E[id] ?? p.r ?? 1000)
+  })).filter(p => Number.isFinite(p.rating)).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).slice(0, 50);
+}
+function globalTopText() {
+  const rows = globalTopRows(store.db, store.users());
+  return '📊 UMUMIY TOP 50\n\n' + (rows.length ? rows.map((p, i) => (i + 1) + '. ' + p.rating + ' ' + p.name).join('\n') : 'Hali o‘yin natijasi yo‘q.');
+}
+function topMarkup(uid) {
+  return { inline_keyboard: [[{ text: '🔄 Yangilash', callback_data: 'g:t:' + uid }, { text: '✅ OK', callback_data: 'g:tc:' + uid }]] };
+}
+async function showTop(chat, uid) {
+  const key = topKey(chat, uid);
+  if (topBusy.has(key)) return;
+  topBusy.add(key);
+  try {
+    const mid = topPanels.get(key), text = globalTopText(), reply_markup = topMarkup(uid);
+    if (mid) {
+      const r = await G.tg('editMessageText', { chat_id: chat, message_id: mid, text, reply_markup });
+      if (r && (r.ok || /message is not modified/i.test(r.description || ''))) return r;
+      if (!r || !/message to edit not found|message can.t be edited/i.test(r.description || '')) return r;
+      topPanels.delete(key);
+    }
+    const r = await G.tg('sendMessage', { chat_id: chat, text, reply_markup });
+    if (r && r.ok) topPanels.set(key, r.result.message_id);
+    return r;
+  } finally { topBusy.delete(key); }
+}
 function topText(ci, n, mm) {
-  const t = ((mm ? store.db.grpTopM : store.db.grpTop) || {})[ci] || {};
-  const E = store.db.grpElo || {};
-  const a = Object.entries(t).map(([u, x]) => Object.assign({ p: x.w * 2 + x.d }, x, { r: E[u] || x.r || 1000 }))
-    .sort((x, y) => (mm ? y.p - x.p : y.r - x.r) || y.w - x.w).slice(0, n || 10);
+  if (!mm) return globalTopText();
+  const t = ((store.db.grpTopM || {})[ci]) || {};
+  const a = Object.values(t).map(x => Object.assign({ p: x.w * 2 + x.d }, x))
+    .sort((x, y) => y.p - x.p || y.w - x.w).slice(0, n || 10);
   if (!a.length) return '📊 Bu guruhda hali o‘yin natijasi yo‘q.\n@DraughtsPRObot orqali doska tashlab o‘ynang!';
-  return (mm ? '🧠 Xotira — guruh TOP\n' : '📊 Guruh TOP\n') + a.map((x, i) => (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + ' ' + x.n + ' — ' + (mm ? x.p + ' ochko' : x.r + ' ball') + ' (' + x.w + '/' + x.d + '/' + x.l + ')').join('\n');
+  return '🧠 Xotira — guruh TOP\n' + a.map((x, i) => (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + ' ' + x.n + ' — ' + x.p + ' ochko (' + x.w + '/' + x.d + '/' + x.l + ')').join('\n');
 }
 function learnCi(m, q) {
   if (!m || !q.chat_instance || m.ci) return;
@@ -115,27 +158,36 @@ async function onCallback(q) {
     if (!MR.again(r)) return answer(q, 'Hozir revansh qilib bo‘lmaydi'), true;
     answer(q, '🔁 Revansh! Ikkalangiz «O‘yinga kirish» ni bosing'); G.mmNow(r); return true;
   }
-  if (d[1] === 'tc') { // close a standalone TOP message only
-    if (!q.message || String(uid) !== d[2]) return answer(q, 'TOPni ochgan odam yopadi'), true;
-    answer(q, '');
-    await G.tg('deleteMessage', { chat_id: q.message.chat.id, message_id: q.message.message_id });
+  if (d[1] === 'tc') {
+    if (!q.message || uid !== d[2]) return answer(q, 'TOPni ochgan odam yopadi'), true;
+    const chat = q.message.chat.id, mid = q.message.message_id, key = topKey(chat, uid);
+    if (topBusy.has(key)) return answer(q, 'TOP yangilanmoqda'), true;
+    topBusy.add(key); answer(q, '');
+    try {
+      const r = await G.tg('deleteMessage', { chat_id: chat, message_id: mid });
+      if (r && (r.ok || /message to delete not found/i.test(r.description || '')) && topPanels.get(key) === mid) topPanels.delete(key);
+    } finally { topBusy.delete(key); }
     return true;
   }
-  if (d[1] === 't') {   // 📊 guruh TOP
-    if (q.message) { // oddiy xabar (/top) — xabar o'zgaradi
-      if (d[2] && d[2] !== uid) return answer(q, 'TOPni ochgan odam yangilaydi'), true;
-      G.tg('editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, text: topText(q.chat_instance, 10), reply_markup: { inline_keyboard: [[{ text: '🔄 Yangilash', callback_data: 'g:t:' + uid }, { text: '✅ OK', callback_data: 'g:tc:' + uid }]] } });
-      return answer(q, ''), true;
+  if (d[1] === 't') {
+    if (!q.message) {
+      if (d[2]) learnCi(G.msgOf(d[2]), q);
+      await G.tg('answerCallbackQuery', { callback_query_id: q.id, url: 'https://t.me/DraughtsPRObot?start=top50' });
+      return true;
     }
-    for (const id of [d[2]]) { const m = id && G.msgOf(id); learnCi(m, q); }
-    return answer(q, topText(q.chat_instance, 5), true), true;
+    if (d[2] && /^\d+$/.test(d[2]) && d[2] !== uid) return answer(q, 'TOPni ochgan odam yangilaydi'), true;
+    answer(q, '');
+    const chat = q.message.chat.id, mid = q.message.message_id, key = topKey(chat, uid);
+    if (!d[2] || d[2] === uid) {
+      if (!topPanels.has(key)) topPanels.set(key, mid);
+    }
+    await showTop(chat, uid);
+    return true;
   }
   if (d[1] === 'tv') return require('./tvgrp.js').onCallback(q);   // 📺 jonli efir doskasi
   if (d[1] === 'gb') return require('./gboard.js').onCallback(q, d, uid);   // 🎲 guruhdagi tugmali doska
   if (d[1] === 'j' || d[1] === 's' || d[1] === 'x' || d[1] === 'l') return require('./gcup.js').onCallback(q, d, uid);   // 🏆 kubok
   return false;
 }
-async function cmdTop(msg) {
-  return G.tg('sendMessage', { chat_id: msg.chat.id, text: '📊 Guruh reytingi — @DraughtsPRObot doskalarida o‘ynalgan o‘yinlar bo‘yicha.', reply_markup: { inline_keyboard: [[{ text: '📊 Ko‘rish', callback_data: 'g:t:' + msg.from.id }, { text: '✅ OK', callback_data: 'g:tc:' + msg.from.id }]] } });
-}
-module.exports = { record, recordM, mmOver, mmFinished, setLink: f => { LINK = f; try { require('./gcup.js').setLink(f); } catch (e) {} }, gameOver, roomFinished, onCallback, cmdTop, cmdTour, topText };
+async function cmdTop(msg) { return showTop(msg.chat.id, String(msg.from.id)); }
+module.exports = { record, recordM, mmOver, mmFinished, setLink: f => { LINK = f; try { require('./gcup.js').setLink(f); } catch (e) {} }, gameOver, roomFinished, onCallback, cmdTop, cmdTour, topText, showTop, globalTopRows, globalTopText };
