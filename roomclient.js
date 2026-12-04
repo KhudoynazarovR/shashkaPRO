@@ -1211,7 +1211,7 @@
       var bar = document.getElementById("rcClaim");
       var me = st.color, opp = me === "white" ? "black" : me === "black" ? "white" : null;
       var off = opp && st.offAt && st.offAt[opp];
-      if (!opp || st.finished || st.vsBot || !off || st[opp + "Online"] || (st.moves || []).length < 2 || Date.now() < claimHide) { if (bar) bar.remove(); return; }
+      if (!opp || st.finished || st.masterSimul || /^Sm/.test(roomId) || st.vsBot || !off || st[opp + "Online"] || (st.moves || []).length < 2 || Date.now() < claimHide) { if (bar) bar.remove(); return; }
       if (!bar) {
         bar = document.createElement("div"); bar.id = "rcClaim";
         bar.style.cssText = "position:fixed;left:10px;right:10px;bottom:18px;z-index:2147483000;background:#1b1f45;border:1px solid #f59e0b;border-radius:18px;padding:12px;color:#fff;font:600 15px system-ui,sans-serif;text-align:center;box-shadow:0 6px 24px #0009";
@@ -1653,7 +1653,7 @@
       renderChat();
       elInfo.textContent = (st.color === "spectator" ? ""   // tomoshabinlar soni va rasmlari tepada
         : "") +
-        (bothIn() && !st.finished && !st.clockRunning && !st.vsBot && st.timeMs && st.color !== "spectator"
+        (bothIn() && !st.finished && !st.masterSimul && !/^Sm/.test(roomId) && !st.clockRunning && !st.vsBot && st.timeMs && st.color !== "spectator"
           ? (st.spectators ? "\n" : "") + "⏱ " + st.tc + " (daqiqa + soniya)\n⏳ Birinchi yurish " + (st.arena ? 30 : 15) + " soniya ichida qilinmasa, texnik mag‘lubiyat"
           : "");
       elInfo.style.whiteSpace = "pre-line"; document.body.classList.toggle("rcPlaying", st.color !== "spectator" && !st.finished && (st.moves || []).length > 0);
@@ -2166,7 +2166,7 @@
         var ae = document.getElementById("spAE"); if (ae && !st.finished) ae.remove();
         var bar = document.getElementById("spFM");
         var turn = st.turn || (st.moves.length % 2 === 0 ? "white" : "black");
-        var on = !st.finished && st.everJoined && (st.arena ? !!st.arenaFirstDeadline : st.moves.length < 2 && bothIn() && !st.vsBot);
+        var on = !st.finished && st.everJoined && !st.masterSimul && !/^Sm/.test(roomId) && (st.arena ? !!st.arenaFirstDeadline : st.moves.length < 2 && bothIn() && !st.vsBot);
         if (!on) { if (bar) bar.remove(); _fmKey = -1; _fmLast = -1; return; }
         if (_fmKey !== st.moves.length) { _fmKey = st.moves.length; _fmT0 = Date.now(); _fmLast = -1; }
         var left = st.arena ? Math.max(0, Math.min(30, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000))) : Math.max(0, 15 - Math.floor((Date.now() - _fmT0) / 1000));
@@ -2233,7 +2233,7 @@
         st.gamesTotal = m.gamesTotal || 1; st.played = m.played || 0; st.seriesScore = m.seriesScore || null;
         st.seriesDone = !!m.seriesDone; st.nextIn = !!m.nextIn; st.rematch = m.rematch || null; st.casual = !!m.casual; st.rmOk = !!m.rmOk; if (!m.finished) st.eloD = null; st.voice = !!m.voice; st.botUid = m.botUid || null; st.voiceSaid = m.voiceSaid || null; st.vsBot = !!m.vsBot; st.etude = m.etude || null; st.h2h = m.h2h || null; try { var _bk = "spBotRoom:" + roomId; if (st.vsBot) localStorage.setItem(_bk, "1"); else if (localStorage.getItem(_bk) === "1") { localStorage.removeItem(_bk); alert("Server qayta ishga tushdi, bot bilan o‘yin uzildi. Zalga qaytasiz."); rcLeave(); return; } } catch (e) {} try { renderChat(); } catch (e) {} st.botStarted = !!m.botStarted; st.srvBot = !!m.srvBot; st.masterTest=!!m.masterTest; st.botColor = m.botColor || null; st.botSecs = Number(m.botSecs) > 0 ? Number(m.botSecs) : 1.2; st.botBlunder = Number(m.botBlunder) || 0; st.botEng = String(m.botEng || "").slice(0, 12);
         var openNew = (m.opening ? m.opening.id : null) !== (st.opening ? st.opening.id : null);
-        st.opening = m.opening || null;st.masterPaused=!!m.masterPaused;
+        st.opening = m.opening || null;st.masterPaused=!!m.masterPaused;st.masterSimul=!!m.masterSimul||/^Sm/.test(roomId);
         var incoming=m.moves||[];
         var same=!firstState&&!openNew&&st.turn===m.turn&&st.moves.length===incoming.length&&JSON.stringify(st.moves)===JSON.stringify(incoming);
         var keepPending=!!(same&&!st.needRebuild&&!m.finished&&st.pendingMove&&st.pendingMove.seq===incoming.length);
