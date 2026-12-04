@@ -79,7 +79,13 @@ async function load() {
   if (seekDeletes.size) { save(true); scheduleSeekDeletes(); }
   const pending = [...pendingBoards.values()]; pendingBoards.clear();
   for (const msg of pending) cmd(msg).catch(e => console.log('[gboard] pending:', e.message));
-  for (const g of games.values()) if (g.st === 'play' && turnSeat(g)?.uid === BOT.uid) scheduleBot(g);
+  for (const g of games.values()) if (g.st === 'play') {
+    if(!g.v.some(v=>String(v.chat)===String(g.chat))) {
+      const remote=g.v.find(v=>v.uid); const owner=remote ? (g.w?.uid===remote.uid?g.k:g.w) : null;
+      viewSlot(g,g.chat,owner?.uid||null,g.ci);
+    }
+    syncBoardClock(g); repairMissing(g); scheduleBot(g);
+  }
 }
 if (store.onShutdown) store.onShutdown(async () => { save(true); await checkpoint; });
 function boot(k) {   // baza tayyor bo'lgach o'qiymiz
@@ -156,10 +162,8 @@ function head(g) {
   if (g.st === 'play') {
     const who = turnSeat(g);
     const w = esc(g.w ? g.w.name : 'O‘yinchi'), b = esc(g.k ? g.k.name : 'O‘yinchi');
-    // Har yurishdagi soat holati. Tanlash yoki takroriy redraw sababli
-    // vaqt yozuvi o'zgarmaydi va Telegramga ortiqcha tahrir ketmaydi.
-    const wt = g.clk ? ' · ⏱ ' + mmss(g.clk.w) : '';
-    const bt = g.clk ? ' · ⏱ ' + mmss(g.clk.k) : '';
+    const wt = g.clk ? ' · ' + (g.turn === RR.WHITE ? (g.cat ? '⏳ ' : '⏸ ') : '⏱ ') + mmss(clockLeft(g, RR.WHITE)) : '';
+    const bt = g.clk ? ' · ' + (g.turn === RR.BLACK ? (g.cat ? '⏳ ' : '⏸ ') : '⏱ ') + mmss(clockLeft(g, RR.BLACK)) : '';
     return '⚪ ' + w + wt + '\n⚫ ' + b + bt + '\nNavbat: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + '<b>' + esc(who ? who.name : 'O‘yinchi') + '</b>';
   }
   const w = g.w ? esc(g.w.name) : 'bo‘sh', k = g.k ? esc(g.k.name) : 'bo‘sh';
@@ -181,10 +185,10 @@ const chatRun = new Map(); // one in-flight board edit per chat
 const chatCool = new Map();   // chat -> 429 tugaydigan vaqt
 const coolLeft = chat => Math.max(0, Math.ceil(((chatCool.get(String(chat)) || 0) - Date.now()) / 1000));
 function chatBusy(chat) {
-  const now = Date.now(), a = (chatHits.get(chat) || []).filter(t => now - t < WIN);
+  chat = String(chat); const now = Date.now(), a = (chatHits.get(chat) || []).filter(t => now - t < WIN);
   chatHits.set(chat, a); return a.length >= BUDGET;
 }
-function chatHit(chat) { const a = chatHits.get(chat) || []; a.push(Date.now()); chatHits.set(chat, a); }
+function chatHit(chat) { chat = String(chat); const now = Date.now(), a = (chatHits.get(chat) || []).filter(t => now - t < WIN); a.push(now); chatHits.set(chat, a); }
 const q = new Map();   // "chat:mid" -> { g, v, last, tmr, busy, hits, cool }
 const ST = { n: 0, ms: 0, e429: 0, wait: 0, max: 0, cb: 0, lag: 0, lagMax: 0, lagN: 0, el: 0, elMax: 0, elN: 0 };
 // ⏱ asosiy oqim band bo'lsa, hamma narsa sekinlashadi — buni o'lchaymiz
@@ -245,6 +249,7 @@ async function flush(k, s) {
       else ST.full = (ST.full || 0) + 1;
     } else if (/message to edit not found|message can.t be edited/i.test(r.description || '')) {
       q.delete(k); s.dirty = false; console.log('[gboard] view unavailable:', r.description);
+      if (g.st === 'play' && g.v.includes(v)) { markMissing(g, v); }
     } else console.log('[gboard] edit:', r.description);
   } catch (e) { console.log('[gboard]', e.message); s.cool = Date.now() + 2000; s.dirty = true; }
   finally {
@@ -264,6 +269,82 @@ function addView(g, chat, uid, ci) {   // doskani yana bir guruhga qo'yish
   return G.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) })
     .then(r => { if (r && r.ok) v.mid = r.result.message_id; else g.v = g.v.filter(x => x !== v); return v; });
 }
+// Persist required board slots even when Telegram refuses message delivery.
+const recoveringViews = new WeakSet();
+function viewSlot(g, chat, uid, ci) {
+  let v = g.v.find(x => String(x.chat) === String(chat));
+  if (!v) { v = { chat, mid: 0, uid: uid || null, ci: ci || '', retryAt: 0, tries: 0 }; g.v.push(v); }
+  else { v.uid = uid || null; if(ci) v.ci = ci; }
+  return v;
+}
+function missingViews(g) { return !g.v.length || g.v.some(v => !v.mid); }
+function markMissing(g, v) {
+  const old=v.mid;
+  if(old) q.delete(v.chat+':'+old);
+  v.mid=0; v.retryAt=0; v.tries=0;
+  if(String(v.chat)===String(g.chat))g.mid=0;
+  syncBoardClock(g); save(true);
+}
+async function recoverView(g,v) {
+  if(g.st!=='play'||games.get(g.id)!==g||v.mid||recoveringViews.has(v)||(v.retryAt||0)>Date.now()||coolLeft(v.chat))return false;
+  const lane=boardLane(v.chat);
+  if(lane.busy||lane.next>Date.now())return false;
+  recoveringViews.add(v); lane.busy=true; lane.next=Date.now()+MINGAP; chatHit(v.chat);
+  let recovered=false;
+  try {
+    const text=head(g), reply_markup=kb(g,flipFor(g,v)), ply=g.n;
+    const r=await G.tg('sendMessage',{chat_id:v.chat,parse_mode:'HTML',text,reply_markup});
+    if(r?.ok&&r.result?.message_id) {
+      if(games.get(g.id)!==g||!g.v.includes(v)||g.st!=='play'){queueSeekDelete(v.chat,r.result.message_id);return false;}
+      v.mid=r.result.message_id;v.retryAt=0;v.tries=0;
+      if(String(v.chat)===String(g.chat))g.mid=v.mid;
+      q.set(v.chat+':'+v.mid,{g,v,last:Date.now(),tmr:null,busy:false,cool:0,dirty:false,sent:JSON.stringify([text,reply_markup]),sentText:text,sentPly:ply,sentGame:g.id});
+      ST.recovered=(ST.recovered||0)+1; recovered=true;
+    } else {
+      v.tries=(v.tries||0)+1;
+      const delay=r?.error_code===429?Math.max(1,Number(r.parameters?.retry_after)||2)*1000+250:Math.min(60000,2000*Math.pow(2,Math.min(v.tries,5)));
+      v.retryAt=Date.now()+delay;
+      if(r?.error_code===429){ST.e429++;const k=String(v.chat);chatCool.set(k,Math.max(chatCool.get(k)||0,v.retryAt));}
+      ST.repairFail=(ST.repairFail||0)+1;
+    }
+  } catch(e) {
+    v.tries=(v.tries||0)+1;v.retryAt=Date.now()+Math.min(60000,2000*Math.pow(2,Math.min(v.tries,5)));ST.repairFail=(ST.repairFail||0)+1;
+  } finally {recoveringViews.delete(v);lane.busy=false;}
+  if(games.get(g.id)===g&&g.st==='play'){syncBoardClock(g);save(true);if(recovered){draw(g);scheduleBot(g);}}
+  return recovered;
+}
+function repairMissing(g) {
+  if(g.st!=='play')return;
+  for(const v of g.v)if(!v.mid)recoverView(g,v).catch(e=>console.log('[gboard] repair:',e.message));
+}
+async function resumePlayerBoard(g,msg) {
+  const uid=String(msg.from.id),chat=msg.chat.id;
+  let v=g.v.find(x=>String(x.chat)===String(chat));
+  if(!v&&String(g.chat)===String(chat)){
+    const other=g.v.find(x=>x.uid&&x.uid!==uid);
+    v=viewSlot(g,chat,other?uid:null,g.ci);syncBoardClock(g);save(true);
+  }
+  if(!v&&g.v.length===1&&g.v[0].uid&&String(g.v[0].uid)!==uid&&[g.w?.uid,g.k?.uid].includes(uid)){
+    g.ci2=g.ci2||String(chat);v=viewSlot(g,chat,uid,g.ci2);syncBoardClock(g);save(true);
+  }
+  if(!v)return sendSeekStatus(chat,'Sizda davom etayotgan o‘yin bor. O‘yin boshlangan guruhga qayting.');
+  if(!v.mid){repairMissing(g);return;}
+  const state=boardViewState(chat,v.mid);if(state)state.sent=null;
+  push(g,v);
+  return sendSeekStatus(chat,'Davom etayotgan o‘yin doskasi.',{reply_parameters:{message_id:v.mid,allow_sending_without_reply:true}});
+}
+function optionalClockTick(g) {
+  if(g.st!=='play'||!g.cat||g._bw||missingViews(g))return;
+  const left=clockLeft(g,g.turn), interval=left<=30000?5000:15000, now=Date.now();
+  for(const v of g.v){
+    if(!v.mid||coolLeft(v.chat)||chatBusy(v.chat))continue;
+    const lane=boardLane(v.chat),s=boardViewState(v.chat,v.mid);
+    if(lane.busy||lane.next>now||(s&&(s.busy||s.dirty||s.tmr||now-s.last<interval)))continue;
+    if(!s&&now-g.at<interval)continue;
+    ST.clockRefresh=(ST.clockRefresh||0)+1;push(g,v);
+  }
+}
+
 const dropViews = g => (g.v || []).forEach(v => v.mid && G.tg('deleteMessage', { chat_id: v.chat, message_id: v.mid }));
 
 function finish(g, txt, winner) {
@@ -318,7 +399,7 @@ function syncBoardClock(g) {
   const views = (g.v || []).filter(v => v.mid);
   const own = views.filter(v => String(v.uid || '') === String(me.uid));
   const relevant = own.length ? own : views.filter(v => !v.uid);
-  const blocked = me.uid !== BOT.uid && (relevant.length ? relevant.every(v => coolLeft(v.chat) > 0) : coolLeft(g.chat) > 0);
+  const blocked = missingViews(g) || (me.uid !== BOT.uid && (relevant.length ? relevant.every(v => coolLeft(v.chat) > 0) : coolLeft(g.chat) > 0));
   const now = Date.now(), key = g.turn === RR.WHITE ? 'w' : 'k';
   if (blocked && g.cat) {
     g.clk[key] = Math.max(0, g.clk[key] - (now - g.cat)); g.cat = 0; g._paused429 = true;
@@ -347,7 +428,7 @@ function flagged(g) {   // vaqti tugaganini tekshirish
 // Soat serverda ishlashda davom etadi; vaqt uchun Telegram xabari tahrirlanmaydi.
 setInterval(() => {
   for (const g of games.values()) {
-    try { if (g.st === 'play') flagged(g); }
+    try { if (g.st === 'play') { repairMissing(g); if (!flagged(g)) optionalClockTick(g); } }
     catch (e) { console.log('[gboard] clock:', e.message); }
   }
 }, 1000).unref();
@@ -369,7 +450,7 @@ function apply(g, m) {
   scheduleBot(g);
 }
 function scheduleBot(g) {
-  if (g.st !== 'play' || turnSeat(g)?.uid !== BOT.uid || g._bw) return;
+  if (g.st !== 'play' || turnSeat(g)?.uid !== BOT.uid || g._bw || missingViews(g)) return;
   g._bw = Date.now();
   setTimeout(() => { if (g.st === 'play' && games.get(g.id) === g) botMove(g); }, 0).unref();
   const ply = g.n; setTimeout(() => { if (g.st === 'play' && g.n === ply && g._bw) draw(g); }, 2500).unref();
@@ -444,18 +525,14 @@ function allGroups() {
 }
 // /raqib — no board until an opponent joins. Reuse the same cross-chat queue.
 function ownedSearch(g, uid) { return g.st === 'wait' && g.seek && [g.w?.uid, g.k?.uid].includes(uid); }
-async function openMatchedViews(g, otherChat, otherUid, ci) {
-  const first = g.w?.uid === otherUid ? g.k : g.w;
-  const same = String(g.chat) === String(otherChat);
-  if (!g.v.some(v => v.mid && String(v.chat) === String(g.chat))) {
-    const v = await addView(g, g.chat, same && !g.private ? null : first?.uid, g.ci);
-    if (v?.mid) g.mid = v.mid;
-  }
-  if (!same && otherChat && !g.v.some(v => v.mid && String(v.chat) === String(otherChat))) {
-    g.ci2 = ci || String(otherChat);
-    await addView(g, otherChat, otherUid, g.ci2);
-  }
-  save(true);
+async function openMatchedViews(g,otherChat,otherUid,ci) {
+  const first=g.w?.uid===otherUid?g.k:g.w;
+  const same=String(g.chat)===String(otherChat);
+  viewSlot(g,g.chat,same&&!g.private?null:first?.uid,g.ci);
+  if(!same&&otherChat){g.ci2=ci||String(otherChat);viewSlot(g,otherChat,otherUid,g.ci2);}
+  syncBoardClock(g);save(true);
+  await Promise.all(g.v.filter(v=>!v.mid).map(v=>recoverView(g,v)));
+  syncBoardClock(g);save(true);
 }
 // Commands always explain their status; retry only an explicit Telegram flood limit.
 async function sendSeekStatus(chat, text, extra = {}) {
@@ -477,12 +554,7 @@ async function cmdSeek(msg) {
   for (const g of games.values()) {
     if (ownedSearch(g, uid)) return sendSeekStatus(chat, '🔍 Raqib qidiruvi allaqachon faol. To‘xtatish: /stop');
     if (g.st === 'play' && [g.w?.uid, g.k?.uid].includes(uid)) {
-      const view = (g.v || []).find(v => v.mid && String(v.chat) === String(chat));
-      if (view) {
-        push(g, view);
-        return sendSeekStatus(chat, 'Sizda davom etayotgan o‘yin bor. Doskaga qayting yoki o‘yinni yakunlang.', { reply_parameters: { message_id: view.mid, allow_sending_without_reply: true } });
-      }
-      return sendSeekStatus(chat, 'Avval davom etayotgan o‘yinni yakunlang.');
+      return resumePlayerBoard(g,msg);
     }
   }
   const g = nw(), u = { uid, name: nameOf(msg.from) };
@@ -517,7 +589,7 @@ async function find(g, u, q) {
     if (o.id === g.id || o.st !== 'wait' || !o.seek) continue;
     const free = !o.w ? 'w' : !o.k ? 'k' : null, has = o.w || o.k;
     if (!free || !has || has.uid === u.uid) continue;
-    o[free] = u; o.st = 'play'; o.at = Date.now(); o.tc = TC.name; o.clk = { w: TC.base, k: TC.base }; o.cat = Date.now(); seekOff(o);
+    o[free] = u; o.st = 'play'; o.at = Date.now(); o.tc = TC.name; o.clk = { w: TC.base, k: TC.base }; o.cat = 0; seekOff(o);
     if (o.v[0]) o.v[0].uid = has.uid;                      // birinchi guruh — o'sha odamning tomoni
     games.delete(g.id); seekOff(g); dropViews(g);
     reply('Raqib topildi!');
@@ -698,7 +770,7 @@ async function onCallback(q, d, uid) {
       const free = !g.w ? 'w' : !g.k ? 'k' : null;
       if (!free) return ans(q, 'Joylar band — kech qoldingiz'), true;
       g[free] = u; g.st = 'play'; g.at = Date.now();
-      g.tc = TC.name; g.clk = { w: TC.base, k: TC.base }; g.cat = Date.now();
+      g.tc = TC.name; g.clk = { w: TC.base, k: TC.base }; g.cat = 0;
       if (g.v[0] && !g.v[0].uid) g.v[0].uid = (free === 'w' ? g.k : g.w).uid;   // birinchi guruh — izlagan odamniki
       const ch = q.message && q.message.chat && q.message.chat.id;
       seekOff(g);
@@ -740,6 +812,7 @@ async function onCallback(q, d, uid) {
   }
 
   // o'yin ketyapti
+  if (missingViews(g)) { repairMissing(g); return ans(q, 'Doska tiklanmoqda · vaqt to‘xtatilgan'), true; }
   if (flagged(g)) return ans(q, 'Vaqt tugadi'), true;
   const me = turnSeat(g), mine = (g.w && g.w.uid === u.uid) || (g.k && g.k.uid === u.uid);
   if (a === 'gv') {
@@ -807,6 +880,9 @@ async function cmd(msg) {
   if (openingBoards.has(key)) return;
   openingBoards.add(key);
   try {
+    const uid=String(msg.from?.id||'');
+    const active=[...games.values()].find(o=>o.st==='play' && [o.w?.uid,o.k?.uid].includes(uid));
+    if(active)return await resumePlayerBoard(active,msg);
     for (const [id, o] of games) {
       const ownChat = String(o.chat) === key;
       const hasView = (o.v || []).some(v => String(v.chat) === key);
@@ -847,6 +923,7 @@ function stat() {
              + 'Polling xatolari: ' + (L.errors || 0) + ' · 409: ' + (L.conflicts || 0) + ' · timeout: ' + (L.timeouts || 0) + ' · oxirgi: ' + (L.lastError || 'yo‘q') + '\n'
              + 'Callback ishlovi: o‘rt ' + (L.callbackN ? Math.round(L.callbackSum / L.callbackN) : 0) + ' ms · eng uzun ' + (L.callbackMax || 0) + ' ms\n'; })()
     + (() => { try { return require('./botlock.js').stat() + '\n'; } catch (e) { return ''; } })()
+    + 'Soat yangilanishi: ' + (ST.clockRefresh||0) + ' · tiklangan: ' + (ST.recovered||0) + ' · tiklash xatosi: ' + (ST.repairFail||0) + '\n'
     + 'Faol doska: ' + games.size
     + (LOG.length ? '\n\nOxirgi bosishlar:\n' + LOG.join('\n') : '');
 }
