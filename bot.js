@@ -286,7 +286,7 @@ async function start() {
   try { await api("deleteWebhook"); } catch (e) {}
   try {
     await api("setMyCommands", {
-      commands: [{ command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "top", description: "📊 Guruh reytingi" }]
+      commands: [{ command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "raqib", description: "🔍 Raqib qidirish" }, { command: "stop", description: "🛑 Qidiruvni to‘xtatish" }, { command: "top", description: "📊 Umumiy TOP 50" }]
     });
   } catch (e) {}
   console.log("[bot] ishga tushdi: @" + BOT);
