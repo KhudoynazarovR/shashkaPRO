@@ -252,7 +252,8 @@ async function onInline(q) {
     reply_markup: { inline_keyboard: [[{ text: '▶ O‘yinga kirish', url: roomLink(id) }]] }
   });
   // Telegram ichida tugmali doska — mavjud Mini App kartasi bilan yonma-yon.
-  const gb = require('./gboard.js').inlineResult(id, o, shImg);
+  const gbImg = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '') + '/api/gstart.jpg?style=telegram&v=1';
+  const gb = require('./gboard.js').inlineResult(id, o, gbImg);
   if (/doska|telegram|goplay|доска/i.test(String(q.query || ''))) results.unshift(gb); else results.push(gb);
   // 🧠 Xotira kartasi
   const mq = String(q.query || ""), msz = /6\s*[x×х]\s*6/i.test(mq) ? "6x6" : "4x6", mtcF = /\b([235])\s*\+\s*([23])\b/.exec(mq), mtc = mtcF && /^(2\+2|3\+2|5\+3)$/.test(mtcF[1] + '+' + mtcF[2]) ? mtcF[1] + '+' + mtcF[2] : /\b30\s*s/i.test(mq) ? 30 : /\b20\s*s/i.test(mq) ? 20 : /\b10\s*s/i.test(mq) ? 10 : /2\s*(m|daq)|blitz|⚡/i.test(mq) ? -120 : 30;   // ⏱ odatiy — 30 s; stolga birinchi kirgan o'zgartira oladi
