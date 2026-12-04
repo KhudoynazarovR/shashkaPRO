@@ -285,8 +285,27 @@ async function startCardJpg(uid) {
   if (_startC.size > 200) _startC.clear();
   _startC.set(key, { buf, at: Date.now() }); return buf;
 }
+// Telegram tugmali doskasining kvadrat thumbnail'i (Mini App rasmidan alohida).
+function telegramBoardSvg() {
+  const size=512, pad=12, step=61, cell=57;
+  const parts=['<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#f8faf7"/>'];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    const x=pad+c*step,y=pad+r*step,dark=(r+c)%2===1;
+    parts.push('<rect x="'+x+'" y="'+y+'" width="'+cell+'" height="'+cell+'" rx="9" fill="'+(dark?'#759a77':'#a3bca0')+'"/>');
+    if(dark){
+      if(r<3||r>4) parts.push('<circle cx="'+(x+cell/2)+'" cy="'+(y+cell/2)+'" r="18" fill="'+(r<3?'#252525':'#ffffff')+'"/>');
+      else parts.push('<circle cx="'+(x+cell/2)+'" cy="'+(y+cell/2)+'" r="2.2" fill="#ffffff"/>');
+    }
+  }
+  return parts.join('')+'</svg>';
+}
+let telegramBoardCache;
+function telegramBoardJpg() {
+  if(!telegramBoardCache) telegramBoardCache=Promise.resolve().then(()=>require('sharp')(Buffer.from(telegramBoardSvg())).jpeg({quality:92}).toBuffer()).catch(e=>{telegramBoardCache=null;throw e;});
+  return telegramBoardCache;
+}
 function handleHttp(req, res, p) {
-  if (p === '/api/gstart.jpg') { startCardJpg(new URL(req.url, 'http://x').searchParams.get('u')).then(buf => { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=600' }); res.end(buf); }).catch(e => { console.log('[gstart]', e.message); res.writeHead(500); res.end(); }); return true; }
+  if (p === '/api/gstart.jpg') { (new URL(req.url, 'http://x').searchParams.get('style') === 'telegram' ? telegramBoardJpg() : startCardJpg(new URL(req.url, 'http://x').searchParams.get('u'))).then(buf => { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=600' }); res.end(buf); }).catch(e => { console.log('[gstart]', e.message); res.writeHead(500); res.end(); }); return true; }
   const mx = /^\/api\/mcard\/([A-Z0-9]{6})\.jpg$/.exec(p);
   if (mx) { mmRender(mx[1], String(new URL(req.url, 'http://x').searchParams.get('f') || '').slice(0, 30), new URL(req.url, 'http://x').searchParams.get('r') === '1').then(buf => { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=60' }); res.end(buf); }).catch(e => { console.log('[mcard]', e.message); res.writeHead(500); res.end(); }); return true; }
   const mg = /^\/api\/gcard\/([a-z0-9]{4,16})\.gif$/.exec(p);
