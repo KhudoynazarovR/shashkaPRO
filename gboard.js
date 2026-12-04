@@ -144,7 +144,11 @@ function head(g) {
   if (g.st === 'play') {
     const who = turnSeat(g);
     const w = esc(g.w ? g.w.name : 'O‘yinchi'), b = esc(g.k ? g.k.name : 'O‘yinchi');
-    return 'O‘ynaydi: ⚪ ' + w + ' · ⚫ ' + b + '\n\nNavbat: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + '<b>' + esc(who ? who.name : 'O‘yinchi') + '</b>';
+    // Har yurishdagi soat holati. Tanlash yoki takroriy redraw sababli
+    // vaqt yozuvi o'zgarmaydi va Telegramga ortiqcha tahrir ketmaydi.
+    const wt = g.clk ? ' · ⏱ ' + mmss(g.clk.w) : '';
+    const bt = g.clk ? ' · ⏱ ' + mmss(g.clk.k) : '';
+    return '⚪ ' + w + wt + '\n⚫ ' + b + bt + '\nNavbat: ' + (g.turn === RR.WHITE ? '⚪ ' : '⚫ ') + '<b>' + esc(who ? who.name : 'O‘yinchi') + '</b>';
   }
   const w = g.w ? esc(g.w.name) : 'bo‘sh', k = g.k ? esc(g.k.name) : 'bo‘sh';
   if (g.st === 'over') {
