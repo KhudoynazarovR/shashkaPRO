@@ -407,7 +407,21 @@ async function onCallback(q, d, uid) {
     const chat = q.message && q.message.chat && q.message.chat.id;
     if (!chat) return ans(q, 'TOP guruhda ochiladi'), true;
     let t;
-    try { t = require('./grp.js').topText(q.chat_instance || g.ci, 30); }
+    try {
+      const ci = q.chat_instance || g.ci;
+      const entries = (store.db.grpTop || {})[ci] || {};
+      const elo = store.db.grpElo || {};
+      const list = Object.entries(entries).map(([uid, p]) => ({
+        name: String(p.n || 'O‘yinchi').replace(/[\r\n]+/g, ' ').slice(0, 80),
+        rating: Number(elo[uid] || p.r || 1000),
+        wins: Number(p.w || 0)
+      })).sort((a, b) => b.rating - a.rating || b.wins - a.wins).slice(0, 30);
+      let rank = 0;
+      t = list.length ? list.map((p, i) => {
+        if (!i || p.rating !== list[i - 1].rating) rank = i + 1;
+        return String(rank).padStart(2, ' ') + '. ' + p.rating + ' ' + p.name;
+      }).join('\n') : 'Bu guruhda hali o‘yin natijasi yo‘q.';
+    }
     catch (e) { console.log('[gboard] TOP:', e.message); return ans(q, 'TOP yuklanmadi — qayta urinib ko‘ring', true), true; }
     ans(q, '📊 TOP 30');
     const result = await G.tg('sendMessage', { chat_id: chat, text: t });
