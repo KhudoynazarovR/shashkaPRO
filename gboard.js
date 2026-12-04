@@ -138,6 +138,7 @@ function kb(g, flip) {
                { text: btn(g.k, '⚫', 'Qora bo‘lib kirish'), callback_data: 'g:gb:' + g.id + ':jb' }]);
     rows.push([{ text: g.seek ? '🛑 Qidirishni to‘xtatish' : '🔍 Raqib qidirish', callback_data: 'g:gb:' + g.id + (g.seek ? ':stop:' + g.seek : ':find') },
                { text: '🤖 KingKong bilan', callback_data: 'g:gb:' + g.id + ':bot' }]);
+    rows.push([{ text: '👤 Profil', callback_data: 'g:p' }]);
     rows.push([{ text: '📊 TOP 50', callback_data: 'g:gb:' + g.id + ':top' },
                { text: '✖ Bekor', callback_data: 'g:gb:' + g.id + ':x' }]);
   } else if (g.st === 'play') {
@@ -274,7 +275,7 @@ function finish(g, txt, winner) {
   g.st = 'over'; g.over = txt; g.sel = null; g.chain = []; g._bw = 0; g.at = Date.now();
   if (winner !== undefined && g.w && g.k) {   // ikkala guruh TOP iga ham yoziladi
     const old = store.db.grpElo || {}, a = old[g.w.uid] || 1000, b = old[g.k.uid] || 1000;
-    const seen = {}, res = { white: g.w, black: g.k, winner };   // bitta obyekt — ball bir marta hisoblanadi
+    const seen = {}, res = { profileGameId: 'gb:'+g.id+':'+g.at, white: g.w, black: g.k, winner };   // bitta obyekt — ball bir marta hisoblanadi
     for (const ci of [g.ci, g.ci2]) {
       if (!ci || seen[ci]) continue; seen[ci] = 1;
       try { require('./grp.js').record(ci, res); } catch (e) { console.log('[gboard]', e.message); }
