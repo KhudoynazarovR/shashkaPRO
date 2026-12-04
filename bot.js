@@ -150,6 +150,9 @@ async function onMessage(msg) {
     await api("sendMessage", { chat_id: msg.chat.id, text: "🔐 ShashkaPRO ilovasiga yoki saytiga kirish so‘raldi.\n\nBu siz bo‘lsangiz — «✅ Ha, kiraman» ni bosing.\n⚠️ Agar bu havolani sizga boshqa odam yuborgan bo‘lsa, BOSMANG — u sizning hisobingizga kirib oladi.", reply_markup: { inline_keyboard: [[{ text: "✅ Ha, kiraman", callback_data: "lg:" + _lg[1], style: "success" }], [{ text: "❌ Yo‘q, bu men emas", callback_data: "lgno:" + _lg[1] }]] } });
     return;
   }
+  if (/^\/start(?:@\w+)?\s+top50$/i.test(text) && msg.chat && msg.chat.type === "private" && msg.from) {
+    await require("./grp.js").cmdTop(msg); return;
+  }
   const _sh = /^\/start(?:@\w+)?\s+sh_([A-Za-z0-9_]{2,40})$/.exec(text);   // 📤 kanal postidagi «Do'stga yuborish»
   if (_sh && msg.chat && msg.chat.type === "private" && msg.from) { await require("./kanal.js").shareStart(msg.chat.id, msg.from, _sh[1]); return; }
   const _go = { "🎮 Shashka Mini App": ["Shashka Mini App", "main"], "🧩 Masala yechish": ["Masalalar", "puz"], "🤖 AI bilan o‘ynash": ["AI bilan o‘yin", "ai"] }[text];
