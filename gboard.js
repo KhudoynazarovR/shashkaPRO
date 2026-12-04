@@ -120,7 +120,23 @@ function preview(g, mv) {
   const t = chain[chain.length - 1]; b[t[0]][t[1]] = p;
   return b;
 }
+function inlineView(g) { return (g.v || []).find(v => v.imid); }
+function inlineTC(value) {
+  const m = /^(\d{1,2})\+(\d{1,2})$/.exec(String(value || ''));
+  if (!m || +m[1] > 60 || (+m[1] === 0 && +m[2] === 0)) return TC;
+  return { name: m[1] + '+' + m[2], base: +m[1] ? +m[1]*60000 : 3000, inc: +m[2]*1000 };
+}
+function inlineResult(id, opt, thumb) {
+  const tc = inlineTC(opt.tc), col = ['w','b','r'].includes(opt.col) ? opt.col : 'w';
+  const r = { type:'article', id:'gb_'+id, title:'⚪⚫ Shashka · Telegram doskasi · '+tc.name,
+    description:'Chat ichida o‘ynash · O‘yin yaratish → Qo‘shilish',
+    input_message_content:{message_text:'⚪⚫ <b>ShashkaPRO</b> · ⏱ '+tc.name+'\nO‘yin yaratish uchun tugmani bosing.',parse_mode:'HTML'},
+    reply_markup:{inline_keyboard:[[{text:'O‘yin yaratish',callback_data:'g:gb:'+id+':ic:'+tc.name+':'+col}]]} };
+  if (thumb && thumb.startsWith('http')) r.thumbnail_url=thumb;
+  return r;
+}
 function kb(g, flip) {
+  if (inlineView(g) && g.st === 'wait') return {inline_keyboard:[[{text:'O‘yinga qo‘shilish',callback_data:'g:gb:'+g.id+':ij'}],[{text:'Bekor qilish',callback_data:'g:gb:'+g.id+':x'}]]};
   const rows = [], mv = g.st === 'play' ? moves(g) : [];
   // Faqat navbatdagi qonuniy qo'nish katagi.
   const step = (g.chain || []).length;
@@ -153,7 +169,7 @@ function kb(g, flip) {
     rows.push([{ text: 'Reyting rejimi', callback_data: 'g:gb:' + g.id + ':ri' }]);
   } else {
     if (g.w && g.k) rows.push([{ text: g.rematch && g.rematch.length ? '🔁 Revanshni tasdiqlash' : '🔁 Revansh', callback_data: 'g:gb:' + g.id + ':re' }]);
-    rows.push([{ text: '➕ Yangi doska', callback_data: 'g:gb:' + g.id + ':new' },
+    rows.push(inlineView(g) ? [{text:'➕ Yangi o‘yin',callback_data:'g:gb:'+g.id+':new'}] : [{ text: '➕ Yangi doska', callback_data: 'g:gb:' + g.id + ':new' },
                { text: '📊 TOP 50', callback_data: 'g:gb:' + g.id + ':top' }]);
   }
   return { inline_keyboard: rows };
@@ -171,6 +187,7 @@ function head(g) {
     const rt = (p, side) => { const r = g.rating && g.rating[side]; return p && r ? ' · ' + r.after + ' (' + (r.delta >= 0 ? '+' : '') + r.delta + ')' : ''; };
     return '⚪ ' + w + rt(g.w, 'w') + '\n⚫ ' + k + rt(g.k, 'k') + '\n' + (g.over || 'Tugadi');
   }
+  if (inlineView(g)) return '⚪⚫ <b>ShashkaPRO</b> · ⏱ ' + esc(g.tc) + '\n<b>' + esc((g.w || g.k || {}).name || 'O‘yinchi') + '</b> raqib kutmoqda…';
   return g.seek ? '🔍 Raqib izlanmoqda…' : '⚪ ' + w + ' · ⚫ ' + k;
 }
 const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.uid));
@@ -234,9 +251,10 @@ async function flush(k, s) {
   if (g._t) { const lg = t0 - g._t; g._t = 0; ST.lag += lg; ST.lagN++; if (lg > ST.lagMax) ST.lagMax = lg; }
   try {
     const sameText = s.sentText === text;
+    const target = v.imid ? {inline_message_id:v.imid} : {chat_id:v.chat,message_id:v.mid};
     const r = await G.tg(sameText ? 'editMessageReplyMarkup' : 'editMessageText', sameText
-      ? { chat_id: v.chat, message_id: v.mid, reply_markup }
-      : { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text, reply_markup });
+      ? {...target, reply_markup}
+      : {...target, parse_mode:'HTML', text, reply_markup});
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
     if (r && r.error_code === 429) {
       ST.e429++; const ra = Math.max(1, Number(r.parameters && r.parameters.retry_after) || 2) * 1000;
@@ -249,7 +267,8 @@ async function flush(k, s) {
       else ST.full = (ST.full || 0) + 1;
     } else if (/message to edit not found|message can.t be edited/i.test(r.description || '')) {
       q.delete(k); s.dirty = false; console.log('[gboard] view unavailable:', r.description);
-      if (g.st === 'play' && g.v.includes(v)) { markMissing(g, v); }
+      if (v.imid) { if(g.st !== 'over') finish(g,'Doska mavjud emas',undefined); }
+      else if (g.st === 'play' && g.v.includes(v)) { markMissing(g, v); }
     } else console.log('[gboard] edit:', r.description);
   } catch (e) { console.log('[gboard]', e.message); s.cool = Date.now() + 2000; s.dirty = true; }
   finally {
@@ -345,7 +364,7 @@ function optionalClockTick(g) {
   }
 }
 
-const dropViews = g => (g.v || []).forEach(v => v.mid && G.tg('deleteMessage', { chat_id: v.chat, message_id: v.mid }));
+const dropViews = g => (g.v || []).forEach(v => !v.imid && v.mid && G.tg('deleteMessage', { chat_id: v.chat, message_id: v.mid }));
 
 function finish(g, txt, winner) {
   if (g.st === 'over') return;
@@ -409,7 +428,7 @@ function clockMove(g) {   // yurgan odamning vaqtidan o'tgani ayiriladi, ustiga 
   if (!g.clk) return;
   const now = Date.now(), k = g.turn === RR.WHITE ? 'w' : 'k';
   if (g.cat) g.clk[k] = Math.max(0, g.clk[k] - (now - g.cat));
-  g.clk[k] += g.tc === '3+2' ? 2000 : TC.inc; g.cat = now; g._paused429 = false;
+  g.clk[k] += inlineView(g) ? inlineTC(g.tc).inc : g.tc === '3+2' ? 2000 : TC.inc; g.cat = now; g._paused429 = false;
 }
 function clockLeft(g, side) {
   if (!g.clk) return null;
@@ -697,10 +716,28 @@ async function offerKingDraw(g, q) {
   if (verdict.reason === 'endgame') return ans(q, 'KingKong 3 ga 3 yoki kamroq donada durangni tekshiradi');
   return ans(q, 'KingKong durangga rozi emas');
 }
+function openInline(q, tc, col, previous) {
+  const imid = q.inline_message_id, u = {uid:String(q.from.id),name:nameOf(q.from)};
+  if (!imid) return ans(q,'Inline orqali o‘yin yarating'),true;
+  const current = [...games.values()].find(g=>inlineView(g)?.imid===imid);
+  if (current && current!==previous) { draw(current); return ans(q,'O‘yin allaqachon yaratilgan'),true; }
+  const g = nw(); while(games.has(g.id)) g.id=rid();
+  const side = col==='r' ? (Math.random()<0.5?'w':'k') : col==='b'?'k':'w';
+  g[side]=u; g.tc=inlineTC(tc).name; g.chat='inline:'+imid; g.mid=1; g.ci=q.chat_instance||g.chat;
+  g.v=[{chat:g.chat,mid:1,imid,uid:null,ci:g.ci}];
+  if(previous) games.delete(previous.id);
+  games.set(g.id,g); save(true); ans(q,'Raqib kutilmoqda'); draw(g); return true;
+}
 async function onCallback(q, d, uid) {
   ST.cb++;
   if (!loaded) return ans(q, 'Baza yuklanmoqda — qayta bosing'), true;
+  if (d[3] === 'ic') return openInline(q,d[4],d[5]);
   const g = games.get(d[2]);
+  if (q.inline_message_id && (!g || inlineView(g)?.imid !== q.inline_message_id)) {
+    const current=[...games.values()].find(x=>inlineView(x)?.imid===q.inline_message_id);
+    if(current) draw(current);
+    return ans(q,current?'Doska yangilandi — qayta bosing':'O‘yin eskirgan — yangi inline o‘yin yuboring'),true;
+  }
   // TOP close is independent of game lifetime; never revive a board from a panel.
   if (d[3] === 'ok') {
     if (String(uid) !== d[2]) return ans(q, 'TOPni ochgan odam yopadi'), true;
@@ -756,6 +793,19 @@ async function onCallback(q, d, uid) {
   if (a === 'n') return ans(q, 'Oq katak — bu yerda o‘ynalmaydi'), true;   // bo'sh bosish ham javob bersin
 
   if (g.st === 'wait') {
+    if (inlineView(g)) {
+      const owner=g.w||g.k;
+      if(a==='x') {
+        if(owner?.uid!==u.uid) return ans(q,'Faqat o‘yin yaratuvchisi'),true;
+        finish(g,'Bekor qilindi',undefined); ans(q,'Bekor qilindi'); draw(g); return true;
+      }
+      if(a!=='ij') return ans(q,'Qo‘shilish tugmasini bosing'),true;
+      if(owner?.uid===u.uid) return ans(q,'O‘zingizga raqib bo‘la olmaysiz'),true;
+      if(!owner || (g.w&&g.k)) return ans(q,'Joylar band'),true;
+      g[g.w?'k':'w']=u; const tc=inlineTC(g.tc);
+      g.st='play'; g.at=Date.now(); g.clk={w:tc.base,k:tc.base};g.cat=0;
+      save(true); ans(q,'Boshladik!'); draw(g); syncBoardClock(g); return true;
+    }
     if (a === 'find') return find(g, u, q), true;
     if (a === 'x') { if (g.w && g.w.uid !== u.uid && g.k) return ans(q, 'Boshqa o‘yinchi joy olgan'), true; games.delete(g.id); seekOff(g); dropViews(g); return ans(q, 'Bekor qilindi'), true; }
     if (a === 'bot') {
@@ -802,11 +852,13 @@ async function onCallback(q, d, uid) {
       const bot = [g.w.uid, g.k.uid].includes(BOT.uid);
       g.rematch = [...new Set([...(g.rematch || []), u.uid])];
       if (!bot && g.rematch.length < 2) { ans(q, 'Revansh taklif qilindi'); draw(g); return true; }
-      const next = nw(); next.w = g.k; next.k = g.w; next.st = 'play'; next.tc = TC.name; next.clk = { w: TC.base, k: TC.base }; next.cat = Date.now();
+      const tc = inlineView(g) ? inlineTC(g.tc) : TC;
+      const next = nw(); next.w = g.k; next.k = g.w; next.st = 'play'; next.tc = tc.name; next.clk = { w: tc.base, k: tc.base }; next.cat = Date.now();
       next.chat = g.chat; next.private = g.private; next.mid = g.mid; next.ci = g.ci; next.ci2 = g.ci2; next.v = g.v;
       games.delete(g.id); games.set(next.id, next);
       save(true); ans(q, 'Revansh boshlandi!'); draw(next); scheduleBot(next); return true;
     }
+    if (a === 'new' && inlineView(g)) return openInline(q,g.tc,'w',g);
     if (a === 'new') { const n2 = nw(); n2.chat = (q.message && q.message.chat.id) || g.chat; n2.private = q.message && q.message.chat.type === 'private'; n2.tc = TC.name; n2.ci = q.chat_instance || g.ci; games.set(n2.id, n2); const v2 = await addView(n2, n2.chat, n2.private ? u.uid : null, n2.ci); if (v2 && v2.mid) { n2.mid = v2.mid; save(true); } else games.delete(n2.id); return ans(q, ''), true; }
     return ans(q, 'O‘yin tugagan'), true;
   }
@@ -830,7 +882,7 @@ async function onCallback(q, d, uid) {
   if (!/^\d\d$/.test(a)) return ans(q, ''), true;
   if (!me || me.uid !== u.uid) { note(g, u, a, mine ? 'NAVBAT-RAQIBDA' : 'O‘YINCHI-EMAS'); return ans(q, mine ? 'Navbat raqibda' : 'Siz bu o‘yinda emassiz'), true; }
   const viewChat = q.message && q.message.chat ? q.message.chat.id : g.chat;
-  const shown = q.message && q.message.message_id && boardViewState(viewChat, q.message.message_id);
+  const shown = q.inline_message_id ? boardViewState(g.chat,g.mid) : q.message && q.message.message_id && boardViewState(viewChat, q.message.message_id);
   if (coolLeft(viewChat) || (shown && shown.sentGame === g.id && shown.sentPly !== undefined && shown.sentPly !== g.n)) return ans(q, 'Doska yangilanmoqda'), true;
   const r = +a[0], c = +a[1], mv = moves(g);
 
@@ -927,4 +979,4 @@ function stat() {
     + 'Faol doska: ' + games.size
     + (LOG.length ? '\n\nOxirgi bosishlar:\n' + LOG.join('\n') : '');
 }
-module.exports = { cmd, cmdSeek, cmdStop, onCallback, games, stat };
+module.exports = { cmd, cmdSeek, cmdStop, onCallback, games, stat, inlineResult };
