@@ -56,7 +56,7 @@ function kbFor(msg) {
   return {
     inline_keyboard: [
       [{ text: "🎮 Shashka Mini App", url: L + "main", style: "primary" }],
-      [{ text: "🎲 Telegram doskasi · 5+3", callback_data: "gb:open" }],
+      [{ text: "Telegram doskasi · 5+3", callback_data: "gb:open" }],
       [{ text: "🧩 Masala yechish", url: L + "puz", style: "success" }],
       [{ text: "🤖 AI bilan o‘ynash", url: L + "ai", style: "primary" }],
       ...(msg.from && !require("./notify.js").allowed(msg.from.id,"weekly") ? [[{text:"🔔 Haftalik chiroyli o‘yinga obuna",callback_data:"nf:on:weekly"}]] : [])
