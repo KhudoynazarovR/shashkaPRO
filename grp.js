@@ -115,9 +115,16 @@ async function onCallback(q) {
     if (!MR.again(r)) return answer(q, 'Hozir revansh qilib bo‘lmaydi'), true;
     answer(q, '🔁 Revansh! Ikkalangiz «O‘yinga kirish» ni bosing'); G.mmNow(r); return true;
   }
+  if (d[1] === 'tc') { // close a standalone TOP message only
+    if (!q.message || String(uid) !== d[2]) return answer(q, 'TOPni ochgan odam yopadi'), true;
+    answer(q, '');
+    await G.tg('deleteMessage', { chat_id: q.message.chat.id, message_id: q.message.message_id });
+    return true;
+  }
   if (d[1] === 't') {   // 📊 guruh TOP
     if (q.message) { // oddiy xabar (/top) — xabar o'zgaradi
-      G.tg('editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, text: topText(q.chat_instance, 10), reply_markup: { inline_keyboard: [[{ text: '🔄 Yangilash', callback_data: 'g:t' }]] } });
+      if (d[2] && d[2] !== uid) return answer(q, 'TOPni ochgan odam yangilaydi'), true;
+      G.tg('editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, text: topText(q.chat_instance, 10), reply_markup: { inline_keyboard: [[{ text: '🔄 Yangilash', callback_data: 'g:t:' + uid }, { text: '✅ OK', callback_data: 'g:tc:' + uid }]] } });
       return answer(q, ''), true;
     }
     for (const id of [d[2]]) { const m = id && G.msgOf(id); learnCi(m, q); }
@@ -129,6 +136,6 @@ async function onCallback(q) {
   return false;
 }
 async function cmdTop(msg) {
-  return G.tg('sendMessage', { chat_id: msg.chat.id, text: '📊 Guruh reytingi — @DraughtsPRObot doskalarida o‘ynalgan o‘yinlar bo‘yicha.', reply_markup: { inline_keyboard: [[{ text: '📊 Ko‘rish', callback_data: 'g:t' }]] } });
+  return G.tg('sendMessage', { chat_id: msg.chat.id, text: '📊 Guruh reytingi — @DraughtsPRObot doskalarida o‘ynalgan o‘yinlar bo‘yicha.', reply_markup: { inline_keyboard: [[{ text: '📊 Ko‘rish', callback_data: 'g:t:' + msg.from.id }, { text: '✅ OK', callback_data: 'g:tc:' + msg.from.id }]] } });
 }
 module.exports = { record, recordM, mmOver, mmFinished, setLink: f => { LINK = f; try { require('./gcup.js').setLink(f); } catch (e) {} }, gameOver, roomFinished, onCallback, cmdTop, cmdTour, topText };
