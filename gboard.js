@@ -127,7 +127,7 @@ function kb(g, flip) {
                { text: btn(g.k, '⚫', 'Qora bo‘lib kirish'), callback_data: 'g:gb:' + g.id + ':jb' }]);
     rows.push([{ text: '🔍 Raqib izlash', callback_data: 'g:gb:' + g.id + ':find' },
                { text: '🤖 KingKong bilan', callback_data: 'g:gb:' + g.id + ':bot' }]);
-    rows.push([{ text: '📊 TOP', callback_data: 'g:gb:' + g.id + ':top' },
+    rows.push([{ text: '📊 TOP 50', callback_data: 'g:gb:' + g.id + ':top' },
                { text: '✖ Bekor', callback_data: 'g:gb:' + g.id + ':x' }]);
   } else if (g.st === 'play') {
     rows.push([{ text: '🏳 Taslim', callback_data: 'g:gb:' + g.id + ':gv' },
@@ -135,7 +135,7 @@ function kb(g, flip) {
   } else {
     if (g.w && g.k) rows.push([{ text: g.rematch && g.rematch.length ? '🔁 Revanshni tasdiqlash' : '🔁 Revansh', callback_data: 'g:gb:' + g.id + ':re' }]);
     rows.push([{ text: '➕ Yangi doska', callback_data: 'g:gb:' + g.id + ':new' },
-               { text: '📊 TOP', callback_data: 'g:gb:' + g.id + ':top' }]);
+               { text: '📊 TOP 50', callback_data: 'g:gb:' + g.id + ':top' }]);
   }
   return { inline_keyboard: rows };
 }
@@ -418,6 +418,14 @@ async function onCallback(q, d, uid) {
     } finally { closingPanels.delete(lock); }
     return true;
   }
+  // TOP does not require a live board; all chats use the same shared panel.
+  if (d[3] === 'top') {
+    const chat = q.message && q.message.chat && q.message.chat.id;
+    if (!chat) return ans(q, 'TOP botda ochiladi'), true;
+    ans(q, '');
+    await require('./grp.js').showTop(chat, uid);
+    return true;
+  }
   if (d[3] === 'sx') {
     if (!g || !g.seek || g.st !== 'wait') return ans(q, 'Qidiruv yakunlangan'), true;
     if (![g.w?.uid, g.k?.uid].includes(String(uid))) return ans(q, 'Qidiruvni boshlagan odam yopadi'), true;
@@ -441,39 +449,6 @@ async function onCallback(q, d, uid) {
   const a = d[3] || '', u = { uid: String(uid), name: nameOf(q.from) };
   if (!g.ci) g.ci = q.chat_instance || '';
   if (a === 'n') return ans(q, 'Oq katak — bu yerda o‘ynalmaydi'), true;   // bo'sh bosish ham javob bersin
-  if (a === 'top') {
-    const chat = q.message && q.message.chat && q.message.chat.id;
-    if (!chat) return ans(q, 'TOP guruhda ochiladi'), true;
-    let t;
-    try {
-      const ci = q.chat_instance || g.ci;
-      const groups = store.db.grpTop || {};
-      const entries = q.message.chat.type === 'private'
-        ? Object.assign({}, ...Object.values(groups))
-        : groups[ci] || {};
-      const elo = store.db.grpElo || {};
-      const list = Object.entries(entries).map(([uid, p]) => ({
-        name: String(p.n || 'O‘yinchi').replace(/[\r\n]+/g, ' ').slice(0, 80),
-        rating: Number(elo[uid] || p.r || 1000),
-        wins: Number(p.w || 0)
-      })).sort((a, b) => b.rating - a.rating || b.wins - a.wins).slice(0, 30);
-      let rank = 0;
-      t = list.length ? list.map((p, i) => {
-        if (!i || p.rating !== list[i - 1].rating) rank = i + 1;
-        return String(rank).padStart(2, ' ') + '. ' + p.rating + ' ' + p.name;
-      }).join('\n') : 'Bu guruhda hali o‘yin natijasi yo‘q.';
-    }
-    catch (e) { console.log('[gboard] TOP:', e.message); return ans(q, 'TOP yuklanmadi — qayta urinib ko‘ring', true), true; }
-    const key = String(chat) + ':' + uid;
-    if (topPanels.has(key)) return ans(q, 'TOP ochilgan — OK bilan yoping'), true;
-    if (coolLeft(chat)) return ans(q, 'Telegram band — birozdan so‘ng urinib ko‘ring'), true;
-    const panel = { mid: 0 }; topPanels.set(key, panel);
-    ans(q, '📊 TOP 30');
-    const result = await G.tg('sendMessage', { chat_id: chat, text: '📊 TOP 30\n\n' + t, reply_markup: { inline_keyboard: [[{ text: '✅ OK', callback_data: 'g:gb:' + uid + ':ok' }]] } });
-    if (!result || !result.ok) { topPanels.delete(key); console.log('[gboard] TOP send:', result && result.description); }
-    else { panel.mid = result.result.message_id; const timer = setTimeout(() => { if (topPanels.get(key) === panel) topPanels.delete(key); }, 120000); timer.unref(); }
-    return true;
-  }
 
   if (g.st === 'wait') {
     if (a === 'find') return find(g, u, q), true;
