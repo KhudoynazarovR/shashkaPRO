@@ -174,8 +174,9 @@ const flipFor = (g, v) => !!(v && v.uid && g.k && String(g.k.uid) === String(v.u
 // uchun navbat: ketma-ket bosishlar bitta yangilanishga qo'shiladi, doim eng oxirgi holat ketadi.
 // Kutish doim emas: odatda darhol ketadi. Faqat 429 kelsa yoki bir daqiqada
 // BURST dan ko'p yangilanish bo'lsa — kutish yoqiladi.
-const MINGAP = 1200, BURST = 18, WIN = 60e3, BUDGET = 8;   // guruhga bir daqiqada ruxsat etilgan tahrir
+const MINGAP = 750, BURST = 18, WIN = 60e3, BUDGET = 8;   // guruhga bir daqiqada ruxsat etilgan tahrir
 const chatHits = new Map();   // chat -> [vaqtlar]
+const chatRun = new Map(); // one in-flight board edit per chat
 const chatCool = new Map();   // chat -> 429 tugaydigan vaqt
 const coolLeft = chat => Math.max(0, Math.ceil(((chatCool.get(String(chat)) || 0) - Date.now()) / 1000));
 function chatBusy(chat) {
@@ -195,40 +196,62 @@ const t4 = x => String(x || '').slice(-4);
 function note(g, u, cell, why) {
   if (LOG.length) LOG[LOG.length - 1] += ' -> ' + why;
 }
+function boardLane(chat) {
+  const key = String(chat);
+  if (!chatRun.has(key)) chatRun.set(key, { busy: false, next: 0 });
+  return chatRun.get(key);
+}
 function push(g, v) {
   const k = v.chat + ':' + v.mid; let s = q.get(k);
-  if (!s) { s = { last: 0, tmr: null, busy: false, hits: [], cool: 0 }; q.set(k, s); }
-  s.g = g; s.v = v;
-  if (s.tmr) return;                                 // navbatda turibdi — eng oxirgi holat o'zi ketadi
-  if (s.busy) { s.dirty = true; return; }            // so'rov ketyapti — tugagach yana yuboriladi
-  const now = Date.now();
-  s.hits = s.hits.filter(t => now - t < WIN);
-  const wait = Math.max(0, s.cool - now, (chatCool.get(String(v.chat)) || 0) - now);
-  if (wait) { ST.wait++; s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, wait); s.tmr.unref && s.tmr.unref(); }
-  else flush(k, s);
+  if (!s) { s = { last: 0, tmr: null, busy: false, cool: 0 }; q.set(k, s); }
+  s.g = g; s.v = v; s.dirty = true;
+  if (!s.tmr && !s.busy) flush(k, s);
+}
+function deferBoard(k, s, ms) {
+  if (s.tmr) return;
+  ST.wait++;
+  s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, Math.max(1, ms));
+  s.tmr.unref();
 }
 async function flush(k, s) {
-  if (s.busy) return;
-  const wait = Math.max(0, s.cool - Date.now(), (chatCool.get(String(s.v.chat)) || 0) - Date.now());
-  if (wait) { if (!s.tmr) { s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, wait); s.tmr.unref(); } return; }
-  const g = s.g, v = s.v, t0 = Date.now();
+  if (s.busy || !s.dirty) return;
+  const g = s.g, v = s.v;
+  if (games.get(g.id) !== g) { q.delete(k); return; }
   const text = head(g), reply_markup = kb(g, flipFor(g, v));
   const sig = JSON.stringify([text, reply_markup]);
-  // Aynan bir xil doskani qayta yubormaymiz: Telegram limitini tejaydi.
-  if (s.sent === sig) { s.dirty = false; return; }
-  s.busy = true; s.dirty = false; s.last = Date.now(); s.hits.push(s.last); chatHit(s.v.chat);
+  if (s.sent === sig) { s.dirty = false; ST.skipped = (ST.skipped || 0) + 1; return; }
+  const chat = String(v.chat), lane = boardLane(chat), now = Date.now();
+  const wait = Math.max(0, s.cool - now, (chatCool.get(chat) || 0) - now, lane.next - now, lane.busy ? 100 : 0);
+  if (wait) { deferBoard(k, s, wait); return; }
+  lane.busy = true; lane.next = now + MINGAP;
+  s.busy = true; s.dirty = false; s.last = now; chatHit(v.chat);
+  const ply = g.n, gid = g.id, t0 = now;
   if (g._t) { const lg = t0 - g._t; g._t = 0; ST.lag += lg; ST.lagN++; if (lg > ST.lagMax) ST.lagMax = lg; }
   try {
-    const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text, reply_markup });
+    const sameText = s.sentText === text;
+    const r = await G.tg(sameText ? 'editMessageReplyMarkup' : 'editMessageText', sameText
+      ? { chat_id: v.chat, message_id: v.mid, reply_markup }
+      : { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text, reply_markup });
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
-    if (r && r.error_code === 429) { ST.e429++; const ra = ((r.parameters && r.parameters.retry_after) || 2) * 1000; s.cool = Date.now() + ra + 100; chatCool.set(String(v.chat), Math.max(chatCool.get(String(v.chat)) || 0, s.cool)); s.dirty = true; }
-    else if (!r || (r.error_code >= 500)) { s.cool = Date.now() + 2000; s.dirty = true; }
-    else if (r && (r.ok || /message is not modified/i.test(r.description || ''))) s.sent = sig;
-    else if (r && !r.ok) console.log('[gboard] edit:', r.description);
+    if (r && r.error_code === 429) {
+      ST.e429++; const ra = Math.max(1, Number(r.parameters && r.parameters.retry_after) || 2) * 1000;
+      s.cool = Date.now() + ra + 250; chatCool.set(chat, Math.max(chatCool.get(chat) || 0, s.cool)); s.dirty = true;
+      for (const game of games.values()) syncBoardClock(game);
+    } else if (!r || r.error_code >= 500) { s.cool = Date.now() + 2000; s.dirty = true; }
+    else if (r.ok || /message is not modified/i.test(r.description || '')) {
+      s.sent = sig; s.sentText = text; s.sentPly = ply; s.sentGame = gid; s.cool = 0;
+      if (sameText) ST.markup = (ST.markup || 0) + 1;
+      else ST.full = (ST.full || 0) + 1;
+    } else if (/message to edit not found|message can.t be edited/i.test(r.description || '')) {
+      q.delete(k); s.dirty = false; console.log('[gboard] view unavailable:', r.description);
+    } else console.log('[gboard] edit:', r.description);
   } catch (e) { console.log('[gboard]', e.message); s.cool = Date.now() + 2000; s.dirty = true; }
-  s.busy = false; s.last = Math.max(s.last, Date.now());
-  if (s.dirty) { s.dirty = false; push(s.g, s.v); }   // kutib turgan yangi holat bormi
+  finally {
+    s.busy = false; lane.busy = false; s.last = Date.now();
+    if (s.dirty && q.get(k) === s) flush(k, s);
+  }
 }
+function boardViewState(chat, mid) { return q.get(chat + ':' + mid); }
 function draw(g) {
   save();
   if (!g._t) g._t = Date.now();   // holat o'zgardi — tahrir boshlangunicha qancha ketdi
@@ -286,11 +309,25 @@ function botMove(g) {
     });
   } catch (e) { if (!done) { done = true; clearTimeout(tm); fail(); } }
 }
+// Only pause a human clock when that player's board is under a confirmed 429 cooldown.
+function syncBoardClock(g) {
+  if (!g.clk || g.st !== 'play') return;
+  const me = turnSeat(g);
+  if (!me) return;
+  const views = (g.v || []).filter(v => v.mid);
+  const own = views.filter(v => String(v.uid || '') === String(me.uid));
+  const relevant = own.length ? own : views.filter(v => !v.uid);
+  const blocked = me.uid !== BOT.uid && (relevant.length ? relevant.every(v => coolLeft(v.chat) > 0) : coolLeft(g.chat) > 0);
+  const now = Date.now(), key = g.turn === RR.WHITE ? 'w' : 'k';
+  if (blocked && g.cat) {
+    g.clk[key] = Math.max(0, g.clk[key] - (now - g.cat)); g.cat = 0; g._paused429 = true;
+  } else if (!blocked && !g.cat) { g.cat = now; g._paused429 = false; }
+}
 function clockMove(g) {   // yurgan odamning vaqtidan o'tgani ayiriladi, ustiga qo'shimcha beriladi
   if (!g.clk) return;
   const now = Date.now(), k = g.turn === RR.WHITE ? 'w' : 'k';
   if (g.cat) g.clk[k] = Math.max(0, g.clk[k] - (now - g.cat));
-  g.clk[k] += g.tc === '3+2' ? 2000 : TC.inc; g.cat = now;
+  g.clk[k] += g.tc === '3+2' ? 2000 : TC.inc; g.cat = now; g._paused429 = false;
 }
 function clockLeft(g, side) {
   if (!g.clk) return null;
@@ -300,6 +337,7 @@ function clockLeft(g, side) {
 }
 function flagged(g) {   // vaqti tugaganini tekshirish
   if (!g.clk || g.st !== 'play') return false;
+  syncBoardClock(g);
   if (clockLeft(g, g.turn) > 0) return false;
   const win = g.turn === RR.WHITE ? 'black' : 'white', sW = win === 'white' ? g.w : g.k;
   finish(g, '⏱ Vaqt tugadi · G‘olib: <b>' + esc(sW ? sW.name : '') + '</b> 🏆', win);
@@ -588,7 +626,8 @@ async function onCallback(q, d, uid) {
   if (!/^\d\d$/.test(a)) return ans(q, ''), true;
   if (!me || me.uid !== u.uid) { note(g, u, a, mine ? 'NAVBAT-RAQIBDA' : 'O‘YINCHI-EMAS'); return ans(q, mine ? 'Navbat raqibda' : 'Siz bu o‘yinda emassiz'), true; }
   const viewChat = q.message && q.message.chat ? q.message.chat.id : g.chat;
-  if (coolLeft(viewChat)) return ans(q, 'Doska yangilanmoqda'), true;
+  const shown = q.message && q.message.message_id && boardViewState(viewChat, q.message.message_id);
+  if (coolLeft(viewChat) || (shown && shown.sentGame === g.id && shown.sentPly !== undefined && shown.sentPly !== g.n)) return ans(q, 'Doska yangilanmoqda'), true;
   const r = +a[0], c = +a[1], mv = moves(g);
 
   if (r > 7 || c > 7) return ans(q, 'Noto‘g‘ri katak'), true;
@@ -617,7 +656,7 @@ async function onCallback(q, d, uid) {
   }
   const must = mv.filter(x => (x.captures || []).length);
   note(g, u, sq(r, c), must.length ? 'URISH-MAJBURIY' : 'YURA-OLMAYDI');
-  const cd = coolLeft(g.chat);
+  const cd = coolLeft(viewChat);
   const hint = must.length
     ? 'Urish majburiy: ' + [...new Set(must.map(x => sq(x.from[0], x.from[1])))].join(', ')
     : 'Bu dona yura olmaydi';
@@ -664,6 +703,7 @@ function stat() {
     + 'O‘rtacha: ' + a + ' ms · eng uzun: ' + ST.max + ' ms\n'
     + 'Navbatda kutgan: ' + ST.wait + ' ta\n'
     + 'Telegram cheklovi (429): ' + ST.e429 + ' ta\n'
+    + 'Matn: ' + (ST.full || 0) + ' · Tugmalar: ' + (ST.markup || 0) + ' · Takrorlar tashlandi: ' + (ST.skipped || 0) + '\n'
     + 'Motor o‘rtacha: ' + (ST.en ? Math.round(ST.enms / ST.en) : 0) + ' ms (' + (ST.en || 0) + ' yurish)\n'
     + 'Motor zaxira yurishlari: ' + (ST.enfail || 0) + '\n'
     + 'Kelgan bosish: ' + ST.cb + '\n'
