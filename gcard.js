@@ -93,7 +93,7 @@ function markup(link, roomId) {
     if ((room.plies || 0) < 20) rows.push([{ text: '⚪ ' + String(I.w).slice(0, 12) + ' yutadi · ' + vw, callback_data: 'g:v:' + roomId + ':w' }, { text: '⚫ ' + String(I.k).slice(0, 12) + ' yutadi · ' + (vt.length - vw), callback_data: 'g:v:' + roomId + ':b' }]);
     return { inline_keyboard: rows };
   }
-  return { inline_keyboard: [[{ text: '🔁 Revansh', callback_data: 'g:r:' + roomId }, { text: '📊 Guruh TOP', callback_data: 'g:t:' + roomId }]] };
+  return { inline_keyboard: [[{ text: '🔁 Revansh', callback_data: 'g:r:' + roomId }, { text: '📊 TOP 50', callback_data: 'g:t:' + roomId }]] };
 }
 // inline natijasi tanlandi — xabarni kuzatamiz
 let API = null;
