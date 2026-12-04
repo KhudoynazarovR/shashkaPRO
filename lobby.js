@@ -1497,6 +1497,7 @@ function createLobby({ send, clients, roomsApi }) {
     const source=cp&&Array.isArray(cp.events)?cp.events:(smStore.db.masterSimuls||[]);
     if(cp&&Array.isArray(cp.rooms))roomsApi.restoreMasterRooms(cp.rooms);
     smReady=true;
+    const recovered=[];
     for(const raw of source){
       if(!raw||!raw.id||!Array.isArray(raw.players)||!Array.isArray(raw.games))continue;
       const sm={...raw,players:new Map(raw.players.map((p,i)=>[raw.test?(p.saveKey||'test_'+i):String(p.uid),p]))};
@@ -1506,11 +1507,13 @@ function createLobby({ send, clients, roomsApi }) {
           if(g.done)continue;
           const rm=roomsApi.get(g.roomId);
           if(rm&&!rm.finished){roomToSimul.set(g.roomId,{sm,g});if(!sm.master&&!sm.test){const timer=setTimeout(()=>simulNoShow(g,sm),SIMUL_NOSHOW_MS);if(timer.unref)timer.unref();}}
+          else if(rm&&rm.finished&&['white','black','draw'].includes(rm.winner)){recovered.push({sm,g,room:rm});}
           else {g.done=true;g.result='none';g.reason='restore_missing';sm.interrupted=true;}
         }
         if(sm.games.every(g=>g.done)){sm.status='finished';sm.finishedAt=Date.now();}
       }
     }
+    for(const x of recovered)simulGameDone(x,x.room,true);
     saveSimuls();push();
   }
   function masterCover(raw){
@@ -1575,7 +1578,17 @@ function createLobby({ send, clients, roomsApi }) {
     restoreSimuls(); if (!smReady) return;
     const now = Date.now(); let changed = false;
     for (const sm of [...simuls.values()]) {
-      if (!sm.master || sm.test) continue;
+      if (!sm.master) continue;
+      if(sm.status==='running') {
+        for(const g of sm.games){
+          if(g.done)continue;
+          const room=roomsApi.get(g.roomId);
+          if(room&&room.finished&&['white','black','draw'].includes(room.winner)){
+            roomToSimul.delete(g.roomId);simulGameDone({sm,g},room);changed=true;
+          }
+        }
+      }
+      if(sm.test)continue;
       if (sm.status === 'reg' && sm.startAt) {
         const left = sm.startAt - now;
         if (left > 0) {
@@ -1669,7 +1682,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (!online) roomsApi.forfeit(g.roomId, g.hc, 'noshow');
   }
 
-  function simulGameDone(ref, room) {
+  function simulGameDone(ref, room, restoring) {
     const { sm, g } = ref;
     if (g.done) return;
     g.done = true;
@@ -1690,10 +1703,9 @@ function createLobby({ send, clients, roomsApi }) {
       sm.finishedAt = Date.now();
       const sc = pubSimul(sm).score;
       const txt = '🎭 ' + sm.name + ' tugadi: +' + sc.w + ' =' + sc.d + ' −' + sc.l + ' (mezbon ' + sm.hostName + ' hisobida)';
-      toast(sm.hostUid, txt);
-      for (const p of sm.players.values()) toast(p.uid, txt);
+      if(!restoring){toast(sm.hostUid, txt);for (const p of sm.players.values()) toast(p.uid, txt);}
     }
-    saveSimuls(); push();
+    if(!restoring){saveSimuls(); push();}
   }
 
   function startT(t) {
