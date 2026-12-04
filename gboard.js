@@ -118,7 +118,7 @@ function kb(g, flip) {
   const rows = [], mv = g.st === 'play' ? moves(g) : [];
   // Faqat navbatdagi qonuniy qo'nish katagi.
   const step = (g.chain || []).length;
-  const tg = selectedMoves(g, mv).map(m => pathOf(m)[step]).filter(Boolean);
+  const tg = step ? selectedMoves(g, mv).map(m => pathOf(m)[step]).filter(Boolean) : [];
   const board = preview(g, mv);
   for (let y = 0; y < 8; y++) {
     const row = [];
@@ -219,7 +219,7 @@ async function flush(k, s) {
   if (games.get(g.id) !== g) { q.delete(k); return; }
   const text = head(g), reply_markup = kb(g, flipFor(g, v));
   const sig = JSON.stringify([text, reply_markup]);
-  if (s.sent === sig) { s.dirty = false; ST.skipped = (ST.skipped || 0) + 1; return; }
+  if (s.sent === sig) { s.sentGame = g.id; s.sentPly = g.n; s.dirty = false; ST.skipped = (ST.skipped || 0) + 1; return; }
   const chat = String(v.chat), lane = boardLane(chat), now = Date.now();
   const wait = Math.max(0, s.cool - now, (chatCool.get(chat) || 0) - now, lane.next - now, lane.busy ? 100 : 0);
   if (wait) { deferBoard(k, s, wait); return; }
@@ -696,15 +696,15 @@ async function onCallback(q, d, uid) {
       g.at = Date.now();
       ans(q, 'Urishni davom ettiring'); draw(g); return true;
     }
-    if (chain.length) return ans(q, 'Urishni davom ettiring — • katakni bosing'), true;
-    if (eq(g.sel, [r, c])) { g.sel = null; g.chain = []; ans(q, 'Bekor qilindi'); draw(g); return true; }
+    if (chain.length) return ans(q, 'Urishni davom ettiring — keyingi katakni bosing'), true;
+    if (eq(g.sel, [r, c])) { g.sel = null; g.chain = []; ans(q, 'Bekor qilindi'); return true; }
   }
   const own = mv.filter(x => eq(x.from, [r, c]));
   if (own.length) {
     // Even a single legal move requires the destination tap.
     g.sel = [r, c]; g.chain = [];
     ans(q, sq(r, c) + ' → ' + [...new Set(own.map(x => { const p = pathOf(x)[0]; return sq(p[0], p[1]); }))].join(', '));
-    draw(g); return true;
+    return true;
   }
   const must = mv.filter(x => (x.captures || []).length);
   note(g, u, sq(r, c), must.length ? 'URISH-MAJBURIY' : 'YURA-OLMAYDI');
