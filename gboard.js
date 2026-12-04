@@ -18,6 +18,8 @@ const BOT = { uid: 'bot_kingkong', name: 'KingKong' };
 const TC = { base: 300000, inc: 3000, name: '5+3' };   // qidiruv orqali topilgan o'yin soati
 const mmss = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const pendingBoards = new Map(), openingBoards = new Set();
+const topPanels = new Map(); // one TOP per chat/requester
+const closingPanels = new Set();
 const games = new Map();       // gid -> o'yin
 const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const sq = (r, c) => 'abcdefgh'[c] + (8 - r);
@@ -28,7 +30,7 @@ function nw() {
   return { id: rid(), b: RR.startPosition(), turn: RR.WHITE, w: null, k: null, sel: null, st: 'wait', over: null, at: Date.now(), chat: 0, mid: 0, ci: '', n: 0, v: [] };
 }
 // 💾 o'yinlar bazaga yoziladi — server qayta ishga tushsa ham davom etadi
-const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst', 'tc', 'clk', 'cat', 'last', 'sel', 'chain', 'private'];
+const FLD = ['id', 'b', 'turn', 'w', 'k', 'st', 'over', 'at', 'chat', 'mid', 'ci', 'ci2', 'n', 'v', 'rating', 'rematch', 'dst', 'tc', 'clk', 'cat', 'last', 'sel', 'chain', 'private', 'seek', 'smids', 'smid'];
 let svTmr = null, loaded = false, checkpoint = Promise.resolve(), stamp = 0;
 function persistCheckpoint(o) {
   if (typeof store.kvSet !== 'function') return;
@@ -59,7 +61,7 @@ async function load() {
     const o = cp && cp.games && cp.at >= stamp ? (stamp = cp.at, cp.games) : store.db.gb || {}, t = Date.now();
     for (const k of Object.keys(o)) {
       const x = o[k]; if (!x || !x.id || t - (x.at || 0) > IDLE) continue;
-      if (!x.chain || !x.chain.length) { x.sel = null; x.chain = []; } x.v = x.v || []; games.set(x.id, x);
+      if (!x.chain || !x.chain.length) { x.sel = null; x.chain = []; } x.v = x.v || []; if (x.seek) seekOff(x); games.set(x.id, x);
     }
     if (games.size) console.log('[gboard] tiklandi:', games.size, 'doska');
   } catch (e) { console.log('[gboard]', e.message); }
@@ -191,19 +193,21 @@ function push(g, v) {
   if (s.busy) { s.dirty = true; return; }            // so'rov ketyapti — tugagach yana yuboriladi
   const now = Date.now();
   s.hits = s.hits.filter(t => now - t < WIN);
-  const hot = s.cool > now;   // faqat haqiqiy 429 dan keyin sekinlashtiramiz
-  const wait = hot ? Math.max(0, MINGAP - (now - s.last), s.cool - now) : 0;
+  const wait = Math.max(0, s.cool - now, (chatCool.get(String(v.chat)) || 0) - now);
   if (wait) { ST.wait++; s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, wait); s.tmr.unref && s.tmr.unref(); }
   else flush(k, s);
 }
 async function flush(k, s) {
-  if (s.busy) return; s.busy = true; s.last = Date.now(); s.hits.push(s.last); chatHit(s.v.chat);
+  if (s.busy) return;
+  const wait = Math.max(0, s.cool - Date.now(), (chatCool.get(String(s.v.chat)) || 0) - Date.now());
+  if (wait) { if (!s.tmr) { s.tmr = setTimeout(() => { s.tmr = null; flush(k, s); }, wait); s.tmr.unref(); } return; }
+  s.busy = true; s.last = Date.now(); s.hits.push(s.last); chatHit(s.v.chat);
   const g = s.g, v = s.v, t0 = Date.now();
   if (g._t) { const lg = t0 - g._t; g._t = 0; ST.lag += lg; ST.lagN++; if (lg > ST.lagMax) ST.lagMax = lg; }
   try {
     const r = await G.tg('editMessageText', { chat_id: v.chat, message_id: v.mid, parse_mode: 'HTML', text: head(g), reply_markup: kb(g, flipFor(g, v)) });
     const ms = Date.now() - t0; ST.n++; ST.ms += ms; if (ms > ST.max) ST.max = ms;
-    if (r && r.error_code === 429) { ST.e429++; const ra = ((r.parameters && r.parameters.retry_after) || 2) * 1000; s.cool = Date.now() + ra + 100; chatCool.set(String(v.chat), s.cool); s.dirty = true; }
+    if (r && r.error_code === 429) { ST.e429++; const ra = ((r.parameters && r.parameters.retry_after) || 2) * 1000; s.cool = Date.now() + ra + 100; chatCool.set(String(v.chat), Math.max(chatCool.get(String(v.chat)) || 0, s.cool)); s.dirty = true; }
     else if (!r || (r.error_code >= 500)) { s.cool = Date.now() + 2000; s.dirty = true; }
     else if (r && !r.ok && !/message is not modified/i.test(r.description || '')) console.log('[gboard] edit:', r.description);
   } catch (e) { console.log('[gboard]', e.message); s.cool = Date.now() + 2000; s.dirty = true; }
@@ -295,7 +299,7 @@ setInterval(() => {
         if (!v.mid) continue;
         const st = q.get(v.chat + ':' + v.mid);
         // Refresh idle clock without flooding Telegram or delaying actual moves.
-        if (st && (st.busy || st.tmr || Date.now() - st.last < 15000)) continue;
+        if (st && (st.busy || st.tmr || Date.now() - st.last < 30000)) continue;
         if (coolLeft(v.chat) || chatBusy(v.chat)) continue;
         push(g, v);
       }
@@ -333,8 +337,7 @@ function seekOff(g, txt) {
   const list = (g.smids && g.smids.length) ? g.smids : (g.smid ? [{ chat: g.chat, mid: g.smid }] : []);
   g.smid = 0; g.smids = []; g.seek = 0;
   for (const x of list) {
-    if (txt) G.tg('editMessageText', { chat_id: x.chat, message_id: x.mid, text: txt });
-    else G.tg('deleteMessage', { chat_id: x.chat, message_id: x.mid });
+    G.tg('deleteMessage', { chat_id: x.chat, message_id: x.mid });
   }
 }
 // bot a'zo bo'lgan guruhlar
@@ -346,6 +349,7 @@ function allGroups() {
   } catch (e) { return []; }
 }
 async function find(g, u, q) {
+  if (g.seek) return ans(q, 'Raqib izlanmoqda…');
   const mine = (g.w && g.w.uid === u.uid) || (g.k && g.k.uid === u.uid);
   if (!mine) { if (!g.w) g.w = u; else if (!g.k) g.k = u; else return ans(q, 'Joylar band'); }
   if (g.w && g.k) { g.st = 'play'; g.at = Date.now(); g.tc = TC.name; g.clk = { w: TC.base, k: TC.base }; g.cat = Date.now(); seekOff(g); ans(q, 'Boshladik!'); return draw(g); }
@@ -371,16 +375,21 @@ async function find(g, u, q) {
   }
   const lbl = (g.w ? '⚫ Qora' : '⚪ Oq') + ' bo‘lib o‘ynash';
   const txt = '🔍 <b>' + esc(u.name) + '</b> raqib izlamoqda' + (g.wElo ? '' : '') + '\nTugmani bosgan odam bilan o‘ynaydi.';
-  const kbx = { inline_keyboard: [[{ text: lbl, callback_data: 'g:gb:' + g.id + ':jx' }]] };
+  const kbx = { inline_keyboard: [[{ text: lbl, callback_data: 'g:gb:' + g.id + ':jx' }], [{ text: '✅ OK', callback_data: 'g:gb:' + g.id + ':sx' }]] };
   const targets = [String(g.chat)].concat(allGroups().filter(x => x !== String(g.chat))).slice(0, 12);
+  const token = g.seek;
+  const active = () => games.get(g.id) === g && g.st === 'wait' && g.seek === token;
   g.smids = [];
+  setTimeout(() => { if (active()) { seekOff(g); draw(g); } }, 120000).unref();
   for (const chat of targets) {
+    if (!active()) break;
+    if (coolLeft(chat)) continue;
     const r = await G.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: txt, reply_markup: kbx, disable_notification: String(chat) !== String(g.chat) });
-    if (r && r.ok) g.smids.push({ chat, mid: r.result.message_id });
-  }
-  if (g.smids.length) {
-    g.smid = 0;
-    setTimeout(() => { if (games.get(g.id) === g && g.st === 'wait') seekOff(g, '🔍 Raqib topilmadi'); }, 120000).unref();
+    if (r && r.ok) {
+      const mid = r.result.message_id;
+      if (active()) { g.smids.push({ chat, mid }); save(); }
+      else G.tg('deleteMessage', { chat_id: chat, message_id: mid });
+    }
   }
 }
 
@@ -396,6 +405,25 @@ async function onCallback(q, d, uid) {
   ST.cb++;
   if (!loaded) return ans(q, 'Baza yuklanmoqda — qayta bosing'), true;
   const g = games.get(d[2]);
+  // TOP close is independent of game lifetime; never revive a board from a panel.
+  if (d[3] === 'ok') {
+    if (String(uid) !== d[2]) return ans(q, 'TOPni ochgan odam yopadi'), true;
+    const m = q.message; if (!m) return ans(q, ''), true;
+    const key = String(m.chat.id) + ':' + uid, lock = key + ':' + m.message_id;
+    if (closingPanels.has(lock)) return ans(q, ''), true;
+    closingPanels.add(lock); ans(q, '');
+    try {
+      const r = await G.tg('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id });
+      if (r && (r.ok || /message to delete not found/i.test(r.description || ''))) { if (topPanels.get(key)?.mid === m.message_id) topPanels.delete(key); }
+    } finally { closingPanels.delete(lock); }
+    return true;
+  }
+  if (d[3] === 'sx') {
+    if (!g || !g.seek || g.st !== 'wait') return ans(q, 'Qidiruv yakunlangan'), true;
+    if (![g.w?.uid, g.k?.uid].includes(String(uid))) return ans(q, 'Qidiruvni boshlagan odam yopadi'), true;
+    seekOff(g); ans(q, 'Qidiruv yopildi'); draw(g); return true;
+  }
+  if (d[3] === 'jx' && (!g || !g.seek || g.st !== 'wait')) return ans(q, 'Qidiruv yakunlangan'), true;
   try {
     LOG.push(new Date().toTimeString().slice(0, 8) + ' ' + (d[3] || '?') + ' ' + (g ? g.st : 'DOSKA-YO‘Q')
       + ' | …' + t4(uid) + (g && g.st === 'play' ? ' | navbat ' + (g.turn === RR.WHITE ? 'oq …' + t4(g.w && g.w.uid) : 'qora …' + t4(g.k && g.k.uid)) : ''));
@@ -436,9 +464,14 @@ async function onCallback(q, d, uid) {
       }).join('\n') : 'Bu guruhda hali o‘yin natijasi yo‘q.';
     }
     catch (e) { console.log('[gboard] TOP:', e.message); return ans(q, 'TOP yuklanmadi — qayta urinib ko‘ring', true), true; }
+    const key = String(chat) + ':' + uid;
+    if (topPanels.has(key)) return ans(q, 'TOP ochilgan — OK bilan yoping'), true;
+    if (coolLeft(chat)) return ans(q, 'Telegram band — birozdan so‘ng urinib ko‘ring'), true;
+    const panel = { mid: 0 }; topPanels.set(key, panel);
     ans(q, '📊 TOP 30');
-    const result = await G.tg('sendMessage', { chat_id: chat, text: t });
-    if (!result || !result.ok) console.log('[gboard] TOP send:', result && result.description);
+    const result = await G.tg('sendMessage', { chat_id: chat, text: '📊 TOP 30\n\n' + t, reply_markup: { inline_keyboard: [[{ text: '✅ OK', callback_data: 'g:gb:' + uid + ':ok' }]] } });
+    if (!result || !result.ok) { topPanels.delete(key); console.log('[gboard] TOP send:', result && result.description); }
+    else { panel.mid = result.result.message_id; const timer = setTimeout(() => { if (topPanels.get(key) === panel) topPanels.delete(key); }, 120000); timer.unref(); }
     return true;
   }
 
@@ -548,7 +581,7 @@ async function onCallback(q, d, uid) {
     ? 'Urish majburiy: ' + [...new Set(must.map(x => sq(x.from[0], x.from[1])))].join(', ')
     : 'Bu dona yura olmaydi';
   ans(q, cd ? hint + ' · Telegram ' + cd + ' s kutishni so‘radi' : hint);
-  if (Date.now() - (g._redraw || 0) > 3000) { g._redraw = Date.now(); draw(g); }   // ekran eskirgan bo'lishi mumkin
+  if (!cd && Date.now() - (g._redraw || 0) > 15000) { g._redraw = Date.now(); draw(g); }   // eskirgan ekran: cheklov paytida ortiqcha tahrir yubormaymiz
   return true;
 }
 // /doska — command is queued once while database loads.
@@ -580,7 +613,7 @@ async function cmd(msg) {
     if (v && v.mid) { g.mid = v.mid; save(true); } else games.delete(g.id);
   } finally { openingBoards.delete(key); }
 }
-setInterval(() => { const t = Date.now(); let n = 0; for (const [id, g] of games) { const lim = g.st === 'wait' ? 10 * 60e3 : IDLE; if (t - g.at > lim) { games.delete(id); n++; } } if (n) save(true); }, 5 * 60e3).unref();
+setInterval(() => { const t = Date.now(); let n = 0; for (const [id, g] of games) { const lim = g.st === 'wait' ? 10 * 60e3 : IDLE; if (t - g.at > lim) { games.delete(id); if (g.seek) seekOff(g); n++; } } if (n) save(true); }, 5 * 60e3).unref();
 
 // 📈 /doskastat — haqiqiy o'lchov: yangilanish vaqti, kechikish, 429 soni
 function stat() {
