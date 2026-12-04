@@ -56,6 +56,7 @@ function kbFor(msg) {
   return {
     inline_keyboard: [
       [{ text: "🎮 Shashka Mini App", url: L + "main", style: "primary" }],
+      [{ text: "🎲 Telegram doskasi · 5+3", callback_data: "gb:open" }],
       [{ text: "🧩 Masala yechish", url: L + "puz", style: "success" }],
       [{ text: "🤖 AI bilan o‘ynash", url: L + "ai", style: "primary" }],
       ...(msg.from && !require("./notify.js").allowed(msg.from.id,"weekly") ? [[{text:"🔔 Haftalik chiroyli o‘yinga obuna",callback_data:"nf:on:weekly"}]] : [])
@@ -280,7 +281,7 @@ async function start() {
   try { await api("deleteWebhook"); } catch (e) {}
   try {
     await api("setMyCommands", {
-      commands: [{ command: "new", description: "Yangi shashka xonasi" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "top", description: "📊 Guruh reytingi" }]
+      commands: [{ command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "top", description: "📊 Guruh reytingi" }]
     });
   } catch (e) {}
   console.log("[bot] ishga tushdi: @" + BOT);
@@ -306,6 +307,11 @@ async function start() {
     } catch (e) { console.log('[bot] my_chat_member xato:', e.message); }
   }
   async function onCallback(q) {
+    if (q.data === "gb:open" && q.message && q.message.chat) {
+      await api("answerCallbackQuery", { callback_query_id: q.id });
+      await require("./gboard.js").cmd({ chat: q.message.chat, from: q.from });
+      return;
+    }
     try { if (q.data && q.data.startsWith('wg:') && await require('./weeklysrv').onCallback(q)) return; } catch(e) { console.log('[weekly]',e.message); }
     try { if (q.data && q.data.indexOf('nf:') === 0 && await require('./notify.js').onCallback(q)) return; } catch (e) { console.log('[nf]', e.message); }
     try { if (q.data && q.data.indexOf('pzr:') === 0 && await require('./pzchk.js').onCallback(q)) return; } catch (e) { console.log('[pzchk]', e.message); }
