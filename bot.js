@@ -57,6 +57,7 @@ function kbFor(msg) {
     inline_keyboard: [
       [{ text: "🎮 Shashka Mini App", url: L + "main", style: "primary" }],
       [{ text: "Telegram doskasi · 5+3", callback_data: "gb:open" }],
+      [{ text: "👤 Profil", callback_data: "g:p" }],
       [{ text: "🧩 Masala yechish", url: L + "puz", style: "success" }],
       [{ text: "🤖 AI bilan o‘ynash", url: L + "ai", style: "primary" }],
       ...(msg.from && !require("./notify.js").allowed(msg.from.id,"weekly") ? [[{text:"🔔 Haftalik chiroyli o‘yinga obuna",callback_data:"nf:on:weekly"}]] : [])
@@ -195,6 +196,7 @@ async function onMessage(msg) {
     await api("sendMessage", { chat_id: msg.chat.id, text: await require("./premium.js").refund(a[1], a[2]) });
     return;
   }
+  if (name === "/profil") { await require("./grp.js").cmdProfile(msg); return; }
   if (name === "/top" || name === "/reyting") { await require("./grp.js").cmdTop(msg); return; }
   if (name === "/kubok") { await require("./grp.js").cmdTour(msg, text.split(/\s+/).slice(1).join(" ")); return; }
   if (name === "/efir") { await require("./tvgrp.js").cmd(msg); return; }   // 📺 jonli efir (admin)
@@ -286,7 +288,7 @@ async function start() {
   try { await api("deleteWebhook"); } catch (e) {}
   try {
     await api("setMyCommands", {
-      commands: [{ command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "raqib", description: "🔍 Raqib qidirish" }, { command: "stop", description: "🛑 Qidiruvni to‘xtatish" }, { command: "top", description: "📊 Umumiy TOP 50" }]
+      commands: [{ command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "raqib", description: "🔍 Raqib qidirish" }, { command: "stop", description: "🛑 Qidiruvni to‘xtatish" }, { command: "profil", description: "👤 Telegram shashka profili" }, { command: "top", description: "📊 Umumiy TOP 50" }]
     });
   } catch (e) {}
   console.log("[bot] ishga tushdi: @" + BOT);
