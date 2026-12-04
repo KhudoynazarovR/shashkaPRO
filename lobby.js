@@ -1974,9 +1974,19 @@ function createLobby({ send, clients, roomsApi }) {
       if (!t0 || t0.status !== 'reg' || (String(t0.creatorUid) !== String(uid) && !economy.isAdmin(uid))) { err(c, 'Faqat turnir yaratuvchisi yoki admin chaqira oladi'); return true; }
       const link = (process.env.TG_APP_LINK || process.env.APP_LINK || '').replace(/\/$/, '');
       const ids = Object.keys(require('./store').users()).filter(x => /^\d+$/.test(x));
-      const text = '🏆 ' + t0.name + ' boshlanmoqda!\n\n' + (t0.tc || '') + (t0.prize ? '\n💰 Mukofot: ' + t0.prize + ' tanga' : '') + '\n\nQatnashish uchun pastdagi tugmani bosing.';
-      const extra = link ? { reply_markup: { inline_keyboard: [[{ text: '⚔️ Qo‘shilish', url: link + '?startapp=lbt_' + t0.id }]] } } : {};
-      ids.forEach((id, i) => setTimeout(() => tgCall('sendMessage', Object.assign({ chat_id: Number(id), text }, extra)).catch(() => {}), i * 100));
+      // Telegram taklif xabari: turnir ma'lumotlari dinamik, HTML xavfsiz.
+      const escInvite = v => String(v == null ? '' : v).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+      const title = String(t0.name || 'Shashka turniri').replace(/^(?:\s*(?:🏆|⚔️?|🏁|⚡|🌙|🎯|👑|🌱))+\s*/, '').trim() || 'Shashka turniri';
+      const when = Number(t0.startAt) > 0 ? new Date(Number(t0.startAt) + 5 * 3600e3).toISOString().slice(11, 16) : '';
+      const rows = ['🏆 <b>' + escInvite(title) + '</b>', '', '📣 <b>Turnirga taklif!</b>', ''];
+      if (when) rows.push('🕒 Boshlanish: <b>' + when + '</b> (Toshkent vaqti)');
+      if (t0.tc) rows.push('⏱ Vaqt nazorati: <b>' + escInvite(t0.tc) + '</b>');
+      if (t0.type === 'arena' && Number(t0.durationMin) > 0) rows.push('⌛ Davomiyligi: <b>' + Number(t0.durationMin) + ' daqiqa</b>');
+      if (Number(t0.prize) > 0) rows.push('💰 Sovrin fondi: <b>' + escInvite(t0.prize) + ' tanga</b>');
+      rows.push('', 'O‘z mahoratingizni sinab ko‘ring!', 'ShashkaPRO · @DraughtsPRObot');
+      const text = rows.join('\n');
+      const extra = link ? { reply_markup: { inline_keyboard: [[{ text: '🏆 Turnirga qo‘shilish', url: link + '?startapp=lbt_' + t0.id }]] } } : {};
+      ids.forEach((id, i) => setTimeout(() => tgCall('sendMessage', Object.assign({ chat_id: Number(id), text, parse_mode: 'HTML' }, extra)).catch(() => {}), i * 100));
       err(c, ids.length + ' ta foydalanuvchiga chaqiriq yuborilmoqda');
       return true;
     }
