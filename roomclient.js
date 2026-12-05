@@ -1488,6 +1488,39 @@
         return true;
       } catch (e) { return false; }
     }
+    // Raqib navbatida band katak ham kelajakdagi tushish nuqtasi bo'lishi mumkin.
+    function queuePre(r, c, direct) {
+      var to = { r: r, c: c }, p = st.board[r][c], pm = st.pre;
+      if (pm && pm.from.r === r && pm.from.c === c) { st.pre = null; return; }
+      if (pm && (direct || !pm.to)) {
+        var valid = preStep(pm.from, to);
+        // Raqib donasini bosib urishni belgilash eski qulayligi saqlanadi.
+        var land = !direct && p && !sameSide(p, myCode()) && Math.abs(r - pm.from.r) === 1 ? preLand(pm.from, to) : null;
+        if (land && preStep(pm.from, land)) { pm.to = land; return; }
+        if (valid) { pm.to = to; return; }
+        land = !direct && p && !sameSide(p, myCode()) ? preLand(pm.from, to) : null;
+        if (land && preStep(pm.from, land)) { pm.to = land; return; }
+      }
+      if (!direct && sameSide(p, myCode())) { st.pre = { from: to }; return; }
+      if (pm && !p && preStep(pm.from, to)) { pm.to = to; return; }
+      st.pre = null;
+    }
+    function runQueuedPre() {
+      if (!st.pre || !st.pre.to || st.turn !== st.color || st.pending || st.forced || st.finished || st.masterPaused || botBusy) return;
+      var pm = st.pre, pmState = st, ply = st.moves.length;
+      st.pre = null;
+      setTimeout(function () {
+        try {
+          if (st !== pmState || !st.joined) return;
+          if (st.turn !== st.color || st.pending || st.forced || st.finished || st.masterPaused || st.optN > 0 || st.moves.length !== ply || !sameSide(st.board[pm.from.r][pm.from.c], myCode())) { render(); return; }
+          st.selected = pm.from;
+          var po = options(), pf = null;
+          st.selected = null;
+          for (var q = 0; q < po.length; q++) if (po[q].to.r === pm.to.r && po[q].to.c === pm.to.c) pf = po[q];
+          if (pf) { if (!sendMove(pf)) render(); } else render();
+        } catch (e) { st.selected = null; render(); }
+      }, 0);
+    }
     function rcCell(r, c) { return elBoard.querySelector('.cell[data-r="' + r + '"][data-c="' + c + '"]'); }
     function rcAnim(A) {
       if (!A || !("translate" in document.body.style)) return;
@@ -1518,7 +1551,7 @@
       try { drawH2H(topColor, bottomColor); } catch (e) {}
       updateClocks();
 
-      if (st.pre && !st.pre.to && st.turn === st.color && !st.pending) { if (!st.forced) { st.selected = st.pre.from; if (!options().length) st.selected = null; } st.pre = null; }
+      if (st.pre && !st.pre.to && st.turn === st.color && !st.pending) { if (!st.forced && sameSide(st.board[st.pre.from.r][st.pre.from.c], myCode())) { st.selected = st.pre.from; if (!options().length) st.selected = null; } st.pre = null; }
       var opts = options();
       applySkin();
       var lastMv = st.moves.length ? st.moves[st.moves.length - 1] : null;
@@ -1566,13 +1599,7 @@
         ".rcPreTip{position:absolute;left:50%;transform:translateX(-50%);bottom:6px;z-index:5;background:rgba(10,20,40,.82);color:#cfe8ff;border:1px solid #4aa3ff;border-radius:999px;padding:3px 10px;font:700 13px system-ui;pointer-events:none}" +
         "@media(prefers-reduced-motion:reduce){.cell.pre{animation:none}}" + "body.rcPlaying #rcZal{display:none!important}"; document.head.appendChild(pcs); }
       if (st.pre && st.finished) st.pre = null;
-      if (st.pre && st.pre.to && st.turn === st.color && !st.pending && !st.forced && !st.finished && !botBusy) {
-        var pm = st.pre,pmState=st; st.pre = null;
-        setTimeout(function () { try { if(st!==pmState||!st.joined)return; if (st.turn !== st.color || st.pending || st.forced || st.finished || st.optN > 0) { st.selected = null; render(); return; }   // holat o'zgargan — oldindan yurish bekor
-          st.selected = pm.from; var po = options(), pf = null; st.selected = null;
-          for (var q = 0; q < po.length; q++) if (po[q].to.r === pm.to.r && po[q].to.c === pm.to.c) pf = po[q];
-          if (pf) sendMove(pf); else render(); } catch (e) {} }, 0);   // oldindan yurish darhol bajariladi
-      }
+      runQueuedPre();
       try { var _br = elBoard.getBoundingClientRect(), _want = (document.documentElement.clientWidth - _br.width) / 2, _ml = parseFloat(getComputedStyle(elBoard).marginLeft) || 0; if (Math.abs(_br.left - _want) > 0.5) elBoard.style.setProperty("margin-left", (_ml + _want - _br.left) + "px", "important"); } catch (e) {}
       if (!st.finished && !st.vsBot && st.joined && bothIn() && (st.moves || []).length < 2) { var _fk = st.moves.length + ":" + st.turn; if (st._fmK !== _fk) { st._fmK = _fk; st._fmAt = Date.now(); } } else { st._fmK = null; st._fmAt = 0; }
       if (!st._fmIv) st._fmIv = setInterval(function () {
@@ -1693,12 +1720,12 @@
     elBoard.addEventListener("pointerdown", function (e) {
       if (e.button != null && e.button !== 0) return;
       if (typeof rcm !== "undefined" && rcm.drag === false) return;   // ✋ sudrab yurish o'chirilgan
-      if (!st.joined || st.finished || st.pending || st.color === "spectator" || st.turn !== st.color) return;
+      if (!st.joined || st.finished || st.pending || st.masterPaused || st.voice || st.color === "spectator" || !bothIn() || (st.vsBot && !st.botStarted)) return;
       var cell = e.target.closest(".cell"); if (!cell) return;
       var r = Number(cell.dataset.r), c = Number(cell.dataset.c);
       if (!sameSide(st.board[r][c], myCode())) return;
       var pc = cell.querySelector(".pc, .pv, img, div"); if (!pc) return;
-      drag.on = true; drag.moved = false; drag.from = { r: r, c: c }; drag.x = e.clientX; drag.y = e.clientY; drag.src = pc;
+      drag.on = true; drag.moved = false; drag.pre = st.turn !== st.color; drag.from = { r: r, c: c }; drag.x = e.clientX; drag.y = e.clientY; drag.src = pc;
       try { elBoard.style.touchAction = "none"; } catch (e3) {}   // sudrayotganda sahifa siljimasin
       try { elBoard.setPointerCapture(e.pointerId); } catch (e2) {}
     }, true);
@@ -1707,8 +1734,13 @@
       if (!drag.moved) {
         if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 8) return;   // kichik siljish — oddiy bosish
         drag.moved = true;
-        onCell(drag.from.r, drag.from.c);   // donani tanlaymiz (mumkin bo'lgan yurishlar yonadi)
-        if (!st.selected || st.selected.r !== drag.from.r || st.selected.c !== drag.from.c) { dragEnd(false); return; }   // bu dona yura olmaydi
+        if (drag.pre) {
+          if (st.turn === st.color || !sameSide(st.board[drag.from.r][drag.from.c], myCode())) { dragEnd(false); return; }
+          st.pre = { from: { r: drag.from.r, c: drag.from.c } }; render();
+        } else {
+          onCell(drag.from.r, drag.from.c);
+          if (!st.selected || st.selected.r !== drag.from.r || st.selected.c !== drag.from.c) { dragEnd(false); return; }
+        }
         var sq = elBoard.querySelector('.cell[data-r="' + drag.from.r + '"][data-c="' + drag.from.c + '"]');
         var src = sq && (sq.querySelector(".pc, .pv") || sq.firstElementChild);
         if (src) {
@@ -1734,13 +1766,18 @@
     }, true);
     elBoard.addEventListener("pointerup", function (e) {
       if (!drag.on) return;
-      var moved = drag.moved, from = drag.from, to = moved ? cellAt(e.clientX, e.clientY) : null;
+      var moved = drag.moved, from = drag.from, wasPre = drag.pre, to = moved ? cellAt(e.clientX, e.clientY) : null;
       dragEnd(moved);
       if (!moved) return;
+      if (wasPre) {
+        if (st.turn !== st.color && to && (to.r !== from.r || to.c !== from.c)) queuePre(to.r, to.c, true);
+        else st.pre = null;
+        render(); return;
+      }
       if (to && (to.r !== from.r || to.c !== from.c)) onCell(to.r, to.c);
       else render();
     }, true);
-    function cancelRoomDrag(){if(drag.on){dragEnd(false);render();}}
+    function cancelRoomDrag(){if(drag.on){if(drag.pre&&drag.moved)st.pre=null;dragEnd(false);render();}}
     elBoard.addEventListener('pointercancel',cancelRoomDrag,true);
     elBoard.addEventListener('lostpointercapture',cancelRoomDrag,true);
     window.addEventListener('blur',cancelRoomDrag);
@@ -1750,7 +1787,7 @@
       if (!st.joined || st.finished || st.pending || st.masterPaused || (st.vsBot && !st.botStarted)) return;
       if (st.voice && st.color !== "spectator") { if (window.spVoice) window.spVoice.hint("🎤 Ovozli bellashuv: yurishni 🎤 tugmasini bosib ayting (masalan: «c3 d4»)"); return; }
       if (st.color === "spectator" || !bothIn()) return;
-      if (st.turn !== st.color) { var pp = st.board[r][c]; if (sameSide(pp, myCode())) { st.pre = (st.pre && st.pre.from.r === r && st.pre.from.c === c) ? null : { from: { r: r, c: c } }; } else if (st.pre && !pp) { if (preStep(st.pre.from, { r: r, c: c })) st.pre.to = { r: r, c: c }; else st.pre = null; } else if (st.pre && pp) { var _lt = preLand(st.pre.from, { r: r, c: c }); if (_lt) st.pre.to = _lt; else st.pre = null; } else { st.pre = null; } try { render(); } catch (e) {} return; }
+      if (st.turn !== st.color) { queuePre(r, c, false); try { render(); } catch (e) {} return; }
       var me = myCode(), p = st.board[r][c], mv;
 
       if (st.forced) {
