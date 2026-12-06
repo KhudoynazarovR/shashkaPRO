@@ -51,7 +51,7 @@
     var curRoom = "";
     // ?room= (o'yinga o'tish) Telegram start_param dan ustun: aks holda eski havola/turnir havolasi o'yinni bosib ketadi
     if (q.get("room")) curRoom = q.get("room");
-    else if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param && !/^(wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|perf$)/.test(tg.initDataUnsafe.start_param)) curRoom = String(tg.initDataUnsafe.start_param);
+    else if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|perf$)/.test(tg.initDataUnsafe.start_param)) curRoom = String(tg.initDataUnsafe.start_param);
     // havola orqali kirish: startapp=lbt_<turnir> / lbs_<sians> yoki ?t= / ?s=
     var linkTid = "", linkSid = "", linkFid = "";
     if (/^lbt_/.test(curRoom)) { var _tp = curRoom.slice(4), _rm = _tp.match(/^(.+)_r(\d{3,15})$/); if (_rm) { _tp = _rm[1]; window.__tRefInv = _rm[2]; } linkTid = _tp; curRoom = ""; window.__tvLinkTid = linkTid; }
@@ -62,6 +62,7 @@
       if (/^[A-Za-z0-9_-]{1,64}$/.test(q.get("s") || "")) linkSid = q.get("s");
       if (/^[A-Za-z0-9_-]{1,64}$/.test(q.get("f") || "")) linkFid = q.get("f");
     }
+    var quickStart = !q.get('room') && /^qp_(\d{1,2}(?:d\d{1,2})?)p(\d{1,2})$/.exec((tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||q.get('tgWebAppStartParam')||'');
     var inRoom = ROOM_RE.test(curRoom);
     var initData = (tg && tg.initData) || "";
 
@@ -296,6 +297,10 @@
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
         if (linkFid && !inRoom) { var _fid = linkFid; linkFid = ""; sendMsg({ type: "lbFriendJoin", id: _fid }); }
+        if (quickStart && !inRoom && !document.getElementById('rcFrameOv')) {
+          var tcQuick=quickStart[1].replace('d','.')+'+'+quickStart[2];quickStart=null;
+          if(!S.inQueue)sendMsg({type:'lbQuick',tc:tcQuick,pos:'std',games:1});
+        }
       } else if(m.type==="lbSMCreated"){var ff=$("lbTform");if(ff)ff.style.display="none";if($("lbTn"))$("lbTn").value="";if(window.lbMasterClearCover)window.lbMasterClearCover();toast(m.test?"🧪 Sinov boshlandi":"♛ Master-klass yaratildi",null,2500);if(m.test){smBackTab="t";smBackScroll=0;smSelected=String(m.sid);smHistory=false;curTab="s";openPanel();if(panel)panel.scrollTop=0;}
       } else if(m.type==="lbSMEdited"){var ed=$("smEdit");if(ed)ed.remove();toast("Master-klass yangilandi",null,2000);
       } else if(m.type==="lbSMChatState"){smChatRender(m);
