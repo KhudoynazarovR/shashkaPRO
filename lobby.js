@@ -242,6 +242,15 @@ function createLobby({ send, clients, roomsApi }) {
   function quickMode(tc) {
     try { return ({ bullet:'⚡ Bullet', blits:'⚡ Blits', rapid:'⏱ Rapid' })[require('./glicko.js').catOf(tc)] || '♟ Shashka'; } catch (_) { return '♟ Shashka'; }
   }
+  function groupQuickSearchCard(ad, link) {
+    const rating = quickRating(ad.uid, ad.row.tc);
+    const name = quickName(ad.name).trim() || 'O‘yinchi';
+    return { text: '🔍 SHASHKAPRO — RAQIB QIDIRILMOQDA\n\n👤 ' + name +
+      '\n🏆 Reyting: ' + (Number.isFinite(rating) ? String(rating) : '—') +
+      '\n⏱ Vaqt: ' + ad.row.tc + describeOpts(ad.row) +
+      '\n' + quickMode(ad.row.tc) + '\n\n🟢 Raqib kutilmoqda...',
+      reply_markup: { inline_keyboard: [[{ text: '⚔️ O‘ynash', url: link + '?startapp=lbf_' + ad.id }]] } };
+  }
   function groupQuickCard(room, finished, meta) {
     const W = quickName(room.white.name), B = quickName(room.black.name);
     const d = finished && room.eloD;
@@ -308,8 +317,7 @@ function createLobby({ send, clients, roomsApi }) {
       if ((groupQuickCd.get(chat) || 0) > Date.now()) continue;
       groupQuickCd.set(chat, Date.now() + GROUP_QUICK_COOLDOWN);
       try {
-        const searchCard = { text: '🔍 ShashkaPRO’da raqib qidirilmoqda!\n⏱ ' + ad.row.tc + describeOpts(ad.row) + '\nMini-ilovada o‘ynash uchun tugmani bosing.',
-          reply_markup: { inline_keyboard: [[{ text: '🎮 O‘ynash', url: link + '?startapp=lbf_' + ad.id }]] } };
+        const searchCard = groupQuickSearchCard(ad, link);
         const sentCard = ad.claimed && ad.card ? ad.card : searchCard;
         const r = await tgCall('sendMessage', { chat_id: chat, ...sentCard });
         const mid = r && r.ok && r.result && r.result.message_id;
@@ -332,7 +340,7 @@ function createLobby({ send, clients, roomsApi }) {
     if ((groupQuickUserCd.get(me.uid) || 0) > now) return;
     if (!(require('./store').db.groups || []).length) return;
     groupQuickUserCd.set(me.uid, now + GROUP_QUICK_COOLDOWN);
-    const ad = { id: 'q' + hex(12), uid: me.uid, row, expires: now + GROUP_QUICK_MS, messages: [] };
+    const ad = { id: 'q' + hex(12), uid: me.uid, name: quickName(me.name), row, expires: now + GROUP_QUICK_MS, messages: [] };
     row.groupAd = ad;
     groupQuick.set(ad.id, ad);
     setTimeout(() => { if (groupQuickActive(ad) || (ad.claimed && ad.card && !ad.ended)) publishGroupQuick(ad).catch(e => console.log('[group quick]', e.message)); }, GROUP_QUICK_DELAY).unref();
