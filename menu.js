@@ -2375,3 +2375,22 @@ window.spShop = open;
     else if (++k > 80) clearInterval(iv);
   }, 250);
 })();
+
+; (function(){
+  var t=window.Telegram&&window.Telegram.WebApp,q=new URLSearchParams(location.search);
+  var sp=(t&&t.initDataUnsafe&&t.initDataUnsafe.start_param)||q.get('tgWebAppStartParam')||'';
+  var m=/^ar_([a-f0-9]{64})$/.exec(sp);
+  if(!m||q.get('room')||window.__quickReplayLaunched)return;
+  window.__quickReplayLaunched=true;
+  function run(){
+    var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:100000;background:#10152b;color:white;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:20px;text-align:center';
+    var msg=document.createElement('div'),close=document.createElement('button');msg.textContent='Partiya yuklanmoqda…';close.textContent='Yopish';close.onclick=function(){ov.remove();};ov.append(msg,close);document.body.appendChild(ov);
+    fetch('/api/archive/replay?key='+m[1],{headers:{'x-init-data':(t&&t.initData)||''}}).then(function(r){if(!r.ok)throw Error('archive');return r.json();}).then(function(g){
+      if(!ov.isConnected)return;
+      if(typeof window.spBoardOpen!=='function')throw Error('player');
+      ov.remove();
+      window.spBoardOpen({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:g.m.map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});
+    }).catch(function(){if(ov.isConnected)msg.textContent='Partiyani yuklab bo‘lmadi. Havolani qayta oching.';});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
+})();

@@ -205,6 +205,161 @@ function createLobby({ send, clients, roomsApi }) {
   // === /PRESENCE ===
 
   const queue = new Map();       // uid -> { uid, tc }
+  // One search, whether the opponent is in the lobby or opens a Telegram group link.
+  const groupQuick = new Map(), groupQuickCd = new Map(), groupQuickUserCd = new Map();
+  const GROUP_QUICK_MS = 120000, GROUP_QUICK_DELAY = 5000, GROUP_QUICK_COOLDOWN = 45000;
+  function quickAvailable(uid) {
+    const id = String(uid);
+    const cs = connsOf(uid);
+    if (!cs.some(c => c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return false;
+    if (roomsApi.rooms) for (const r of roomsApi.rooms.values()) {
+      if (!r.finished && r.white && r.black && [String(r.white.uid), String(r.black.uid)].includes(id)) return false;
+    }
+    for (const t of tournaments.values()) {
+      const p = t.players.get(uid);
+      if (t.status === 'running' && p && !p.withdrawn) return false;
+    }
+    return true;
+  }
+  function quickBlocked(a, b) {
+    const us = require('./store').users();
+    return ((us[String(a)] || {}).blocked || []).includes(String(b)) ||
+      ((us[String(b)] || {}).blocked || []).includes(String(a));
+  }
+  function deleteQuickAd(chat, mid, tries = 0) {
+    if (!mid) return;
+    tgCall('deleteMessage', { chat_id: chat, message_id: mid }).then(r => {
+      if (r && !r.ok && r.error_code === 429 && tries < 2) {
+        setTimeout(() => deleteQuickAd(chat, mid, tries + 1), Math.max(1, Number((r.parameters || {}).retry_after) || 1) * 1000).unref();
+      }
+    }).catch(() => {});
+  }
+  const quickAppLink = () => (process.env.TG_APP_LINK || process.env.APP_LINK || 'https://t.me/DraughtsPRObot/play').replace(/\/$/, '');
+  const quickName = v => Array.from(String(v || 'O‘yinchi').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ')).slice(0, 60).join('');
+  function quickRating(uid, tc) {
+    try { const G = require('./glicko.js'), u = require('./store').users()[String(uid)]; return u ? G.view(u)[G.catOf(tc)].r : null; } catch (_) { return null; }
+  }
+  function quickMode(tc) {
+    try { return ({ bullet:'⚡ Bullet', blits:'⚡ Blits', rapid:'⏱ Rapid' })[require('./glicko.js').catOf(tc)] || '♟ Shashka'; } catch (_) { return '♟ Shashka'; }
+  }
+  function groupQuickSearchCard(ad, link) {
+    const rating = quickRating(ad.uid, ad.row.tc);
+    const name = quickName(ad.name).trim() || 'O‘yinchi';
+    return { text: '🔍 SHASHKAPRO — RAQIB QIDIRILMOQDA\n\n👤 ' + name +
+      '\n🏆 Reyting: ' + (Number.isFinite(rating) ? String(rating) : '—') +
+      '\n⏱ Vaqt: ' + ad.row.tc + describeOpts(ad.row) +
+      '\n' + quickMode(ad.row.tc) + '\n\n🟢 Raqib kutilmoqda...',
+      reply_markup: { inline_keyboard: [[{ text: '⚔️ O‘ynash', url: link + '?startapp=lbf_' + ad.id }]] } };
+  }
+  function groupQuickCard(room, finished, meta) {
+    const W = quickName(room.white.name), B = quickName(room.black.name);
+    const d = finished && room.eloD;
+    const side = (n, col, rt) => {
+      const delta = d && d[col], next = d && d[col === 'white' ? 'we' : 'be'];
+      return n + ' · ' + (Number.isFinite(next) && Number.isFinite(delta) ? next + ' (' + (delta >= 0 ? '+' : '−') + Math.abs(delta) + ')' : Number.isFinite(rt) ? String(rt) : '—');
+    };
+    const label = quickMode(room.tc) + ' · ' + room.tc + (meta.total > 1 ? ' · ' + meta.game + '/' + meta.total : '');
+    if (!finished) return { text: '🔴 SHASHKAPRO — JONLI EFIR\n\n' + label + '\n\n⚪ ' + side(W,'white',meta.we) + '\n⚫ ' + side(B,'black',meta.be) + '\n\n🟢 Raqib topildi!', reply_markup: { inline_keyboard: [[{text:'👁 Jonli tomosha qilish',url:quickAppLink()+'?startapp='+room.id}]] } };
+    const cancelled = ['abort','arena_cancel'].includes(room.reason) || room.noshowBoth;
+    const score = cancelled ? '—' : room.winner === 'white' ? '1 : 0' : room.winner === 'black' ? '0 : 1' : '½ : ½';
+    const status = cancelled ? 'O‘yin bekor qilindi' : room.winner === 'draw' ? '🤝 Durang' : '🏆 G‘olib: ' + (room.winner === 'white' ? W : B);
+    const why = cancelled ? '' : ({timeout:'Vaqt bo‘yicha',noshow:'Birinchi yurish qilinmadi',resign:'Taslim bo‘ldi',abandon:'Raqib chiqib ketdi'})[room.reason] || '';
+    const seconds = Math.max(0, Math.floor((Date.now()-meta.at)/1000));
+    const dur = Math.floor(seconds/60)+' daq '+seconds%60+' son';
+    const kb = [];
+    if (room.quickArchiveKey) kb.push([{text:'▶ O‘yinni qayta ko‘rish',url:quickAppLink()+'?startapp=ar_'+room.quickArchiveKey}]);
+    kb.push([{text:'⚔️ Men ham o‘ynayman',url:quickAppLink()+'?startapp=qp_'+room.tc.replace('.','d').replace('+','p')}]);
+    return { text:'🏁 SHASHKAPRO — NATIJA\n\n'+label+'\n\n⚪ '+side(W,'white',meta.we)+'\n⚫ '+side(B,'black',meta.be)+'\n\n'+score+' · '+status+(why?'\n'+why:'')+(!d?'\nReyting o‘zgarmadi':'')+'\n\n⏱ '+dur+' · '+Math.ceil((room.plies||0)/2)+' yurish\n👁 '+(room.quickViewers ? room.quickViewers.size : 0)+' ta tomoshabin', reply_markup:{inline_keyboard:kb} };
+  }
+  function editGroupQuick(ad, x) {
+    const card = ad.card;
+    if (!card) return;
+    x.chain = (x.chain || Promise.resolve()).catch(()=>{}).then(async () => {
+      if (ad.card !== card) return;
+      for (let i=0;i<3;i++) {
+        if (ad.card !== card) return;
+        let r;
+        try { r = await tgCall('editMessageText',{chat_id:x.chat,message_id:x.mid,...card}); } catch (_) { continue; }
+        if (r && (r.ok || /message is not modified/i.test(r.description||''))) return;
+        if (r && r.error_code===429) {
+          await new Promise(resolve=>setTimeout(resolve,Math.max(1,Number((r.parameters||{}).retry_after)||1)*1000));
+        } else break;
+      }
+      if (ad.card === card) console.log('[group quick edit] could not edit', x.chat, x.mid);
+    });
+  }
+  function setGroupQuickCard(ads, card) {
+    for (const ad of ads || []) { ad.card = card; ad.ended = card.text.startsWith('🏁'); for (const x of ad.messages) editGroupQuick(ad,x); }
+  }
+  function takeQuickAds(...uids) { return uids.map(uid=>dropQuick(uid,true)).filter(Boolean); }
+  function dropQuick(uid, keepAd = false) {
+    const row = queue.get(uid);
+    queue.delete(uid);
+    const ad = row && row.groupAd;
+    if (ad) {
+      groupQuick.delete(ad.id);
+      if (keepAd) ad.claimed = true;
+      else { for (const x of ad.messages) deleteQuickAd(x.chat, x.mid); ad.messages.length = 0; }
+    }
+    for (const [id, ch] of challenges) if (ch.grp && ch.fromUid === uid) challenges.delete(id);
+    return keepAd ? ad : null;
+  }
+  function groupQuickActive(ad) {
+    return groupQuick.get(ad.id) === ad && queue.get(ad.uid) === ad.row && Date.now() < ad.expires && quickAvailable(ad.uid);
+  }
+  async function publishGroupQuick(ad) {
+    const st = require('./store');
+    const link = (process.env.TG_APP_LINK || process.env.APP_LINK || 'https://t.me/DraughtsPRObot/play').replace(/\/$/, '');
+    const groups = [...new Set((st.db.groups || []).map(String))].filter(x => /^-\d+$/.test(x));
+    for (const chat of groups) {
+      if (!groupQuickActive(ad) && !(ad.claimed && ad.card && !ad.ended)) break;
+      if (!(st.db.groups || []).some(x => String(x) === chat)) continue;
+      if ((groupQuickCd.get(chat) || 0) > Date.now()) continue;
+      groupQuickCd.set(chat, Date.now() + GROUP_QUICK_COOLDOWN);
+      try {
+        const searchCard = groupQuickSearchCard(ad, link);
+        const sentCard = ad.claimed && ad.card ? ad.card : searchCard;
+        const r = await tgCall('sendMessage', { chat_id: chat, ...sentCard });
+        const mid = r && r.ok && r.result && r.result.message_id;
+        if (mid) {
+          if (groupQuickActive(ad) || ad.claimed) {
+            const x = { chat, mid }; ad.messages.push(x);
+            if (ad.claimed && ad.card && ad.card !== sentCard) editGroupQuick(ad,x);
+          } else deleteQuickAd(chat, mid);
+        }
+        if (r && r.error_code === 429) {
+          const wait = Math.max(1, Number((r.parameters || {}).retry_after) || 1);
+          await new Promise(resolve => setTimeout(resolve, wait * 1000));
+        }
+      } catch (e) { console.log('[group quick]', e.message); }
+    }
+  }
+  function scheduleGroupQuick(me, row) {
+    if (!me.tg || row.stake || row.voice) return;
+    const now = Date.now();
+    if ((groupQuickUserCd.get(me.uid) || 0) > now) return;
+    if (!(require('./store').db.groups || []).length) return;
+    groupQuickUserCd.set(me.uid, now + GROUP_QUICK_COOLDOWN);
+    const ad = { id: 'q' + hex(12), uid: me.uid, name: quickName(me.name), row, expires: now + GROUP_QUICK_MS, messages: [] };
+    row.groupAd = ad;
+    groupQuick.set(ad.id, ad);
+    setTimeout(() => { if (groupQuickActive(ad) || (ad.claimed && ad.card && !ad.ended)) publishGroupQuick(ad).catch(e => console.log('[group quick]', e.message)); }, GROUP_QUICK_DELAY).unref();
+    setTimeout(() => {
+      if (queue.get(ad.uid) === row) { dropQuick(ad.uid); toast(ad.uid, 'Raqib topilmadi. Qayta urinib ko‘ring'); push(); }
+    }, GROUP_QUICK_MS).unref();
+  }
+  function joinGroupQuick(c, id) {
+    const me = c.lb, ad = groupQuick.get(id);
+    if (!ad || !groupQuickActive(ad)) { err(c, 'Qidiruv tugagan yoki raqib topilgan'); return true; }
+    if (!me.tg || me.uid === ad.uid) { err(c, 'Bu taklifni boshqa Telegram o‘yinchisi qabul qilishi kerak'); return true; }
+    if (!quickAvailable(me.uid) || quickBlocked(ad.uid, me.uid) || require('./mod.js').playText(ad.uid)) { err(c, 'Bu o‘yinga hozir qo‘shilib bo‘lmaydi'); return true; }
+    const host = connsOf(ad.uid)[0].lb;
+    const opts = ad.row;
+    // Claim synchronously before opening the room; subsequent clicks cannot claim it again.
+    const ads = takeQuickAds(ad.uid, me.uid);
+    makeMatch({ uid: host.uid, name: host.name }, { uid: me.uid, name: me.name }, opts.tc, 'quick', {...opts, groupAds:ads});
+    return true;
+  }
   const challenges = new Map();  // id -> { id, fromUid, fromName, toUid, tc, at }
   // Stollar (playok kabi): egasi stol ochadi (vaqt, tikish), boshqasi bo'sh joyga o'tiradi, ikkalasi «Tayyor» — o'yin
   const tables = new Map(); let tblNo = 0;
@@ -547,7 +702,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (o.stake) {   // 💰 ikkala tomon tangasi muzlatiladi
       if (!require('./wager.js').lock(a.uid, b.uid, o.stake)) { toast(a.uid, '💰 Tikib o‘ynash boshlanmadi: tanga yetmadi'); toast(b.uid, '💰 Tikib o‘ynash boshlanmadi: tanga yetmadi'); push(); return false; }
     }
-    const s = { id: hex(4), p: [first, first === a ? b : a], tc, pos: o.pos, total: o.games, voice: !!o.voice, played: 0, pts: {}, opening: null, reason, stake: o.stake || 0, tbl: o.tbl || null };
+    const s = { id: hex(4), p: [first, first === a ? b : a], tc, pos: o.pos, total: o.games, voice: !!o.voice, played: 0, pts: {}, opening: null, reason, stake: o.stake || 0, tbl: o.tbl || null, groupAds: o.groupAds || [] };
     s.pts[a.uid] = 0; s.pts[b.uid] = 0;
     startSeriesGame(s);
     push();
@@ -571,6 +726,12 @@ function createLobby({ send, clients, roomsApi }) {
     const roomId = 'L' + hex(5);
     openRoom(roomId, s.tc, w, k, false, s.opening, false, s.voice);
     if (s.stake) { const _r = roomsApi.get(roomId); if (_r) _r.stake = s.stake; }
+    const quickRoom = roomsApi.get(roomId);
+    if (quickRoom && s.groupAds && s.groupAds.length) {
+      quickRoom.quickViewers = new Set();
+      quickRoom.quickMeta = { at: Date.now(), we: quickRating(w.uid,s.tc), be: quickRating(k.uid,s.tc), game:g+1,total:s.total };
+      setGroupQuickCard(s.groupAds, groupQuickCard(quickRoom,false,quickRoom.quickMeta));
+    }
     roomToSeries.set(roomId, { s, w: w.uid, k: k.uid });
     if (s.tbl) { const _t = tables.get(s.tbl); if (_t) _t.roomId = roomId; }
     const series = s.total > 1 ? { game: g + 1, total: s.total, score: seriesScore(s) } : null;
@@ -588,7 +749,9 @@ function createLobby({ send, clients, roomsApi }) {
     const [A, B] = s.p;
     if (s.stake && !s.settled) { s.settled = true; try { const o = require('./wager.js').settle(room, w, k, s.stake); for (const u in o) toast(u, o[u]); } catch (e) { console.log('[wager]', e.message); } }
     if (s.tbl) { const _t = tables.get(s.tbl); if (_t) { _t.playing = false; _t.roomId = null; _t.ready = {}; _t.at = Date.now(); } push(); }
-    payWin(room, w, k, null); if (s.total <= 1) return;
+    payWin(room, w, k, null);
+    if (room.quickMeta && s.groupAds && s.groupAds.length) setGroupQuickCard(s.groupAds, groupQuickCard(room,true,room.quickMeta));
+    if (s.total <= 1) return;
     if (s.played >= s.total) {
       const sa = s.pts[A.uid], sb = s.pts[B.uid];
       const res = sa === sb ? 'Durang' : 'G‘olib: ' + (sa > sb ? A.name : B.name);
@@ -2143,14 +2306,19 @@ function createLobby({ send, clients, roomsApi }) {
         const tc = tcOf(m.tc);
         const o = cleanOpts(m);
         if (o.stake) { const e = require('./wager.js').can(me.uid, o.stake); if (e) return err(c, e), true; }
-        const other = [...queue.values()].find(x => x.uid !== me.uid && x.tc === tc && x.pos === o.pos && x.games === o.games && !!x.voice === o.voice && (x.stake || 0) === o.stake && connsOf(x.uid).length);
+        if (!quickAvailable(me.uid)) return err(c, 'Avval davom etayotgan o‘yinni tugating'), true;
+        dropQuick(me.uid);
+        const other = [...queue.values()].find(x => x.uid !== me.uid && x.tc === tc && x.pos === o.pos && x.games === o.games && !!x.voice === o.voice && (x.stake || 0) === o.stake && quickAvailable(x.uid) && !quickBlocked(me.uid, x.uid));
         if (other) {
-          queue.delete(other.uid); queue.delete(me.uid);
-          makeMatch({ uid: other.uid, name: connsOf(other.uid)[0].lb.name }, { uid: me.uid, name: me.name }, tc, 'quick', o);
-        } else { queue.set(me.uid, { uid: me.uid, tc, pos: o.pos, games: o.games, voice: o.voice, stake: o.stake }); push(); }
+          const ads = takeQuickAds(other.uid, me.uid);
+          makeMatch({ uid: other.uid, name: connsOf(other.uid)[0].lb.name }, { uid: me.uid, name: me.name }, tc, 'quick', {...o, groupAds:ads});
+        } else {
+          const row = { uid: me.uid, tc, pos: o.pos, games: o.games, voice: o.voice, stake: o.stake };
+          queue.set(me.uid, row); scheduleGroupQuick(me, row); push();
+        }
         break;
       }
-      case 'lbQuickCancel': queue.delete(me.uid); for (const [cid, x] of challenges) if (x.fromUid === me.uid && x.grp) challenges.delete(cid); push(); break;
+      case 'lbQuickCancel': dropQuick(me.uid); for (const [cid, x] of challenges) if (x.fromUid === me.uid && x.grp) challenges.delete(cid); push(); break;
       case 'lbCancelTo': {
         const tu = String(m.toUid);
         for (const [k, f] of friends) if (f.fromUid === me.uid && f.toUid === tu) { friends.delete(k); if (f.msgId) tgCall('deleteMessage', { chat_id: Number(tu), message_id: f.msgId }).catch(() => {}); }
@@ -2162,7 +2330,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (!et) return err(c, 'Etyud topilmadi'), true;
         const kk = BOTS.find(b => b.uid === 'bot_kingkong');
         if (!kk) return err(c, 'King Kong topilmadi'), true;
-        queue.delete(me.uid);
+        dropQuick(me.uid);
         const roomId = 'E' + hex(5), H = { uid: me.uid, name: me.name }, B = { uid: kk.uid, name: kk.name, clientId: 'ai_' + kk.uid };
         roomsApi.create(roomId, {
           tc: '∞', vsBot: true, opening: { id: 'et' + et.id, board: et.b, side: 'w' },
@@ -2174,9 +2342,11 @@ function createLobby({ send, clients, roomsApi }) {
         break;
       }
       case 'lbBroadcast': {
+        const search = queue.get(me.uid);
+        if (!search || !quickAvailable(me.uid)) break;
         if (Date.now() - (me._bAt || 0) < 3000) break;
         me._bAt = Date.now();
-        const tcv = tcOf(m.tc);
+        const tcv = search.tc;
         for (const [cid, x] of challenges) if (x.fromUid === me.uid && x.grp) challenges.delete(cid);
         if (challenges.size > 400) return err(c, 'Hozir band, keyinroq urinib ko‘ring'), true;
         const inTour = new Set();
@@ -2185,7 +2355,7 @@ function createLobby({ send, clients, roomsApi }) {
         let n = 0;
         for (const p of playersList()) {
           if (p.uid === me.uid || p.busy || inTour.has(p.uid) || botByUid(p.uid) || /^bot/.test(String(p.uid))) continue;
-          const ch = { id: 'c' + hex(4), grp, fromUid: me.uid, fromName: me.name, toUid: p.uid, tc: tcv, ...cleanOpts(m), at: Date.now() };
+          const ch = { id: 'c' + hex(4), grp, fromUid: me.uid, fromName: me.name, toUid: p.uid, tc: tcv, ...cleanOpts(search), at: Date.now() };
           challenges.set(ch.id, ch);
           sendUid(ch.toUid, { type: 'lbChallengeIn', id: ch.id, fromName: ch.fromName, tc: ch.tc + describeOpts(ch) });
           n++;
@@ -2193,7 +2363,7 @@ function createLobby({ send, clients, roomsApi }) {
         toast(me.uid, n ? n + ' ta o‘yinchiga taklif yuborildi' : 'Hozir zalda bo‘sh o‘yinchi yo‘q');
         setTimeout(() => {
           for (const [id, x] of challenges) if (x.grp === grp) challenges.delete(id);
-          if (queue.has(me.uid)) { queue.delete(me.uid); toast(me.uid, 'Hech kim qabul qilmadi. Botga qarshi o‘ynab ko‘ring'); }
+          if (queue.get(me.uid) === search && !search.groupAd) { dropQuick(me.uid); toast(me.uid, 'Hech kim qabul qilmadi. Botga qarshi o‘ynab ko‘ring'); }
           push();
         }, 30000);
         push();
@@ -2216,7 +2386,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (ch.stake) { const e = require('./wager.js').can(me.uid, ch.stake); if (e) return err(c, e), true; }
         if (_bAny) {   // bot taklifni darhol qabul qiladi
           if (PREM_BOTS.has(ch.toUid)) { const st = require('./store'); if (!st.isPremium(st.users()[String(me.uid)] || {})) { send(c.ws, { type: 'lbNeedPrem', bot: _bAny.name }); return err(c, '👑 ' + _bAny.name + ' bilan faqat Premium foydalanuvchilar o‘ynay oladi'), true; } }
-          queue.delete(me.uid);
+          dropQuick(me.uid);
           ch.tc = botTcOk(m.tc) ? String(m.tc) : '∞'; ch.color = ['white', 'black', 'random'].includes(m.color) ? m.color : 'white';
           startBotGame({ uid: me.uid, name: me.name }, ch, _bAny);
           push();
@@ -2237,7 +2407,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (stake) { const e = require('./wager.js').can(me.uid, stake); if (e) return tr(e); }
         const t = { id: 't' + hex(4), no: ++tblNo, host: { uid: me.uid, name: me.name, elo: eloOf(me.uid) }, guest: null, tc: TCS.includes(String(m.tc)) ? String(m.tc) : '3+2',
           stake, pos: m.pos === 'idf' ? 'idf' : 'std', minElo: TBL_ELO.includes(Number(m.minElo)) ? Number(m.minElo) : 0, ready: {}, playing: false, roomId: null, games: 0, at: Date.now() };
-        tables.set(t.id, t); queue.delete(me.uid);
+        tables.set(t.id, t); dropQuick(me.uid);
         push(); break;
       }
       case 'lbTblSit': {
@@ -2260,7 +2430,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (t.ready[t.host.uid] && t.ready[t.guest.uid]) {
           t.ready = {};
           if (!connsOf(t.host.uid).length || !connsOf(t.guest.uid).length) { toast(me.uid, 'Raqib hozir onlayn emas'); push(); break; }
-          queue.delete(t.host.uid); queue.delete(t.guest.uid);
+          dropQuick(t.host.uid); dropQuick(t.guest.uid);
           t.playing = true;
           const ok = makeMatch({ uid: t.host.uid, name: t.host.name }, { uid: t.guest.uid, name: t.guest.name }, t.tc, 'table', { pos: t.pos, games: 1, voice: false, stake: t.stake, tbl: t.id });
           if (ok === false) t.playing = false; else t.games++;
@@ -2303,12 +2473,14 @@ function createLobby({ send, clients, roomsApi }) {
         if (!ch) { if (m.accept) toast(me.uid, 'Bu taklif allaqachon yopilgan'); break; }
         const mine = ch.toUid === me.uid, own = ch.fromUid === me.uid;
         if (!mine && !(own && !m.accept)) break;
+        if (mine && m.accept && ch.grp && (!queue.has(ch.fromUid) || !quickAvailable(ch.fromUid) || !quickAvailable(me.uid) || quickBlocked(ch.fromUid, me.uid))) { challenges.delete(ch.id); toast(me.uid, 'Qidiruv tugagan yoki o‘yinchi band'); push(); break; }
         challenges.delete(ch.id);
         if (mine && m.accept && ch.grp) { for (const [oid, ox] of challenges) if (ox.grp === ch.grp) challenges.delete(oid); }
         if (mine && m.accept && ch.stake) { const e = require('./wager.js').can(me.uid, ch.stake); if (e) { toast(me.uid, e); toast(ch.fromUid, '💰 ' + me.name + ' tikishni qabul qila olmadi'); push(); break; } }
         if (mine && m.accept) {
-          queue.delete(ch.fromUid); queue.delete(ch.toUid);
-          if (connsOf(ch.fromUid).length) makeMatch({ uid: ch.fromUid, name: ch.fromName }, { uid: me.uid, name: me.name }, ch.tc, 'challenge', ch);
+          const ads = ch.grp ? takeQuickAds(ch.fromUid,ch.toUid) : [];
+          if (!ch.grp) { dropQuick(ch.fromUid); dropQuick(ch.toUid); }
+          if (connsOf(ch.fromUid).length) makeMatch({ uid: ch.fromUid, name: ch.fromName }, { uid: me.uid, name: me.name }, ch.tc, 'challenge', {...ch, groupAds:ads});
           else toast(me.uid, 'Chaqiruvchi chiqib ketgan');
         } else if (mine && !ch.grp) { rejCd.set(ch.fromUid + '>' + ch.toUid, Date.now() + 5 * 60000); toast(ch.fromUid, me.name + ' chaqiruvni rad etdi. Qayta taklif 5 daqiqadan keyin'); }
         push();
@@ -2596,6 +2768,7 @@ function createLobby({ send, clients, roomsApi }) {
         break;
       }
       case 'lbFriendJoin': {
+        if (/^q[0-9a-f]{24}$/.test(String(m.id || ''))) return joinGroupQuick(c, String(m.id));
         const fr = friends.get(String(m.id || ''));
         if (!fr || Date.now() - fr.at > 1800000) return err(c, 'Havola eskirgan. Do‘stingizdan yangisini so‘rang'), true;
         if (fr.fromUid === me.uid) return err(c, 'Bu sizning havolangiz'), true;
@@ -2815,7 +2988,7 @@ function createLobby({ send, clients, roomsApi }) {
     const uid = c.lb.uid;
     c.lb = null; // ro'yxatdan chiqdi
     if (!connsOf(uid).length) {
-      queue.delete(uid);
+      dropQuick(uid);
       for (const [id, ch] of challenges) if (ch.fromUid === uid || ch.toUid === uid) challenges.delete(id);
     }
     push();
@@ -2824,6 +2997,8 @@ function createLobby({ send, clients, roomsApi }) {
   setInterval(() => {
     const now = Date.now();
     let changed = false;
+    for (const ad of groupQuick.values()) if (!groupQuickActive(ad)) { if (queue.get(ad.uid) === ad.row) dropQuick(ad.uid); changed = true; }
+    for (const cd of [groupQuickCd, groupQuickUserCd]) for (const [k, v] of cd) if (v <= now) cd.delete(k);
     for (const [id, ch] of challenges) if (now - ch.at > CHALLENGE_TTL) { challenges.delete(id); changed = true; }
     for (const [id, t] of tables) {   // egasi chiqib ketgan (90 s) yoki 60 daqiqa harakatsiz stollar yopiladi
       if (t.playing) continue;

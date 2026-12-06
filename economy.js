@@ -466,6 +466,18 @@ function handle(req, res, url) {
     });
     return true;
   }
+  if (p === '/api/archive/replay' && req.method === 'GET') {
+    const u = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    if (!u) { send(res,401,{error:'auth'}); return true; }
+    const key = url.searchParams.get('key') || '';
+    if (!/^[a-f0-9]{64}$/.test(key)) { send(res,400,{error:'key'}); return true; }
+    require('./gamearchive').find(key).then(g => {
+      if (!g) return send(res,404,{error:'not_found'});
+      const {wu,bu,...publicGame} = g;
+      send(res,200,publicGame);
+    }).catch(e=>{console.log('[archive replay]',e.message);send(res,503,{error:'archive_unavailable'});});
+    return true;
+  }
   if (p === '/api/archive' && req.method === 'GET') {
     const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
