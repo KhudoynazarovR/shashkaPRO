@@ -426,7 +426,7 @@ function createRooms({ send, clients, onFinish }) {
         };
         const archive = require('./gamearchive');
         let archived = false;
-        try { archived = archive.record(g); } catch (e) { console.error('[gamearchive] record:', e.message); }
+        try { archived = archive.record(g); if (archived && room.quickMeta) room.quickArchiveKey = crypto.createHash('sha256').update(JSON.stringify([String(g.id), g.at, String(g.wu), String(g.bu)])).digest('hex'); } catch (e) { console.error('[gamearchive] record:', e.message); }
         const ids = new Set([room.white && room.white.uid, room.black && room.black.uid].filter(Boolean).map(String));
         for (const uid of ids) {
           const u = us[uid]; if (!u) continue;
@@ -847,6 +847,8 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       else if (!room.white) room.white = seat;
       else if (!room.black) room.black = seat;
 
+      if (room.quickViewers instanceof Set && !room.finished && room.white && room.black &&
+          String(user.id) !== String(room.white.uid) && String(user.id) !== String(room.black.uid) && room.quickViewers.size < 100000) room.quickViewers.add(String(user.id));
       // Send the joining device its state first; defer other viewers and card work.
       send(c.ws,snapshot(room,colorOf(room,c),c));
       setImmediate(()=>{if(rooms.get(roomId)===room)pushState(room,c.id);if(previous&&rooms.get(previous.id)===previous)pushState(previous);});
