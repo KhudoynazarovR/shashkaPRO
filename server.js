@@ -352,7 +352,7 @@ function serveFile(req, res) {
         lazy.push(src); return "";
       });
       if (lazy.length) html = html.replace("</body>", '<script>(function(){var L=' + JSON.stringify(lazy) +
-        ';function go(){for(var i=0;i<L.length;i++){var e=document.createElement("script");e.src=L[i];e.async=false;document.body.appendChild(e)}}' +
+        ';function go(){var t=window.Telegram&&window.Telegram.WebApp;if(window.SP_WEB===true&&!window.__spEmb&&document.getElementById("spLogin")&&!(t&&t.initData))return;for(var i=0;i<L.length;i++){var e=document.createElement("script");e.src=L[i];e.async=false;document.body.appendChild(e)}}' +
         'if(document.readyState==="complete")setTimeout(go,0);else addEventListener("load",function(){setTimeout(go,0)})})();</script>\n</body>');
     }
     // 🪟 o'yin xonasi zal ichidagi oynada (emb=1): Telegram obyekti asosiy sahifadan olinadi (qayta yuklanmaydi, tebranish va h.k. ishlaydi)
