@@ -309,7 +309,7 @@ function createLobby({ send, clients, roomsApi }) {
   // ---------- holat ----------
   function botX(u) { try { const d = require('./store').db; return { n: (d.botNames || {})[u], a: !!(d.botAv || {})[u] }; } catch (e) { return {}; } }
   function botElo(u) { try { const _d = require('./store').db; if (_d && _d.botElo && !_d.botEloKK2500 && _d.botElo.bot_kingkong && _d.botElo.bot_terminator) { _d.botEloKK2500 = true; _d.botElo.bot_kingkong.elo = 2500; _d.botElo.bot_terminator.elo = 2400; } const m = _d.botElo; return (m && m[u] && m[u].elo) || 0; } catch (e) { return 0; } }
-  function playersList() {
+  function playersList(skipPresence) {
     const seen = new Map();
     for (const c of lbClients()) {
       const p = seen.get(c.lb.uid);
@@ -317,7 +317,7 @@ function createLobby({ send, clients, roomsApi }) {
       else { p.busy = p.busy && !!c.lb.inRoom; if (c.isBot) { p.elo = botElo(c.lb.uid) || p.elo; const x = botX(c.lb.uid); p.hasAv = !!x.a; if (x.n) p.name = x.n; } }
     }
     const _out = [...seen.values()];
-    try { _enrichPresence(_out); } catch (e) {}
+    if (skipPresence !== true) { try { _enrichPresence(_out); } catch (e) {} }
     return _out;
   }
 
@@ -1722,6 +1722,15 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   // ---------- xabarlar ----------
+  // Count-only first reply; no tournament, room history or presence enrichment.
+  function initialPresence(c) {
+    const uid = c.lb.uid, admin = economy.isAdmin(uid);
+    const players = playersList(true);
+    const f = friendState(uid, new Set(lbClients().map(x => String(x.lb.uid)))).friends;
+    return { type: 'lbPresence', visible: players.filter(p => !p.adm || admin).length,
+      all: players.length, friends: f.length, friendsOnline: f.filter(p => p.online).length };
+  }
+
   function hello(c, m) {
     let uid, name, tg = false;
     if (m.initData) {
@@ -1736,6 +1745,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     c.lb = { uid, name, tg, inRoom: !!m.inRoom };
     if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name }); } catch (e) {} }
+    if (m.presenceV === 1 && !c.lb.inRoom) { try { send(c.ws, initialPresence(c)); } catch (e) {} }
     for (const t of tournaments.values()) { const p = t.players.get(uid); if (p) p.name = name; }
     push();
     if (!c.lb.inRoom) resumeDraughtsArena(c);

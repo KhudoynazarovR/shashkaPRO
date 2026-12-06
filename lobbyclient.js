@@ -81,6 +81,14 @@
 
     var S = { me: null, players: [], tournaments: [], inQueue: false, incoming: [], outgoing: [] };
     var ws = null, ready = false, outbox = [], retry = 0, panelOpen = false, curTab = "pl";
+    var hasLobbyState = false, initialCounts = null;
+    function presenceLabel(key, liveCount) {
+      if (hasLobbyState) return liveCount;
+      return initialCounts && Number.isSafeInteger(initialCounts[key]) && initialCounts[key] >= 0 ? initialCounts[key] : "…";
+    }
+    function refreshPresence() {
+      if (panelOpen && curTab === "pl" && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderPlayers();
+    }
 
     function esc(s) {
       return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -264,7 +272,7 @@
       try { ws = new WebSocket(proto + location.host); } catch (e) { return setTimeout(connect, 3000); }
       ws.onopen = function () {
         retry = 0;
-        ws.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom }));
+        ws.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 1 }));
         ready = true;
         outbox.splice(0).forEach(function (s) { ws.send(s); });
       };
@@ -272,16 +280,18 @@
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         onMsg(m);
       };
-      ws.onclose = function () { ready = false; setTimeout(connect, Math.min(10000, 1000 + 1500 * retry++)); };
+      ws.onclose = function () { ready = false; hasLobbyState = false; initialCounts = null; setTimeout(connect, Math.min(10000, 1000 + 1500 * retry++)); refreshPresence(); };
       ws.onerror = function () {};
     }
 
     function onMsg(m) {
-      if (m.type === "lbState") {
+      if (m.type === "lbPresence") {
+        if (!hasLobbyState) { initialCounts = m; refreshPresence(); }
+      } else if (m.type === "lbState") {
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs;   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
-        S = m; recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
+        hasLobbyState = true; initialCounts = null; S = m; recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
         if (linkTid && !inRoom && !$("rcFrameOv")) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
@@ -880,14 +890,14 @@
     var fl = S.friends || [], fin = S.freqIn || [], fset = {}, showF = !!window.__lbF;
     fl.forEach(function (f) { fset[f.uid] = 1; });
     if (showF) list = fl.map(function (f) { return { uid: f.uid, name: f.name, elo: f.elo, gems: f.gems, hasAv: f.hasAv, busy: false, offline: !f.online, ls: f.ls || 0 }; });
-      var h = "<div class=\"tabs\"><button class=\"lbtb" + (showF ? "" : " on") + "\" data-t=\"pl\"><span class=\"lbtI\">🌐<i class=\"lbtOn\"></i></span><span class=\"lbtT\"><small>Online o‘yinchilar</small><b>" + all.length + "</b></span></button>" +
-        "<button class=\"lbtb" + (showF ? " on" : "") + "\" data-t=\"f\"><span class=\"lbtI\">👥" + (fin.length ? "<i class=\"lbtNew\"></i>" : "") + "</span><span class=\"lbtT\"><small>Do‘stlar</small><b>" + fl.length + "</b></span></button></div>";
+      var h = "<div class=\"tabs\"><button class=\"lbtb" + (showF ? "" : " on") + "\" data-t=\"pl\"><span class=\"lbtI\">🌐<i class=\"lbtOn\"></i></span><span class=\"lbtT\"><small>Online o‘yinchilar</small><b>" + presenceLabel("visible", all.length) + "</b></span></button>" +
+        "<button class=\"lbtb" + (showF ? " on" : "") + "\" data-t=\"f\"><span class=\"lbtI\">👥" + (fin.length ? "<i class=\"lbtNew\"></i>" : "") + "</span><span class=\"lbtT\"><small>Do‘stlar</small><b>" + presenceLabel("friends", fl.length) + "</b></span></button></div>";
     fin.forEach(function (r) { h += '<div class="lbp lbin">' + avh(r.uid, r.hasAv, r.name, false) + '<div class="lbinf"><b>' + esc(r.name) + '</b><small>do‘st bo‘lishni taklif qildi</small></div><button class="lbacc" data-f="acc" data-id="' + esc(r.uid) + '">Qabul</button><button class="lbrej" data-f="rej" data-id="' + esc(r.uid) + '">Rad</button></div>'; });
       (S.incoming || []).forEach(function (c) {
         h += "<div class=\"lbp lbin\"><div class=\"lbav\">" + esc((c.fromName || "?").charAt(0).toUpperCase()) + "</div><div class=\"lbinf\"><b>" + esc(c.fromName) + "</b><small>sizni o‘yinga taklif qildi · " + esc(c.tc) + (c.stake ? " · 💰 " + c.stake + " 🪙" : "") + "</small></div>" +
           "<button class=\"lbacc\" data-a=\"acc\" data-id=\"" + esc(c.id) + "\">Qabul</button><button class=\"lbrej\" data-a=\"rej\" data-id=\"" + esc(c.id) + "\">Rad</button></div>";
       });
-      if (!list.length) h += "<div class=\"card muted\">Hozircha boshqa o‘yinchi yo‘q. “Tasodifiy o‘yin” ▶ ni bosib raqib kutishingiz mumkin.</div>";
+      if (!list.length) h += hasLobbyState ? "<div class=\"card muted\">Hozircha boshqa o‘yinchi yo‘q. “Tasodifiy o‘yin” ▶ ni bosib raqib kutishingiz mumkin.</div>" : "<div class=\"card muted\">Ulanmoqda…</div>";
       list.forEach(function (p) {
         if (p.reconnecting) { h += '<div class="lbp">' + avh(p.uid,p.hasAv,p.name,p.prem) + '<div class="lbinf"><b>' + esc(p.name) + '</b><small>Aloqa tekshirilmoqda…</small></div></div>'; return; }
         h += "<div class=\"lbp\">" + avh(p.uid, p.hasAv, p.name, p.prem) +
@@ -1866,8 +1876,8 @@
         var qc = $("hzQkC"), t = shortTc(), qt = t ? "⏱ " + t : "⏱ Tez";
         if (qc && qc.textContent !== qt) qc.textContent = qt;
         var fl = S.friends || [], nf = fl.filter(function (f) { return f.online; }).length;
-        setHtml($("hzCp"), "👥 <b>" + (S.players || []).length + "</b> o‘yinchi online" + ((S.incoming || []).length ? "<i class=\"hzDot\"></i>" : ""));
-        setHtml($("hzCf"), "🤝 <b>" + nf + "</b> do‘st online" + ((S.freqIn || []).length ? "<i class=\"hzDot\"></i>" : ""));
+        setHtml($("hzCp"), "👥 <b>" + presenceLabel("all", (S.players || []).length) + "</b> o‘yinchi online" + ((S.incoming || []).length ? "<i class=\"hzDot\"></i>" : ""));
+        setHtml($("hzCf"), "🤝 <b>" + presenceLabel("friendsOnline", nf) + "</b> do‘st online" + ((S.freqIn || []).length ? "<i class=\"hzDot\"></i>" : ""));
         var p = S.promo, pe = $("hzPromo");
         if (!p || !p.on || !S.me) pe.style.display = "none";
         else {
