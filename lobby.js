@@ -280,7 +280,7 @@ function createLobby({ send, clients, roomsApi }) {
     });
   }
   function setGroupQuickCard(ads, card) {
-    for (const ad of ads || []) { ad.card = card; for (const x of ad.messages) editGroupQuick(ad,x); }
+    for (const ad of ads || []) { ad.card = card; ad.ended = card.text.startsWith('🏁'); for (const x of ad.messages) editGroupQuick(ad,x); }
   }
   function takeQuickAds(...uids) { return uids.map(uid=>dropQuick(uid,true)).filter(Boolean); }
   function dropQuick(uid, keepAd = false) {
@@ -303,19 +303,20 @@ function createLobby({ send, clients, roomsApi }) {
     const link = (process.env.TG_APP_LINK || process.env.APP_LINK || 'https://t.me/DraughtsPRObot/play').replace(/\/$/, '');
     const groups = [...new Set((st.db.groups || []).map(String))].filter(x => /^-\d+$/.test(x));
     for (const chat of groups) {
-      if (!groupQuickActive(ad)) break;
+      if (!groupQuickActive(ad) && !(ad.claimed && ad.card && !ad.ended)) break;
       if (!(st.db.groups || []).some(x => String(x) === chat)) continue;
       if ((groupQuickCd.get(chat) || 0) > Date.now()) continue;
       groupQuickCd.set(chat, Date.now() + GROUP_QUICK_COOLDOWN);
       try {
-        const r = await tgCall('sendMessage', { chat_id: chat,
-          text: '🔍 ShashkaPRO’da raqib qidirilmoqda!\n⏱ ' + ad.row.tc + describeOpts(ad.row) + '\nMini-ilovada o‘ynash uchun tugmani bosing.',
-          reply_markup: { inline_keyboard: [[{ text: '🎮 O‘ynash', url: link + '?startapp=lbf_' + ad.id }]] } });
+        const searchCard = { text: '🔍 ShashkaPRO’da raqib qidirilmoqda!\n⏱ ' + ad.row.tc + describeOpts(ad.row) + '\nMini-ilovada o‘ynash uchun tugmani bosing.',
+          reply_markup: { inline_keyboard: [[{ text: '🎮 O‘ynash', url: link + '?startapp=lbf_' + ad.id }]] } };
+        const sentCard = ad.claimed && ad.card ? ad.card : searchCard;
+        const r = await tgCall('sendMessage', { chat_id: chat, ...sentCard });
         const mid = r && r.ok && r.result && r.result.message_id;
         if (mid) {
           if (groupQuickActive(ad) || ad.claimed) {
             const x = { chat, mid }; ad.messages.push(x);
-            if (ad.claimed && ad.card) editGroupQuick(ad,x);
+            if (ad.claimed && ad.card && ad.card !== sentCard) editGroupQuick(ad,x);
           } else deleteQuickAd(chat, mid);
         }
         if (r && r.error_code === 429) {
@@ -334,7 +335,7 @@ function createLobby({ send, clients, roomsApi }) {
     const ad = { id: 'q' + hex(12), uid: me.uid, row, expires: now + GROUP_QUICK_MS, messages: [] };
     row.groupAd = ad;
     groupQuick.set(ad.id, ad);
-    setTimeout(() => { if (groupQuickActive(ad)) publishGroupQuick(ad).catch(e => console.log('[group quick]', e.message)); }, GROUP_QUICK_DELAY).unref();
+    setTimeout(() => { if (groupQuickActive(ad) || (ad.claimed && ad.card && !ad.ended)) publishGroupQuick(ad).catch(e => console.log('[group quick]', e.message)); }, GROUP_QUICK_DELAY).unref();
     setTimeout(() => {
       if (queue.get(ad.uid) === row) { dropQuick(ad.uid); toast(ad.uid, 'Raqib topilmadi. Qayta urinib ko‘ring'); push(); }
     }, GROUP_QUICK_MS).unref();
