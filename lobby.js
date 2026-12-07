@@ -484,7 +484,7 @@ function createLobby({ send, clients, roomsApi }) {
       const items = [];
       for (const t of tournaments.values()) {
         if (t.status !== 'reg' && t.status !== 'finished' && !(t.type === 'arena' && t.status === 'running')) continue;
-        /*TSAVE1*/ try { items.push(JSON.stringify(t, _rep)); } catch (e) {}
+        /*TSAVE1*/ try { const s = JSON.stringify(t, _rep); items.push(s === undefined ? 'null' : s); } catch (e) {}
       }
       const _s = '[' + items.join(',') + ']';
       if (lastTournamentFile !== _s) {
