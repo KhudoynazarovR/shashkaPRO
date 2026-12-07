@@ -55,7 +55,7 @@
   ".tvTb th.r,.tvTb td.r{text-align:right}" +
   ".tvTb td{padding:9px 4px;border-bottom:1px solid rgba(110,230,150,.1)}" +
   ".tvTb tr.me td{background:rgba(94,224,138,.14)}" +
-  ".tvTb .sc{color:#ffd76a;font-weight:800}" +
+  ".tvTb .sc{color:#ffd76a;font-weight:800;white-space:nowrap}.tvFireSlot{display:inline-block;width:16px;margin-left:2px;text-align:center;font-size:12px}" +
   ".tvFoot{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;background:linear-gradient(180deg,transparent,rgba(3,20,11,.96) 35%)}" +
   ".tvFoot button{flex:1;min-height:50px;border-radius:16px!important;font-weight:800;font-size:16px;border:0!important;color:#fff!important}" +
   ".tvJ{background:linear-gradient(180deg,#45d873,#1e9e45)!important;box-shadow:0 4px 16px rgba(40,200,90,.45)}" +
@@ -147,7 +147,7 @@
     var me = meUid(), M = ['🥇', '🥈', '🥉'], ps = t.players || [];
     var h = '<table class="tvTb"><tr><th>#</th><th>O‘yinchi</th><th class="r">O‘yin</th><th class="r">Ochko</th></tr>';
     ps.slice(0, 100).forEach(function(p, i){
-      h += '<tr class="' + (String(p.uid) === me ? 'me' : '') + '"><td>' + (t.status === 'finished' && M[i] ? M[i] : (i + 1) + '.') /*TVRANK*/ + '</td><td>' + esc(p.name) + (p.fire ? ' 🔥' : '') + (p.busy ? ' 🎮' : '') + (p.withdrawn ? ' ⏸' : '') + '</td><td class="r">' + (p.games || 0) + '</td><td class="r sc">' + (p.score || 0) + '</td></tr>';
+      h += '<tr class="' + (String(p.uid) === me ? 'me' : '') + '"><td>' + (t.status === 'finished' && M[i] ? M[i] : (i + 1) + '.') /*TVRANK*/ + '</td><td>' + esc(p.name) + (p.busy ? ' 🎮' : '') + (p.withdrawn ? ' ⏸' : '') + '</td><td class="r">' + (p.games || 0) + '</td><td class="r sc">' + (p.score || 0) + '<span class="tvFireSlot">' + (t.status !== 'finished' && p.fire ? '🔥' : '') + '</span></td></tr>';
     });
     g('tvTable').innerHTML = ps.length ? h + '</table>' : '<div class="tvEmpty">Hali ishtirokchi yo‘q</div>';
 
