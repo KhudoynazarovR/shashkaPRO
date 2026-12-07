@@ -207,7 +207,9 @@ function createLobby({ send, clients, roomsApi }) {
   const queue = new Map();       // uid -> { uid, tc }
   // One search, whether the opponent is in the lobby or opens a Telegram group link.
   const groupQuick = new Map(), groupQuickCd = new Map(), groupQuickUserCd = new Map();
-  const GROUP_QUICK_MS = 120000, GROUP_QUICK_DELAY = 5000, GROUP_QUICK_COOLDOWN = 45000;
+  const GROUP_QUICK_MS = 300000, GROUP_QUICK_DELAY = 5000, GROUP_QUICK_COOLDOWN = 60000;
+  const groupCommandCd = new Map();
+  const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
   function quickAvailable(uid) {
     const id = String(uid);
     const cs = connsOf(uid);
@@ -248,8 +250,10 @@ function createLobby({ send, clients, roomsApi }) {
     return { text: '🔍 SHASHKAPRO — RAQIB QIDIRILMOQDA\n\n👤 ' + name +
       '\n🏆 Reyting: ' + (Number.isFinite(rating) ? String(rating) : '—') +
       '\n⏱ Vaqt: ' + ad.row.tc + describeOpts(ad.row) +
-      '\n' + quickMode(ad.row.tc) + '\n\n🟢 Raqib kutilmoqda...',
-      reply_markup: { inline_keyboard: [[{ text: '⚔️ O‘ynash', url: link + '?startapp=lbf_' + ad.id }]] } };
+      '\n' + quickMode(ad.row.tc) + '\n\n' + (ad.pending ? '⌛ O‘yin egasi avval mini-ilovaga kiradi.' : '🟢 Raqib kutilmoqda...'),
+      reply_markup: { inline_keyboard: [[{ text: '🎮 O‘yinga qo‘shilish', url: link + '?startapp=lbf_' + ad.id, style:'success' }],
+        ...(ad.origin ? (ad.pickTime ? [GROUP_TIMES.slice(0,3).map(tc=>({text:(tc===ad.row.tc?'✓ ':'')+tc,callback_data:'spq:tc:'+ad.id+':'+tc,style:tc===ad.row.tc?'primary':undefined})),GROUP_TIMES.slice(3).map(tc=>({text:(tc===ad.row.tc?'✓ ':'')+tc,callback_data:'spq:tc:'+ad.id+':'+tc,style:tc===ad.row.tc?'primary':undefined}))] : []) : []),
+        ...(ad.origin ? [[{text:'⏱ '+ad.row.tc,callback_data:'spq:time:'+ad.id,style:'primary'},{text:'✕ Bekor qilish',callback_data:'spq:cancel:'+ad.id,style:'danger'}]] : [])] } };
   }
   function groupQuickCard(room, finished, meta) {
     const W = quickName(room.white.name), B = quickName(room.black.name);
@@ -259,7 +263,7 @@ function createLobby({ send, clients, roomsApi }) {
       return n + ' · ' + (Number.isFinite(next) && Number.isFinite(delta) ? next + ' (' + (delta >= 0 ? '+' : '−') + Math.abs(delta) + ')' : Number.isFinite(rt) ? String(rt) : '—');
     };
     const label = quickMode(room.tc) + ' · ' + room.tc + (meta.total > 1 ? ' · ' + meta.game + '/' + meta.total : '');
-    if (!finished) return { text: '🔴 SHASHKAPRO — JONLI EFIR\n\n' + label + '\n\n⚪ ' + side(W,'white',meta.we) + '\n⚫ ' + side(B,'black',meta.be) + '\n\n🟢 Raqib topildi!', reply_markup: { inline_keyboard: [[{text:'👁 Jonli tomosha qilish',url:quickAppLink()+'?startapp='+room.id}]] } };
+    if (!finished) return { text: '🔴 SHASHKAPRO — JONLI EFIR\n\n' + label + '\n\n⚪ ' + side(W,'white',meta.we) + '\n⚫ ' + side(B,'black',meta.be) + '\n\n🟢 Raqib topildi!', reply_markup: { inline_keyboard: [[{text:'👁 Tomosha qilish',url:quickAppLink()+'?startapp='+room.id,style:'success'}]] } };
     const cancelled = ['abort','arena_cancel'].includes(room.reason) || room.noshowBoth;
     const score = cancelled ? '—' : room.winner === 'white' ? '1 : 0' : room.winner === 'black' ? '0 : 1' : '½ : ½';
     const status = cancelled ? 'O‘yin bekor qilindi' : room.winner === 'draw' ? '🤝 Durang' : '🏆 G‘olib: ' + (room.winner === 'white' ? W : B);
@@ -267,8 +271,9 @@ function createLobby({ send, clients, roomsApi }) {
     const seconds = Math.max(0, Math.floor((Date.now()-meta.at)/1000));
     const dur = Math.floor(seconds/60)+' daq '+seconds%60+' son';
     const kb = [];
-    if (room.quickArchiveKey) kb.push([{text:'▶ O‘yinni qayta ko‘rish',url:quickAppLink()+'?startapp=ar_'+room.quickArchiveKey}]);
-    kb.push([{text:'⚔️ Men ham o‘ynayman',url:quickAppLink()+'?startapp=qp_'+room.tc.replace('.','d').replace('+','p')}]);
+    const finalRow = [{text:'🔄 Yangi o‘yin',callback_data:'spq:new',style:'success'}];
+    if (room.quickArchiveKey) finalRow.push({text:'▶ O‘yinni ko‘rish',url:quickAppLink()+'?startapp=ar_'+room.quickArchiveKey,style:'primary'});
+    kb.push(finalRow);
     return { text:'🏁 SHASHKAPRO — NATIJA\n\n'+label+'\n\n⚪ '+side(W,'white',meta.we)+'\n⚫ '+side(B,'black',meta.be)+'\n\n'+score+' · '+status+(why?'\n'+why:'')+(!d?'\nReyting o‘zgarmadi':'')+'\n\n⏱ '+dur+' · '+Math.ceil((room.plies||0)/2)+' yurish\n👁 '+(room.quickViewers ? room.quickViewers.size : 0)+' ta tomoshabin', reply_markup:{inline_keyboard:kb} };
   }
   function editGroupQuick(ad, x) {
@@ -305,7 +310,7 @@ function createLobby({ send, clients, roomsApi }) {
     return keepAd ? ad : null;
   }
   function groupQuickActive(ad) {
-    return groupQuick.get(ad.id) === ad && queue.get(ad.uid) === ad.row && Date.now() < ad.expires && quickAvailable(ad.uid);
+    return groupQuick.get(ad.id) === ad && Date.now() < ad.expires && (ad.pending || (queue.get(ad.uid) === ad.row && quickAvailable(ad.uid)));
   }
   async function publishGroupQuick(ad) {
     const st = require('./store');
@@ -313,18 +318,18 @@ function createLobby({ send, clients, roomsApi }) {
     const groups = [...new Set((st.db.groups || []).map(String))].filter(x => /^-\d+$/.test(x));
     for (const chat of groups) {
       if (!groupQuickActive(ad) && !(ad.claimed && ad.card && !ad.ended)) break;
-      if (!(st.db.groups || []).some(x => String(x) === chat)) continue;
+      if (!(st.db.groups || []).some(x => String(x) === chat) || chat === ad.origin) continue;
       if ((groupQuickCd.get(chat) || 0) > Date.now()) continue;
       groupQuickCd.set(chat, Date.now() + GROUP_QUICK_COOLDOWN);
       try {
         const searchCard = groupQuickSearchCard(ad, link);
-        const sentCard = ad.claimed && ad.card ? ad.card : searchCard;
-        const r = await tgCall('sendMessage', { chat_id: chat, ...sentCard });
+        const sentCard = ad.card || searchCard;
+        const r = await tgCall('sendMessage', { chat_id: chat, disable_notification:true, ...sentCard });
         const mid = r && r.ok && r.result && r.result.message_id;
         if (mid) {
           if (groupQuickActive(ad) || ad.claimed) {
             const x = { chat, mid }; ad.messages.push(x);
-            if (ad.claimed && ad.card && ad.card !== sentCard) editGroupQuick(ad,x);
+            if (ad.card && ad.card !== sentCard) editGroupQuick(ad,x);
           } else deleteQuickAd(chat, mid);
         }
         if (r && r.error_code === 429) {
@@ -348,10 +353,68 @@ function createLobby({ send, clients, roomsApi }) {
       if (queue.get(ad.uid) === row) { dropQuick(ad.uid); toast(ad.uid, 'Raqib topilmadi. Qayta urinib ko‘ring'); push(); }
     }, GROUP_QUICK_MS).unref();
   }
+  function closeCommandAd(ad) {
+    if (!ad || groupQuick.get(ad.id) !== ad) return;
+    if (queue.get(ad.uid) === ad.row) { dropQuick(ad.uid); push(); }
+    else { groupQuick.delete(ad.id); for (const x of ad.messages) deleteQuickAd(x.chat,x.mid); ad.messages.length=0; }
+  }
+  function renderCommandAd(ad) {
+    ad.card = groupQuickSearchCard(ad,quickAppLink());
+    for (const x of ad.messages) editGroupQuick(ad,x);
+  }
+  // Telegram-origin offers remain pending until their authenticated owner enters the mini app.
+  global.__spGroupCommand = async function(msg) {
+    if (!msg || !msg.from || msg.from.is_bot || !msg.chat || !['group','supergroup'].includes(msg.chat.type)) return 'Faqat guruhda ishlaydi';
+    const uid=String(msg.from.id), chat=String(msg.chat.id), now=Date.now();
+    if (!/^-\d+$/.test(chat) || !/^\d+$/.test(uid)) return 'Guruh yoki foydalanuvchi noto‘g‘ri';
+    if (require('./mod.js').playText(uid)) return 'Hozir o‘yin ochib bo‘lmaydi';
+    if (_liveRoomOf(uid) || queue.has(uid) || [...groupQuick.values()].some(a=>a.uid===uid && groupQuickActive(a))) return 'Sizda faol o‘yin yoki qidiruv bor';
+    if ((groupCommandCd.get(chat)||0)>now) return 'Bir ozdan keyin urinib ko‘ring';
+    groupCommandCd.set(chat,now+10000);
+    const ad={id:'q'+hex(12),uid,name:quickName([msg.from.first_name,msg.from.last_name].filter(Boolean).join(' ')||msg.from.username),row:{uid,tc:'3+2',pos:'std',games:1,voice:false,stake:0},origin:chat,pending:true,expires:now+GROUP_QUICK_MS,messages:[]};
+    ad.row.groupAd=ad; groupQuick.set(ad.id,ad); renderCommandAd(ad);
+    const sentCard=ad.card;
+    try {
+      const r=await tgCall('sendMessage',{chat_id:chat,disable_notification:true,...sentCard});
+      const mid=r&&r.ok&&r.result&&r.result.message_id;
+      if (!mid) {closeCommandAd(ad);return 'Xabar yuborilmadi';}
+      if (!groupQuickActive(ad)&&!ad.claimed) {deleteQuickAd(chat,mid);return '';}
+      const x={chat,mid};ad.messages.push(x);if(ad.card!==sentCard)editGroupQuick(ad,x);
+    } catch(e) {closeCommandAd(ad);return 'Xabar yuborilmadi';}
+    setTimeout(()=>{if(groupQuick.get(ad.id)===ad)closeCommandAd(ad);},Math.max(0,ad.expires-Date.now())).unref();
+    return '';
+  };
+  global.__spGroupCallback = async function(q) {
+    const d=String(q.data||'').split(':');
+    if(d[1]==='new') return global.__spGroupCommand({chat:q.message&&q.message.chat,from:q.from});
+    const ad=groupQuick.get(d[2]);
+    if(!ad||!ad.origin||!groupQuickActive(ad))return 'Taklif yopilgan';
+    if(String(q.from&&q.from.id)!==ad.uid)return 'Faqat o‘yinni ochgan foydalanuvchi sozlay oladi';
+    if(d[1]==='cancel'){closeCommandAd(ad);return 'Qidiruv bekor qilindi';}
+    if(d[1]==='time'){ad.pickTime=!ad.pickTime;renderCommandAd(ad);return '';}
+    if(d[1]==='tc'&&GROUP_TIMES.includes(d[3])){ad.row.tc=d[3];ad.pickTime=false;renderCommandAd(ad);push();return 'Vaqt: '+d[3];}
+    return 'Noto‘g‘ri amal';
+  };
+  function activateCommandAd(c,ad) {
+    const me=c.lb;
+    if(!quickAvailable(me.uid)||require('./mod.js').playText(me.uid))return err(c,'Avval davom etayotgan o‘yinni tugating'),true;
+    if(queue.has(me.uid))dropQuick(me.uid);
+    ad.pending=false;ad.name=me.name;ad.pickTime=false;queue.set(me.uid,ad.row);renderCommandAd(ad);
+    const other=[...queue.values()].find(x=>x.uid!==me.uid&&x.tc===ad.row.tc&&x.pos==='std'&&x.games===1&&!x.voice&&!x.stake&&quickAvailable(x.uid)&&!quickBlocked(me.uid,x.uid)&&!require('./mod.js').playText(x.uid));
+    if(other){const ads=takeQuickAds(other.uid,me.uid);makeMatch({uid:other.uid,name:connsOf(other.uid)[0].lb.name},{uid:me.uid,name:me.name},ad.row.tc,'quick',{pos:'std',games:1,voice:false,stake:0,groupAds:ads});}
+    else {push();toast(me.uid,'Raqib kutilmoqda');publishGroupQuick(ad).catch(e=>console.log('[group command]',e.message));}
+    return true;
+  }
   function joinGroupQuick(c, id) {
     const me = c.lb, ad = groupQuick.get(id);
     if (!ad || !groupQuickActive(ad)) { err(c, 'Qidiruv tugagan yoki raqib topilgan'); return true; }
-    if (!me.tg || me.uid === ad.uid) { err(c, 'Bu taklifni boshqa Telegram o‘yinchisi qabul qilishi kerak'); return true; }
+    if (!me.tg) { err(c,'Telegram hisobingiz bilan kiring'); return true; }
+    if (me.uid === ad.uid) {
+      if(ad.origin&&ad.pending)return activateCommandAd(c,ad);
+      if(ad.origin){toast(me.uid,'Raqib kutilmoqda');push();return true;}
+      err(c,'Bu o‘zingizning taklifingiz');return true;
+    }
+    if(ad.pending){err(c,'O‘yin egasi hali mini-ilovaga kirmagan. Keyinroq qayta bosing');return true;}
     if (!quickAvailable(me.uid) || quickBlocked(ad.uid, me.uid) || require('./mod.js').playText(ad.uid)) { err(c, 'Bu o‘yinga hozir qo‘shilib bo‘lmaydi'); return true; }
     const host = connsOf(ad.uid)[0].lb;
     const opts = ad.row;
@@ -2308,6 +2371,7 @@ function createLobby({ send, clients, roomsApi }) {
         const o = cleanOpts(m);
         if (o.stake) { const e = require('./wager.js').can(me.uid, o.stake); if (e) return err(c, e), true; }
         if (!quickAvailable(me.uid)) return err(c, 'Avval davom etayotgan o‘yinni tugating'), true;
+        for(const ad of groupQuick.values())if(ad.uid===me.uid&&ad.pending)closeCommandAd(ad);
         dropQuick(me.uid);
         const other = [...queue.values()].find(x => x.uid !== me.uid && x.tc === tc && x.pos === o.pos && x.games === o.games && !!x.voice === o.voice && (x.stake || 0) === o.stake && quickAvailable(x.uid) && !quickBlocked(me.uid, x.uid));
         if (other) {
@@ -2998,8 +3062,8 @@ function createLobby({ send, clients, roomsApi }) {
   setInterval(() => {
     const now = Date.now();
     let changed = false;
-    for (const ad of groupQuick.values()) if (!groupQuickActive(ad)) { if (queue.get(ad.uid) === ad.row) dropQuick(ad.uid); changed = true; }
-    for (const cd of [groupQuickCd, groupQuickUserCd]) for (const [k, v] of cd) if (v <= now) cd.delete(k);
+    for (const ad of groupQuick.values()) if (!groupQuickActive(ad)) { if (queue.get(ad.uid) === ad.row) dropQuick(ad.uid); else if(ad.origin)closeCommandAd(ad); changed = true; }
+    for (const cd of [groupQuickCd, groupQuickUserCd, groupCommandCd]) for (const [k, v] of cd) if (v <= now) cd.delete(k);
     for (const [id, ch] of challenges) if (now - ch.at > CHALLENGE_TTL) { challenges.delete(id); changed = true; }
     for (const [id, t] of tables) {   // egasi chiqib ketgan (90 s) yoki 60 daqiqa harakatsiz stollar yopiladi
       if (t.playing) continue;
