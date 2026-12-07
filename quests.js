@@ -128,10 +128,10 @@ function putImg(buf) {
   return id;
 }
 function baseUrl(req) {
-  const b = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '';
+  const b = process.env.PUBLIC_URL || '';
   if (b) return b.replace(/\/$/, '');
   const h = req.headers['x-forwarded-host'] || req.headers.host;
-  return h ? 'https://' + h : 'https://shashkapro.onrender.com';
+  return h ? 'https://' + h : 'https://shashkapro.uz';
 }
 function tg(method, body) {
   return new Promise(res => {
