@@ -65,9 +65,9 @@ function botConfirm(code, from) { // «✅ Ha, kiraman» tugmasi
 
 // ---------- Google orqali kirish (tashqi brauzerda Google OAuth; ilova esa /api/auth/poll bilan kutadi)
 // Render Environment: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Google Cloud → OAuth client, turi «Web application»)
-// Redirect URI: https://shashkapro.onrender.com/api/auth/gcb
+// Redirect URI: https://shashkapro.uz/api/auth/gcb
 function gconf() { return { id: process.env.GOOGLE_CLIENT_ID || '', secret: process.env.GOOGLE_CLIENT_SECRET || '' }; }
-function baseUrl(req) { return process.env.PUBLIC_URL || ('https://' + (req.headers['x-forwarded-host'] || req.headers.host || 'shashkapro.onrender.com')); }
+function baseUrl(req) { return (process.env.PUBLIC_URL || 'https://shashkapro.uz').replace(/\/$/, ''); }
 function gRedirect(req) { return baseUrl(req) + '/api/auth/gcb'; }
 // Google foydalanuvchisiga barqaror raqamli ID (Telegram ID lar bilan to'qnashmaydi: 9·10^11 dan boshlanadi)
 function gUid(sub) {
