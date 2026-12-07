@@ -1184,7 +1184,7 @@ function handle(req, res, url) {
   if ((p === '/api/balance' && req.method === 'GET') || (p === '/api/daily' && req.method === 'POST')) {
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!tg) { send(res, 401, { error: 'auth' }); return true; }
-    const u = store.getOrCreate(tg);
+    const u = store.getOrCreate(tg, p !== '/api/balance');
     if (p === '/api/daily') send(res, 200, claimDaily(tg.id));
     else { const _si = require('./quests.js')._t.streakInfo(u); send(res, 200, { diamonds: u.diamonds || 0, canClaimDaily: !_si.claimed, dailyAmount: _si.reward, streak: _si.n }); }
     return true;

@@ -352,10 +352,11 @@ function saveBotProfile(uid, patch) {
   return botProfileQueue;
 }
 
-function getOrCreate(tg) {
+function getOrCreate(tg, saveUnchanged = true) {
   const id = String(tg.id);
   const name = String(tg.first_name || tg.username || 'Player').slice(0, 20);
   let u = db.users[id];
+  const changed = !u || u.name !== name;
   if (!u) {
     u = db.users[id] = {
       id, name, elo: 1500, diamonds: 500, premiumUntil: 0,
@@ -366,7 +367,7 @@ function getOrCreate(tg) {
   } else {
     u.name = name;
   }
-  save();
+  if (changed || saveUnchanged) save();
   return u;
 }
 

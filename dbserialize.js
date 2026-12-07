@@ -50,7 +50,13 @@ async function run(kind,db,opts={}){
         worker.once('exit',code=>finish(Error('Serialization worker exited: '+code)));
         worker.once('message',m=>m.ok?finish(null,m.value):finish(Error(m.error)));
         timer=setTimeout(()=>finish(Error('Serialization worker timeout')),30000);
-        const t=performance.now();worker.postMessage({kind,db,opts});
+        const t=performance.now();
+        // Contabo's real-data benchmark favors JSON + transferable bytes for row packing.
+        // Keep the full-object snapshot protocol for other jobs and an emergency override.
+        if(kind==='rows' && process.env.SP_DB_TRANSFER!=='clone'){
+          const data=new TextEncoder().encode(JSON.stringify(db));
+          worker.postMessage({kind,format:'json',data,opts},[data.buffer]);
+        }else worker.postMessage({kind,db,opts});
         const clone=performance.now()-t;
         if(clone>100)console.log('[db-perf] '+kind+' snapshot transfer '+Math.round(clone)+' ms');
       }catch(e){finish(e);}
@@ -65,7 +71,10 @@ async function run(kind,db,opts={}){
   }
 }
 if(!isMainThread&&parentPort)parentPort.once('message',m=>{
-  try{parentPort.postMessage({ok:true,value:execute(m)});}
+  try{
+    if(m.format==='json')m.db=JSON.parse(Buffer.from(m.data).toString('utf8'));
+    parentPort.postMessage({ok:true,value:execute(m)});
+  }
   catch(e){parentPort.postMessage({ok:false,error:String(e.message)});}
 });
 module.exports={packRows,run,bucketOf};
