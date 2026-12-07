@@ -635,7 +635,7 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function pubT(t) {
     return {
-      id: t.id, name: t.name, tc: t.tc, status: t.status, pos: t.pos || 'std', game: t.game || 'sh', mixArena: !!t.mixArena,
+      id: t.id, name: t.name, tc: t.tc, status: t.status, finishedAt:t.finishedAt||0, pos: t.pos || 'std', game: t.game || 'sh', mixArena: !!t.mixArena,
       roundsWanted: t.roundsWanted || 0, interval: t.interval || 0,
       // 🪙 tanga taqsimoti — faqat turnir tugagach (ilovada ham ko'rinsin, nafaqat Telegramdagi posterda)
       pay: t.status === 'finished' ? { grp: t.payRegSum || [], top: t.payTop || [], mem: (t.payReg || []).filter(x => x.amt > 0).slice(0, 40) } : null,
@@ -719,10 +719,11 @@ function createLobby({ send, clients, roomsApi }) {
     return { clubs: cl };
   }
   function visibleSimuls(test) { const list=[...simuls.values()].filter(x=>!!x.test===test); return list.filter(x=>['reg','running'].includes(x.status)).concat(list.filter(x=>!['reg','running'].includes(x.status)).sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0)).slice(0,test?10:50)).map(pubSimul); }
+  function archivedTours(kind){return [...tournaments.values()].filter(t=>t.status==='finished'&&!t.hiddenAt&&(kind==='admin'||(t.type||'swiss')===kind)).sort((a,b)=>(b.finishedAt||b.created||0)-(a.finishedAt||a.created||0)||String(a.id).localeCompare(String(b.id)));}
   function sharedJson() {
     const sh = {
       players: playersList(),
-      tournaments: [...tournaments.values()].filter(t => !(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)).map(pubT), promo: promoInfo(),
+      tournaments: [...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)).concat(['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10))).map(pubT), promo: promoInfo(),
       simuls: visibleSimuls(false),
       tables: [...tables.values()].map(pubTbl),
       appLink: process.env.TG_APP_LINK || process.env.APP_LINK || ''
@@ -1206,7 +1207,7 @@ function createLobby({ send, clients, roomsApi }) {
     const result=swissRules.score({winner:room.winner==='white'||room.winner==='black'?room.winner:'draw',both:room.noshowBoth,reason:room.reason,plies:room.plies,berserk:room.berserk||{},enabled:standardSwiss&&t.berserk===true&&room.swissBerserk===true,fire:standardSwiss&&t.fire===true,streakW:pw.streak||0,streakB:pb.streak||0,minPlies:ARENA_BERSERK_MIN_PLIES});
     const {baseW,baseB}=result; sw=result.sw; sb=result.sb; pw.streak=result.streakW;pb.streak=result.streakB;
     pw.score += sw; pb.score += sb; payWin(room, b.white, b.black, t.id);
-    pw.res.push({ opp: pb.uid, pts: sw, basePts: baseW, rd: t.round, rid: b.roomId, col: 'w' }); pb.res.push({ opp: pw.uid, pts: sb, basePts: baseB, rd: t.round, rid: b.roomId, col: 'b' });
+    pw.res.push({ opp: pb.uid, pts: sw, basePts: baseW, rd: t.round, rid: b.roomId, archiveKey: room.archiveKey||null, col: 'w' }); pb.res.push({ opp: pw.uid, pts: sb, basePts: baseB, rd: t.round, rid: b.roomId, archiveKey: room.archiveKey||null, col: 'b' });
     if (b.board === 1) sysChat(t, { sys: 'res', w: pw.name, b: pb.name, wu: pw.uid, bu: pb.uid, sw, sb });
     if (room.reason === 'noshow') {
       if (room.noshowBoth) { pw.noshows++; pb.noshows++; }
@@ -2110,6 +2111,24 @@ function createLobby({ send, clients, roomsApi }) {
     const uid = c.lb.uid;
     if(m.type==='lbSMChat')return smChatHandle(c,m);
     const t0 = tournaments.get(String(m.tid || ''));
+    if(m.type==='lbTHide'){
+      if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;
+      if(!t0||t0.status!=='finished')return err(c,'Faqat tugagan turnir'),true;
+      t0.hiddenAt=Date.now();saveTournaments();push();return true;
+    }
+    if(m.type==='lbTArchivePage'){
+      const kind=String(m.kind);if(!['swiss','arena','olympic','admin'].includes(kind)||kind==='admin'&&(!c.lb.tg||!economy.isAdmin(uid)))return true;
+      const all=archivedTours(kind),page=Math.max(0,Math.min(Math.max(0,Math.ceil(all.length/10)-1),Math.floor(Number(m.page)||0)));
+      send(c.ws,{type:'lbTArchivePage',kind,page,total:all.length,items:all.slice(page*10,page*10+10).map(pubT)});return true;
+    }
+    if(m.type==='lbTGame'){
+      const player=t0&&t0.players.get(String(m.uid)),round=Number(m.round),r=player&&(player.res||[]).find(x=>x.rd===round&&!x.bye&&x.rid&&x.opp);
+      const reply={type:'lbTGame',tid:String(m.tid),uid:String(m.uid),round};
+      if(!r||t0.hiddenAt&&!economy.isAdmin(uid)){send(c.ws,{...reply,error:'Partiya topilmadi'});return true;}
+      if(Date.now()-(c.lb.gameArchiveAt||0)<250)return true;c.lb.gameArchiveAt=Date.now();
+      const wu=r.col==='w'?player.uid:r.opp,bu=r.col==='w'?r.opp:player.uid,archive=require('./gamearchive');
+      (async()=>{let game=r.archiveKey?await archive.find(r.archiveKey):null;if(!game)game=await archive.findRoom(r.rid,String(wu),String(bu));if(game&&(game.id!==String(r.rid)||game.wu!==String(wu)||game.bu!==String(bu)))game=null;send(c.ws,{...reply,game,error:game?undefined:'Partiya saqlanmagan yoki yurish bo‘lmagan'});})().catch(()=>send(c.ws,{...reply,error:'Arxiv vaqtincha ishlamayapti'}));return true;
+    }
     const FEE = economy.CFG;
     if(m.type==='lbSMDecision'||m.type==='lbSMReady'||m.type==='lbSMRemind'||m.type==='lbSMPause'||m.type==='lbSMEdit'||m.type==='lbSMAnnounce'){
       const sm=simuls.get(String(m.sid));if(!sm||!sm.master)return true;
@@ -3131,7 +3150,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (t.guest) { const gOn = connsOf(t.guest.uid).length > 0; t.gGone = gOn ? 0 : (t.gGone || now); if (t.gGone && now - t.gGone > 90000) { t.guest = null; t.ready = {}; t.gGone = 0; changed = true; } }
     }
     for (const [id, t] of tournaments) {
-      if ((t.status === 'finished' && now - t.finishedAt > KEEP_FINISHED) || (t.status === 'reg' && now - t.created > REG_TTL && !(t.startAt && t.startAt > now))) {
+      if (t.status === 'reg' && now - t.created > REG_TTL && !(t.startAt && t.startAt > now)) {
         console.log('[turnir] tozalandi:', id, t.name, t.status); tournaments.delete(id); changed = true;
       }
     }

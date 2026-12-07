@@ -437,7 +437,7 @@ function createRooms({ send, clients, onFinish }) {
         };
         const archive = require('./gamearchive');
         let archived = false;
-        try { archived = archive.record(g); if (archived && room.quickMeta) room.quickArchiveKey = crypto.createHash('sha256').update(JSON.stringify([String(g.id), g.at, String(g.wu), String(g.bu)])).digest('hex'); } catch (e) { console.error('[gamearchive] record:', e.message); }
+        try { archived = archive.record(g); if (archived) {room.archiveKey=archive.entryOf(g).key;if(room.quickMeta)room.quickArchiveKey=room.archiveKey;} } catch (e) { console.error('[gamearchive] record:', e.message); }
         const ids = new Set([room.white && room.white.uid, room.black && room.black.uid].filter(Boolean).map(String));
         for (const uid of ids) {
           const u = us[uid]; if (!u) continue;

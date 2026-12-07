@@ -200,6 +200,15 @@ function createArchive(store, dir, options = {}) {
       return {...pageOf(cachedGames(scope,uid),scope,uid,before),partial:true};
     }
   }
+  async function findRoom(id,wu,bu){
+    id=String(id);wu=String(wu);bu=String(bu);
+    if(!/^[A-Za-z0-9_-]{3,80}$/.test(id))return null;
+    const matches=new Map(),add=e=>{if(e&&e.game.id===id&&e.game.wu===wu&&e.game.bu===bu)matches.set(e.key,e.game);};
+    if(db){await sync();const r=await db("SELECT game_key,game FROM game_archive WHERE game->>'id'=$1 AND wu=$2 AND bu=$3 LIMIT 2",[id,wu,bu]);r.rows.forEach(x=>add({key:x.game_key,game:x.game}));}
+    if(matches.size===1)return [...matches.values()][0];if(matches.size>1)return null;
+    for(const e of cachedGames('all',''))add(e);
+    return matches.size===1?[...matches.values()][0]:null;
+  }
   async function find(key) {
     key=String(key);
     if (!/^[a-f0-9]{64}$/.test(key)) return null;
@@ -222,7 +231,7 @@ function createArchive(store, dir, options = {}) {
     if(failed)throw Error('Archive temporarily unavailable');
     return null;
   }
-  return { record, list, find, sync, isMigrated: () => migrated };
+  return { record, list, find, findRoom, sync, isMigrated: () => migrated };
 }
 let instance;
 function get() {
@@ -232,4 +241,4 @@ function get() {
   }
   return instance;
 }
-module.exports = { createArchive, highlight, entryOf, pageOf, record: g => get().record(g), list: (...a) => get().list(...a), find: key => get().find(key), isMigrated: () => get().isMigrated() };
+module.exports = { createArchive, highlight, entryOf, pageOf, record: g => get().record(g), list: (...a) => get().list(...a), find: key => get().find(key), findRoom:(...a)=>get().findRoom(...a), isMigrated: () => get().isMigrated() };
