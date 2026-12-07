@@ -273,6 +273,7 @@
   // ⋯ tashkilotchi amallari
   function actions(tid) {
     var t = (St() && St().tournaments || []).filter(function (x) { return String(x.id) === String(tid); })[0] || {};
+    if(t.status==='finished'){if(!adminAllowed(St()))return;var ov=sheet('Turnir natijasi','<button type="button" data-hide="1">🗑 Ro‘yxatdan olib tashlash</button>');ov.querySelector('[data-hide]').onclick=function(){if(confirm('Natija ro‘yxatdan yashirilsinmi? Reyting va o‘yin tarixi saqlanadi.')){window.lbSend({type:'lbTHide',tid:tid});window.__tlArchive=null;ov.remove();}};return;}
     var reg = t.status === 'reg';
     var ov = sheet('⋯ Amallar',
       (reg && !t.startAt ? '<button data-a="start" class="aB">▶ Boshlash</button>' : '') +
@@ -397,8 +398,8 @@
     var ps = (t.players || []).filter(function (p) { return (p.score || 0) > 0 || p.games > 0; }).slice(0, 3);
     if (ps.length < 3) return '';
     var md = ['🥇', '🥈', '🥉'];
-    return '<div class="pod">' + ps.map(function (p, i) {
-      return '<div><i class="' + avCls(p.uid) + '">' + ini(p.name) + '</i><b>' + esc(String(p.name || '').replace(/^🤖\s*/, '').slice(0, 10)) + '</b><small>' + md[i] + ' ' + (p.score || 0) + '</small></div>';
+    return '<div class="pod">' + [1,0,2].map(function(i){var p=ps[i];
+      return '<div><b>'+md[i]+' '+esc(p.name)+'</b><small>'+(p.score||0)+' ochko</small></div>';
     }).join('') + '</div>';
   }
   // 🟢 o'zingizning o'rningiz
@@ -517,8 +518,9 @@
       (t.desc ? '<div class="crl" style="white-space:normal;overflow-wrap:anywhere">'+esc(t.desc)+'</div>' : '') + (t.creatorName ? '<div class="crl">Tashkilotchi: <b>' + esc(t.creatorName) + '</b>' + (t.prize ? ' · ' + (t.places || 3) + ' o‘ringa' : '') + '</div>' : '') +
       '<div class="btns ico">' + (St()?.me?.adm ? '<button type="button" class="shr" data-share="' + esc(t.id) + '" title="Ulashish">🔗 Ulashish</button>' : '') + (t.status === 'reg' && t.startAt > Date.now() && !inn ? '<button type="button" class="shr bel" data-bell="' + esc(t.id) + '" data-x="' + ((function () { try { return localStorage.getItem('tBell_' + t.id) === '1'; } catch (x) { return false; } })() ? ' on" data-on="1">🔔✓' : '">🔔') + '</button>' : '') + (t.status !== 'finished' ? '<button type="button">👁 Kuzatish</button>' : '') +
       (t.status !== 'finished' ? '<button type="button" class="shr" data-spn="' + esc(t.id) + '" title="Homiy bo‘lish">💰 Homiylik</button>' : '') +
-      ((t.status !== 'finished' && (String(t.creatorUid) === String(u) || window.__isAdmin)) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">⋯</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && t.status !== 'finished' ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
+      ((adminAllowed(St()) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">⋯</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && t.status !== 'finished' ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
   }
+  window.__tlRefresh=function(){sig='';render();};
   function render() {
     var bx = g('lbT'); if (!bx) return;
     if (!bx.classList.contains('tlOn')) bx.classList.add('tlOn');
@@ -537,6 +539,7 @@
       tb.onclick = function (e) { var b = e.target.closest('[data-tb]'); if (!b) return; tab = b.getAttribute('data-tb'); [].forEach.call(tb.children, function (x) { x.classList.toggle('on', x === b); }); sig = ''; render(); };
       tb.__set = function (k) { if(k==='club'){category='club';tab='live';}else{tab=k==='fin'?'fin':'live';} sig=''; render(); };
       ls.onclick = function (e) {
+        var ap=e.target.closest('[data-archive-page]');if(ap){window.lbSend({type:'lbTArchivePage',kind:category,page:Number(ap.dataset.archivePage)});return;}
         var create=e.target.closest('[data-tcreate]');if(create){if(category==='admin'&&adminAllowed(St()))openCreate(create.getAttribute('data-tcreate'));return;}
         var masterCard=e.target.closest('[data-master]');if(masterCard){
           var _mid=masterCard.getAttribute('data-master');
@@ -561,7 +564,7 @@
     try { annCheck(allT, u); } catch (e) {}
     if(category==='group'){if(sig!=='group'){lsE.innerHTML='<div class="e">Telegram guruhida kubok tashkil qiling. Guruh admini /kubok buyrug‘idan foydalanadi.<br><button type="button" id="tlGroupBot">Botni guruhga qo‘shish</button></div>';g('tlGroupBot').onclick=function(){var url='https://t.me/DraughtsPRObot?startgroup=true';var w=window.Telegram&&window.Telegram.WebApp;if(w&&w.openTelegramLink)w.openTelegramLink(url);else window.open(url,'_blank');};sig='group';}return;}
     var T=allT.filter(function(t){return categoryMatches(t,category);});
-    var key = JSON.stringify([category, tab, u, !!s?.me?.adm, Math.floor(now / 30000), T.map(function (t) { return [t.id, t.status, t.ending, t.startAt, t.endAt, (t.players || []).length, t.round, t.name, t.prize,t.desc,t.fire,t.berserk, (t.players || []).some(function (p) { return String(p.uid) === u && !p.withdrawn; })]; })]);
+    var ar=window.__tlArchive;if(tab==='fin'&&ar&&ar.kind===category)T=ar.items;var key = JSON.stringify([ar&&ar.kind,ar&&ar.page,ar&&ar.total,category, tab, u, !!s?.me?.adm, Math.floor(now / 30000), T.map(function (t) { return [t.id, t.status, t.ending, t.startAt, t.endAt, (t.players || []).length, t.round, t.name, t.prize,t.desc,t.fire,t.berserk, (t.players || []).some(function (p) { return String(p.uid) === u && !p.withdrawn; })]; })]);
     var masters=((s&&s.simuls)||[]).filter(function(x){return (category==='swiss'||category==='admin')&&x.master&&(!x.test||isAdmin)&&(tab==='fin'?['finished','cancelled'].includes(x.status):x.status==='reg'||x.status==='running');});
     key+=JSON.stringify(masters.map(function(x){return [x.id,x.status,x.startAt,x.players.length,x.winReward,x.drawReward,x.score,x.coverUrl,!!(x.private&&x.private.pending),(x.players||[]).some(function(p){return String(p.uid)===u;})];}));
     if (key === sig) return; sig = key;
@@ -573,8 +576,8 @@
       if (reg.length) h += '<h5>TEZ ORADA</h5>' + reg.map(function (t) { return rowOf(t, u); }).join('');
       if (!run.length && !reg.length) h = '<div class="e">Hozircha rejalashtirilgan turnir yo‘q.<br><button type="button" onclick="document.getElementById(\'tlAdd\').click()">➕ Turnir yaratish</button></div>';
     } else {
-      var fin = T.filter(function (t) { return t.status === 'finished'; }).sort(function (a, b) { return (b.endAt || b.startAt || 0) - (a.endAt || a.startAt || 0); });
-      h = fin.length ? fin.map(function (t) { return rowOf(t, u); }).join('') : '<div class="e">Tugagan turnirlar hali yo‘q.</div>';
+      var fin = T.filter(function (t) { return t.status === 'finished'; }).sort(function (a, b) { return (b.finishedAt || b.endAt || b.startAt || b.created || 0) - (a.finishedAt || a.endAt || a.startAt || a.created || 0); });
+      h = fin.length ? fin.map(function (t) { return rowOf(t, u); }).join('') : '<div class="e">Tugagan turnirlar hali yo‘q.</div>'; if(ar&&ar.kind===category){h+='<div class="btns">'+(ar.page>0?'<button data-archive-page="'+(ar.page-1)+'">‹ Oldingi</button>':'')+'<span>'+(ar.total?ar.page*10+1:0)+'–'+Math.min(ar.total,(ar.page+1)*10)+' / '+ar.total+'</span>'+((ar.page+1)*10<ar.total?'<button data-archive-page="'+(ar.page+1)+'">Keyingi ›</button>':'')+'</div>';}else h+='<button type="button" data-archive-page="0">Barcha saqlangan turnirlar</button>';
     }
     if(masters.length){var mh='<h5>♛ MASTER-KLASS</h5>'+masters.map(function(x){var js=window.lbMasterJoinState?window.lbMasterJoinState(x,u):'closed',cta=window.lbMasterAction?window.lbMasterAction(x,u):'Batafsil';return '<div class="r" data-master="'+esc(x.id)+'" style="--ac:#d6ae64;border-color:#8e7044">'+(x.coverUrl?'<img src="'+esc(x.coverUrl)+'" alt="" loading="lazy" style="width:100%;aspect-ratio:16/7;max-height:150px;object-fit:cover;object-position:center 62%;border-radius:12px;margin-bottom:8px;display:block">':'')+'<b>♛ '+esc(x.name)+(x.test?' · Yopiq sinov':'')+'</b><div>'+esc(x.hostName)+' · '+esc(x.tc)+' · '+x.players.length+'/'+x.max+'</div><small>'+ (x.status==='running'?'🔴 JONLI':x.status==='cancelled'?'Bekor qilingan':x.status==='finished'?'Natijalar':x.startAt?esc(new Date(x.startAt+18000000).toISOString().slice(0,16).replace('T',' '))+' (Toshkent)':'Ro‘yxat ochiq')+' · 🏆 '+x.winReward+' · 🤝 '+x.drawReward+'</small><div class="btns"><button type="button" class="cta"'+(js==='join'?' data-master-join="1"':'')+'>'+cta+'</button>'
       // 👁 Tomosha — har doim ochiq: ro'yxatdan o'tgan ham turnirni ochib ko'ra oladi.
