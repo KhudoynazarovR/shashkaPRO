@@ -4527,7 +4527,7 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=group-directory1";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=group-directory2";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
 ;(function(){var s=document.createElement("script");s.src="/tform.js?v=swiss-custom-time1";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */

@@ -89,3 +89,10 @@ test('group directory admin mutations require authenticated Telegram admin',()=>
 });
 
 test('group reward banner uses existing capped reward and concurrent updates pay once',async()=>{const s=src('tlist.js'),r=src('ref.js');assert.ok(s.includes('Har bir a’zo uchun 1 tanga'));assert.ok(s.includes('1000 tangagacha'));assert.ok(s.includes('startgroup=true&admin=invite_users'));const a=r.indexOf('async function onGroupAdmin'),b=r.indexOf('// ---------- GET /api/ref',a),pays=[],store={db:{},save(){}};const fn=vm.runInNewContext(r.slice(a,b)+'\nonGroupAdmin',{store,users:()=>({'1':{}}),tg:async()=>({ok:true,result:1748}),GRP_MAX:1000,add:(uid,n)=>{pays.push(n);},dm:()=>{}});const m={chat:{id:-100123456,type:'supergroup',title:'Example'},from:{id:1},new_chat_member:{status:'administrator'}};await Promise.all([fn(m),fn(m)]);assert.deepEqual(pays,[1000]);assert.equal(store.db.grpRew['-100123456'].n,1000);});
+
+test('premium group cards contain both actions and a safe personal invite link',()=>{
+ const s=src('tlist.js'),a=s.indexOf('  function rewardCards(){'),b=s.indexOf('  function directoryHtml(',a);
+ const {rewardCards,inviteUrl}=vm.runInNewContext(s.slice(a,b)+'\n({rewardCards,inviteUrl})');
+ const html=rewardCards();assert.ok(html.includes('1000 tangagacha'));assert.ok(html.includes('+100 🪙'));assert.ok(html.includes('data-gd-bot'));assert.ok(html.includes('data-gd-invite'));assert.ok(!html.includes('<img'));assert.ok(!html.includes('animation:'));
+ const u=new URL(inviteUrl('12345','https://t.me/DraughtsPRObot/play'));assert.equal(u.hostname,'t.me');assert.equal(u.searchParams.get('url'),'https://t.me/DraughtsPRObot/play?startapp=ref_12345');assert.equal(inviteUrl('bad','https://t.me/DraughtsPRObot/play'),'');assert.equal(new URL(inviteUrl('12345','https://evil.example')).searchParams.get('url'),'https://t.me/DraughtsPRObot/play?startapp=ref_12345');
+});
