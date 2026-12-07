@@ -299,6 +299,9 @@
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
         if (linkFid && !inRoom) { var _fid = linkFid; linkFid = ""; sendMsg({ type: "lbFriendJoin", id: _fid }); }
+        if (!inRoom && !$('rcFrameOv')) {
+          try { var qr = JSON.parse(sessionStorage.getItem('spQuickRetry') || 'null'); if (qr) { sessionStorage.removeItem('spQuickRetry'); if (Date.now()-qr.at < 60000) sendMsg({type:'lbQuickRetry',roomId:qr.roomId}); } } catch(e) {}
+        }
         if (quickStart && !inRoom && !document.getElementById('rcFrameOv')) {
           var tcQuick=quickStart[1].replace('d','.')+'+'+quickStart[2];quickStart=null;
           if(!S.inQueue)sendMsg({type:'lbQuick',tc:tcQuick,pos:'std',games:1});
