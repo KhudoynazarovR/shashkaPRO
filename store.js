@@ -149,7 +149,7 @@ async function tgBackup(chatId) {
   const to = chatId ? [String(chatId)] : ADMINS;
   if (!to.length || !process.env.BOT_TOKEN) return false;
   const zlib = require('zlib');
-  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(db)));
+  const gz = await require('util').promisify(zlib.gzip)(Buffer.from(JSON.stringify(db)));
   const day = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
   let ok = false;
   for (const id of to) {
@@ -181,13 +181,33 @@ async function restore(obj) {
   return { users: Object.keys(db.users).length, puzzles: (db.puzzles || []).length };
 }
 
+let fileGeneration = 0, backgroundWrite = null;
 function writeFile() {
+  fileGeneration++;
   try {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
     fs.writeFileSync(FILE + '.tmp', JSON.stringify(db));
     fs.renameSync(FILE + '.tmp', FILE);
     return true;
   } catch (e) { console.log('Fayl yozish xatosi:', e.message); return false; }
+}
+
+function writeFileBackground() {
+  if (backgroundWrite) return backgroundWrite.then(() => masterClosing ? false : writeFileBackground());
+  const generation = ++fileGeneration, tmp = FILE + '.bg.tmp';
+  let snapshot;
+  try { snapshot = JSON.stringify(db); } catch (e) { console.log('Fayl yozish xatosi:', e.message); return Promise.resolve(false); }
+  backgroundWrite = (async () => {
+    try {
+      await fs.promises.mkdir(path.dirname(FILE), { recursive: true });
+      await fs.promises.writeFile(tmp, snapshot);
+      // A synchronous restore/shutdown snapshot always wins over an older background save.
+      if (generation === fileGeneration) { fs.renameSync(tmp, FILE); return true; }
+      await fs.promises.unlink(tmp).catch(() => {});
+      return false;
+    } catch (e) { console.log('Fayl yozish xatosi:', e.message); return false; }
+  })().finally(() => { backgroundWrite = null; });
+  return backgroundWrite;
 }
 
 if (URL_) {
@@ -301,7 +321,7 @@ process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 
 let dbTimer = null;
 function save() {
-  if (!timer) timer = setTimeout(() => { timer = null; writeFile(); }, URL_ ? 60000 : 5000);   // Postgres bor bo'lsa disk nusxasi — zaxira, har daqiqada
+  if (!timer) timer = setTimeout(() => { timer = null; writeFileBackground().then(ok => { if (!ok && !masterClosing) save(); }); }, URL_ ? 60000 : 5000);   // Postgres bor bo'lsa disk nusxasi — zaxira, har daqiqada
   if (!dbTimer) dbTimer = setTimeout(() => { dbTimer = null; writeDb(); }, 10000);
 }
 

@@ -477,13 +477,22 @@ function createLobby({ send, clients, roomsApi }) {
   const T_FILE = path.join(__dirname, 'tournaments.json');
   const _rep = (k, v) => v instanceof Map ? { __map: [...v] } : v instanceof Set ? { __set: [...v] } : v;
   const _rev = (k, v) => v && v.__map ? new Map(v.__map) : v && v.__set ? new Set(v.__set) : v;
+  let lastTournamentFile = null;
   function saveTournaments() {
     if (!tReady) return;
     try {
-      const arr = [...tournaments.values()].filter(t => { if (t.status !== 'reg' && t.status !== 'finished' && !(t.type === 'arena' && t.status === 'running')) return false; /*TSAVE1*/ try { JSON.stringify(t, _rep); return true; } catch (e) { return false; } });
-      fs.writeFileSync(T_FILE + '.tmp', JSON.stringify(arr, _rep));
-      fs.renameSync(T_FILE + '.tmp', T_FILE); /*TSAVE2*/
-      if (tReady) { try { const _st = require('./store'), _s = JSON.stringify(arr, _rep); if (_st.db.tSave !== _s) { _st.db.tSave = _s; _st.save(); } } catch (e) { console.log('[turnir] bazaga saqlash xato:', e.message); } }
+      const items = [];
+      for (const t of tournaments.values()) {
+        if (t.status !== 'reg' && t.status !== 'finished' && !(t.type === 'arena' && t.status === 'running')) continue;
+        /*TSAVE1*/ try { const s = JSON.stringify(t, _rep); items.push(s === undefined ? 'null' : s); } catch (e) {}
+      }
+      const _s = '[' + items.join(',') + ']';
+      if (lastTournamentFile !== _s) {
+        fs.writeFileSync(T_FILE + '.tmp', _s);
+        fs.renameSync(T_FILE + '.tmp', T_FILE); /*TSAVE2*/
+        lastTournamentFile = _s;
+      }
+      if (tReady) { try { const _st = require('./store'); if (_st.db.tSave !== _s) { _st.db.tSave = _s; _st.save(); } } catch (e) { console.log('[turnir] bazaga saqlash xato:', e.message); } }
     } catch (e) { console.log('[turnir] saqlashda xato:', e.message); }
   }
   try { for (const t of JSON.parse(fs.readFileSync(T_FILE, 'utf8'), _rev)) tournaments.set(t.id, t); } catch (e) {}

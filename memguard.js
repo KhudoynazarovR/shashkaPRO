@@ -5,7 +5,7 @@
 // Avtomatik: jami xotira AUTO_MB dan oshsa (10 daqiqada bir martadan ko'p emas) keshlar tozalanadi va adminlarga xabar boradi.
 const fs = require('fs');
 // konteyner xotira chegarasi (Render tarifi): cgroup dan o'qiladi; avtomatik tozalash chegaraning ~90% ida
-const LIMIT_MB = (() => { for (const f of ['/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes']) { try { const v = Number(require('fs').readFileSync(f, 'utf8').trim()); if (v > 0 && v < 1e13) return Math.round(v / 1048576); } catch (e) {} } return 512; })();
+const LIMIT_MB = require('./perfcontrol').memoryLimitMB(require('os').totalmem(), ['/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes'].map(f => { try { return fs.readFileSync(f, 'utf8').trim(); } catch (e) { return null; } }));
 const AUTO_MB = Number(process.env.MEM_AUTO_MB || Math.round(LIMIT_MB * 0.9));
 const C = new Map();   // nom -> Map
 let GC = null;
