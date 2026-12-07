@@ -7,7 +7,7 @@
   if (window.__hx) return; window.__hx = 1;
   var tg = window.Telegram && window.Telegram.WebApp;
   function $(id) { return document.getElementById(id); }
-  function idata() { return (tg && tg.initData) || ''; }
+  function idata() { var app = window.Telegram && window.Telegram.WebApp; return (app && app.initData) || ''; }
   // rangli fon ustidagi emoji ikonlar
   function em(ch, cls) { return '<span class="hxEm' + (cls ? ' ' + cls : '') + '">' + ch + '</span>'; }
   // karta uslubi: shaffof to‘q ko‘k + ingichka oltin chiziq (fon naqshidan ajralib turadi)
@@ -240,7 +240,7 @@
   (function () { var v = '1'; try { v = localStorage.getItem('hxTick') || '1'; } catch (e) {} tickSet(v !== '0'); })();
   (function () { var v = '1'; try { v = localStorage.getItem('hxFx') || '1'; } catch (e) {} fxSet(v !== '0'); })();
 
-  var D = null, dAt = 0, LD = null, ldAt = 0;
+  var D = null, dAt = 0, LD = null, ldAt = 0, dPending = false, ldPending = false;
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var AVC = [['#60a5fa', '#1d4ed8'], ['#c084fc', '#7c3aed'], ['#fdba74', '#ea580c'], ['#86efac', '#16a34a'], ['#f9a8d4', '#db2777'], ['#fde68a', '#d97706'], ['#67e8f9', '#0891b2']];
   function avh(uid, name, hasAv, on) {
@@ -258,13 +258,14 @@
       // Zal ro'yxati hali kelmagan bo'lsa — reyting API'sidan bir marta olamiz
       if (!L.length) {
         if (hxBotFace._l) L = hxBotFace._l;
-        else if (!hxBotFace._q) {
-          hxBotFace._q = 1;
-          fetch('/api/rating').then(function (r) { return r.json(); }).then(function (d) {
-            hxBotFace._l = (d && d.bots || []).filter(function (b) { return b.hasAv; })
+        else if (idata() && !hxBotFace._q && Date.now() - (hxBotFace._at || 0) > 3000) {
+          hxBotFace._q = 1; hxBotFace._at = Date.now();
+          fetch('/api/rating?cat=bots', { headers: { 'x-init-data': idata() } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            if (!d || !Array.isArray(d.list)) return;
+            hxBotFace._l = d.list.filter(function (b) { return b.hasAv; })
               .map(function (b) { return { uid: b.id, name: b.name, elo: b.r || b.elo, bot: 1, hasAv: 1 }; });
             try { draw(); } catch (e) {}
-          }).catch(function () {});
+          }).catch(function () {}).finally(function () { hxBotFace._q = 0; });
         }
         if (!L.length) return;
       }
@@ -330,16 +331,18 @@
   var recI = 0, recSent = {}, recUid = null;
   function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
   function loadLd() {
-    if (window.hxTick === false || Date.now() - ldAt < 60000) return; ldAt = Date.now();
-    fetch('/api/leaders').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) { LD = j; draw(); } }).catch(function () {});
+    if (window.hxTick === false || ldPending || Date.now() - ldAt < (LD ? 60000 : 2500)) return;
+    ldAt = Date.now(); ldPending = true;
+    fetch('/api/leaders').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) { LD = j; draw(); } }).catch(function () {}).finally(function () { ldPending = false; });
   }
   // lenta: [kalit, emoji, rang, yozuv]
   var LDK = [['elo', '⚡', '#93c5fd,#2563eb', 'Reyting yetakchisi'], ['wins', '🏆', '#fde68a,#f59e0b', 'Eng ko‘p g‘alaba'], ['games', '🎮', '#d8b4fe,#8b5cf6', 'Eng ko‘p o‘yin'],
     ['best', '🔥', '#fdba74,#ea580c', 'Eng uzun seriya'], ['diamonds', '🪙', '#fef08a,#ca8a04', 'Boyvachcha'], ['tw', '👑', '#fbcfe8,#db2777', 'Turnir g‘olibi']];
   function load(force) {
-    if (!idata() || (!force && Date.now() - dAt < 60000)) return;
-    dAt = Date.now();
-    fetch('/api/home', { headers: { 'x-init-data': idata() } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) { D = j; fxSet(j.fx); tickSet(j.tick); draw(); } }).catch(function () {});
+    var auth = idata();
+    if (!auth || dPending || (!force && Date.now() - dAt < (D ? 60000 : 2500))) return;
+    dAt = Date.now(); dPending = true;
+    fetch('/api/home', { headers: { 'x-init-data': auth } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && auth === idata()) { D = j; fxSet(j.fx); tickSet(j.tick); draw(); } }).catch(function () {}).finally(function () { dPending = false; });
   }
   function nav(rx) { var b = [].slice.call(document.querySelectorAll('#nvBar button')).find(function (x) { return rx.test(x.textContent || ''); }); if (b) b.click(); }
   function openDaily() {
