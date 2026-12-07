@@ -90,6 +90,24 @@ async function sendChunks(worker, snapshot, kind, opts, alive) {
   if(max>50) console.log('[db-perf] '+kind+' max transfer slice '+Math.round(max)+' ms');
 }
 
+
+// A native JSON snapshot is faster for history-heavy databases. Split only
+// the UTF-8 encoding/transfer, keeping the snapshot consistent across yields.
+async function sendJsonChunks(worker, json, kind, opts, alive) {
+  const encoder=new TextEncoder(), size=262144;
+  worker.postMessage({format:'begin'});
+  for(let i=0;i<json.length;) {
+    if(!alive()) return;
+    let end=Math.min(json.length,i+size);
+    const c=json.charCodeAt(end-1);
+    if(end<json.length && c>=0xd800 && c<=0xdbff) end++;
+    const data=encoder.encode(json.slice(i,end));
+    worker.postMessage({format:'chunk',data},[data.buffer]);
+    i=end;
+    if(i<json.length) await new Promise(setImmediate);
+  }
+  if(alive()) worker.postMessage({format:'end',kind,opts});
+}
 let jobs=0;
 async function run(kind,db,opts={}){
   const start=performance.now();
@@ -112,7 +130,7 @@ async function run(kind,db,opts={}){
         const t=performance.now();
         // Contabo's real-data benchmark favors JSON + transferable bytes for row packing.
         // Keep the full-object snapshot protocol for other jobs and an emergency override.
-        if(process.env.SP_DB_TRANSFER!=='clone' && process.env.SP_DB_TRANSFER!=='json'){
+        if(process.env.SP_DB_TRANSFER==='cooperative'){
           let snapshot;
           try { snapshot=capture(db); } catch(e) {
             // Non-plain data keeps the previous compatibility path.
@@ -121,6 +139,11 @@ async function run(kind,db,opts={}){
           const captureMs=performance.now()-t;
           if(captureMs>50) console.log('[db-perf] '+kind+' capture '+Math.round(captureMs)+' ms');
           sendChunks(worker,snapshot,kind,opts,()=>!done).catch(e=>finish(e));
+        }else if(process.env.SP_DB_TRANSFER!=='clone' && process.env.SP_DB_TRANSFER!=='json'){
+          const json=JSON.stringify(db);
+          const encodeMs=performance.now()-t;
+          if(encodeMs>50) console.log('[db-perf] '+kind+' JSON capture '+Math.round(encodeMs)+' ms');
+          sendJsonChunks(worker,json,kind,opts,()=>!done).catch(e=>finish(e));
         }else if(kind==='rows' && process.env.SP_DB_TRANSFER!=='clone'){
           const data=new TextEncoder().encode(JSON.stringify(db));
           worker.postMessage({kind,format:'json',data,opts},[data.buffer]);
