@@ -78,7 +78,7 @@ test('actual async store snapshot cannot overwrite a newer synchronous snapshot'
   const wrapped={...fs,promises:{...fs.promises,writeFile:async(...args)=>{await fs.promises.writeFile(...args);started();await wait;}}};
   const code=section(source('store.js'),'let fileGeneration = 0, backgroundWrite = null;','\nif (URL_) {')+'\n({writeFile,writeFileBackground})';
   try {
-    const p=vm.runInNewContext(code,{fs:wrapped,path,FILE,db,masterClosing:false,console});
+    const p=vm.runInNewContext(code,{fs:wrapped,path,FILE,db,masterClosing:false,console,dbSerialize:{run:async(kind,v)=>JSON.stringify(v)}});
     const older=p.writeFileBackground();await written;
     db.users.two=2;assert.equal(p.writeFile(),true);release();
     assert.equal(await older,false);assert.deepEqual(JSON.parse(fs.readFileSync(FILE,'utf8')),db);
