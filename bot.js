@@ -200,6 +200,14 @@ async function onMessage(msg) {
   if (name === "/top" || name === "/reyting") { await require("./grp.js").cmdTop(msg); return; }
   if (name === "/kubok") { await require("./grp.js").cmdTour(msg, text.split(/\s+/).slice(1).join(" ")); return; }
   if (name === "/efir") { await require("./tvgrp.js").cmd(msg); return; }   // 📺 jonli efir (admin)
+  if (name === "/shashkapro") {
+    if (!msg.chat || !['group','supergroup'].includes(msg.chat.type)) return;
+    if (typeof global.__spGroupCommand === 'function') {
+      const error = await global.__spGroupCommand(msg);
+      if(error) console.log('[shashkapro command]',error);
+    }
+    return;
+  }
   if (name === "/raqib") { await require("./gboard.js").cmdSeek(msg); return; }
   if (name === "/stop") { await require("./gboard.js").cmdStop(msg); return; }
   if (name === "/doska") { await require("./gboard.js").cmd(msg); return; }   // 🎲 tugmali doska
@@ -292,7 +300,7 @@ async function start() {
   try { await api("deleteWebhook"); } catch (e) {}
   try {
     await api("setMyCommands", {
-      commands: [{ command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "raqib", description: "🔍 Raqib qidirish" }, { command: "stop", description: "🛑 Qidiruvni to‘xtatish" }, { command: "profil", description: "👤 Telegram shashka profili" }, { command: "top", description: "📊 Umumiy TOP 50" }]
+      commands: [{ command: "shashkapro", description: "🎮 Mini-ilovada yangi o‘yin (3+2)" }, { command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "raqib", description: "🔍 Raqib qidirish" }, { command: "stop", description: "🛑 Qidiruvni to‘xtatish" }, { command: "profil", description: "👤 Telegram shashka profili" }, { command: "top", description: "📊 Umumiy TOP 50" }]
     });
   } catch (e) {}
   console.log("[bot] ishga tushdi: @" + BOT);
@@ -318,6 +326,13 @@ async function start() {
     } catch (e) { console.log('[bot] my_chat_member xato:', e.message); }
   }
   async function onCallback(q) {
+    if (String(q.data||'').startsWith('spq:')) {
+      let answer = '';
+      try { answer = typeof global.__spGroupCallback === 'function' ? await global.__spGroupCallback(q) : 'Xizmat hozircha tayyor emas'; }
+      catch(e) { console.log('[shashkapro callback]',e.message); answer='Amal bajarilmadi'; }
+      try { await api('answerCallbackQuery',{callback_query_id:q.id,text:answer||undefined}); } catch(e) {}
+      return;
+    }
     if (q.data === "gb:open" && q.message && q.message.chat) {
       await api("answerCallbackQuery", { callback_query_id: q.id });
       await require("./gboard.js").cmd({ chat: q.message.chat, from: q.from });
