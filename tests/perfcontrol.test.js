@@ -61,13 +61,14 @@ test('actual sendSmart uses async compression, ETag and identity responses', asy
   assert.equal(c.status,304);assert.equal(c.body,undefined);
 });
 test('actual tournament persistence skips unchanged files and preserves map serialization', () => {
-  const tournaments=new Map([['a',{id:'a',status:'reg',players:new Map([['u',1]])}],['b',{id:'b',status:'running',type:'swiss'}]]);
+  const tournaments=new Map([['a',{id:'a',status:'reg',players:new Map([['u',1]])}],['b',{id:'b',status:'running',type:'swiss',round:2,players:new Map([['u',2]])}]]);
+  const timer={};timer.self=timer;tournaments.get('b').timer=timer;
   const db={},files=[];let saves=0;
   const code=section(source('lobby.js'),'  let lastTournamentFile = null;','  try { for (const t of JSON.parse(fs.readFileSync(T_FILE')+'\nsaveTournaments';
   const save=vm.runInNewContext(code,{tReady:true,tournaments,T_FILE:'tournaments.json',_rep:(k,v)=>v instanceof Map?{__map:[...v]}:v,fs:{writeFileSync(f,s){files.push(s);},renameSync(){}},require:()=>({db,saveSection(key){assert.equal(key,'tSave');saves++;}}),console});
   save();save();
   assert.equal(files.length,1);assert.equal(saves,1);
-  assert.deepEqual(JSON.parse(files[0]),[{id:'a',status:'reg',players:{__map:[['u',1]]}}]);
+  assert.deepEqual(JSON.parse(files[0]),[{id:'a',status:'reg',players:{__map:[['u',1]]}},{id:'b',status:'running',type:'swiss',round:2,players:{__map:[['u',2]]}}]);
   tournaments.get('a').players.set('v',2);save();
   assert.equal(files.length,2);assert.equal(saves,2);assert.equal(db.tSave,files[1]);
 });

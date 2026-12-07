@@ -1463,7 +1463,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (t.announce || t.flag) {   // 📣 natija kanalga (e'longa javob sifatida)
       try { const stB = st.filter(x => x.games > 0 && !x.bot).map(x => Object.assign({}, x, require('./flags.js').badge(x.uid) || {})); require('./tposter.js').result(t, stB, regsF.filter(r => r.score > 0), { reg: t.payReg || [], top: t.payTop || [], regSum: t.payRegSum || [] }, st.filter(x => x.games > 0)); } catch (e) { console.log('[tposter]', e.message); }
     }
-    push();
+    saveTournaments();push();
   }
 
   // ---------- Arena ----------

@@ -2802,6 +2802,7 @@ document.head.appendChild(_as); }
       else if (a === 'rpx') { replyTo = null; lastChat = ''; render(); }
       else if (a === 'men') { var _n = b.getAttribute('data-n') || '', _i = g('tvTxt'); if (_n && _i && !b.getAttribute('data-me')) { _i.value = (_i.value ? _i.value.replace(/\s*$/, ' ') : '') + '@' + _n + ' '; try { _i.focus(); } catch (e) {} } }
       else if (a === 'ann') send({ type: 'lbTAnnList', tid: curId });
+      else if(a==='hide'){if(St()?.me?.adm&&confirm('Natija yashirilsinmi? Reyting va partiyalar saqlanadi.')){send({type:'lbTHide',tid:curId});close();}}
       else if (a === 'cancel') { if (confirm('Turnir o‘chirilsinmi? E’lon kanal va guruhlardan ham o‘chiriladi.')) send({ type: 'lbTCancel', tid: curId }); }
       else if (a === 'share' && St()?.me?.adm) { try { var _tt = findT(curId) || {}; var _u = 'https://t.me/share/url?url=' + encodeURIComponent(location.href.split('#')[0]) + '&text=' + encodeURIComponent((_tt.name || 'Turnir') + ' — ShashkaPRO'); if (window.Telegram && Telegram.WebApp && Telegram.WebApp.openTelegramLink) Telegram.WebApp.openTelegramLink(_u); else window.open(_u, '_blank'); } catch (e) {} }
       else if (a === 'start') send({ type: 'lbTStart', tid: curId });
@@ -2936,7 +2937,7 @@ document.head.appendChild(_as); }
 
     // pastki panel: faqat tashkilotchi/admin amallari (Qo‘shilish va Ulashish — jadval ustidagi qatorda)
     var f = '', own = String(t.creatorUid) === me;
-    if (fin) { try { window.spPod(t); } catch (e) {} }
+    if (fin) { try { window.spPod(t); } catch (e) {} if(St()?.me?.adm)f+='<button class="tvL" data-tv="hide">Ro‘yxatdan olib tashlash</button>'; }
     else if (t.status === 'reg') {
       if (own) f += '<button class="tvS" data-tv="start">Boshlash</button>';
       if (St()?.me?.adm) f += '<button class="tvJ" data-tv="ann">Guruhga yuborish</button>';
@@ -3023,7 +3024,7 @@ document.head.appendChild(_as); }
   }
   function close(){
     try { var _po = g('tvPlOv'); if (_po) _po.remove(); } catch (e) {} chatSel = ''; replyTo = null;
-    if (P) P.classList.remove('on'); curId = null;
+    if (P) P.classList.remove('on'); curId = null;window.__tvArchiveRequest=null;
     if (timer) { clearInterval(timer); timer = null; }
   }
   window.tvOpen = open; window.tvClose = close;
