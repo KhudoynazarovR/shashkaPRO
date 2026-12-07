@@ -836,6 +836,10 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       }
       if(room&&room.masterTest&&!require("./economy").isAdmin(user.id)){err(c,"Yopiq admin sinovi");return true;}
       if(!room&&/^Sm[0-9a-f]{16}G\d+$/.test(roomId)){err(c,!require('./store').isReady()?"Baza yuklanmoqda. Qayta urinib ko‘ring.":"Master-klass doskasi topilmadi");return true;}
+      if (m.assigned === true && (!room || ![room.white, room.black].some(s => s && String(s.uid) === String(user.id)))) {
+        send(c.ws, {type:"error",roomId,code:"matchSeat",message:"Bu sizga tayinlangan doska emas. Zalga qaytib qayta urinib ko‘ring."});
+        return true;
+      }
       let previous=null;
       if(m.switchFrom){
         const from=String(m.switchFrom);

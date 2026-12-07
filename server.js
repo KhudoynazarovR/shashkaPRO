@@ -268,7 +268,7 @@ function serveFile(req, res) {
 
   // index.html ga guruh (xona) rejimi skriptini avtomatik ulaymiz
   if (base === "index.html") {
-    const flags = [/[?&]pad=1/.test(req.url || ""), /[?&]emb=1/.test(req.url || "")];
+    const flags = [/[?&]pad=1/.test(req.url || ""), /[?&]emb=1/.test(req.url || ""), /[?&]room=/.test(req.url || "")];
     let theme = ""; try { theme = (require("./store").db || {}).platformTheme || ""; } catch (e) {}
     const cacheKey = JSON.stringify([file, ...flags, theme]), old = _htmlCache.get(cacheKey), now = Date.now();
     const headers = { "Content-Type": types[".html"], "Cache-Control": "no-cache" };
@@ -345,6 +345,8 @@ function serveFile(req, res) {
       const lazy = [];
       html = html.replace(/<script src="(\/[^"]+\.js[^"]*)"[^>]*>\s*<\/script>\s*/g, (m0, src) => {
         if (!LAZY.test(src)) return m0;
+        // The room renderer must not wait for images and unrelated scripts in a game iframe.
+        if (/\/roomclient\.js/.test(src) && /[?&]room=/.test(req.url || "")) return m0;
         lazy.push(src); return "";
       });
       if (lazy.length) html = html.replace("</body>", '<script>(function(){var L=' + JSON.stringify(lazy) +

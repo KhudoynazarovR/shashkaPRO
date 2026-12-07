@@ -84,7 +84,7 @@ test('actual async store snapshot cannot overwrite a newer synchronous snapshot'
     assert.equal(await older,false);assert.deepEqual(JSON.parse(fs.readFileSync(FILE,'utf8')),db);
   } finally {release();fs.rmSync(dir,{recursive:true,force:true});}
 });
-test('actual HTML cache separates normal, pad, embedded and theme variants', () => {
+test('actual HTML cache separates normal, room, pad, embedded and theme variants', () => {
   const s=source('server.js');
   const dir='/fixture', file=dir+'/index.html', db={platformTheme:'original'};
   let reads=0;
@@ -93,11 +93,14 @@ test('actual HTML cache separates normal, pad, embedded and theme variants', () 
   const serve=vm.runInNewContext(section(s,'function serveFile(', 'const server = http.createServer')+'\nserveFile',{
     fs:fakeFs,path,__dirname:dir,VER:'test',_htmlCache:new Map(),_cr:crypto,BLOCKED:new Set(),BOOT_API:[],Buffer,URL,process:{env:{}},require:()=>({db}),fileHash:()=>null,sendSmart:(req,res,h,tag,getBuf)=>({html:getBuf().toString(),tag})
   });
-  const normal=serve({url:'/'},{}), again=serve({url:'/?room=abc'},{});
+  const normal=serve({url:'/'},{}), again=serve({url:'/?t=abc'},{});
   assert.equal(normal.tag,again.tag);assert.equal(reads,1);
+  const room=serve({url:'/?room=abc'},{}), room2=serve({url:'/?room=xyz'},{});
+  assert.notEqual(room.tag,normal.tag);assert.equal(room.tag,room2.tag);assert.equal(reads,2);
+  assert.match(room.html,/<script src="\/roomclient\.js[^>]*defer><\/script>/);
   assert.notEqual(serve({url:'/?pad=1'},{}).tag,normal.tag);
   assert.notEqual(serve({url:'/?emb=1'},{}).tag,normal.tag);
   db.platformTheme='new';const next=serve({url:'/'},{});
   assert.notEqual(next.tag,normal.tag);assert.ok(next.html.includes('window.spPlatformTheme="new"'));
-  assert.equal(reads,4);
+  assert.equal(reads,5);
 });

@@ -8,6 +8,7 @@ test('home profile stays in initial scripts and noncritical boot APIs are exclud
  const lazy=s.match(/const LAZY = (.*);/)[1];
  assert(!vm.runInNewContext(lazy).test('/arenaview.js?h=x'));
  assert(vm.runInNewContext(lazy).test('/roomclient.js?h=x'));
+ assert(s.includes('The room renderer must not wait'));
  assert(s.includes('}},750);function tk(u)'));
 });
 test('hidden recent-games section no longer fetches archive on home startup',()=>{

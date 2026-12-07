@@ -109,32 +109,33 @@
       o.querySelector('button').onclick = function () { o.remove(); };
       document.body.appendChild(o);
     };
-    var regionalTarget = null;
-    function go(roomId) {
-      if (regionalTarget) roomId = regionalTarget.id;
+    var regionalTarget = null, quickAssignedRoom = "";
+    function go(roomId, assigned) {
+      roomId = String(roomId || "");
       try { if (window.taClose) window.taClose(); } catch (e) {}
       if (/^mx:/.test(String(roomId)) && window.mxOpen) return window.mxOpen(roomId);
-      if (window.rcOpen) return window.rcOpen(roomId);
-      location.href = location.pathname + "?room=" + encodeURIComponent(roomId);
+      if (window.rcOpen) return window.rcOpen(roomId, assigned);
+      location.href = location.pathname + "?room=" + encodeURIComponent(roomId) + (assigned ? "&assigned=1" : "");
     }
     // 🪟 O'yin xonasi sahifa qayta yuklanmasdan — zal ustidagi oynada ochiladi va yopiladi (zal ulanishi uzilmaydi)
     var EMB = false; try { EMB = q.get("emb") === "1" && window.parent !== window && !!window.parent.rcOpen; } catch (e) {}
     if (EMB) {
-      window.rcOpen = function (id) { window.parent.rcOpen(id); };
+      window.rcOpen = function (id, assigned) { window.parent.rcOpen(id, assigned); };
       window.rcClose = function () { window.parent.rcClose(window); };
     } else if (!inRoom && !/[?&]pad=1/.test(location.search)) {
-      window.rcOpen = function (id) {
-        id = regionalTarget ? regionalTarget.id : String(id || "");
+      window.rcOpen = function (id, assigned) {
+        id = String(id || "");
         if (!ROOM_RE.test(id)) return;
         var ov = $("rcFrameOv");
         if (!ov) { ov = document.createElement("div"); ov.id = "rcFrameOv"; ov.style.cssText = "position:fixed;inset:0;z-index:2147480000;background:#0b1017"; document.body.appendChild(ov); }
         var frame=ov.querySelector("iframe"),oldRoom=ov.dataset.room||"";
-        if(oldRoom===id&&frame)return;
+        if(oldRoom===id&&frame&&(!assigned||ov.dataset.assigned==="1"))return;
         if(frame&&/^Sm[0-9a-f]{16}G\d+$/.test(oldRoom)&&oldRoom.replace(/G\d+$/,"")===id.replace(/G\d+$/,"")){
           try{if(frame.contentWindow.__rcSwitch&&frame.contentWindow.__rcSwitch(id)){ov.dataset.room=id;return;}}catch(e){}
         }
-        ov.dataset.room = id;
-        ov.innerHTML = "<iframe src=\"" + location.pathname + "?room=" + encodeURIComponent(id) + "&emb=1\" allow=\"autoplay; microphone; clipboard-read; clipboard-write\" style=\"position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b1017\"></iframe>";
+        if (quickAssignedRoom && quickAssignedRoom !== id) quickAssignedRoom = "";
+        ov.dataset.room = id; ov.dataset.assigned = assigned ? "1" : "";
+        ov.innerHTML = "<iframe src=\"" + location.pathname + "?room=" + encodeURIComponent(id) + "&emb=1" + (assigned ? "&assigned=1" : "") + "\" allow=\"autoplay; microphone; clipboard-read; clipboard-write\" style=\"position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b1017\"></iframe>";
         sendMsg({ type: "lbInRoom", v: true });
       };
       window.rcClose = function (sourceWindow) {
@@ -145,6 +146,7 @@
         var oldId = String(ov.dataset.room || "");
         if (Object.values(arenaLatest).indexOf(oldId) >= 0) arenaClosed = oldId;
         if (regionalTarget && regionalTarget.id === oldId) regionalTarget = null;
+        if (quickAssignedRoom === oldId) quickAssignedRoom = "";
         ov.remove();
         try { if (f) f.src = "about:blank"; } catch (e) {}
         smAutoRequest=null;sendMsg({ type: "lbInRoom", v: false });
@@ -393,7 +395,7 @@
       return null;
     }
     function regionalGo(id, tid) {
-      if (EMB || !id) return;
+      if (EMB || !id || quickAssignedRoom) return;
       id = String(id);
       tid = String(tid || (id.match(/^A(.+)G\d+$/) || [])[1] || '');
       if (!tid || !arenaCurrent(id, tid)) return;
@@ -406,11 +408,18 @@
       go(id);
     }
     function recoverRegional(state) {
-      if (EMB) return;
+      if (EMB || quickAssignedRoom) return;
       regionalTarget = regionalAssignment(state);
       if (regionalTarget) regionalGo(regionalTarget.id, regionalTarget.tid);
     }
     function onGo(m) {
+      if (m.reason === "quick" && /^L[0-9a-f]{10}$/.test(String(m.roomId))) {
+        if (EMB) return; // the parent receives the same assignment
+        if (m.roomId === curRoom) return;
+        if (inRoom && window.__rcLive && window.__rcLive()) return;
+        quickAssignedRoom = String(m.roomId); regionalTarget = null;
+        go(quickAssignedRoom, true); return;
+      }
       if (m.reason === 'arena' && !m.mixArena && /^A.+G\d+$/.test(String(m.roomId))) {
         // The server checked both seats before confirming that the closed board is still active.
         if (m.resume && arenaClosed === m.roomId) arenaClosed = '';

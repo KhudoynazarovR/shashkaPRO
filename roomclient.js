@@ -2264,7 +2264,7 @@
         joinTimer = setTimeout(requestJoin, 1000);
         return;
       }
-      if (m.type === "error" && m.code === "matchGone") {
+      if (m.type === "error" && (m.code === "matchGone" || m.code === "matchSeat")) {
         joinError = true;
         clearTimeout(joinTimer);
         showJoinStatus(m.message, "back");
@@ -2416,7 +2416,7 @@
     function requestJoin(){
       if(!ws||ws.readyState!==1)return;
       var name="";try{name=tg.initDataUnsafe.user.first_name||"";}catch(e){}
-      var request={type:"roomJoin",roomId:roomId,initData:(tg&&tg.initData)||"",name:name||("Mehmon-"+gid.slice(0,3).toUpperCase()),guestId:gid};
+      var request={type:"roomJoin",roomId:roomId,assigned:q.get("assigned")==="1",initData:(tg&&tg.initData)||"",name:name||("Mehmon-"+gid.slice(0,3).toUpperCase()),guestId:gid};
       if(joinFrom)request.switchFrom=joinFrom;
       send(request);
       clearTimeout(joinTimer);
