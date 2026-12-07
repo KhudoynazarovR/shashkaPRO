@@ -41,3 +41,35 @@ test('expired session refreshes asynchronously without accepting expired credent
 test('session refresh failure does not grant access or reload',async()=>{
  const h=authHarness(25,{error:'relogin'});await new Promise(setImmediate);assert.equal(h.applied(),null);assert.equal(h.saved(),null);assert.equal(h.reloaded(),0);
 });
+
+
+test('stalled lobby connections recover and stale events cannot restart the current connection',()=>{
+ const raw=src('lobbyclient.js'),a=raw.indexOf('    function connect() {'),b=raw.indexOf('    function onMsg(m) {',a);
+ assert(a>=0&&b>a);
+ const timers=new Map(), sockets=[];let seq=0,refresh=0;
+ class WS{constructor(){this.readyState=0;sockets.push(this)}send(){}close(){this.readyState=3;if(this.onclose)this.onclose()}}
+ const ctx={WebSocket:WS,setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},clearTimeout:id=>timers.delete(id),location:{protocol:'https:',host:'example.invalid'},refreshPresence:()=>refresh++,onMsg:()=>{}};
+ const h=vm.runInNewContext('(function(){var ws,ready=false,hasLobbyState=false,initialCounts=null,retry=0,initData="",gid="test",myName="",inRoom=false,outbox=[];'+raw.slice(a,b)+'connect();return {socket:()=>ws,ready:()=>ready}})()',ctx);
+ const run=ms=>{const e=[...timers].find(x=>x[1].ms===ms);assert(e,'timer '+ms);timers.delete(e[0]);e[1].fn()};
+ run(5000);assert.equal(h.socket(),null);assert.equal(refresh,1);run(1000);
+ const second=h.socket();second.onopen();run(5000);assert.equal(h.socket(),null);assert.equal(refresh,2);run(2500);
+ const third=h.socket();third.onopen();third.onmessage({data:'{"type":"lbState"}'});
+ assert.equal(timers.size,0);assert.equal(h.ready(),true);second.onclose();assert.equal(h.socket(),third);assert.equal(timers.size,0);
+});
+test('home request is shared, aborted on timeout, retryable and scoped to the auth value',async()=>{
+ const raw=src('arenaview.js'),a=raw.indexOf('  var homeRequest = null;'),b=raw.indexOf('  function loadMe()',a);
+ assert(a>=0&&b>a);const timers=new Map();let seq=0,calls=0,aborts=0,resolveFetch;
+ class AC{constructor(){this.signal={}}abort(){aborts++}}
+ const ctx={window:{},AbortController:AC,Date:{now:()=>10000},fetch:()=>{calls++;return new Promise(r=>resolveFetch=r)},setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},clearTimeout:id=>timers.delete(id)};
+ const load=vm.runInNewContext('(function(){'+raw.slice(a,b)+'return loadHome})()',ctx);
+ const p=load('a');assert.equal(load('a'),p);await Promise.resolve();assert.equal(calls,1);
+ const timer=[...timers][0];assert.equal(timer[1].ms,5000);timers.delete(timer[0]);timer[1].fn();await assert.rejects(p,/Home request timeout/);assert.equal(aborts,1);
+ const q=load('a');await Promise.resolve();assert.equal(calls,2);resolveFetch({ok:true,json:()=>Promise.resolve({elo:123})});assert.equal((await q).elo,123);assert.equal(load('a'),q);assert.equal(timers.size,0);
+ const other=load('b');await Promise.resolve();assert.equal(calls,3);assert.notEqual(other,q);resolveFetch({ok:true,json:()=>Promise.resolve({elo:999})});assert.equal((await other).elo,999);
+ assert(src('homex.js').includes('window.spLoadHome(auth)'));assert(src('server.js').includes('o.spBootHome&&!o.signal.aborted'));
+});
+test('ordinary home preloads use content hashes and exclude game frames',()=>{
+ const s=src('server.js');assert(s.includes('if (!flags[0] && !flags[1] && !flags[2])'));
+ assert(s.includes('["appmain.js", "arenaview.js", "lobbyclient.js", "homex.js"]'));
+ assert(s.includes('rel="preload" as="script"'));assert(s.includes('fileHash(f)'));
+});
