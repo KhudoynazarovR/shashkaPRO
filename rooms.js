@@ -94,6 +94,9 @@ function createRooms({ send, clients, onFinish }) {
   }, 1000).unref();
 
   // Soat: har ikki tomonning birinchi yurishi bepul, undan keyin navbatdagi o'yinchi vaqti ketadi.
+  function firstDeadline(room) {
+    return room.quickFirst && !room.finished && room.plies < 2 ? room.quickDeadline || 0 : 0;
+  }
   function clockRunning(room) {
     if(room.masterPaused)return false;
     if (room.vsBot && room.tc === "∞") return false;   // bot bilan vaqtsiz o'yin
@@ -234,6 +237,7 @@ function createRooms({ send, clients, onFinish }) {
       blackOnline: isOnline(room.black),
       stake: room.stake || 0,
       whiteOff: (room.white && room.white.offSince) || 0, blackOff: (room.black && room.black.offSince) || 0, srvNow: Date.now(), claimMs: room.arena ? 30000 : CLAIM_MS,
+      firstDeadline: firstDeadline(room), quickFirst: !!room.quickFirst,
       arenaFirstDeadline: room.arena && room.plies < 2 && !room.finished ? room.arenaFirstDeadline || 0 : 0,
       spectators: [...room.members].filter(id => !colorOf(room, clients.get(id) || {})).length,
       spectatorNames: [...room.members].filter(id => !colorOf(room, clients.get(id) || {})).map(id => room.names.get(id) || "Mehmon").slice(0, 8),
@@ -379,6 +383,13 @@ function createRooms({ send, clients, onFinish }) {
     room.winner = winner;
     room.reason = reason || null;
     if(room.masterTest){room.unrated=true;broadcast(room,{type:'roomFinished',roomId:room.id,winner,reason:room.reason,clock:room.clock});if(typeof onFinish==='function')onFinish(room);return;}
+    if (room.reason === "quick_noshow") {
+      room.unrated = true;
+      room.quickDeadline = 0;
+      broadcast(room, { type: "roomFinished", roomId: room.id, winner, reason: room.reason, clock: room.clock });
+      if (typeof onFinish === "function") onFinish(room);
+      return;
+    }
     if (room.arena && room.reason === "arena_cancel") {
       room.unrated = true;
       broadcast(room, { type: "roomFinished", roomId: room.id, winner, reason: room.reason, clock: room.clock });
@@ -685,6 +696,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (_vr.error) { if (c && c.ws) send(c.ws, { type: "error", message: _vr.error, resync: 1 }); return true; }
       if (_vr.ok) m.keepTurn = _vr.keep;
       const now = Date.now();
+      if (firstDeadline(room) && now >= firstDeadline(room)) { finish(room, other(room.turn), "quick_noshow"); return true; }
       const wasRunning = clockRunning(room);
       if (wasRunning) {
         // ⏱ kechikish kompensatsiyasi: o'yinchining tarmoq kechikishi soatidan yechilmaydi (eng ko'pi 700 ms)
@@ -708,6 +720,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (!m.keepTurn) {
         room.turn = other(room.turn); // ketma-ket olishda keepTurn:true yuboring
         room.plies++; room.waitSince = Date.now();
+        if (room.quickFirst) room.quickDeadline = room.plies < 2 ? now + 15000 : 0;
         if (room.arena) room.arenaFirstDeadline = room.plies < 2 ? Date.now() + 30000 : 0;
       }
       room.turnStartedAt = now;
@@ -719,7 +732,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       broadcast(room, {
         type: "roomMove", roomId, move: m.move, turn: room.turn, color: col,
         seq: room.moves.length, position: roomPosition(room),
-        arenaFirstDeadline: room.arena ? room.arenaFirstDeadline || 0 : 0, srvNow: Date.now(),
+        firstDeadline: firstDeadline(room), arenaFirstDeadline: room.arena ? room.arenaFirstDeadline || 0 : 0, srvNow: Date.now(),
         clock: currentClock(room), clockRunning: clockRunning(room),
         kingOnly: room.dr && room.dr.st ? room.dr.st.kingOnly : null,
         drawInfo: dres ? (dres.info || null) : undefined,
@@ -1140,6 +1153,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
   setInterval(() => {
     const now = Date.now();
     for (const room of rooms.values()) {
+      if (firstDeadline(room) && now >= firstDeadline(room)) { finish(room, other(room.turn), "quick_noshow"); continue; }
       // Seriyaning 2+ o'yinida birinchi yurish uchun 30 soniya
       if (!room.masterSimul && room.white && room.black && !room.finished && room.plies < 2 && room.gamesTotal > 1 && (room.played || 0) > 0 && !room.arena) {
         const k = room.played + ":" + room.plies + ":" + room.turn;
@@ -1168,20 +1182,20 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     }
   }, 500).unref();
 
+  // Ordinary first-move checks must run immediately, not after the idle cleanup.
   setInterval(() => {
     const now = Date.now();
-    for (const [rid, room] of rooms) {
-      if (!global.__spFM) global.__spFM = setInterval(() => { const t0 = Date.now(); for (const rm of rooms.values()) { try {
-        if (rm.gt || rm.arena || rm.masterSimul) continue;   // 🏆 guruh kubogi — bu qoida yo'q, soat o'zi hal qiladi
-        if (rm.finished || rm.vsBot || rm.simul || /^S/.test(String(rm.id || "")) || !rm.white || !rm.black || rm.plies >= 2) { if (rm.finished || rm.plies >= 2) rm.waitSince = 0; continue; }
-        // 15 soniya har bir birinchi yurish uchun alohida, va faqat navbatdagi o'yinchi xonaga kirgandan keyin sanaladi
-        if (rm._fmP !== rm.plies) { rm._fmP = rm.plies; rm.waitSince = 0; }
-        if (!rm._crAt) rm._crAt = t0;
-        if (!rm.waitSince) { if (isOnline(rm[rm.turn]) || t0 - rm._crAt > 60000) rm.waitSince = t0; continue; }
-        if (t0 - rm.waitSince >= 15000) { rm.waitSince = 0; finish(rm, rm.turn === "white" ? "black" : "white", "noshow"); }
-      } catch (e) {} } }, 1000);
-      if (now - room.lastActive > IDLE_MS && !(room.masterSimul && !room.finished)) rooms.delete(rid);
+    for (const rm of rooms.values()) {
+      if (rm.quickFirst || rm.gt || rm.arena || rm.masterSimul || rm.finished || rm.vsBot || rm.simul || /^S/.test(String(rm.id || "")) || !rm.white || !rm.black || rm.plies >= 2) continue;
+      if (rm._fmP !== rm.plies) { rm._fmP = rm.plies; rm.waitSince = 0; }
+      if (!rm._crAt) rm._crAt = now;
+      if (!rm.waitSince) { if (isOnline(rm[rm.turn]) || now - rm._crAt > 60000) rm.waitSince = now; continue; }
+      if (now - rm.waitSince >= 15000) { rm.waitSince = 0; finish(rm, other(rm.turn), "noshow"); }
     }
+  }, 1000).unref();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [rid, room] of rooms) if (now - room.lastActive > IDLE_MS && !(room.masterSimul && !room.finished)) rooms.delete(rid);
   }, 10 * 60 * 1000).unref();
 
   // ---------- /*RSAVE*/ partiyalarni saqlash / tiklash ----------
