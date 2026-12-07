@@ -209,6 +209,11 @@ function createLobby({ send, clients, roomsApi }) {
   const groupQuick = new Map(), groupQuickCd = new Map(), groupQuickUserCd = new Map();
   const GROUP_QUICK_MS = 300000, GROUP_QUICK_DELAY = 5000, GROUP_QUICK_COOLDOWN = 60000;
   const groupCommandCd = new Map();
+  const cleanup = require('./groupcleanup.js');
+  const swissRules = require('./swissrules.js');
+  const groupDeletes = cleanup.start(tgCall);
+  function trackQuick(ad,x,card){const info=cleanup.cardDue(card);if(info.kind==='search')info.due=ad.expires+15000;groupDeletes.track(x.chat,x.mid,info);groupDeletes.flush();}
+  function stageQuick(ad,x,card){const info=cleanup.cardDue(card);if(info.kind==='search')info.due=ad.expires+15000;if(!groupDeletes.stage(x.chat,x.mid,info.kind,info.due))groupDeletes.track(x.chat,x.mid,info);groupDeletes.flush();}
   const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
   function quickAvailable(uid) {
     const id = String(uid);
@@ -233,7 +238,9 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function deleteQuickAd(chat, mid, tries = 0) {
     if (!mid) return;
+    if (!groupDeletes.stage(chat,mid,'cancel',Date.now()))groupDeletes.track(chat,mid,{kind:'cancel',due:Date.now()});groupDeletes.flush();
     tgCall('deleteMessage', { chat_id: chat, message_id: mid }).then(r => {
+      if(r&&(r.ok||/message to delete not found/i.test(r.description||''))){groupDeletes.forget(chat,mid);groupDeletes.flush();}
       if (r && !r.ok && r.error_code === 429 && tries < 2) {
         setTimeout(() => deleteQuickAd(chat, mid, tries + 1), Math.max(1, Number((r.parameters || {}).retry_after) || 1) * 1000).unref();
       }
@@ -277,7 +284,7 @@ function createLobby({ send, clients, roomsApi }) {
     const finalRow = [{text:'🔄 Yangi o‘yin',callback_data:'spq:new',style:'success'}];
     if (room.quickArchiveKey) finalRow.push({text:'▶ O‘yinni ko‘rish',url:quickAppLink()+'?startapp=ar_'+room.quickArchiveKey,style:'primary'});
     kb.push(finalRow);
-    return { text:'🏁 SHASHKAPRO — NATIJA\n\n'+label+'\n\n⚪ '+side(W,'white',meta.we)+'\n⚫ '+side(B,'black',meta.be)+'\n\n'+score+' · '+status+(why?'\n'+why:'')+(!d?'\nReyting o‘zgarmadi':'')+'\n\n⏱ '+dur+' · '+Math.ceil((room.plies||0)/2)+' yurish\n👁 '+(room.quickViewers ? room.quickViewers.size : 0)+' ta tomoshabin', reply_markup:{inline_keyboard:kb} };
+    return { cancelled, text:'🏁 SHASHKAPRO — NATIJA\n\n'+label+'\n\n⚪ '+side(W,'white',meta.we)+'\n⚫ '+side(B,'black',meta.be)+'\n\n'+score+' · '+status+(why?'\n'+why:'')+(!d?'\nReyting o‘zgarmadi':'')+'\n\n⏱ '+dur+' · '+Math.ceil((room.plies||0)/2)+' yurish\n👁 '+(room.quickViewers ? room.quickViewers.size : 0)+' ta tomoshabin', reply_markup:{inline_keyboard:kb} };
   }
   function editGroupQuick(ad, x) {
     const card = ad.card;
@@ -287,7 +294,8 @@ function createLobby({ send, clients, roomsApi }) {
       for (let i=0;i<3;i++) {
         if (ad.card !== card) return;
         let r;
-        try { r = await tgCall('editMessageText',{chat_id:x.chat,message_id:x.mid,...card}); } catch (_) { continue; }
+        const {cancelled,...payload}=card;
+        try { r = await tgCall('editMessageText',{chat_id:x.chat,message_id:x.mid,...payload}); } catch (_) { continue; }
         if (r && (r.ok || /message is not modified/i.test(r.description||''))) return;
         if (r && r.error_code===429) {
           await new Promise(resolve=>setTimeout(resolve,Math.max(1,Number((r.parameters||{}).retry_after)||1)*1000));
@@ -297,7 +305,7 @@ function createLobby({ send, clients, roomsApi }) {
     });
   }
   function setGroupQuickCard(ads, card) {
-    for (const ad of ads || []) { ad.card = card; ad.ended = card.text.startsWith('🏁'); for (const x of ad.messages) editGroupQuick(ad,x); }
+    for (const ad of ads || []) { ad.card = card; ad.ended = card.text.startsWith('🏁'); for (const x of ad.messages) {stageQuick(ad,x,card);editGroupQuick(ad,x);} }
   }
   function takeQuickAds(...uids) { return uids.map(uid=>dropQuick(uid,true)).filter(Boolean); }
   function dropQuick(uid, keepAd = false) {
@@ -327,11 +335,12 @@ function createLobby({ send, clients, roomsApi }) {
       try {
         const searchCard = groupQuickSearchCard(ad, link);
         const sentCard = ad.card || searchCard;
-        const r = await tgCall('sendMessage', { chat_id: chat, disable_notification:true, ...sentCard });
+        const {cancelled,...payload}=sentCard;
+        const r = await tgCall('sendMessage', { chat_id: chat, disable_notification:true, ...payload });
         const mid = r && r.ok && r.result && r.result.message_id;
         if (mid) {
           if (groupQuickActive(ad) || ad.claimed) {
-            const x = { chat, mid }; ad.messages.push(x);
+            const x = { chat, mid }; ad.messages.push(x);trackQuick(ad,x,ad.card||sentCard);
             if (ad.card && ad.card !== sentCard) editGroupQuick(ad,x);
           } else deleteQuickAd(chat, mid);
         }
@@ -391,7 +400,7 @@ function createLobby({ send, clients, roomsApi }) {
       const mid=r&&r.ok&&r.result&&r.result.message_id;
       if (!mid) {console.log('[shashkapro send]',r&&r.error_code,r&&r.description);closeCommandAd(ad);return 'Telegram xabarni yubormadi. Qayta bosing';}
       if (!groupQuickActive(ad)&&!ad.claimed) {deleteQuickAd(chat,mid);return '';}
-      const x={chat,mid};ad.messages.push(x);if(ad.card!==sentCard)editGroupQuick(ad,x);
+      const x={chat,mid};ad.messages.push(x);trackQuick(ad,x,ad.card||sentCard);if(ad.card!==sentCard)editGroupQuick(ad,x);
     } catch(e) {console.log('[shashkapro send]',e.message);closeCommandAd(ad);return 'Xabar yuborilmadi. Qayta bosing';}
     setTimeout(()=>{if(groupQuick.get(ad.id)===ad)closeCommandAd(ad);},Math.max(0,ad.expires-Date.now())).unref();
     return '';
@@ -568,7 +577,7 @@ function createLobby({ send, clients, roomsApi }) {
       const o = t.players.get(r.opp);
       if (!o) continue;
       buch += o.score;
-      sb += r.pts * o.score;
+      sb += (r.basePts == null ? r.pts : r.basePts) * o.score;
     }
     return { buch: Math.round(buch * 100) / 100, sb: Math.round(sb * 100) / 100 };
   }
@@ -578,10 +587,10 @@ function createLobby({ send, clients, roomsApi }) {
       const st = swissStats(t, p);
       const rs = p.res || [];
       const _e = eloOf(p.uid); if (p.elo0 == null && t.status === 'running') p.elo0 = _e;
-      return { uid: p.uid, name: p.name, elo: _e, d: (t.rated !== false && p.elo0 != null) ? (p.elo1 != null ? p.elo1 : _e) - p.elo0 : null, score: p.score, buch: st.buch, sb: st.sb, games: rs.filter(x => !x.bye).length, withdrawn: p.withdrawn, grid: rs.map(x => ({ rd: x.rd || 0, pts: x.pts, rid: x.rid || null, bye: !!x.bye, opp: x.opp || null, col: x.col || null })) };
+      return { uid: p.uid, name: p.name, elo: _e, d: (t.rated !== false && p.elo0 != null) ? (p.elo1 != null ? p.elo1 : _e) - p.elo0 : null, score: p.score, buch: st.buch, sb: st.sb, fire: t.fire===true&&(p.streak||0)>=2, games: rs.filter(x => !x.bye).length, withdrawn: p.withdrawn, grid: rs.map(x => ({ rd: x.rd || 0, pts: x.pts, rid: x.rid || null, bye: !!x.bye, opp: x.opp || null, col: x.col || null })) };
     });
     // Lichess tartibi: ochko, keyin SB, keyin Buxgols
-    arr.sort((a, b) => b.score - a.score || b.sb - a.sb || b.buch - a.buch || a.name.localeCompare(b.name));
+    arr.sort((a,b)=>swissRules.compare(a,b,t.bhFirst===true));
     return arr;
   }
 
@@ -630,11 +639,11 @@ function createLobby({ send, clients, roomsApi }) {
       roundsWanted: t.roundsWanted || 0, interval: t.interval || 0,
       // 🪙 tanga taqsimoti — faqat turnir tugagach (ilovada ham ko'rinsin, nafaqat Telegramdagi posterda)
       pay: t.status === 'finished' ? { grp: t.payRegSum || [], top: t.payTop || [], mem: (t.payReg || []).filter(x => x.amt > 0).slice(0, 40) } : null,
-      type: t.type || 'swiss', durationMin: t.durationMin || 0, awards: t.awards || [], prize: t.prize || 0, places: t.places || 0, berserk: t.berserk !== false, rated: t.rated !== false, tc: t.tc || "", pos: t.pos || "std", startAt: t.startAt || 0, endAt: t.endAt || 0, ending: !!t.ending,
+      type: t.type || 'swiss', durationMin: t.durationMin || 0, awards: t.awards || [], prize: t.prize || 0, places: t.places || 0, berserk: t.type === 'arena' ? t.berserk !== false : (!t.mix && (!t.type || t.type === 'swiss') && t.berserk === true), rated: t.rated !== false, tc: t.tc || "", pos: t.pos || "std", startAt: t.startAt || 0, endAt: t.endAt || 0, ending: !!t.ending,
       creatorUid: t.creatorUid, creatorName: t.creatorName, created: t.created || 0, sponsors: (t.sponsors || []).slice(-10), clubIds: t.clubIds || [], clubs: clubStandings(t),
       round: t.round, rounds: t.rounds, waitingOnline: t.status === 'running' && !!t.mixWaitUntil, nextAt: t.nextAt || 0,
       players: t.flag ? arenaStandings(t).map(p => Object.assign({}, p, require('./flags.js').badge(p.uid) || {})) : (t.type === 'arena' ? arenaStandings(t) : standings(t)),
-      flag: !!t.flag, desc: t.desc || '', rec: t.rec || null, regs: t.flag ? require('./flags.js').regStandings(arenaStandings(t)).map(r => ({ r: r.r, k: r.k, c: r.c, n: r.n, score: r.score, rsum: r.rsum, best: r.best, cap: r.cap, top: (r.all || r.top || []).slice(0, 40).map(x => ({ uid: x.uid, name: x.name, score: x.score, elo: x.elo, av: !!x.av })) })) : [],   // hamma a'zo (dastlabki 5 tasi hisobga kiradi)
+      flag: !!t.flag, fire: t.fire===true, desc: t.desc || '', rec: t.rec || null, regs: t.flag ? require('./flags.js').regStandings(arenaStandings(t)).map(r => ({ r: r.r, k: r.k, c: r.c, n: r.n, score: r.score, rsum: r.rsum, best: r.best, cap: r.cap, top: (r.all || r.top || []).slice(0, 40).map(x => ({ uid: x.uid, name: x.name, score: x.score, elo: x.elo, av: !!x.av })) })) : [],   // hamma a'zo (dastlabki 5 tasi hisobga kiradi)
       minGames: t.minGames || 0, mix: t.mix || null,
       boards: t.cur.map(b => ({
         board: b.board, roomId: b.roomId, white: b.white, black: b.black,
@@ -736,8 +745,8 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   // ---------- xona ochish ----------
-  function openRoom(roomId, tc, w, b, arena, opening, noBz, voice) {
-    roomsApi.create(roomId, { tc, arena: !!arena, noBerserk: !!noBz, voice: !!voice, opening: opening || null, white: { uid: w.uid, name: w.name }, black: { uid: b.uid, name: b.name } });
+  function openRoom(roomId, tc, w, b, arena, opening, noBz, voice, swissBerserk) {
+    roomsApi.create(roomId, { tc, arena: !!arena, swissBerserk: !!swissBerserk, locked: !!swissBerserk, noBerserk: !!noBz, voice: !!voice, opening: opening || null, white: { uid: w.uid, name: w.name }, black: { uid: b.uid, name: b.name } });
   }
 
   function cleanOpts(m) {
@@ -949,7 +958,7 @@ function createLobby({ send, clients, roomsApi }) {
 
   const LATE_JOIN_ROUNDS = 2;   // kech qo‘shilish: turnirning birinchi 2 turigacha (o‘tkazilgan turlar 0 ochko)
   function swissPair(players) {
-    const sorted = shuffle(players.slice()).sort((a, b) => b.score - a.score);
+    const sorted = players.slice().sort((a,b)=>b.score-a.score||(b.elo0||0)-(a.elo0||0)||String(a.uid).localeCompare(String(b.uid)));
     let bye = null;
     let pairs = null;
     // avval qat'iy qoidalar, keyin birin-ketin yumshatamiz: takror raqib, rang
@@ -1121,7 +1130,7 @@ function createLobby({ send, clients, roomsApi }) {
     t.cur = [];
     t.nextAt = 0;
     t.curBye = null;
-    if (bye) { bye.score += 1; bye.hadBye = true; bye.res.push({ opp: null, pts: 1, rd: t.round, bye: true }); t.curBye = bye.uid; toast(bye.uid, '🏆 ' + t.name + ': bu turda dam olasiz (+1 ochko)'); }
+    if (bye) { bye.score += 1; bye.streak=0; bye.hadBye = true; bye.res.push({ opp: null, pts: 1, rd: t.round, bye: true }); t.curBye = bye.uid; toast(bye.uid, '🏆 ' + t.name + ': bu turda dam olasiz (+1 ochko)'); }
     pairs.forEach(([w, b], i) => {
       const roomId = 'T' + t.id + 'R' + t.round + 'B' + (i + 1);
       w.opps.push(b.uid); b.opps.push(w.uid);
@@ -1139,7 +1148,7 @@ function createLobby({ send, clients, roomsApi }) {
         return;
       }
       const tcR = mg ? MIX_G.sh.tc : t.tc;
-      openRoom(roomId, tcR, w, b, false, t.pos === 'idf' ? pickOpening() : null);
+      openRoom(roomId, tcR, w, b, false, t.pos === 'idf' ? pickOpening() : null, false, false, !t.mix && (!t.type || t.type === 'swiss') && t.berserk === true);
       const board = { board: i + 1, roomId, white: w.uid, black: b.uid, done: false, winner: null };
       t.cur.push(board);
       roomToBoard.set(roomId, { t, b: board });
@@ -1193,8 +1202,11 @@ function createLobby({ send, clients, roomsApi }) {
     else if (room.winner === 'white') sw = 2;   // shashka: g‘alaba 2 ochko
     else if (room.winner === 'black') sb = 2;
     else { sw = 1; sb = 1; }                     // durang 1 ochko
+    const standardSwiss=!t.mix&&(!t.type||t.type==='swiss');
+    const result=swissRules.score({winner:room.winner==='white'||room.winner==='black'?room.winner:'draw',both:room.noshowBoth,reason:room.reason,plies:room.plies,berserk:room.berserk||{},enabled:standardSwiss&&t.berserk===true&&room.swissBerserk===true,fire:standardSwiss&&t.fire===true,streakW:pw.streak||0,streakB:pb.streak||0,minPlies:ARENA_BERSERK_MIN_PLIES});
+    const {baseW,baseB}=result; sw=result.sw; sb=result.sb; pw.streak=result.streakW;pb.streak=result.streakB;
     pw.score += sw; pb.score += sb; payWin(room, b.white, b.black, t.id);
-    pw.res.push({ opp: pb.uid, pts: sw, rd: t.round, rid: b.roomId, col: 'w' }); pb.res.push({ opp: pw.uid, pts: sb, rd: t.round, rid: b.roomId, col: 'b' });
+    pw.res.push({ opp: pb.uid, pts: sw, basePts: baseW, rd: t.round, rid: b.roomId, col: 'w' }); pb.res.push({ opp: pw.uid, pts: sb, basePts: baseB, rd: t.round, rid: b.roomId, col: 'b' });
     if (b.board === 1) sysChat(t, { sys: 'res', w: pw.name, b: pb.name, wu: pw.uid, bu: pb.uid, sw, sb });
     if (room.reason === 'noshow') {
       if (room.noshowBoth) { pw.noshows++; pb.noshows++; }
@@ -1219,6 +1231,8 @@ function createLobby({ send, clients, roomsApi }) {
 
   // 🏆 turnir yaratish (qo'lda va 🔁 doimiy andozadan). Xato bo'lsa — matn qaytadi
   function makeT(me, m, sys) {
+    if (['mix','mixArena','master'].includes(m.kind) && !sys && !economy.isAdmin(me.uid)) return 'Bu turnirni faqat admin yaratadi';
+    if (m.kind === 'master') return 'Seans uchun Master-klass formasidan foydalaning';
     const mixArena = m.kind === 'mixArena';
     if (mixArena) {
       if (!sys && !economy.isAdmin(me.uid)) return 'Miks Arenani faqat admin ochadi';
@@ -1242,7 +1256,7 @@ function createLobby({ send, clients, roomsApi }) {
     // (bir vaqtda bitta ochiq turnir cheklovi olib tashlandi)
     const adm = economy.isAdmin(me.uid) || !!sys;
     const extra = {
-      rated: m.rated !== false, chatOff: m.chat === false, flag: adm && !!m.flag && m.kind === 'arena', desc: String(m.desc || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 200),
+      rated: m.rated !== false, chatOff: m.chat === false, flag: adm && !!m.flag && m.kind === 'arena', desc: String(m.desc || '').replace(/[\u0000-\u001f<>]/g, ' ') .trim().slice(0, 500),
       announce: adm && !!m.announce, rec: m._rec || null
     };
     if (m.kind === 'arena') {
@@ -1269,6 +1283,7 @@ function createLobby({ send, clients, roomsApi }) {
       players: new Map(), round: 0, rounds: 0, cur: [], curBye: null, nextAt: 0,
       pos: m.pos === 'idf' ? 'idf' : 'std',
       prize: m._prize || 0, prizePaid: m._paid || 0, places: Math.max(3, Math.min(10, Math.floor(Number(m.places)) || 3)),
+      berserk: m.kind === 'swiss' && m.berserk === true && swissRules.berserkTime(tcOf(m.tc)), fire: m.kind === 'swiss' && m.fire === true, bhFirst: m.kind === 'swiss',
       roundsWanted: SWISS_ROUNDS.includes(Number(m.rounds)) ? Number(m.rounds) : 0,
       interval: SWISS_INTERVALS.includes(Number(m.interval)) ? Number(m.interval) * 1000 : 0,
       startAt: sys ? Number(m.startAt) : (validStart(m.startAt) || (SWISS_STARTS.includes(Number(m.startIn)) ? Date.now() + Number(m.startIn) * 60000 : 0))
@@ -1341,7 +1356,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (t.status === 'finished') return;
     if (t.timer) clearTimeout(t.timer);
     t.status = 'finished';
-    t.finishedAt = Date.now(); if (!t.paidOut) { t.paidOut = true; const r = economy.finishTournament(t.creatorUid, [...(t.paid || [])]); if (r.bonus) toast(t.creatorUid, '🪙 Yaratuvchi bonusi: +' + r.bonus); }
+    t.finishedAt = Date.now(); groupDeletes.finishTournament(t.id,t.finishedAt);groupDeletes.flush(); if (!t.paidOut) { t.paidOut = true; const r = economy.finishTournament(t.creatorUid, [...(t.paid || [])]); if (r.bonus) toast(t.creatorUid, '🪙 Yaratuvchi bonusi: +' + r.bonus); }
     t.nextAt = 0;
     const st = t.type === 'arena' ? arenaStandings(t) : standings(t);
     if (t.type !== 'arena' && st[0]) sysChat(t, { sys: 'end', text: 'Turnir tugadi · G‘olib: ' + st[0].name });
@@ -2720,7 +2735,7 @@ function createLobby({ send, clients, roomsApi }) {
       case 'lbSCreate': {
         if (!smReady) return err(c, 'Sians ma’lumotlari yuklanmoqda'), true;
         const master = !!m.master;
-        if (master && !economy.isAdmin(me.uid)) return err(c, 'Master-klassni faqat admin yaratadi'), true;
+        if (!economy.isAdmin(me.uid)) return err(c, 'Seansni faqat admin yaratadi'), true;
         const test=master&&m.test===true;
         if(master&&m.hostTc!==undefined&&(!tcOk(m.tc)||!smHostTcOk(m.hostTc)))return err(c,'Ishtirokchi yoki mezbon vaqti noto‘g‘ri'),true;
         const cover=master&&!test?masterCover(m.cover):'';
@@ -2927,11 +2942,12 @@ function createLobby({ send, clients, roomsApi }) {
         if (t.status === 'reg') {
           if (typeof m.tc === 'string' && m.tc) t.tc = tcOf(m.tc);
           if (m.pos != null) t.pos = m.pos === 'idf' ? 'idf' : 'std';
-          if (m.berserk != null) t.berserk = !!m.berserk;
+          if (m.berserk != null && (t.type === 'arena' || (!t.mix && (!t.type || t.type === 'swiss')))) t.berserk = !!m.berserk;
+          if(!t.mix&&(!t.type||t.type==='swiss')){if(!swissRules.berserkTime(t.tc))t.berserk=false;if(typeof m.fire==='boolean')t.fire=m.fire;}
           if (m.rated != null) t.rated = !!m.rated;
           if (m.chat != null) t.chatOff = !m.chat;
           if (m.places != null) t.places = Math.max(3, Math.min(10, Math.floor(Number(m.places)) || 3));
-          if (typeof m.desc === 'string') t.desc = m.desc.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 200);
+          if (typeof m.desc === 'string') t.desc = m.desc.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 500);
           if (m.flag != null && economy.isAdmin(me.uid) && t.type === 'arena') t.flag = !!m.flag;   // 🏳️ viloyatlar rejimi — faqat admin
           if (t.startAt && t.type === 'arena') t.endAt = t.startAt + (t.durationMin || 30) * 60000;
         }

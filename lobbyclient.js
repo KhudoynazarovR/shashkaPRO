@@ -748,8 +748,8 @@
         $("lbTdur").style.display = a ? "" : "none";
         $("lbTin").style.display = "none";
         $("lbSw").style.display = this.value === "swiss" ? "" : "none";
-        var K = this.value, I = $("lbTinfo"); if (I) I.textContent = K === "swiss" ? "Shveytsar: turlar bo‘yicha o‘ynaladi, kamida 3 o‘yinchi kerak." : K === "olympic" ? "Olimpiya: yutgan keyingi bosqichga o‘tadi, yutqazgan o‘yindan chiqadi." : "Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1).";
-        { var br = $("lbTbzr"); if (br) br.style.display = K === "arena" ? "" : "none"; } { var bo = $("lbTbotr"); if (bo) bo.style.display = K === "arena" ? "" : "none"; } { var mr = $("lbTmgr"); if (mr) mr.style.display = K === "arena" ? "" : "none"; }
+        var K = this.value, I = $("lbTinfo"); if (I) I.textContent = K === "swiss" ? "Shveytsar: kamida 3 o‘yinchi. 2/1/0 ochko. Ixtiyoriy Berserk: vaqt yarmi, qo‘shimcha vaqt yo‘q, kamida 7 yurishdan keyingi g‘alabaga +1." : K === "olympic" ? "Olimpiya: yutgan keyingi bosqichga o‘tadi, yutqazgan o‘yindan chiqadi." : "Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1).";
+        { var br = $("lbTbzr"), bz = $("lbTbz"); if (br) br.style.display = (K === "arena" || K === "swiss") ? "" : "none"; if (bz && bz.dataset.kind !== K) { bz.checked = K === "arena"; bz.dataset.kind = K; } } { var bo = $("lbTbotr"); if (bo) bo.style.display = K === "arena" ? "" : "none"; } { var mr = $("lbTmgr"); if (mr) mr.style.display = K === "arena" ? "" : "none"; }
       };
       $("lbTk").onchange();
       var PZT = { 3: [50,30,20], 4: [40,28,20,12], 5: [35,25,18,13,9], 6: [30,22,17,13,10,8], 7: [28,20,15,12,10,8,7], 8: [26,19,15,12,10,8,5,5], 9: [24,18,14,11,10,8,6,5,4], 10: [22,17,13,11,9,8,7,5,4,4] };
@@ -2129,7 +2129,7 @@ document.head.appendChild(_as); }
         var _p2 = function (n) { return ("0" + n).slice(-2); }, _ex = [];
         if (t.startAt && t.status === "reg") { var _d = new Date(t.startAt); _ex.push("🕐 " + (_d.toDateString() === new Date().toDateString() ? "" : _p2(_d.getDate()) + "." + _p2(_d.getMonth() + 1) + " ") + _p2(_d.getHours()) + ":" + _p2(_d.getMinutes())); }
         if (t.prize > 0) _ex.push("🪙 Mukofot: " + t.prize + " (" + (t.places || 3) + " o‘ringa)");
-        if (arena) _ex.push(t.berserk === false ? "⚡ Berserk yo‘q" : "⚡ Berserk");
+        if (arena || (t.type === 'swiss' && t.berserk)) _ex.push(t.berserk === false ? "⚡ Berserk yo‘q" : "⚡ Berserk");
         _ex.push(t.rated === false ? "🤝 Reytingsiz" : "⭐ Reytingli");
         var _st0 = st; if (_ex.length) st += (st ? "<br>" : "") + _ex.join(" · ");
         var _bs = t.status === "reg" ? "Ro‘yxat ochiq" : (t.status === "running" ? "O‘ynalmoqda" : "Tugagan");
@@ -2851,7 +2851,7 @@ document.head.appendChild(_as); }
     g('tvName').textContent = (ar ? '⚔️ ' : t.type === 'olympic' ? '🏆 ' : '♟ ') + t.name;
     var ch = ['🎯 ' + (ar ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'), '⏱ ' + t.tc, '👥 ' + (t.players || []).length];
     if (t.prize) ch.push('🪙 ' + t.prize + (t.places ? ' (' + t.places + ' o‘ringa)' : ''));
-    if (ar && t.berserk) ch.push('⚡ Berserk');
+    if ((ar || t.type === 'swiss') && t.berserk) ch.push('⚡ Berserk');
     ch.push(t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli');
     if (t.startAt && t.status === 'reg') ch.push('🕐 ' + hm(t.startAt));
     if (t.creatorName) ch.push('👤 ' + t.creatorName);
@@ -2875,7 +2875,7 @@ document.head.appendChild(_as); }
     if (PG[pk] == null) PG[pk] = mePg;
     var pg = Math.max(0, Math.min(np - 1, PG[pk] || 0)); PG[pk] = pg;
     window.__tvNav = { np: np, me: mePg };
-    var hasD = ps.some(function(p){ return p.d != null; });
+    var hasD = t.type==="olympic" && ps.some(function(p){ return p.d != null; });
     var liveOf = {}; (t.boards || []).forEach(function(b){ if (!b.done && b.roomId) { liveOf[String(b.white)] = b.roomId; liveOf[String(b.black)] = b.roomId; } });
     var IC = function(d){ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>'; };
 
@@ -2910,7 +2910,7 @@ document.head.appendChild(_as); }
       '</div>';
     var hd = '<tr><th>#</th><th class="nmh">O‘yinchi</th>';
     for (var r = 1; r <= R; r++) hd += '<th class="rn">' + r + '</th>';
-    hd += '<th class="sch">Ochko</th>' + (hasD ? '<th class="sbh">±</th>' : '<th class="sbh">SB</th>') + '</tr>';
+    hd += '<th class="sch">Ochko</th>' + (hasD ? '<th class="sbh">±</th>' : '<th class="sbh">BH</th>') + '</tr>';
     var h = '<table class="tvTb tvGrid lzT' + (R >= 8 ? ' lzMany' : '') + '">' + hd;
     list.slice(pg * PER, pg * PER + PER).forEach(function(p, k){
       var i = off + pg * PER + k, gm = {}; (p.grid || []).forEach(function(x){ gm[x.rd] = x; });
@@ -2921,7 +2921,7 @@ document.head.appendChild(_as); }
         if (x && x.bye) cells += '<td class="rc"><i class="rm">B</i></td>';
         else if (x) {
           var cl = x.pts >= 2 ? 'rw' : (x.pts >= 1 ? 'rd' : 'rl');
-          var lab = x.pts >= 2 ? '2' : (x.pts >= 1 ? '1' : '0');
+          var lab = String(Number(x.pts) || 0);
           cells += x.rid ? '<td class="rc"><button class="rbtn ' + cl + '" data-tv="game" data-rid="' + esc(x.rid) + '">' + lab + '</button></td>' : '<td class="rc"><i class="' + cl + '">' + lab + '</i></td>';
         }
         else if (t.status === 'running' && rr === (t.round || 0) && lr) cells += '<td class="rc"><button class="rbtn rg" data-tv="watch" data-room="' + esc(lr) + '">*</button></td>';
@@ -2929,8 +2929,8 @@ document.head.appendChild(_as); }
         else cells += '<td class="rc"></td>';
       }
       var rank = (fin && M[i]) ? M[i] : (p.withdrawn ? '<span class="lzPs"></span>' : (i + 1));
-      var last = hasD ? '<td class="sbc dl ' + (p.d > 0 ? 'rw' : p.d < 0 ? 'rl' : '') + '">' + (p.d != null ? dTxt(p.d) : '') + '</td>' : '<td class="sbc">' + (p.sb != null ? p.sb : '') + '</td>';
-      h += '<tr class="' + (String(p.uid) === me ? 'me' : '') + '" data-tv="pl" data-uid="' + esc(p.uid) + '"><td class="lzRk">' + rank + '</td><td class="nmc"><div class="nw">' + tvAvS(p, 22) + esc(p.name) + (run >= 3 ? SV.flame : '') + (p.elo ? '<span class="el">' + p.elo + '</span>' : '') + '</div></td>' + cells + '<td class="sc">' + (p.score || 0) + '</td>' + last + '</tr>';
+      var last = hasD ? '<td class="sbc dl ' + (p.d > 0 ? 'rw' : p.d < 0 ? 'rl' : '') + '">' + (p.d != null ? dTxt(p.d) : '') + '</td>' : '<td class="sbc">' + (p.buch != null ? p.buch : '') + '</td>';
+      h += '<tr class="' + (String(p.uid) === me ? 'me' : '') + '" data-tv="pl" data-uid="' + esc(p.uid) + '"><td class="lzRk">' + rank + '</td><td class="nmc"><div class="nw">' + tvAvS(p, 22) + esc(p.name) + (p.fire ? SV.flame : '') + (p.elo ? '<span class="el">' + p.elo + '</span>' : '') + '</div></td>' + cells + '<td class="sc">' + (p.score || 0) + '</td>' + last + '</tr>';
     });
     var pct = Math.min(100, Math.round((t.round || 0) / (t.rounds || 1) * 100));
     var prog = '<div class="tvProg" title="Tur ' + (t.round || 0) + '/' + (t.rounds || 0) + '"><i style="width:' + pct + '%"></i></div>';
@@ -3003,7 +3003,7 @@ document.head.appendChild(_as); }
     var rows = gr.map(function(x){
       if (x.bye) return '<div class="plG"><span class="t">' + (x.rd || '') + '</span><span class="avS avI" style="width:30px;height:30px;font-size:13px">–</span><div class="o"><b>O‘yinsiz tur</b><small>juftlik yetmadi</small></div><span class="rs rm">+' + (x.pts || 0) + '</span><span class="e"></span></div>';
       var o = byU[String(x.opp)], nm = o ? o.name : 'Raqib', cl = x.pts >= 2 ? 'rw' : (x.pts >= 1 ? 'rd' : 'rl');
-      return '<div class="plG"><span class="t">' + (x.rd || '') + '</span>' + tvAvS(o || { name: nm }, 30) + '<div class="o"><b>' + esc(nm) + '</b>' + (o && o.elo ? '<i>' + o.elo + '</i>' : '') + '<small>' + (x.col === 'w' ? 'oq bilan' : x.col === 'b' ? 'qora bilan' : '&nbsp;') + '</small></div><span class="rs ' + cl + '">' + (x.pts >= 2 ? 2 : x.pts >= 1 ? 1 : 0) + '</span>' + (x.rid ? '<button class="e" type="button" data-tv="game" data-rid="' + esc(x.rid) + '" title="O‘yinni ko‘rish">' + SV.eye + '</button>' : '<span class="e"></span>') + '</div>';
+      return '<div class="plG"><span class="t">' + (x.rd || '') + '</span>' + tvAvS(o || { name: nm }, 30) + '<div class="o"><b>' + esc(nm) + '</b>' + (o && o.elo ? '<i>' + o.elo + '</i>' : '') + '<small>' + (x.col === 'w' ? 'oq bilan' : x.col === 'b' ? 'qora bilan' : '&nbsp;') + '</small></div><span class="rs ' + cl + '">' + (Number(x.pts) || 0) + '</span>' + (x.rid ? '<button class="e" type="button" data-tv="game" data-rid="' + esc(x.rid) + '" title="O‘yinni ko‘rish">' + SV.eye + '</button>' : '<span class="e"></span>') + '</div>';
     }).join('');
     var isMe = String(p.uid) === me, tgU = /^\d+$/.test(String(p.uid));
     var btns = '';
@@ -4591,9 +4591,9 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=master9";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=tournament-integration1";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
-;(function(){var s=document.createElement("script");s.src="/tform.js?v=master2";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tform.js?v=tournament-integration1";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
 ;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master13";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */

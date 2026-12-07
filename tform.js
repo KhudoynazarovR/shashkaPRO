@@ -20,6 +20,7 @@
     var o = { flag: !!(g('lbTflag') && g('lbTflag').value === '1' && g('lbTk') && g('lbTk').value === 'arena'), desc: (g('tfDesc') || {}).value || '' };
     o.game = (g('tfGame') && g('tfGame').dataset.game) || 'sh';
     if (['mm','go','gomoku'].includes(o.game)) o.berserk = false;
+    if(g('lbTk')&&g('lbTk').value==='swiss'){o.fire=!!(g('tfFire')&&g('tfFire').checked);if(window.__tfTc()==='1+1')o.berserk=false;}
     if (window.__isAdmin) {
       if (g('tfRec') && g('tfRec').checked) { o.rec = true; o.recDays = days.slice(); }
     }
@@ -34,9 +35,9 @@
   var MG = [['mm', '🧠', 'Xotira', '⚡2 daq'], ['sh', '⚫', 'Shashka', '3+2'], ['ug', '🏁', 'Ugolki', '3+2'], ['go', '⚪', 'Go 9×9', '5+3'], ['gomoku', '⭕', 'Gomoku', '3+2']];   // ♟ Shaxmat, 🔄 Poddavki olib tashlangan
   var MIX = ['mm', 'sh', 'ug', 'gomoku', 'go'], wasMix = false;
   function mixUi(on) {
-    var k = g('lbTk'); if (!k) return;
-    if (window.__isAdmin && !k.querySelector('option[value="mix"]')) { var op = document.createElement('option'); op.value = 'mix'; op.textContent = '🔀 Miks'; k.appendChild(op); }
-    if (window.__isAdmin && !k.querySelector('option[value="mixArena"]')) {
+    var k = g('lbTk'); if (!k) return; var adminForm=!!(window.__lb&&window.__lb.S&&window.__lb.S.me&&window.__lb.S.me.adm&&window.__tlAdminForm); if(!adminForm){['mix','mixArena'].forEach(function(v){var o=k.querySelector('option[value="'+v+'"]');if(o){if(k.value===v)k.value='swiss';o.remove();}});on=false;}
+    if (adminForm && !k.querySelector('option[value="mix"]')) { var op = document.createElement('option'); op.value = 'mix'; op.textContent = '🔀 Miks'; k.appendChild(op); }
+    if (adminForm && !k.querySelector('option[value="mixArena"]')) {
       var option = document.createElement('option');
       option.value = 'mixArena'; option.textContent = '🔀 Miks Arena';
       k.appendChild(option);
@@ -102,6 +103,7 @@
     }
     var gameBox = g('tfGame'), kind = g('lbTk');
     var bz = g('lbTbz');
+    if(bz&&kind){var row=g('tfFireRow');if(!row){row=document.createElement('label');row.id='tfFireRow';row.innerHTML='<input type="checkbox" id="tfFire"> 🔥 Olovli o‘yin (ketma-ket 2 g‘alabadan keyin g‘alaba ×2)';var br=g('lbTbzr');if(br)br.parentNode.insertBefore(row,br.nextSibling);}row.style.display=kind.value==='swiss'?'':'none';if(window.__tfTc()==='1+1'&&kind.value==='swiss'){bz.checked=false;}}
     if (bz && gameBox) {
       var hideBz = ['mm','go','gomoku'].includes(gameBox.dataset.game);
       var bzLabel = bz.closest('label') || document.querySelector('label[for="lbTbz"]');
@@ -121,7 +123,7 @@
     if (pc && fl && pz && fl.value === '1' && k && k.value === 'arena') { var v = Math.floor(Number(pz.value) || 0), tp = v - Math.floor(v * 0.6); var tx = '🏳️ ' + Math.floor(v * 0.6) + ' — g‘olib viloyatning eng yaxshi 5 o‘yinchisiga (ochkosiga qarab) · 🥇 ' + Math.floor(tp * 0.5) + ' · 🥈 ' + Math.floor(tp * 0.3) + ' · 🥉 ' + Math.floor(tp * 0.2); if (pc.textContent !== tx) pc.textContent = tx; }
     if (g('tfX')) { if (window.__isAdmin && !g('tfAdm')) g('tfX').remove(); else return; }
     var x = document.createElement('div'); x.id = 'tfX';
-    var h = '<div class="muted" style="font-size:12px;margin-bottom:4px">📝 Tavsif (ixtiyoriy) — turnir kartasida va e’londa chiqadi</div><textarea id="tfDesc" maxlength="200" placeholder="Masalan: Viloyatingiz uchun o‘ynang!"></textarea>';
+    var h = '<div class="muted" style="font-size:12px;margin-bottom:4px">📝 Tavsif (ixtiyoriy) — turnir kartasida va e’londa chiqadi</div><textarea id="tfDesc" maxlength="500" placeholder="Turnir haqida ma’lumot, ishtirok shartlari va mukofotlar..."></textarea>';
     if (window.__isAdmin) {
       h += '<div id="tfAdm"><b>🛡 ADMIN</b>' +
         '<div class="tfQ" id="tfQ"><button type="button" data-q="kubok">🏳️ Shanba kubogi</button><button type="button" data-q="blits">⚡ Kechki blits</button><button type="button" data-q="bullet">🚀 Bullet soati</button><button type="button" data-q="mix">🔀 Shanba Miksi</button></div>' +
@@ -174,5 +176,6 @@
       if (window.lbSend) window.lbSend({ type: 'lbRecAct', id: b.getAttribute('data-i'), act: a });
     };
   };
+  window.__tfRefresh = tick;
   setInterval(function () { try { tick(); } catch (e) {} }, 700);
 })();
