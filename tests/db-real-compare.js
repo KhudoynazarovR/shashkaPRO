@@ -43,7 +43,7 @@ if(!isMainThread){
     const db=filename==='--synthetic'?fixture():JSON.parse(fs.readFileSync(filename,'utf8'));
     const baseline=ser.packRows(db),opts={hashes:baseline.rows.map(([k,s,h])=>[k,h]),blobs:baseline.blobs.map(([h])=>h)};
     console.log('FIXTURE '+JSON.stringify({users:Object.keys(db.users).length,mib:Math.round(Buffer.byteLength(JSON.stringify(db))/1048576*10)/10}));
-    const methods=[['sync',()=>ser.packRows(db,opts)],['current-worker',()=>ser.run('rows',db,opts)],['json-transfer',mark=>packedWorker(db,opts,'json',mark)],['v8-transfer',mark=>packedWorker(db,opts,'v8',mark)]];
+    const methods=[['sync',()=>ser.packRows(db,opts)],['current-worker',async()=>{const old=process.env.SP_DB_TRANSFER;process.env.SP_DB_TRANSFER='clone';try{return await ser.run('rows',db,opts);}finally{if(old===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=old;}}],['json-transfer',mark=>packedWorker(db,opts,'json',mark)],['v8-transfer',mark=>packedWorker(db,opts,'v8',mark)]];
     for(let i=0;i<2;i++){
       for(const [method,fn] of methods){
         const m=await measure(fn);assert.deepEqual(m.value,ser.packRows(db,opts));
