@@ -114,7 +114,7 @@ async function writeDb(force, sections) {
   let success = false;
   try {
     if (force) lastHash.clear();
-    const partial = canSaveSections(sections, force);
+    const partial = canSaveSections(sections, force), startedAt = Date.now();
     const source = partial ? Object.assign({users:{}},Object.fromEntries(sections.map(k=>[k,db[k]]))) : db;
     const packed = await dbSerialize.run('rows', source, {ub: UB, hashes: [...lastHash], blobs: [...savedBlobs]});
     if (partial) {
@@ -150,6 +150,7 @@ async function writeDb(force, sections) {
     }
     if (failN) { failN = 0; alertAdmin('ok', '✅ bazaga yozish yana ishlayapti.'); }
     if (!partial) lastFullAt = Date.now();
+    else console.log('[db-perf] checkpoint '+sections.join(',')+' rows '+n+' total '+(Date.now()-startedAt)+' ms');
     success = true;
   } catch (e) {
     console.log('DB yozish xatosi:', e.message);
