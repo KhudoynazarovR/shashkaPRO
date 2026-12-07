@@ -274,19 +274,37 @@
     }
     function connect() {
       var proto = location.protocol === "https:" ? "wss://" : "ws://";
-      try { ws = new WebSocket(proto + location.host); } catch (e) { return setTimeout(connect, 3000); }
-      ws.onopen = function () {
-        retry = 0;
-        ws.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 1 }));
-        ready = true;
-        outbox.splice(0).forEach(function (s) { ws.send(s); });
+      var socket, deadline = null;
+      try { socket = new WebSocket(proto + location.host); ws = socket; }
+      catch (e) { return setTimeout(connect, Math.min(10000, 1000 + 1500 * retry++)); }
+      function clearDeadline() { if (deadline !== null) { clearTimeout(deadline); deadline = null; } }
+      function disconnect() {
+        if (ws !== socket) return;
+        clearDeadline(); ws = null; ready = false; hasLobbyState = false; initialCounts = null;
+        try { socket.close(); } catch (e) {}
+        setTimeout(connect, Math.min(10000, 1000 + 1500 * retry++));
+        refreshPresence();
+      }
+      function watch() { clearDeadline(); deadline = setTimeout(disconnect, 5000); }
+      watch();
+      socket.onopen = function () {
+        if (ws !== socket) return;
+        // An open transport is not yet a completed lobby handshake.
+        if (inRoom) { clearDeadline(); retry = 0; } else watch();
+        try {
+          socket.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 1 }));
+          ready = true;
+          while (outbox.length) { socket.send(outbox[0]); outbox.shift(); }
+        } catch (e) { disconnect(); }
       };
-      ws.onmessage = function (ev) {
+      socket.onmessage = function (ev) {
+        if (ws !== socket) return;
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m.type === "lbState") { clearDeadline(); retry = 0; }
         onMsg(m);
       };
-      ws.onclose = function () { ready = false; hasLobbyState = false; initialCounts = null; setTimeout(connect, Math.min(10000, 1000 + 1500 * retry++)); refreshPresence(); };
-      ws.onerror = function () {};
+      socket.onclose = disconnect;
+      socket.onerror = disconnect;
     }
 
     function onMsg(m) {
