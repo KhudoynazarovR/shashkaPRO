@@ -345,6 +345,8 @@ function serveFile(req, res) {
       const lazy = [];
       html = html.replace(/<script src="(\/[^"]+\.js[^"]*)"[^>]*>\s*<\/script>\s*/g, (m0, src) => {
         if (!LAZY.test(src)) return m0;
+        // The room renderer must not wait for images and unrelated scripts in a game iframe.
+        if (/\/roomclient\.js/.test(src) && /[?&]room=/.test(req.url || "")) return m0;
         lazy.push(src); return "";
       });
       if (lazy.length) html = html.replace("</body>", '<script>(function(){var L=' + JSON.stringify(lazy) +
