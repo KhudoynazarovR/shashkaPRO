@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const R = require('./russian-rules.js');
 const K = require('./kestoai.js');
+const { backgroundAllowed } = require('./perfcontrol');
 let store = null; try { store = require('./store.js'); } catch (e) {}
 let IDF = null; try { IDF = require('./idf780.js'); } catch (e) {}
 
@@ -88,6 +89,7 @@ function strength(bot) {
 async function askEngine(board, side, secs, bot, damkaPlies) {
   const E = bot && bot.uid === 'bot_dragon' ? require('./dragonai.js') : K;
   for (let i = 0; i < 15; i++) {
+    while (!FAST && (!enabled() || !backgroundAllowed() || (K.load && K.load() > 0))) await sleep(1000);
     const r = await new Promise(res => {
       try { E.move({ board: to64(board), side: side === WHITE ? 1 : -1, time: secs, arena: true, damkaPlies }, x => res(x || { error: 'x' })); }
       catch (e) { res({ error: 'throw' }); }
@@ -158,7 +160,7 @@ async function playGame(a, b) {
     const key = String(R.positionKey(board, side));
     seen[key] = (seen[key] || 0) + 1;
     if (seen[key] >= 3 || ply >= MAXPLY) { result = 'draw'; break; }
-    while (!FAST && K.load && K.load() > 0) await sleep(1000);
+    while (!FAST && (!enabled() || !backgroundAllowed() || (K.load && K.load() > 0))) await sleep(1000);
     const bot = side === WHITE ? white : black;
     const t0 = Date.now();
     const mv = await choose(bot, board, side, moves, key, dst.kingOnly);
@@ -195,7 +197,7 @@ const enabled = () => process.env.ARENA !== '0' && !D().arenaOff;
 async function loop() {
   for (;;) {
     try {
-      if (!enabled()) { await sleep(5000); continue; }
+      if (!enabled() || !backgroundAllowed()) { await sleep(5000); continue; }
       const probe = await new Promise(res => K.move({ board: to64(R.startPosition()), side: 1, time: 0.05 }, res));
       if (probe && probe.error === 'notready') { await sleep(10000); continue; }
       const p = pickPair();
