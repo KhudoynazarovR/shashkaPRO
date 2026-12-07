@@ -488,6 +488,8 @@ function createLobby({ send, clients, roomsApi }) {
   const _rev = (k, v) => v && v.__map ? new Map(v.__map) : v && v.__set ? new Set(v.__set) : v;
   let lastTournamentFile = null;
   let archiveEpoch=Date.now();
+  const groupDirectory=require('./groupdirectory').create(require('./store'),tgCall);
+  let groupRefreshBusy=false;function refreshGroupDirectory(force=false){if(groupRefreshBusy)return;groupRefreshBusy=true;groupDirectory.refresh(force).then(changed=>{if(changed)push();}).catch(e=>console.log('[groups]',e.message)).finally(()=>{groupRefreshBusy=false;});}
   function saveTournaments() {
     if (!tReady) return;
     try {
@@ -734,7 +736,7 @@ function createLobby({ send, clients, roomsApi }) {
   function archivedTours(kind){return [...tournaments.values()].filter(t=>t.status==='finished'&&!t.hiddenAt&&(kind==='admin'||(t.type||'swiss')===kind)).sort((a,b)=>(b.finishedAt||b.created||0)-(a.finishedAt||a.created||0)||String(a.id).localeCompare(String(b.id)));}
   function sharedJson() {
     const sh = {
-      players: playersList(), archiveEpoch,
+      players: playersList(), archiveEpoch, groupDirectoryRevision:groupDirectory.revision(),
       tournaments: [...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)).concat(['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10))).map(pubT), promo: promoInfo(),
       simuls: visibleSimuls(false),
       tables: [...tables.values()].map(pubTbl),
@@ -2122,6 +2124,15 @@ function createLobby({ send, clients, roomsApi }) {
   function handle(c, m) {
     if (!m || typeof m.type !== 'string' || !c.lb) return handleInner(c, m);
     const uid = c.lb.uid;
+    if(m.type==='lbGroupsList'){
+      const admin=!!c.lb.tg&&economy.isAdmin(uid);
+      send(c.ws,{type:'lbGroupsList',admin,revision:groupDirectory.revision(),items:admin?groupDirectory.list(true):groupDirectory.snapshot()});
+      refreshGroupDirectory();return true;
+    }
+    if(m.type==='lbGroupsEdit'){
+      if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;
+      try{groupDirectory.change(m);send(c.ws,{type:'lbGroupsSaved',items:groupDirectory.list(true),revision:groupDirectory.revision()});push();refreshGroupDirectory(true);}catch(e){send(c.ws,{type:'lbGroupsError',error:e.message});}return true;
+    }
     if(m.type==='lbSMChat')return smChatHandle(c,m);
     const t0 = tournaments.get(String(m.tid || ''));
     if(m.type==='lbSMHide'){if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;const sm=simuls.get(String(m.sid||''));if(!sm||sm.status!=='finished')return err(c,'Faqat tugagan turnir'),true;sm.hiddenAt=Date.now();saveSimuls();push();return true;}

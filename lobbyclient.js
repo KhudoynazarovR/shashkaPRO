@@ -315,6 +315,7 @@
       } else if(m.type==="lbSMReplay"){smReplay(m);
       } else if(m.type==="lbSMStats"){masterStatsData=m.data;if(panelOpen&&curTab==="s")renderSimuls();
       } else if(m.type==='lbTGame'){var req=window.__tvArchiveRequest;if(req&&String(window.__tvCur)===req.tid&&m.tid===req.tid&&m.uid===req.uid&&m.round===req.round){window.__tvArchiveRequest=null;if(m.game){var g=m.game;window.spBoardOpen({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:(g.m||[]).map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});}else toast(m.error||'Partiya arxivda topilmadi',null,3000);}
+      } else if(m.type==='lbGroupsList'||m.type==='lbGroupsSaved'||m.type==='lbGroupsError'){if(window.__tlGroupsResponse)window.__tlGroupsResponse(m);
       } else if(m.type==='lbTArchivePage'){if(S&&S.archiveEpoch!==m.epoch)return;window.__tlArchive=m;if(S){S.tournaments=(S.tournaments||[]).filter(t=>!m.items.some(x=>x.id===t.id)).concat(m.items);}if(window.__tlRefresh)window.__tlRefresh();
       } else if (m.type === "lbShareReady" || m.type === "lbShareFail") {
         var ps = pendingShare; pendingShare = null;
@@ -4526,7 +4527,7 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=swiss-custom-time1";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=group-directory1";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
 ;(function(){var s=document.createElement("script");s.src="/tform.js?v=swiss-custom-time1";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */

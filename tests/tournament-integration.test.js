@@ -66,3 +66,24 @@ test('finished tournaments are not removed by age and archive pages omit hidden 
 test('Swiss custom time matches supported room clock and late join closes before final pairing',()=>{const R=require('../swissrules');const s=src('rooms.js'),a=s.indexOf('function tcParse('),b=s.indexOf('\n',a);const parse=vm.runInNewContext(s.slice(a,b)+'\ntcParse',{TCS:{}});for(const tc of ['0+1','0.25+0','7+4','25+10','90+30','180+60','1.25+15','0+60']){assert.equal(R.swissTime(tc),true);assert.ok(parse(tc));}for(const tc of ['0+0','181+0','1+61','-1+0','0.1+0','bad','5+'])assert.equal(R.swissTime(tc),false);const t={status:'running',type:'swiss',rounds:7,round:6};assert.equal(R.lateJoin(t),true);assert.equal(R.lateJoin({...t,round:7}),false);assert.equal(R.lateJoin({...t,type:'olympic'}),false);assert.equal(R.lateJoin({...t,mix:['sh']}),false);assert.equal(R.lateJoin({...t,recoveryBlocked:true}),false);assert.equal(R.lateJoin({...t,status:'finished'}),false);});
 
 test('Swiss create form defaults to 3+2 while allowing custom clock',()=>{const s=src('tlist.js');assert.match(s,/id="tfSwissBase" value="3"/);assert.match(s,/id="tfSwissInc" value="2"/);assert.equal(require('../swissrules').swissTime('3+2'),true);});
+
+test('group directory validates links, persists edits, counts, ordering and hide/restore',async()=>{
+ const D=require('../groupdirectory'),store={db:{},isReady:()=>true,saveSection:k=>assert.equal(k,'groupDirectory')};let now=10000000,calls=0;
+ const tg=async(method,p)=>{calls++;return method==='getChat'?{ok:true,result:{type:'supergroup'}}:{ok:true,result:37};};
+ let d=D.create(store,tg,()=>now);
+ for(const bad of ['javascript:alert(1)','https://evil.example/t.me/abcde','https://t.me/share','https://t.me/abcde/12','https://t.me/abcde?x=1','https://t.me/abcde#x'])assert.equal(D.linkOf(bad),null);
+ const a=d.change({action:'save',name:'Shashka UZ',link:'@ShashkaUZ',flag:'🇺🇿',order:2,official:true});
+ const b=d.change({action:'save',name:'Private',link:'https://t.me/+ExampleInvite123',flag:'🌐',order:1});
+ assert.equal(d.list()[0].id,b.id);assert.equal(d.list()[1].link,'https://t.me/shashkauz');
+ assert.throws(()=>d.change({action:'save',name:'Duplicate',link:'https://t.me/shashkauz',order:2}),/avval/);
+ assert.equal(d.list()[1].count,null);await d.refresh();assert.equal(d.list()[1].count,37);assert.equal(d.list()[0].count,null);assert.equal(calls,2);await d.refresh();assert.equal(calls,2);
+ d.change({action:'hide',id:a.id});assert.equal(d.list().length,1);assert.equal(d.list(true).length,2);
+ d=D.create(store,tg,()=>now);assert.equal(d.list().length,1);d.change({action:'restore',id:a.id});assert.equal(d.list()[1].count,37);assert.equal(d.list()[1].official,true);
+ assert.ok(!Object.hasOwn(d.list()[1],'chatId'));assert.equal(d.list(true)[1].chatId,'@shashkauz');
+ now+=1800001;const fail=D.create(store,async()=>{throw Error('offline')},()=>now);await fail.refresh();assert.equal(fail.list()[1].count,null);
+});
+test('group directory admin mutations require authenticated Telegram admin',()=>{
+ const s=src('lobby.js'),i=s.indexOf("    if(m.type==='lbGroupsEdit'){"),j=s.indexOf("    if(m.type==='lbSMChat')",i);let changed=0,denied=0;
+ const fn=vm.runInNewContext('(function(c,m){const uid=c.lb.uid;'+s.slice(i,j)+'})',{economy:{isAdmin:u=>u==='admin'},err:()=>denied++,groupDirectory:{change:()=>changed++,list:()=>[],revision:()=>1},send(){},push(){},refreshGroupDirectory(){}});
+ const m={type:'lbGroupsEdit',action:'save'};fn({lb:{uid:'user',tg:true}},m);fn({lb:{uid:'admin',tg:false}},m);assert.equal(changed,0);assert.equal(denied,2);fn({lb:{uid:'admin',tg:true}},m);assert.equal(changed,1);
+});
