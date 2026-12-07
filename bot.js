@@ -330,7 +330,7 @@ async function start() {
       let answer = '';
       try { answer = typeof global.__spGroupCallback === 'function' ? await global.__spGroupCallback(q) : 'Xizmat hozircha tayyor emas'; }
       catch(e) { console.log('[shashkapro callback]',e.message); answer='Amal bajarilmadi'; }
-      try { await api('answerCallbackQuery',{callback_query_id:q.id,text:answer||undefined}); } catch(e) {}
+      try { await api('answerCallbackQuery',{callback_query_id:q.id,text:answer||undefined,show_alert:q.data==='spq:new'&&!!answer}); } catch(e) { console.log('[shashkapro answer]',e.message); }
       return;
     }
     if (q.data === "gb:open" && q.message && q.message.chat) {

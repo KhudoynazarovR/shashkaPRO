@@ -352,11 +352,12 @@
     document.body.appendChild(ov);
     var head = '<div style="display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700;margin-bottom:12px"><span>📁 Arxiv</span><button id="mnArX" style="border:0;border-radius:12px;padding:8px 14px;background:#262b66;color:#fff">⬅️</button></div>';
     var tabs = [['all','Barcha o‘yinlar'],['beautiful','✨ Chiroyli'],['mine','O‘yinlarim']];
-    var scope = 'all', list = [], next = null, loading = false, error = '', seq = 0, admin = false;
+    var scope = 'all', list = [], next = null, loading = false, error = '', seq = 0, admin = false, partial = false;
     function render() {
       var h = '<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">';
       tabs.forEach(function(t) { h += '<button data-arch-scope="'+t[0]+'" style="flex:1;min-width:80px;border:0;border-radius:10px;padding:10px 5px;color:#fff;background:'+(scope===t[0]?'#236c52':'#262b66')+';font:inherit;font-size:13px">'+t[1]+'</button>'; });
       h += '</div>';
+      if(partial)h+='<div style="font-size:12px;color:#f5ce75;padding:8px 0">Arxivning saqlangan qismi ko‘rsatilmoqda. To‘liq baza vaqtincha mavjud emas.</div>';
       list.forEach(function(g,i) {
         var res = g.win === 'white' ? '🏆 ⚪' : g.win === 'black' ? '🏆 ⚫' : '🤝';
         var dt = new Date(g.at).toLocaleDateString(), x = g.highlight;
@@ -365,11 +366,11 @@
       });
       if (loading) h += '<div style="padding:20px;text-align:center;opacity:.7">Yuklanmoqda…</div>';
       else if (error) h += '<div style="padding:15px;text-align:center">'+esc(error)+'</div><button id="mnArMore" style="width:100%;padding:12px;border:0;border-radius:10px;background:#262b66;color:white">Qayta urinish</button>';
-      else if (!list.length) h += '<div style="padding:30px;text-align:center;opacity:.7">Hozircha o‘yin yo‘q</div>';
+      else if (!list.length) h += '<div style="padding:30px;text-align:center;opacity:.7">'+(partial?'Saqlangan partiyalar topilmadi. To‘liq arxivni qayta tekshiring.':'Hozircha o‘yin yo‘q')+'</div>'+(partial?'<button id="mnArMore" style="width:100%;padding:12px;border:0;border-radius:10px;background:#262b66;color:white">Qayta urinish</button>':'');
       else if (next) h += '<button id="mnArMore" style="width:100%;padding:12px;border:0;border-radius:10px;background:#262b66;color:white">Yana ko‘rsatish</button>';
       ov.innerHTML = head+h;
       ov.querySelector('#mnArX').onclick = function(){seq++;ov.remove();};
-      [].forEach.call(ov.querySelectorAll('[data-arch-scope]'),function(el){el.onclick=function(){scope=el.getAttribute('data-arch-scope');seq++;list=[];next=null;loading=false;error='';load();};});
+      [].forEach.call(ov.querySelectorAll('[data-arch-scope]'),function(el){el.onclick=function(){scope=el.getAttribute('data-arch-scope');seq++;list=[];next=null;loading=false;error='';partial=false;load();};});
       var more=ov.querySelector('#mnArMore'); if(more)more.onclick=load;
       [].forEach.call(ov.querySelectorAll('[data-i]'),function(el){el.onclick=function(){
         var g=list[Number(el.getAttribute('data-i'))]; if(!g)return;
@@ -381,7 +382,7 @@
       if(loading)return;loading=true;error='';var n=++seq;render();
       fetch('/api/archive?scope='+encodeURIComponent(scope)+(next?'&before='+encodeURIComponent(next):''),{headers:{'x-init-data':initData}})
         .then(function(r){if(!r.ok)throw Error('archive');return r.json();})
-        .then(function(d){if(n!==seq)return;list=list.concat(d.list||[]);admin=!!d.admin;next=d.next||null;loading=false;render();})
+        .then(function(d){if(n!==seq)return;list=list.concat(d.list||[]);admin=!!d.admin;partial=!!d.partial;next=d.next||null;loading=false;render();})
         .catch(function(){if(n!==seq)return;error='Arxivga ulanib bo‘lmadi';loading=false;render();});
     }
     load();
@@ -2384,13 +2385,20 @@ window.spShop = open;
   window.__quickReplayLaunched=true;
   function run(){
     var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:100000;background:#10152b;color:white;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:20px;text-align:center';
-    var msg=document.createElement('div'),close=document.createElement('button');msg.textContent='Partiya yuklanmoqda…';close.textContent='Yopish';close.onclick=function(){ov.remove();};ov.append(msg,close);document.body.appendChild(ov);
-    fetch('/api/archive/replay?key='+m[1],{headers:{'x-init-data':(t&&t.initData)||''}}).then(function(r){if(!r.ok)throw Error('archive');return r.json();}).then(function(g){
+    var msg=document.createElement('div'),close=document.createElement('button'),retry=document.createElement('button');
+    close.textContent='Yopish';close.onclick=function(){ov.remove();};retry.textContent='Qayta urinish';retry.onclick=load;ov.append(msg,retry,close);document.body.appendChild(ov);
+    function load(){
       if(!ov.isConnected)return;
-      if(typeof window.spBoardOpen!=='function')throw Error('player');
-      ov.remove();
-      window.spBoardOpen({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:g.m.map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});
-    }).catch(function(){if(ov.isConnected)msg.textContent='Partiyani yuklab bo‘lmadi. Havolani qayta oching.';});
+      retry.style.display='none';msg.textContent='Partiya yuklanmoqda…';
+      var web=window.Telegram&&window.Telegram.WebApp;
+      fetch('/api/archive/replay?key='+m[1],{cache:'no-store',headers:{'x-init-data':(web&&web.initData)||''}}).then(function(r){if(!r.ok)throw Error(String(r.status));return r.json();}).then(function(g){
+        if(!ov.isConnected)return;
+        if(typeof window.spBoardOpen!=='function'||!g||!Array.isArray(g.m)||!g.m.length)throw Error('player');
+        var game={white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:g.m.map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})};
+        window.spBoardOpen(game);ov.remove();
+      }).catch(function(e){if(!ov.isConnected)return;msg.textContent=e.message==='401'?'Telegram sessiyasi eskirgan. Mini-ilovani qayta oching.':e.message==='404'?'Bu partiya arxivdan topilmadi.':e.message==='503'?'Arxiv bazasi vaqtincha javob bermayapti.':'Partiyani yuklab bo‘lmadi.';retry.style.display='';});
+    }
+    load();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 })();

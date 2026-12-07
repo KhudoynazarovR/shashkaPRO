@@ -375,3 +375,20 @@ test('failed disk journal must not report durable success while database is unav
     assert.equal(a.record(normal),false);assert.equal(a.record(normal),false);await assert.rejects(a.sync());
   }finally{fs.rmSync(parent,{recursive:true,force:true});}
 });
+
+test('replay and partial archive survive PostgreSQL failure; old cached links recover',async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-archive-read-fallback-'));
+  try{
+    const old={...normal,id:'old-cache',at:normal.at-1};
+    const {entryOf}=require('../gamearchive');
+    const store={users:()=>({u1:{arch:[old]},u2:{arch:[old]}}),isReady:()=>true,archiveQuery:async()=>{throw Error('offline')}};
+    const a=createArchive(store,dir,{background:false,log:false});
+    assert.equal(a.record(normal),true);
+    assert.equal((await a.find(entryOf(normal).key)).id,normal.id);
+    assert.equal((await a.find(entryOf(old).key)).id,old.id);
+    const page=await a.list('all','other');assert.equal(page.partial,true);
+    assert.equal(page.list.length,2);assert.ok(page.list.every(g=>!('wu' in g)));
+    assert.equal((await a.list('mine','other')).list.length,0);
+    await assert.rejects(a.find('a'.repeat(64)));
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
