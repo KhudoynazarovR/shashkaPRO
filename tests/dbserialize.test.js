@@ -63,3 +63,54 @@ test('cooperative mode remains compatible when explicitly selected',async()=>{
  try{process.env.SP_DB_TRANSFER='cooperative';assert.deepEqual(await ser.run('rows',db),legacy(db));assert.equal(await ser.run('snapshot',db),JSON.stringify(db));}
  finally{if(prior===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=prior;}
 });
+
+
+function checkpointHarness() {
+ const source=fs.readFileSync(path.join(__dirname,'../store.js'),'utf8');
+ const a=source.indexOf('function canSaveSections('), b=source.indexOf('// ---- to',a);
+ assert(a>=0&&b>a);
+ const db=fixture();db.rSave='room-new';db.tSave='tournament-old';
+ const rows=[],inputs=[],timers=[];
+ const ctx={db,UB:16,v2:true,v2Since:1,lastFullAt:100000,lastBk:100000,persistedSections:new Set(['puzzles','settings','rSave','tSave']),CHECKPOINT_SECTIONS:new Set(['rSave','tSave']),Date:{now:()=>100100},pool:{},ready:true,writing:false,loadedUsers:2,lastHash:new Map(),savedBlobs:new Set(),writes:0,failN:0,console:{log(){}},setTimeout:(f,ms)=>timers.push({f,ms}),alertAdmin(){},dbSerialize:{run:async(kind,data,opts)=>{inputs.push(JSON.parse(JSON.stringify(data)));return ser.packRows(data,opts)}},putRow:async(k,s,h)=>{rows.push([k,s]);return true},q:async()=>{}};
+ const h=vm.runInNewContext(source.slice(a,b)+'\n({writeDb,canSaveSections})',ctx);
+ return {ctx,db,rows,inputs,h};
+}
+test('audited checkpoint writes only selected existing section, not empty user buckets',async()=>{
+ const {h,rows,inputs,db}=checkpointHarness();
+ assert.equal(await h.writeDb(false,['rSave']),true);
+ assert.equal(inputs.length,1);assert.deepEqual(inputs[0],{users:{},rSave:db.rSave});
+ assert.deepEqual(rows,[['s:rSave',JSON.stringify(db.rSave)]]);
+});
+test('unregistered sections, force saves and periodic reconciliation use full snapshots',async()=>{
+ for(const variant of ['new','unknown','force','periodic','backup']){
+  const {h,ctx,rows,inputs}=checkpointHarness();
+  if(variant==='new')ctx.persistedSections.delete('rSave');
+  if(variant==='periodic')ctx.lastFullAt=1;
+  if(variant==='backup'){ctx.lastBk=-90000000;ctx.q=async()=>{};ctx.packVal=JSON.stringify;}
+  assert.equal(await h.writeDb(variant==='force',variant==='unknown'?['settings']:['rSave']),true,variant);
+  assert.equal(Object.keys(inputs[0].users).length,2,variant);
+  assert(rows.some(([k])=>k.startsWith('u:')),variant);
+ }
+});
+function scheduleHarness(){
+ const raw=fs.readFileSync(path.join(__dirname,'../store.js'),'utf8'),a=raw.indexOf('let dbTimer = null, fullPending'),b=raw.indexOf('let botProfileQueue',a);
+ assert(a>=0&&b>a);
+ const calls=[],timers=new Map();let seq=0,resolve;
+ const ctx={URL_:'postgres',masterClosing:false,ready:true,writing:false,timer:null,CHECKPOINT_SECTIONS:new Set(['rSave','tSave']),setTimeout:(f,ms)=>{timers.set(++seq,{f,ms});return seq},writeFileBackground:async()=>true,writeDb:(force,sections)=>{calls.push(sections&&Array.from(sections));return new Promise(r=>resolve=r)}};
+ const h=vm.runInNewContext(raw.slice(a,b)+'\n({save,saveSection,flushScheduled})',ctx);
+ const run=ms=>{const e=[...timers].find(x=>x[1].ms===ms);assert(e,'timer '+ms);timers.delete(e[0]);return e[1].f()};
+ return {ctx,h,calls,timers,run,resolve:ok=>resolve(ok)};
+}
+test('checkpoint scheduler coalesces updates, full saves supersede, and changes during writes survive',async()=>{
+ const x=scheduleHarness();x.h.saveSection('rSave');x.h.saveSection('rSave');x.h.saveSection('tSave');
+ assert.equal([...x.timers.values()].filter(t=>t.ms===10000).length,1);
+ let p=x.run(10000);assert.deepEqual(x.calls,[['rSave','tSave']]);
+ x.h.saveSection('rSave');x.h.save();x.resolve(true);await p;
+ p=x.run(10000);assert.deepEqual(x.calls,[['rSave','tSave'],null]);x.resolve(true);await p;
+});
+test('failed checkpoint is retried and unknown change keeps full-save protection',async()=>{
+ const x=scheduleHarness();x.h.saveSection('rSave');let p=x.run(10000);x.resolve(false);await p;
+ x.h.saveSection('tSave');p=x.run(10000);assert.deepEqual(x.calls,[['rSave'],['rSave','tSave']]);
+ x.h.saveSection('unknown');x.resolve(false);await p;
+ p=x.run(10000);assert.equal(x.calls[2],null);x.resolve(true);await p;
+});
