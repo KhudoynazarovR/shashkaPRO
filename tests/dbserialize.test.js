@@ -71,7 +71,7 @@ function checkpointHarness() {
  assert(a>=0&&b>a);
  const db=fixture();db.rSave='room-new';db.tSave='tournament-old';
  const rows=[],inputs=[],timers=[];
- const ctx={db,UB:16,v2:true,v2Since:1,lastFullAt:100000,lastBk:100000,persistedSections:new Set(['puzzles','settings','rSave','tSave']),CHECKPOINT_SECTIONS:new Set(['rSave','tSave']),Date:{now:()=>100100},pool:{},ready:true,writing:false,loadedUsers:2,lastHash:new Map(),savedBlobs:new Set(),writes:0,failN:0,console:{log(){}},setTimeout:(f,ms)=>timers.push({f,ms}),alertAdmin(){},dbSerialize:{run:async(kind,data,opts)=>{inputs.push(JSON.parse(JSON.stringify(data)));return ser.packRows(data,opts)}},putRow:async(k,s,h)=>{rows.push([k,s]);return true},q:async()=>{}};
+ const ctx={db,UB:16,v2:true,v2Since:1,lastFullAt:100000,lastBk:100000,persistedSections:new Set(['puzzles','settings','rSave','tSave']),CHECKPOINT_SECTIONS:new Set(['rSave','tSave']),Date:class extends Date{static now(){return 100100}},pool:{},ready:true,writing:false,loadedUsers:2,lastHash:new Map(),savedBlobs:new Set(),writes:0,failN:0,console:{log(){}},setTimeout:(f,ms)=>timers.push({f,ms}),alertAdmin(){},dbSerialize:{run:async(kind,data,opts)=>{inputs.push(JSON.parse(JSON.stringify(data)));return ser.packRows(data,opts)}},putRow:async(k,s,h)=>{rows.push([k,s]);return true},q:async()=>{}};
  const h=vm.runInNewContext(source.slice(a,b)+'\n({writeDb,canSaveSections})',ctx);
  return {ctx,db,rows,inputs,h};
 }
