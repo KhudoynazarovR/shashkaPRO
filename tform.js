@@ -34,9 +34,9 @@
   var MG = [['mm', '🧠', 'Xotira', '⚡2 daq'], ['sh', '⚫', 'Shashka', '3+2'], ['ug', '🏁', 'Ugolki', '3+2'], ['go', '⚪', 'Go 9×9', '5+3'], ['gomoku', '⭕', 'Gomoku', '3+2']];   // ♟ Shaxmat, 🔄 Poddavki olib tashlangan
   var MIX = ['mm', 'sh', 'ug', 'gomoku', 'go'], wasMix = false;
   function mixUi(on) {
-    var k = g('lbTk'); if (!k) return;
-    if (window.__isAdmin && !k.querySelector('option[value="mix"]')) { var op = document.createElement('option'); op.value = 'mix'; op.textContent = '🔀 Miks'; k.appendChild(op); }
-    if (window.__isAdmin && !k.querySelector('option[value="mixArena"]')) {
+    var k = g('lbTk'); if (!k) return; var adminForm=!!(window.__lb&&window.__lb.S&&window.__lb.S.me&&window.__lb.S.me.adm&&window.__tlAdminForm); if(!adminForm){['mix','mixArena'].forEach(function(v){var o=k.querySelector('option[value="'+v+'"]');if(o){if(k.value===v)k.value='swiss';o.remove();}});on=false;}
+    if (adminForm && !k.querySelector('option[value="mix"]')) { var op = document.createElement('option'); op.value = 'mix'; op.textContent = '🔀 Miks'; k.appendChild(op); }
+    if (adminForm && !k.querySelector('option[value="mixArena"]')) {
       var option = document.createElement('option');
       option.value = 'mixArena'; option.textContent = '🔀 Miks Arena';
       k.appendChild(option);
@@ -174,5 +174,6 @@
       if (window.lbSend) window.lbSend({ type: 'lbRecAct', id: b.getAttribute('data-i'), act: a });
     };
   };
+  window.__tfRefresh = tick;
   setInterval(function () { try { tick(); } catch (e) {} }, 700);
 })();

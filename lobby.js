@@ -1219,6 +1219,8 @@ function createLobby({ send, clients, roomsApi }) {
 
   // 🏆 turnir yaratish (qo'lda va 🔁 doimiy andozadan). Xato bo'lsa — matn qaytadi
   function makeT(me, m, sys) {
+    if (['mix','mixArena','master'].includes(m.kind) && !sys && !economy.isAdmin(me.uid)) return 'Bu turnirni faqat admin yaratadi';
+    if (m.kind === 'master') return 'Seans uchun Master-klass formasidan foydalaning';
     const mixArena = m.kind === 'mixArena';
     if (mixArena) {
       if (!sys && !economy.isAdmin(me.uid)) return 'Miks Arenani faqat admin ochadi';
@@ -2720,7 +2722,7 @@ function createLobby({ send, clients, roomsApi }) {
       case 'lbSCreate': {
         if (!smReady) return err(c, 'Sians ma’lumotlari yuklanmoqda'), true;
         const master = !!m.master;
-        if (master && !economy.isAdmin(me.uid)) return err(c, 'Master-klassni faqat admin yaratadi'), true;
+        if (!economy.isAdmin(me.uid)) return err(c, 'Seansni faqat admin yaratadi'), true;
         const test=master&&m.test===true;
         if(master&&m.hostTc!==undefined&&(!tcOk(m.tc)||!smHostTcOk(m.hostTc)))return err(c,'Ishtirokchi yoki mezbon vaqti noto‘g‘ri'),true;
         const cover=master&&!test?masterCover(m.cover):'';
