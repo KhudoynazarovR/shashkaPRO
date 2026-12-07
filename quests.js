@@ -153,11 +153,18 @@ function stat(key, n) {
     const ks = Object.keys(m).sort(); while (ks.length > 60) delete m[ks.shift()];
   } catch (e) {}
 }
+const activitySavedAt = new WeakMap();
 function touch(u) { // ilovaga kirgan kunlar (oxirgi 40 kun) — DAU va qaytish (retention) uchun
-  const d = dayKey(); u.seen = Date.now();
+  const d = dayKey(), now = Date.now();
+  const changed = !u.created || !Array.isArray(u.days) || u.days[u.days.length - 1] !== d;
+  const due = now - (activitySavedAt.get(u) || Number(u.seen) || 0) >= 300000;
+  u.seen = now;
+  if (changed || due) activitySavedAt.set(u, now);
+  else if (!activitySavedAt.has(u)) activitySavedAt.set(u, now);
   if (!u.created) u.created = 1; // eski foydalanuvchi: yaratilgan sanasi noma'lum — "yangi" deb sanalmasin
   u.days = Array.isArray(u.days) ? u.days : [];
   if (u.days[u.days.length - 1] !== d) { u.days.push(d); if (u.days.length > 40) u.days.splice(0, u.days.length - 40); }
+  return changed || due;
 }
 const addDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
 function adminStats() {
@@ -243,7 +250,12 @@ function handle(req, res, p, ctx) {
   const uid = String(tgu.id), u = users()[uid];
   if (!u) { send(res, 200, { error: 'no_user' }); return true; }
 
-  if (p === '/api/quests' && req.method === 'GET') { touch(u); const v = view(u); v.admin = isAdmin(uid); v.ntfOn = !u.ntfOff && u.ntfOn !== false; store.save(); send(res, 200, v); return true; }
+  if (p === '/api/quests' && req.method === 'GET') {
+    const before = JSON.stringify(u.qd), activity = touch(u);
+    const v = view(u); v.admin = isAdmin(uid); v.ntfOn = !u.ntfOff && u.ntfOn !== false;
+    if (activity || before !== JSON.stringify(u.qd)) store.save();
+    send(res, 200, v); return true;
+  }
   if (p === '/api/admin/stats' && req.method === 'GET') { if (!isAdmin(uid)) { send(res, 403, { error: 'admin emassiz' }); return true; } send(res, 200, adminStats()); return true; }
   if (req.method !== 'POST') return false;
   if (p === '/api/quests/notify' || p === '/api/quests/open') {
