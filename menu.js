@@ -2378,7 +2378,7 @@ window.spShop = open;
 
 ; (function(){
   var t=window.Telegram&&window.Telegram.WebApp,q=new URLSearchParams(location.search);
-  var sp=(t&&t.initDataUnsafe&&t.initDataUnsafe.start_param)||q.get('tgWebAppStartParam')||'';
+  var sp=q.get('tgWebAppStartParam')||(t&&t.initDataUnsafe&&t.initDataUnsafe.start_param)||'';
   var m=/^ar_([a-f0-9]{64})$/.exec(sp);
   if(!m||q.get('room')||window.__quickReplayLaunched)return;
   window.__quickReplayLaunched=true;
