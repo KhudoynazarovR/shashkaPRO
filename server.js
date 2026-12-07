@@ -39,8 +39,11 @@ try { require('./gcard.js').setRooms(roomsApi.rooms); require('./gcard.js').setA
 try { require('./tvgrp.js').start(); } catch (e) { console.log('[tvgrp]', e.message); }   // 📺 guruhga jonli efir
 
 function broadcast(data, exceptId = null) {
+  let payload;
   for (const c of clients.values()) {
-    if (c.id !== exceptId) send(c.ws, data);
+    if (c.id === exceptId || !c.ws || c.ws.readyState !== 1) continue;
+    if (payload === undefined) payload = JSON.stringify(data);
+    c.ws.send(payload);
   }
 }
 
@@ -175,7 +178,7 @@ function leaveClient(c) {
 
 const BLOCKED = new Set([
   "quests.js", "leagues.js", "weblogin.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js",
-  "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "perfcontrol.test.js", "home-startup.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json"
+  "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "dbserialize.js", "dbserialize.test.js", "dbserialize-bench.js", "transport-regression.test.js", "perfcontrol.test.js", "home-startup.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json"
 ]);
 
 const VER = String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8);
@@ -567,7 +570,8 @@ wss.on("connection", (ws, req) => {
 
     // Guruh xonalari (room...) xabarlari
     if (roomsApi.handle(c, m)) {
-      notifyPlayers();
+      // Read-only spectator requests do not change player presence.
+      if (m.type !== "roomLive" && m.type !== "roomPeek") notifyPlayers();
       return;
     }
 

@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: ['perf/contabo-latency', 'perf/home-first-paint']
+    branches: ['perf/contabo-latency', 'perf/home-first-paint', 'perf/db-worker-measure']
 permissions:
   contents: read
 jobs:
@@ -16,5 +16,6 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
       - run: |
-          for f in perfcontrol.js server.js memguard.js lobby.js kestoai.js botarena.js store.js webauth.js homex.js arenaview.js lobbyclient.js navbar.js; do node --check "$f" || exit 1; done
-          node --test tests/home-startup.test.js tests/perfcontrol.test.js tests/gamearchive.test.js tests/weekly.test.js test/tundraai.test.js test/dragonbook.test.js
+          for f in dbserialize.js perfcontrol.js server.js memguard.js lobby.js kestoai.js botarena.js store.js webauth.js homex.js arenaview.js lobbyclient.js navbar.js rooms.js economy.js weblogin.js pztour.js quests.js socialview.js voice.js tekshir.js; do node --check "$f" || exit 1; done
+          node --test tests/transport-regression.test.js tests/dbserialize.test.js tests/home-startup.test.js tests/perfcontrol.test.js tests/gamearchive.test.js tests/weekly.test.js test/tundraai.test.js test/dragonbook.test.js
+          node tests/dbserialize-bench.js

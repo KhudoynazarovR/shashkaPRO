@@ -748,9 +748,12 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       return true;
   }
 
+  let liveSnapshot = null, liveSnapshotAt = 0;
   function handle(c, m) {
     if (!m || typeof m.type !== "string" || !m.type.startsWith("room")) return false;
     if (m.type === "roomLive") {
+      const now = Date.now();
+      if (liveSnapshot && now - liveSnapshotAt < 750) { send(c.ws, liveSnapshot); return true; }
       const list = [];
       for (const r of rooms.values()) {
         if (!r.white || !r.black || r.finished || r.masterTest) continue;
@@ -763,7 +766,9 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         });
       }
       list.sort((a, b) => b.spectators - a.spectators || b.moves - a.moves);
-      send(c.ws, { type: "roomLive", list: list.slice(0, 30) });
+      liveSnapshot = { type: "roomLive", list: list.slice(0, 30) };
+      liveSnapshotAt = now;
+      send(c.ws, liveSnapshot);
       return true;
     }
     if (m.type === "roomPeek") { /*TVPEEK*/

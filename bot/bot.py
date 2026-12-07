@@ -2,7 +2,7 @@ import os
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 TOKEN=os.getenv("BOT_TOKEN")
-WEBAPP_URL=os.getenv("WEBAPP_URL","https://shashkapro.onrender.com/")
+WEBAPP_URL=os.getenv("WEBAPP_URL","https://shashkapro.uz/")
 TEXT="""🌐 SHASHKA ONLINE'GA XUSH KELIBSIZ!
 
 ♟️ Aql, strategiya va mahorat maydoniga xush kelibsiz!

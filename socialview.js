@@ -80,7 +80,7 @@
   function pass() {
     var bd = sheet('🔐 Login va parol');
     api('/api/social/me').then(function (me) {
-      bd.innerHTML = '<div class="note">Telegram ishlamasa yoki sekinlashsa, <b>shashkapro.onrender.com</b> saytiga yoki ilovaga login va parol bilan kirasiz. Tangalar, reyting va natijalar o‘sha akkauntingizda bo‘ladi.</div>' +
+      bd.innerHTML = '<div class="note">Telegram ishlamasa yoki sekinlashsa, <b>shashkapro.uz</b> saytiga yoki ilovaga login va parol bilan kirasiz. Tangalar, reyting va natijalar o‘sha akkauntingizda bo‘ladi.</div>' +
         (me && me.hasPass ? '<div class="mu" style="margin-bottom:8px">Hozirgi login: <b style="color:#fff">' + esc(me.login) + '</b> · yangi parol yozsangiz, almashtiriladi</div>' : '') +
         '<h4>Login</h4><input id="scLg" autocomplete="username" placeholder="masalan: ramazon_2026" value="' + esc((me && me.login) || '') + '"><div class="mu">4–20 ta lotin harfi, raqam yoki _</div>' +
         '<h4>Parol</h4><input id="scPw" type="password" autocomplete="new-password" placeholder="kamida 6 ta belgi"><h4>Parolni takrorlang</h4><input id="scPw2" type="password" autocomplete="new-password">' +

@@ -166,10 +166,10 @@ function tg(method, body) {
 }
 // banner rasm: /img/pzt.jpg (Telegram file_id keshlanadi)
 function baseUrl(req) {
-  const b = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '';
+  const b = process.env.PUBLIC_URL || '';
   if (b) return b.replace(/\/$/, '');
   const h = req && (req.headers['x-forwarded-host'] || req.headers.host);
-  return h ? 'https://' + h : 'https://shashkapro.onrender.com';
+  return h ? 'https://' + h : 'https://shashkapro.uz';
 }
 function photoSrc(req) { return (store.db && store.db.pztPhotoId) || baseUrl(req) + '/img/pzt.jpg?v=1'; }
 function rememberPhoto(r) {

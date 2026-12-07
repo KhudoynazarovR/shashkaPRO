@@ -3,7 +3,7 @@
   "appName": "ShashkaPRO",
   "webDir": "www",
   "server": {
-    "url": "https://shashkapro-eu.onrender.com",
+    "url": "https://shashkapro.uz",
     "androidScheme": "https",
     "cleartext": false
   },

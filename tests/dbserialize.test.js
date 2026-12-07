@@ -1,0 +1,27 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const ser=require('../dbserialize');
+const sha=s=>crypto.createHash('sha1').update(s).digest('hex');
+function fixture(){
+ const image='data:image/png;base64,'+'A'.repeat(2000);
+ return {users:{'101':{elo:1764,name:'Oʻyinchi 😀',avatar:image,history:[{result:'draw',score:3}]},'202':{elo:1900,name:'a\u0000b\ud800c',avatar:image}},puzzles:[{id:1,moves:[1,2,3]}],settings:{enabled:true,nil:null},skip:undefined};
+}
+function legacy(db){
+ const source=fs.readFileSync(path.join(__dirname,'../store.js'),'utf8'),start=source.indexOf('const BAD ='),end=source.indexOf('function packJson',start),a=source.indexOf('function packVal('),b=source.indexOf('// vaqtinchalik ulanish',a);
+ const f=vm.runInNewContext(source.slice(start,end)+source.slice(a,b)+'\npackVal',{crypto,hashOf:new Map(),BLOB:'@@blob:'});
+ const blobs=new Map(),keys=Object.keys(db).filter(k=>k!=='users'&&db[k]!==undefined),rows=[];
+ const buckets=Array.from({length:16},()=>({}));
+ for(const id of Object.keys(db.users))buckets[ser.bucketOf(id,16)][id]=db.users[id];
+ for(const [k,v] of [...keys.map(k=>['s:'+k,db[k]]),...buckets.map((v,i)=>['u:'+i,v])]){const str=f(v,blobs);rows.push([k,str,sha(str)]);}
+ return {keys,rows,blobs:[...blobs].map(([h,v])=>[h,JSON.stringify(v)]),nUsers:Object.keys(db.users).length,puzzles:(db.puzzles||[]).length};
+}
+test('packed rows exactly match the legacy serializer, including Unicode and images',()=>assert.deepEqual(ser.packRows(fixture()),legacy(fixture())));
+test('worker produces identical rows and metadata',async()=>assert.deepEqual(await ser.run('rows',fixture()),legacy(fixture())));
+test('unchanged rows and existing images are omitted',async()=>{const db=fixture(),a=legacy(db),r=await ser.run('rows',db,{hashes:a.rows.map(([k,s,h])=>[k,h]),blobs:a.blobs.map(([h])=>h)});assert.equal(r.rows.length,0);assert.equal(r.blobs.length,0);assert.equal(r.nUsers,2);});
+test('one rating change persists exactly the changed bucket',async()=>{const db=fixture(),a=legacy(db);db.users['101'].elo=1800;const r=await ser.run('rows',db,{hashes:a.rows.map(([k,s,h])=>[k,h]),blobs:a.blobs.map(([h])=>h)});assert.equal(r.rows.length,1);assert.equal(JSON.parse(r.rows[0][1])['101'].elo,1800);assert.equal(r.blobs.length,0);});
+test('new avatar is included and not confused with old image',async()=>{const db=fixture(),a=legacy(db);db.users['101'].avatar='data:image/png;base64,'+'B'.repeat(2000);const r=await ser.run('rows',db,{hashes:a.rows.map(([k,s,h])=>[k,h]),blobs:a.blobs.map(([h])=>h)});assert.equal(r.blobs.length,1);assert.equal(JSON.parse(r.blobs[0][1]),db.users['101'].avatar);});
+test('local snapshot round-trips exactly like JSON.stringify',async()=>{const db=fixture();assert.equal(await ser.run('snapshot',db),JSON.stringify(db));});
+test('snapshot is isolated from later mutations while worker runs',async()=>{const db=fixture(),before=JSON.stringify(db);const pending=ser.run('snapshot',db);db.users['101'].elo=1;assert.equal(await pending,before);});
+test('concurrent saves return their respective data',async()=>{const dbs=Array.from({length:5},(_,i)=>({users:{x:{elo:i}}}));const out=await Promise.all(dbs.map(d=>ser.run('snapshot',d)));assert.deepEqual(out,dbs.map(d=>JSON.stringify(d)));});
+test('uncloneable JSON values retain compatibility fallback',async()=>{const db={users:{x:{elo:10,ignored:()=>1}}};assert.equal(await ser.run('snapshot',db),JSON.stringify(db));});
+test('worker can be switched off for emergency rollback without data changes',async()=>{const old=process.env.SP_DB_WORKER;try{process.env.SP_DB_WORKER='0';assert.deepEqual(await ser.run('rows',fixture()),legacy(fixture()));}finally{if(old===undefined)delete process.env.SP_DB_WORKER;else process.env.SP_DB_WORKER=old;}});
