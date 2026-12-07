@@ -88,7 +88,9 @@ async function onGroupAdmin(m) {
   const u = users()[uid];
   if (!u) { dm(uid, '🤖 Botni guruhga admin qilganingiz uchun bonus olish uchun avval @DraughtsPRObot ilovasini oching, so‘ng botning admin huquqini olib, qayta bering.'); return; }
   const r = await tg('getChatMemberCount', { chat_id: ch.id });
-  const cnt = r && r.ok ? r.result : 0;
+  if (R[cid]) return; // Parallel Telegram updates must not pay twice after awaiting count.
+  if (!r || !r.ok || !Number.isSafeInteger(r.result) || r.result < 1) return;
+  const cnt = r.result;
   const isCh = ch.type === 'channel';
   if (isCh && cnt < 20) { dm(uid, '📢 Kanalda kamida 20 obunachi bo‘lishi kerak. Obunachi ko‘paygach, botni admin qilib qayta bering.'); return; }
   const n = Math.min(isCh ? 500 : GRP_MAX, Math.max(0, cnt - 1));   // botning o'zi hisoblanmaydi

@@ -11,10 +11,10 @@ function linkOf(v){
 }
 function cleanName(s){return String(s||'').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,60);}
 function create(store,tg,now=Date.now){
-  let running=false,lastRefresh=0,rev=0,cache=null;
+  let running=false,lastRefresh=0,rev=0,cache=null,cacheRows=null;const epoch=crypto.randomBytes(8).toString('hex');
   const read=()=>Array.isArray(store.db.groupDirectory)?store.db.groupDirectory:[];
   function list(admin=false){return read().filter(x=>admin||!x.hidden).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)).map(x=>({id:x.id,name:x.name,link:x.link,flag:x.flag,official:!!x.official,order:x.order,count:Number.isSafeInteger(x.count)&&x.count>=0?x.count:null,hidden:!!x.hidden, ...(admin?{chatId:x.chatId||''}:{} )}));}
-  function snapshot(){if(!cache)cache=list();return cache;}
+  function snapshot(){if(!store.isReady())return [];const rows=store.db.groupDirectory;if(!cache||cacheRows!==rows){cache=list();cacheRows=rows;}return cache;}
   function save(rows){store.db.groupDirectory=rows;cache=null;rev++;store.saveSection('groupDirectory');}
   function change(m){
     if(!store.isReady())throw Error('Baza yuklanmoqda');
@@ -33,10 +33,10 @@ function create(store,tg,now=Date.now){
     if(old)rows[idx]=row;else rows.push(row);save(rows);return row;
   }
   async function refresh(force=false){
-    if(running||!store.isReady()||(!force&&now()-lastRefresh<TTL))return false;
+    if(running||!store.isReady()||(!force&&now()-lastRefresh<5*60*1000))return false;
     running=true;lastRefresh=now();let changed=false;
     try{
-      for(const g of read().filter(x=>!x.hidden&&x.chatId&&(!x.checkedAt||now()-x.checkedAt>=TTL)).slice(0,20)){
+      for(const g of read().filter(x=>!x.hidden&&x.chatId&&(!x.checkedAt||now()-x.checkedAt>=TTL)).sort((a,b)=>(a.checkedAt||0)-(b.checkedAt||0)).slice(0,20)){
         let count=null,verified=false;
         try{const c=await tg('getChat',{chat_id:g.chatId});if(c?.ok&&['group','supergroup'].includes(c.result?.type)){verified=true;const r=await tg('getChatMemberCount',{chat_id:g.chatId});if(r?.ok&&Number.isSafeInteger(r.result)&&r.result>=0)count=r.result;}}catch(e){}
         const rows=read().slice(),i=rows.findIndex(x=>x.id===g.id&&x.link===g.link&&x.chatId===g.chatId&&!x.hidden);
@@ -45,6 +45,6 @@ function create(store,tg,now=Date.now){
     }finally{running=false;}
     return changed;
   }
-  return {list,snapshot,change,refresh,revision:()=>rev};
+  return {list,snapshot,change,refresh,revision:()=>epoch+':'+rev};
 }
 module.exports={create,linkOf,FLAGS};
