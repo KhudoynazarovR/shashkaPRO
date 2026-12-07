@@ -38,7 +38,7 @@ test('legacy structured clone transport remains available and equivalent',async(
 });
 
 
-test('cooperative transport preserves nested snapshot while yielding between chunks',async()=>{
+test('split transfer preserves nested snapshot while yielding between chunks',async()=>{
  const db=fixture();db.users['101'].avatar='data:image/png;base64,'+'X'.repeat(900000);
  db.users['101'].history=Array.from({length:1200},(_,i)=>({i,moves:[1,2,3]}));
  db.misc={arr:[undefined,,null,NaN,Infinity,'😀','a\\b\n'],skip:undefined};
@@ -50,4 +50,16 @@ test('cooperative transport preserves nested snapshot while yielding between chu
 test('chunked encoding retains JSON semantics for plain database values',()=>{
  const db=fixture();db.misc={a:[undefined,,null,NaN,-Infinity,'😀','\\','\u0000'],b:undefined};
  assert.equal([...ser.jsonParts(ser.capture(db))].join(''),JSON.stringify(db));
+});
+
+test('split transfer does not corrupt Unicode at chunk boundaries',async()=>{
+ const db={users:{},text:'X'.repeat(262130)+'😀'+'Y'.repeat(262144)+'😃'};
+ const prior=process.env.SP_DB_TRANSFER;
+ try{process.env.SP_DB_TRANSFER='split';assert.equal(await ser.run('snapshot',db),JSON.stringify(db));assert.deepEqual(await ser.run('rows',db),ser.packRows(db));}
+ finally{if(prior===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=prior;}
+});
+test('cooperative mode remains compatible when explicitly selected',async()=>{
+ const db=fixture(),prior=process.env.SP_DB_TRANSFER;
+ try{process.env.SP_DB_TRANSFER='cooperative';assert.deepEqual(await ser.run('rows',db),legacy(db));assert.equal(await ser.run('snapshot',db),JSON.stringify(db));}
+ finally{if(prior===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=prior;}
 });
