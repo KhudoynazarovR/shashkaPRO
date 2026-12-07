@@ -31,6 +31,65 @@ function execute({kind,db,opts}){
   if(kind==='snapshot')return JSON.stringify(db);
   throw Error('Unknown database serialization job');
 }
+
+// Capture one logical point in time before yielding. Strings (including avatars)
+// are immutable: copy only the JSON container graph, not their bytes.
+function capture(value, active = new Set()) {
+  if (value === null || typeof value !== 'object') {
+    if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint') throw Error('Non-JSON snapshot');
+    return value;
+  }
+  const array = Array.isArray(value), proto = Object.getPrototypeOf(value);
+  if ((!array && proto !== Object.prototype && proto !== null) || active.has(value) || typeof value.toJSON === 'function') throw Error('Non-plain snapshot');
+  active.add(value);
+  const out = array ? new Array(value.length) : Object.create(null);
+  for (const k of Object.keys(value)) {
+    const d = Object.getOwnPropertyDescriptor(value,k);
+    if (!d || !('value' in d)) throw Error('Accessor snapshot');
+    out[k] = capture(d.value,active);
+  }
+  active.delete(value);
+  return out;
+}
+// Encode small pieces, yielding to timers and WebSockets between batches.
+function* jsonParts(v) {
+  if (v === null || typeof v !== 'object') { yield JSON.stringify(v) ?? 'null'; return; }
+  if (Array.isArray(v)) {
+    yield '[';
+    for (let i=0;i<v.length;i++) { if(i) yield ','; yield* jsonParts(v[i]); }
+    yield ']'; return;
+  }
+  yield '{'; let first=true;
+  for (const k of Object.keys(v)) {
+    if (v[k] === undefined) continue;
+    if (!first) yield ','; first=false;
+    yield JSON.stringify(k); yield ':'; yield* jsonParts(v[k]);
+  }
+  yield '}';
+}
+async function sendChunks(worker, snapshot, kind, opts, alive) {
+  let parts=[], chars=0, since=performance.now(), max=0, count=0;
+  const flush=()=>{
+    if (!parts.length) return;
+    const data=new TextEncoder().encode(parts.join(''));
+    worker.postMessage({format:'chunk',data},[data.buffer]);
+    parts=[]; chars=0;
+  };
+  worker.postMessage({format:'begin'});
+  for(const part of jsonParts(snapshot)) {
+    if(!alive()) return;
+    parts.push(part); chars+=part.length;
+    if(chars>=262144 || (++count%512===0 && performance.now()-since>=8)) {
+      flush(); max=Math.max(max,performance.now()-since);
+      await new Promise(setImmediate); since=performance.now();
+    }
+  }
+  if(!alive()) return;
+  flush(); max=Math.max(max,performance.now()-since);
+  worker.postMessage({format:'end',kind,opts});
+  if(max>50) console.log('[db-perf] '+kind+' max transfer slice '+Math.round(max)+' ms');
+}
+
 let jobs=0;
 async function run(kind,db,opts={}){
   const start=performance.now();
@@ -53,7 +112,16 @@ async function run(kind,db,opts={}){
         const t=performance.now();
         // Contabo's real-data benchmark favors JSON + transferable bytes for row packing.
         // Keep the full-object snapshot protocol for other jobs and an emergency override.
-        if(kind==='rows' && process.env.SP_DB_TRANSFER!=='clone'){
+        if(process.env.SP_DB_TRANSFER!=='clone' && process.env.SP_DB_TRANSFER!=='json'){
+          let snapshot;
+          try { snapshot=capture(db); } catch(e) {
+            // Non-plain data keeps the previous compatibility path.
+            worker.postMessage({kind,db,opts}); return;
+          }
+          const captureMs=performance.now()-t;
+          if(captureMs>50) console.log('[db-perf] '+kind+' capture '+Math.round(captureMs)+' ms');
+          sendChunks(worker,snapshot,kind,opts,()=>!done).catch(e=>finish(e));
+        }else if(kind==='rows' && process.env.SP_DB_TRANSFER!=='clone'){
           const data=new TextEncoder().encode(JSON.stringify(db));
           worker.postMessage({kind,format:'json',data,opts},[data.buffer]);
         }else worker.postMessage({kind,db,opts});
@@ -70,11 +138,17 @@ async function run(kind,db,opts={}){
     if(ms>300)console.log('[db-perf] '+kind+' total '+Math.round(ms)+' ms');
   }
 }
-if(!isMainThread&&parentPort)parentPort.once('message',m=>{
-  try{
-    if(m.format==='json')m.db=JSON.parse(Buffer.from(m.data).toString('utf8'));
-    parentPort.postMessage({ok:true,value:execute(m)});
-  }
-  catch(e){parentPort.postMessage({ok:false,error:String(e.message)});}
-});
-module.exports={packRows,run,bucketOf};
+if(!isMainThread&&parentPort){
+  let chunks=null;
+  parentPort.on('message',m=>{
+    try{
+      if(m.format==='begin'){chunks=[];return;}
+      if(m.format==='chunk'){chunks.push(Buffer.from(m.data));return;}
+      if(m.format==='end'){m.db=JSON.parse(Buffer.concat(chunks).toString('utf8'));chunks=null;}
+      if(m.format==='json')m.db=JSON.parse(Buffer.from(m.data).toString('utf8'));
+      parentPort.postMessage({ok:true,value:execute(m)});
+    }
+    catch(e){chunks=null;parentPort.postMessage({ok:false,error:String(e.message)});}
+  });
+}
+module.exports={packRows,run,bucketOf,capture,jsonParts};
