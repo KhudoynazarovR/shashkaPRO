@@ -39,7 +39,7 @@
   function refresh() { get().then(function (j) { last = j; renderCard(j); }).catch(function () {}); }
 
   // Bosh sahifada endi Bot arenasi o'rnida profil kartasi turadi; arena Menyu ichidan ochiladi (window.avOpen)
-  var me = null, meAt = 0;
+  var me = null, meAt = 0, mePending = false;
   (function () { var s2 = document.createElement('style'); s2.textContent =
     '#pfCard{display:flex;align-items:center;gap:12px;margin:10px 0;padding:12px 14px;border-radius:18px;background:#2a2470;box-shadow:0 3px 0 #0e0b30;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}' +
     '#pfCard:active{transform:translateY(2px)}' +
@@ -57,17 +57,19 @@
   function myId() { try { var u = Telegram.WebApp.initDataUnsafe.user; return u && u.id ? String(u.id) : ''; } catch (e) { return ''; } }
   function myName() { try { var u = Telegram.WebApp.initDataUnsafe.user || {}; return ((u.first_name || '') + ' ' + (u.last_name || '')).trim(); } catch (e) { return ''; } }
   function loadMe() {
-    var id = myId(); if (!id) return;
-    meAt = Date.now();
+    var id = myId(); if (!id || mePending || Date.now() - meAt < 2000) return;
+    meAt = Date.now(); mePending = true;
     fetch('/api/user/' + encodeURIComponent(id), { headers: { 'x-init-data': init() } })
-      .then(function (r) { return r.json(); }).then(function (d) { if (d && !d.error) { me = d; drawMe(); } }).catch(function () {});
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && !d.error && myId() === id) { me = d; drawMe(); } })
+      .catch(function () {}).finally(function () { mePending = false; });
   }
   function drawMe() {
     var c = document.getElementById('pfCard'); if (!c) return;
     var id = myId(), d = me || {}, nm0 = d.name || myName() || 'Mehmon';
     var av = id ? '<img src="/api/av/' + encodeURIComponent(id) + '" alt="" onerror="this.parentNode.textContent=\'' + esc(nm0.charAt(0).toUpperCase()).replace(/'/g, '') + '\'">' : esc(nm0.charAt(0).toUpperCase());
-    var coins = String(d.diamonds || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');   // 17200 → 17 200
-    var html = '<div class="pfA">' + av + '</div><div class="pfB"><div class="pfN">' + esc(nm0) + '</div><div class="pfC"><i class="pfCo"></i>' + coins + '</div><div class="pfE">⚡ ' + (d.elo || 1000) + ' <small>reyting</small></div></div><div class="pfG">›</div>';
+    var coins = (d.diamonds == null ? '—' : String(d.diamonds)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');   // 17200 → 17 200
+    var html = '<div class="pfA">' + av + '</div><div class="pfB"><div class="pfN">' + esc(nm0) + '</div><div class="pfC"><i class="pfCo"></i>' + coins + '</div><div class="pfE">⚡ ' + (d.elo == null ? '—' : d.elo) + ' <small>reyting</small></div></div><div class="pfG">›</div>';
     if (c.__h !== html) { c.__h = html; c.innerHTML = html; }
   }
   function openProfile() {
@@ -76,7 +78,8 @@
   }
   function mount() {
     var h = document.getElementById('hzMkR');
-    if (!h || document.getElementById('pfCard')) return;
+    if (!h) return;
+    if (document.getElementById('pfCard')) { if (!me && !document.hidden) loadMe(); return; }
     var c = document.createElement('div'); c.id = 'pfCard'; c.onclick = openProfile;
     var hero = document.getElementById('hzHero');
     if (hero) hero.appendChild(c); else h.parentNode.insertBefore(c, h.nextSibling);
