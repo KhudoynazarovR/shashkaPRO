@@ -1256,7 +1256,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (!force && sig === rSig) return;
       rSig = sig;
       const st = require('./store'), s = JSON.stringify(arr, _rrep);
-      if (st.db.rSave !== s) { st.db.rSave = s; st.save(); }
+      if (st.db.rSave !== s) { st.db.rSave = s; st.saveSection('rSave'); }
     } catch (e) { console.log('[xona] saqlash xato:', e.message); }
   }
   function restore() {
