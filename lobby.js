@@ -2139,8 +2139,9 @@ function createLobby({ send, clients, roomsApi }) {
       return true;
     }
 
-    if (m.type === 'lbTAnnList' || m.type === 'lbTAnnSend') {   // 📣 admin/yaratuvchi: e'lon joyini tanlaydi
-      if (!t0 || (String(t0.creatorUid) !== String(uid) && !economy.isAdmin(uid))) { err(c, 'Faqat turnir yaratuvchisi yoki admin yuborishi mumkin'); return true; }
+    if (m.type === 'lbTAnnList' || m.type === 'lbTAnnSend') {
+      if (!economy.isAdmin(uid)) { err(c, 'Turnir e’lonini faqat admin yuborishi mumkin'); return true; }
+      if (!t0) { err(c, 'Turnir topilmadi'); return true; }
       const tp = require('./tposter.js');
       if (m.type === 'lbTAnnList') {
         const st = require('./store');
