@@ -598,7 +598,7 @@ function createLobby({ send, clients, roomsApi }) {
       const st = swissStats(t, p);
       const rs = p.res || [];
       const _e = eloOf(p.uid); if (p.elo0 == null && t.status === 'running') p.elo0 = _e;
-      return { uid: p.uid, name: p.name, elo: _e, d: (t.rated !== false && p.elo0 != null) ? (p.elo1 != null ? p.elo1 : _e) - p.elo0 : null, score: p.score, buch: st.buch, sb: st.sb, fire: t.fire===true&&(p.streak||0)>=2, games: rs.filter(x => !x.bye).length, withdrawn: p.withdrawn, grid: rs.map(x => ({ rd: x.rd || 0, pts: x.pts, rid: x.rid || null, bye: !!x.bye, opp: x.opp || null, col: x.col || null })) };
+      return { uid: p.uid, name: p.name, elo: _e, d: (t.rated !== false && p.elo0 != null) ? (p.elo1 != null ? p.elo1 : _e) - p.elo0 : null, score: p.score, joinedRound:p.joinedRound||1, buch: st.buch, sb: st.sb, fire: t.fire===true&&(p.streak||0)>=2, games: rs.filter(x => !x.bye).length, withdrawn: p.withdrawn, grid: rs.map(x => ({ rd: x.rd || 0, pts: x.pts, rid: x.rid || null, bye: !!x.bye, opp: x.opp || null, col: x.col || null })) };
     });
     // Lichess tartibi: ochko, keyin SB, keyin Buxgols
     arr.sort((a,b)=>swissRules.compare(a,b,t.bhFirst===true));
@@ -647,7 +647,7 @@ function createLobby({ send, clients, roomsApi }) {
   function pubT(t) {
     return {
       id: t.id, name: t.name, tc: t.tc, status: t.status, finishedAt:t.finishedAt||0, recoveryBlocked:!!t.recoveryBlocked, pos: t.pos || 'std', game: t.game || 'sh', mixArena: !!t.mixArena,
-      roundsWanted: t.roundsWanted || 0, interval: t.interval || 0,
+      roundsWanted: t.roundsWanted || 0, interval: t.interval || 0, canLateJoin:swissRules.lateJoin(t),
       // 🪙 tanga taqsimoti — faqat turnir tugagach (ilovada ham ko'rinsin, nafaqat Telegramdagi posterda)
       pay: t.status === 'finished' ? { grp: t.payRegSum || [], top: t.payTop || [], mem: (t.payReg || []).filter(x => x.amt > 0).slice(0, 40) } : null,
       type: t.type || 'swiss', durationMin: t.durationMin || 0, awards: t.awards || [], prize: t.prize || 0, places: t.places || 0, berserk: t.type === 'arena' ? t.berserk !== false : (!t.mix && (!t.type || t.type === 'swiss') && t.berserk === true), rated: t.rated !== false, tc: t.tc || "", pos: t.pos || "std", startAt: t.startAt || 0, endAt: t.endAt || 0, ending: !!t.ending,
@@ -1246,6 +1246,7 @@ function createLobby({ send, clients, roomsApi }) {
   function makeT(me, m, sys) {
     if (['mix','mixArena','master'].includes(m.kind) && !sys && !economy.isAdmin(me.uid)) return 'Bu turnirni faqat admin yaratadi';
     if (m.kind === 'master') return 'Seans uchun Master-klass formasidan foydalaning';
+    if(m.kind==='swiss'&&!swissRules.swissTime(m.tc))return 'Swiss vaqtini to‘g‘ri kiriting: 0–180 daqiqa, 0–60 soniya (0+0 mumkin emas)';
     const mixArena = m.kind === 'mixArena';
     if (mixArena) {
       if (!sys && !economy.isAdmin(me.uid)) return 'Miks Arenani faqat admin ochadi';
@@ -1291,12 +1292,12 @@ function createLobby({ send, clients, roomsApi }) {
       return at;
     }
     const t = Object.assign({
-      id: hex(3), name: cleanTitle(m.name) || ('Turnir ' + me.name), tc: tcOf(m.tc),
+      id: hex(3), name: cleanTitle(m.name) || ('Turnir ' + me.name), tc: m.kind==='swiss'?String(m.tc):tcOf(m.tc),
       creatorUid: me.uid, creatorName: me.name, status: 'reg', created: Date.now(),
       players: new Map(), round: 0, rounds: 0, cur: [], curBye: null, nextAt: 0,
       pos: m.pos === 'idf' ? 'idf' : 'std',
       prize: m._prize || 0, prizePaid: m._paid || 0, places: Math.max(3, Math.min(10, Math.floor(Number(m.places)) || 3)),
-      berserk: m.kind === 'swiss' && m.berserk === true && swissRules.berserkTime(tcOf(m.tc)), fire: m.kind === 'swiss' && m.fire === true, bhFirst: m.kind === 'swiss',
+      berserk: m.kind === 'swiss' && m.berserk === true && swissRules.berserkTime(String(m.tc)), fire: m.kind === 'swiss' && m.fire === true, bhFirst: m.kind === 'swiss',
       roundsWanted: SWISS_ROUNDS.includes(Number(m.rounds)) ? Number(m.rounds) : 0,
       interval: SWISS_INTERVALS.includes(Number(m.interval)) ? Number(m.interval) * 1000 : 0,
       startAt: sys ? Number(m.startAt) : (validStart(m.startAt) || (SWISS_STARTS.includes(Number(m.startIn)) ? Date.now() + Number(m.startIn) * 60000 : 0))
@@ -2334,6 +2335,7 @@ function createLobby({ send, clients, roomsApi }) {
       return ret;
     }
     if (m.type === 'lbTJoin' && t0 && !t0.players.has(uid)) {
+      if(t0.status==='finished'||t0.ending||t0.status==='running'&&t0.type!=='arena'&&!swissRules.lateJoin(t0))return err(c,'Qo‘shilish muddati tugagan'),true;
     if (t0.clubIds && t0.clubIds.length && !clubsApi.inAny(uid, t0.clubIds)) { err(c, 'Bu turnir faqat klub a‘zolari uchun'); return true; }
       t0.paid = t0.paid || new Set();
       const _cj = economy.chargeJoin(uid);
@@ -2704,13 +2706,13 @@ function createLobby({ send, clients, roomsApi }) {
         }
         if (!t) return err(c, 'Turnir topilmadi'), true;
         if (t.status === 'running') {
-          // Lichess kabi: turnir davomida qo'shilish (rejadagi turlarning yarmigacha) va pauzadan qaytish
+          // Swiss: last round must not have been paired; join only for the next round.
           const ex = t.players.get(me.uid);
           if (ex) { if (ex.withdrawn) { ex.withdrawn = false; ex.noshows = 0; } }
           else {
-            if (t.round > Math.max(LATE_JOIN_ROUNDS, Math.ceil(t.rounds / 2))) return err(c, 'Turnirga qo‘shilish muddati o‘tgan'), true;
+            if (!swissRules.lateJoin(t)) return err(c, 'Turnirga qo‘shilish muddati o‘tgan'), true;
             if (t.players.size >= MAX_T_PLAYERS) return err(c, 'Turnir to‘lgan'), true;
-            t.players.set(me.uid, newPlayer(me));
+            const p=newPlayer(me);p.elo0=eloOf(me.uid);p.joinedRound=t.round+1;t.players.set(me.uid,p);toast(me.uid,'Siz '+p.joinedRound+'-turdan o‘ynaysiz. Oldingi turlar uchun 0 ochko.');saveTournaments();
           }
           push();
           break;
@@ -2939,6 +2941,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (!t) break;
         if (t.creatorUid !== me.uid && !economy.isAdmin(me.uid)) { err(c, 'Faqat tashkilotchi o‘zgartira oladi'); break; }
         if (t.status === 'finished' || t.ending) { err(c, 'Turnir tugagan'); break; }
+        if(t.status==='reg'&&!t.mix&&(!t.type||t.type==='swiss')&&m.tc!==undefined&&!swissRules.swissTime(m.tc)){err(c,'Swiss vaqti noto‘g‘ri');break;}
         if (m.startAt != null && t.status === 'reg') {   // 📅 aniq sana va vaqt
           const ts = Math.floor(Number(m.startAt) || 0);
           if (!ts || ts < Date.now() + 30e3) { err(c, 'Vaqt o‘tib ketgan yoki noto‘g‘ri'); break; }
@@ -2972,7 +2975,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (m.duration != null && t.status === 'reg') t.durationMin = t.mixArena ? (mixArenaDuration(m.duration) || t.durationMin) : Math.max(5, Math.min(600, Math.floor(Number(m.duration) || 0)));
         // 🔧 boshqa sozlamalar — faqat ro'yxat ochiq paytda
         if (t.status === 'reg') {
-          if (typeof m.tc === 'string' && m.tc) t.tc = tcOf(m.tc);
+          if (typeof m.tc === 'string' && m.tc) t.tc = !t.mix&&(!t.type||t.type==='swiss')?String(m.tc):tcOf(m.tc);
           if (m.pos != null) t.pos = m.pos === 'idf' ? 'idf' : 'std';
           if (m.berserk != null && (t.type === 'arena' || (!t.mix && (!t.type || t.type === 'swiss')))) t.berserk = !!m.berserk;
           if(!t.mix&&(!t.type||t.type==='swiss')){if(!swissRules.berserkTime(t.tc))t.berserk=false;if(typeof m.fire==='boolean')t.fire=m.fire;}

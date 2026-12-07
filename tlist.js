@@ -325,7 +325,8 @@
   function editSheet(tid) {
     var t = (St() && St().tournaments || []).filter(function (x) { return String(x.id) === String(tid); })[0] || {};
     var reg = t.status === 'reg', adm = !!window.__isAdmin;
-    var TC = ['1+0', '2+1', '3+2', '5+3', '10+5'];
+function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(tc||''));if(!m)return false;const a=+m[1],b=+m[2];return b<=60&&((a===0&&b>0)||(a>=.25&&a<=180&&Number.isInteger(a*60)));}
+    var TC = ['1+0', '2+1', '3+2', '5+3', '10+5'];var swiss=t.type==='swiss'&&!t.mix, tcParts=String(t.tc||'5+3').split('+');
     var inp = 'width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #4a3a1c;background:#120c05;color:#fff;font-size:16px';
     var lab = 'font-size:11.5px;letter-spacing:1px;color:#9d8a6c;margin:12px 2px 6px;font-weight:800';
     function chips(id, arr, cur) {
@@ -340,7 +341,7 @@
         '<div style="flex:1"><div style="' + lab + '">MUKOFOT (TANGA)</div><input id="ePz" type="number" min="0" value="' + (t.prize || 0) + '" style="' + inp + '"' + (reg ? '' : ' disabled') + '></div>' +
         '<div style="flex:1"><div style="' + lab + '">DAVOMIYLIK (DAQ.)</div><input id="eDu" type="number" min="5" max="600" value="' + (t.durationMin || 60) + '" style="' + inp + '"' + (reg ? '' : ' disabled') + '></div>' +
       '</div>' +
-      (reg ? '<div style="' + lab + '">VAQT NAZORATI</div>' + chips('eTc', TC.map(function (x) { return [x, x]; }), t.tc || '3+2') : '') +
+      (reg ? '<div style="' + lab + '">VAQT NAZORATI</div>' + (swiss?'<div style="display:flex;gap:8px"><label style="flex:1">Daqiqa<input id="eBase" type="number" min="0" max="180" step="any" value="'+esc(tcParts[0])+'" style="'+inp+'"></label><label style="flex:1">Soniyaga qo‘shimcha<input id="eInc" type="number" min="0" max="60" step="1" value="'+esc(tcParts[1])+'" style="'+inp+'"></label></div>':chips('eTc', TC.map(function (x) { return [x, x]; }), t.tc || '3+2')) : '') +
       (reg ? '<div style="' + lab + '">BOSHLANG‘ICH HOLAT</div>' + chips('ePos', [['Standart', 'std'], ['Tasodifiy (IDF)', 'idf']], t.pos || 'std') : '') +
       (reg && (t.type === 'arena' || (t.type === 'swiss' && !t.mix)) ? '<div style="' + lab + '">BERSERK</div>' + chips('eBz', [['Yoniq', '1'], ['O‘chiq', '0']], t.berserk !== false ? '1' : '0') : '') +
       (reg ? '<div style="' + lab + '">REYTINGGA TA’SIR</div>' + chips('eRt', [['Ha', '1'], ['Yo‘q', '0']], t.rated !== false ? '1' : '0') : '') +
@@ -372,7 +373,7 @@
         o.prize = Number(ov.querySelector('#ePz').value) || 0;
         o.duration = Number(ov.querySelector('#eDu').value) || 0;
         o.desc = ov.querySelector('#eDs').value;
-        if (pick.eTc) o.tc = pick.eTc;
+        if(swiss){o.tc=ov.querySelector('#eBase').value+'+'+ov.querySelector('#eInc').value;if(!swissTime(o.tc)){alert('Vaqt noto‘g‘ri: 0–180 daqiqa, 0–60 soniya, 0+0 mumkin emas.');return;}}else if(pick.eTc)o.tc=pick.eTc;
         if (pick.ePos) o.pos = pick.ePos;
         if (pick.eBz) o.berserk = pick.eBz === '1';
         if (pick.eRt) o.rated = pick.eRt === '1';
@@ -506,7 +507,7 @@
     feat += '<span class="c">' + (t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli') + '</span>';
     if (t.status !== 'finished') feat += '<span class="c tk' + (TK.left > 0 ? ' on' : '') + '" data-tk="1">' + tkTxt() + '</span>';
     if ((t.clubIds || []).length) feat += '<span class="c">🛡 ' + ((t.clubIds || []).length > 1 ? 'klublar jangi' : 'klub') + '</span>';
-    var cta = t.status === 'finished' ? 'Natijalar' : inn ? 'Turnirga kirish' : 'Qatnashaman';
+    var joinOpen=t.status==='reg'||t.type==='arena'&&t.status==='running'&&!t.ending||t.canLateJoin;var cta=t.status==='finished'?'Natijalar':inn?'Turnirga kirish':joinOpen?'Qatnashaman':'Kuzatish';if(t.canLateJoin&&!inn)feat+='<span class="c y">'+(t.round+1)+'-turdan qo‘shilish</span>';
     if(t.type==='swiss'&&t.fire)feat+='<span class="c">🔥 Olov</span>';
     var P = sbarParts(t, now, top0);if(t.recoveryBlocked){P.lbl='Tiklash tekshiruvi';P.val='Kutilmoqda';P.when='Admin nazorati';}
     var pz = t.prize ? '<span class="pz"><b>' + fmtN(t.prize) + '</b><small>MUKOFOT</small></span>' : '<span class="bdg ' + bcl + '">' + btx + '</span>';
@@ -519,7 +520,7 @@
       (t.desc ? '<div class="crl" style="white-space:normal;overflow-wrap:anywhere">'+esc(t.desc)+'</div>' : '') + (t.creatorName ? '<div class="crl">Tashkilotchi: <b>' + esc(t.creatorName) + '</b>' + (t.prize ? ' · ' + (t.places || 3) + ' o‘ringa' : '') + '</div>' : '') +
       '<div class="btns ico">' + (St()?.me?.adm ? '<button type="button" class="shr" data-share="' + esc(t.id) + '" title="Ulashish">🔗 Ulashish</button>' : '') + (t.status === 'reg' && t.startAt > Date.now() && !inn ? '<button type="button" class="shr bel" data-bell="' + esc(t.id) + '" data-x="' + ((function () { try { return localStorage.getItem('tBell_' + t.id) === '1'; } catch (x) { return false; } })() ? ' on" data-on="1">🔔✓' : '">🔔') + '</button>' : '') + (t.status !== 'finished' ? '<button type="button">👁 Kuzatish</button>' : '') +
       (t.status !== 'finished' ? '<button type="button" class="shr" data-spn="' + esc(t.id) + '" title="Homiy bo‘lish">💰 Homiylik</button>' : '') +
-      ((adminAllowed(St()) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">⋯</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && t.status !== 'finished' ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
+      ((adminAllowed(St()) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">⋯</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && joinOpen ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
   }
   window.__tlRefresh=function(){sig='';render();};
   function render() {
@@ -697,6 +698,8 @@
       box.style.display = sel.style.display==='none' || (sel.closest('.row') && sel.closest('.row').style.display==='none') ? 'none':'';
       move(box, ['lbTflag','lbTmg','lbTpl'].includes(id)?adv:main);
     });
+    var ct=g('tfSwissTime');if(!ct){ct=document.createElement('div');ct.id='tfSwissTime';ct.className='tlCh';ct.innerHTML='<div style="display:flex;gap:8px"><label style="flex:1;min-width:0">Boshlang‘ich daqiqa<input type="number" inputmode="decimal" min="0" max="180" step="any" id="tfSwissBase" value="5" style="width:100%;box-sizing:border-box"></label><label style="flex:1;min-width:0">Har yurishga soniya<input type="number" inputmode="numeric" min="0" max="60" step="1" id="tfSwissInc" value="3" style="width:100%;box-sizing:border-box"></label></div><small>0–180 daqiqa · 0–60 soniya · 0+0 mumkin emas</small>';main.appendChild(ct);}
+    var isSwiss=kind&&kind.value==='swiss';ct.style.display=isSwiss?'':'none';if(isSwiss){['lbTtb','lbTti'].forEach(id=>{var s=g(id);if(s&&s.__tlCh)s.__tlCh.style.display='none';});}if(g('lbTtb')?.__tlCh)main.insertBefore(ct,g('lbTtb').__tlCh);
     var game=g('tfGame'); if(game && game.parentNode!==main) main.insertBefore(game,g('lbTp').__tlCh);
     ['tfMix','tfMixDuration','lbTtcI'].forEach(function(id){move(g(id),main);});
     var at=g('lbTat'); if(at) move(at.closest('.row'),main);
@@ -706,7 +709,7 @@
     ['lbTbotr','tfAdm'].forEach(function(id){move(g(id),adm);});
     adm.style.display=adminForm?'':'none';
     move(g('lbTinfo'),rules);
-    var bz=g('lbTbz'), tb=g('lbTtb'); if(bz&&tb){bz.disabled=tb.value==='0'||(kind&&kind.value==='swiss'&&tb.value==='1'&&g('lbTti')&&g('lbTti').value==='1');if(bz.disabled)bz.checked=false;}
+    var bz=g('lbTbz'), tb=g('lbTtb'); if(bz&&tb){var tc=isSwiss&&window.__tfTc?window.__tfTc():tb.value+'+'+(g('lbTti')||{}).value;bz.disabled=Number(tc.split('+')[0])===0||(isSwiss&&tc==='1+1');if(bz.disabled)bz.checked=false;}
     if(adminForm){var mf=masterFields(main);mf.style.display=isMaster?'':'none';move(mf,main);}else if(g('tmFields'))g('tmFields').style.display='none';
     var btn=g('lbTCreate'); if(btn){move(btn,f);btn.style.width='100%';if(isMaster)btn.textContent=g('tmTest')&&g('tmTest').checked?'🧪 Sinovni boshlash':'♛ Master-klass yaratish';else if(!g('tfRec')||!g('tfRec').checked)btn.textContent='🏆 Turnir yaratish';}
   }

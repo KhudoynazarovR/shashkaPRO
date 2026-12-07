@@ -15,7 +15,9 @@
   document.head.appendChild(st);
   function cat(b, i) { var e = parseFloat(b) * 60 + (parseFloat(i) || 0) * 40; return e < 180 ? '🚀 Bullet' : e < 480 ? '⚡ Blits' : '⏱ Rapid'; }
   function frac(b) { return ({ '0.25': '¼', '0.5': '½', '0.75': '¾', '1.5': '1½' })[b] || b; }
-  window.__tfTc = function () { var b = g('lbTtb'), i = g('lbTti'); return b && i ? b.value + '+' + i.value : (g('lbTtc') || {}).value; };
+  function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(tc||''));if(!m)return false;const a=+m[1],b=+m[2];return b<=60&&((a===0&&b>0)||(a>=.25&&a<=180&&Number.isInteger(a*60)));}
+  window.__tfTc = function () { var custom=g('tfSwissTime'),b=g('lbTtb'),i=g('lbTti');if(custom&&g('lbTk')?.value==='swiss'){b=g('tfSwissBase');i=g('tfSwissInc');}return b&&i?b.value+'+'+i.value:(g('lbTtc')||{}).value;};
+  window.__tfTimeOK=function(){return g('lbTk')?.value!=='swiss'||swissTime(window.__tfTc());};
   window.__tfx = function () {
     var o = { flag: !!(g('lbTflag') && g('lbTflag').value === '1' && g('lbTk') && g('lbTk').value === 'arena'), desc: (g('tfDesc') || {}).value || '' };
     o.game = (g('tfGame') && g('tfGame').dataset.game) || 'sh';
@@ -115,7 +117,7 @@
     try { mixUi(!!(g('lbTk') && g('lbTk').value === 'mix')); } catch (e) {}
     // vaqt natijasi va toifa
     var tb = g('lbTtb'), ti = g('lbTti'), inf = g('lbTtcI');
-    if (tb && ti && inf) { var t = frac(tb.value) + '+' + ti.value + ' · ' + cat(tb.value, ti.value); if (inf.__t !== t) { inf.__t = t; inf.textContent = '→ ' + t; } }
+    if (tb && ti && inf) { var tc=window.__tfTc().split('+'),t=window.__tfTimeOK()?frac(tc[0])+'+'+tc[1]+' · '+cat(tc[0],tc[1]):'Vaqt noto‘g‘ri'; if (inf.__t !== t) { inf.__t = t; inf.textContent = '→ ' + t; } }
     // bayroq faqat arena uchun
     var fr = g('lbTflagr'), k = g('lbTk'); if (fr && k) { var on = k.value === 'arena'; if ((fr.style.display !== 'none') !== on) fr.style.display = on ? '' : 'none'; }
     // bayroqli: mukofot taqsimoti matni (60% g'olib viloyat top-5, 40% individual 50/30/20)
