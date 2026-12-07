@@ -59,7 +59,7 @@
   function loadMe() {
     var id = myId(); if (!id || mePending || Date.now() - meAt < 2000) return;
     meAt = Date.now(); mePending = true;
-    fetch('/api/user/' + encodeURIComponent(id), { headers: { 'x-init-data': init() } })
+    fetch('/api/home', { headers: { 'x-init-data': init() } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { if (d && !d.error && myId() === id) { me = d; drawMe(); } })
       .catch(function () {}).finally(function () { mePending = false; });
