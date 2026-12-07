@@ -566,7 +566,7 @@
     if (!window.__mmSP) { window.__mmSP = 1; try { var _sp = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.start_param; if (/^mm_/i.test(_sp || '') && !window.spMemori) { var _ms = document.createElement('script'); _ms.src = '/memori.js?v=9'; document.head.appendChild(_ms); } } catch (e) {} }
     if (!$('nvBotRow')) {
     var row = document.createElement('div'); row.id = 'nvBotRow';
-    row.innerHTML = '<div class="st"><img src="/api/av/bot_terminator?botav=2" onerror="this.outerHTML=\'<i>🦾</i>\'"><img src="/api/av/bot_monster?botav=2" onerror="this.outerHTML=\'<i>👹</i>\'"><img src="/api/av/bot_champ?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_gm?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"><img src="/api/av/bot_pro?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"></div><div><b>Botlar bilan o‘ynash</b><small>8 ta bot · Shogird dan Terminator gacha</small></div><span class="ar">›</span>';
+    row.innerHTML = '<div class="st"><img loading="lazy" src="/api/av/bot_terminator?botav=2" onerror="this.outerHTML=\'<i>🦾</i>\'"><img loading="lazy" src="/api/av/bot_monster?botav=2" onerror="this.outerHTML=\'<i>👹</i>\'"><img loading="lazy" src="/api/av/bot_champ?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"><img loading="lazy" src="/api/av/bot_gm?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"><img loading="lazy" src="/api/av/bot_pro?botav=2" onerror="this.outerHTML=\'<i>🤖</i>\'"></div><div><b>Botlar bilan o‘ynash</b><small>8 ta bot · Shogird dan Terminator gacha</small></div><span class="ar">›</span>';
     row.onclick = openBots;
     var ref = $('hzRow2') || $('hzDaily');
     if (ref && ref.parentNode === hero) hero.insertBefore(row, ref); else hero.appendChild(row);

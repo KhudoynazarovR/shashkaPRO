@@ -195,12 +195,17 @@ function sendStr(res, code, str) {
   const body = Buffer.from(str);
   const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
   const ae = String((res.req && res.req.headers && res.req.headers['accept-encoding']) || '');
-  const raw = () => { h['Content-Length'] = body.length; res.writeHead(code, h); res.end(body); };
-  if (body.length < 1400 || !/\bgzip\b/.test(ae)) return raw();
-  h['Content-Encoding'] = 'gzip'; h['Vary'] = 'Accept-Encoding';
-  const out = gz => { h['Content-Length'] = gz.length; res.writeHead(code, h); res.end(gz); };
-  if (body.length > 200000) return void _zl.gzip(body, { level: 5 }, (e, gz) => { if (e || !gz) { delete h['Content-Encoding']; return raw(); } out(gz); });
-  try { out(_zl.gzipSync(body, { level: 5 })); } catch (e) { delete h['Content-Encoding']; raw(); }
+  const raw = () => { if (res.destroyed || res.writableEnded) return; h['Content-Length'] = body.length; res.writeHead(code, h); res.end(body); };
+  const kind = require('./perfcontrol').encoding(ae);
+  h['Vary'] = 'Accept-Encoding';
+  if (body.length < 1400 || !kind) return raw();
+  const out = (e, packed) => {
+    if (res.destroyed || res.writableEnded) return;
+    if (e || !packed) return raw();
+    h['Content-Encoding'] = kind; h['Content-Length'] = packed.length; res.writeHead(code, h); res.end(packed);
+  };
+  if (kind === 'br') _zl.brotliCompress(body, { params: { [_zl.constants.BROTLI_PARAM_QUALITY]: 4 } }, out);
+  else _zl.gzip(body, { level: 5 }, out);
 }
 
 // HTTP: GET /api/economy, GET /api/balance, POST /api/daily (sarlavha: x-init-data)
@@ -499,7 +504,7 @@ function handle(req, res, url) {
       return { id: g.id, at: g.at, w: g.w, b: g.b, win: g.win, tc: g.tc, me, oe: me === 'white' ? g.be : me === 'black' ? g.we : null, m: g.m, o: g.o, f: g.f };
     });
     let _rt = null; try { _rt = require('./glicko.js').view(_u); } catch (e) {}
-    send(res, 200, { elo: _u.elo || 1500, rt: _rt, solved: (_u.solved || []).length, day: _pd && _pd.d === _dk ? (_pd.c[_id] || 0) : 0, arch, fx: store.db.hxFx !== false, tick: store.db.hxTick !== false,
+    send(res, 200, { name: _u.name || '', diamonds: _u.diamonds == null ? null : _u.diamonds, elo: _u.elo || 1500, rt: _rt, solved: (_u.solved || []).length, day: _pd && _pd.d === _dk ? (_pd.c[_id] || 0) : 0, arch, fx: store.db.hxFx !== false, tick: store.db.hxTick !== false,
       pzs: (_u.pzLastDay === _dk || _u.pzLastDay === new Date(Date.now() + 5 * 3600e3 - 864e5).toISOString().slice(0, 10)) ? (_u.pzStreak || 0) : 0 });
     return true;
   }

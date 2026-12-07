@@ -52,25 +52,38 @@
   function sess(j) { return { initData: j.initData, user: j.user, refresh: j.refresh, at: Date.now() }; }
   W.spLogout = function () { try { localStorage.removeItem(KEY); } catch (e) {} W.location.reload(); };
 
-  var A = load();
-  if (A && A.initData && Date.now() - A.at < 20 * 3600e3) { apply(A); later(A); return; }
-  if (A && A.refresh) { // sinxron yangilash — boshqa skriptlar initData ni yuklanishda o'qiydi
-    try {
-      var x = new XMLHttpRequest(); x.open('POST', '/api/auth/refresh', false); x.setRequestHeader('Content-Type', 'application/json');
-      x.send(JSON.stringify({ refresh: A.refresh }));
-      var j = JSON.parse(x.responseText || '{}');
-      if (j.initData) { var B = sess(j); save(B); apply(B); later(B); return; }
-      if (j.error === 'relogin') { try { localStorage.removeItem(KEY); } catch (e) {} }
-      else { apply(A); return; } // server vaqtincha javob bermadi — eski sessiya bilan urinib ko'ramiz
-    } catch (e) { apply(A); return; }
+  // Never block the browser's main thread on a network refresh.
+  var A = load(), refreshPending = false, loginChosen = false;
+  function refreshSession(a) {
+    if (!a || !a.refresh || refreshPending || loginChosen) return;
+    refreshPending = true;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timeout = controller ? setTimeout(function () { controller.abort(); }, 10000) : null;
+    var options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh: a.refresh }) };
+    if (controller) options.signal = controller.signal;
+    fetch('/api/auth/refresh', options).then(function (r) { return r.json(); }).then(function (j) {
+      var current = load();
+      if (loginChosen || !current || current.initData !== a.initData || current.refresh !== a.refresh) return;
+      if (j.initData) { save(sess(j)); W.location.reload(); return; }
+      if (j.error === 'relogin') {
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        if (tg.initData) W.location.reload();
+        else { var st = document.getElementById('spLgSt'); if (st) st.textContent = 'Qayta kirishingiz kerak.'; }
+      }
+    }).catch(function () {}).finally(function () {
+      if (timeout) clearTimeout(timeout);
+      refreshPending = false;
+    });
   }
-  // uzoq ochiq qolsa — 20 soatdan keyin jimgina yangilab, sahifani qayta yuklaydi
   function later(a) {
-    setTimeout(function () {
-      fetch('/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh: a.refresh }) })
-        .then(function (r) { return r.json(); }).then(function (j) { if (j.initData) { save(sess(j)); W.location.reload(); } }).catch(function () {});
-    }, Math.max(60e3, 20 * 3600e3 - (Date.now() - a.at)));
+    if (!a.refresh) return;
+    setTimeout(function () { refreshSession(a); }, Math.max(60000, 20 * 3600e3 - (Date.now() - a.at)));
   }
+  if (A && A.initData && Date.now() - A.at < 23 * 3600e3) {
+    apply(A); later(A); return;
+  }
+  // Expired/near-expired sessions keep the login screen usable until the server validates refresh.
+  if (A && A.refresh) refreshSession(A);
 
   // ---------- kirish ekrani
   function screen() {
@@ -102,16 +115,20 @@
       b.disabled = false; b.textContent = '🔄 Qaytadan';
       if (poll) clearInterval(poll);
       var t0 = Date.now();
+      var checking = false;
       poll = setInterval(function () {
+        if (checking) return;
         if (Date.now() - t0 > (j.ttl || 600000)) { clearInterval(poll); st.textContent = '⌛ Vaqt tugadi. Qaytadan bosing.'; return; }
+        checking = true;
         fetch('/api/auth/poll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: j.code }) }).then(function (r) { return r.json(); }).then(function (p) {
           if (p.initData) { clearInterval(poll); save(sess(p)); st.textContent = '✅ Xush kelibsiz, ' + (p.user.first_name || '') + '!'; setTimeout(function () { W.location.reload(); }, 400); }
           else if (p.error === 'expired') { clearInterval(poll); st.textContent = '⌛ Vaqt tugadi. Qaytadan bosing.'; }
           else if (p.seen && seenMsg) st.innerHTML = seenMsg;
-        }).catch(function () {});
+        }).catch(function () {}).finally(function () { checking = false; });
       }, 2000);
     }
     gb.onclick = function () {
+      loginChosen = true;
       gb.disabled = true; st.textContent = '⏳ Google ochilmoqda…';
       fetch('/api/auth/gstart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: isApp }) }).then(function (r) { return r.json(); }).then(function (j) {
         if (!j.url) throw new Error(j.error || 'xato');
@@ -126,6 +143,7 @@
     el.querySelector('#spLgPg').onclick = function () {
       var b = this, l = el.querySelector('#spLgL').value.trim(), w = el.querySelector('#spLgW').value;
       if (!l || !w) { st.textContent = 'Login va parolni kiriting'; return; }
+      loginChosen = true;
       b.disabled = true; st.textContent = '⏳';
       fetch('/api/auth/pass', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: l, password: w }) }).then(function (r) { return r.json(); }).then(function (j) {
         b.disabled = false;
@@ -135,6 +153,7 @@
     };
     el.querySelector('#spLgW').onkeydown = function (e) { if (e.key === 'Enter') el.querySelector('#spLgPg').click(); };
     btn.onclick = function () {
+      loginChosen = true;
       btn.disabled = true; st.textContent = '⏳ Tayyorlanmoqda…';
       fetch('/api/auth/start', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
         if (!j.code) throw new Error(j.error || 'xato');

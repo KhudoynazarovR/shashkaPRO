@@ -1902,7 +1902,7 @@
           de.style.display = "flex";
           setHtml(de, "<div class=\"hzDi\">🧩</div><div style=\"flex:1;min-width:0\"><small>Kunning masala ustasi</small><b>👑 " + esc(daily.name) + "</b></div><span class=\"hzN\">✅ " + esc(daily.n) + " ta</span>");
         }
-        if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) { loadDaily(); loadRecent(); }
+        if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) { loadDaily(); }
         renderRecent();
       }
       window.spBuildHome = tick;
@@ -2295,52 +2295,8 @@ document.head.appendChild(_as); }
   }, 500);
 })();
 
-;(function () {
-  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
-  var tg = null, user = null, init = "";
-  try { tg = window.Telegram && Telegram.WebApp; user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; init = (tg && tg.initData) || ""; } catch (e) {}
-  if (!user || !user.id) return;
-  var info = { name: [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username || "O‘yinchi", elo: null, gems: null }, bar = null, last = 0, sig = "";
-  if (!document.getElementById("hzMeCss")) {
-    var st = document.createElement("style"); st.id = "hzMeCss";
-    st.textContent = "#hzHero{padding-bottom:90px}#hzMe{position:fixed;left:10px;right:10px;bottom:calc(64px + 8px);z-index:9600;display:none;align-items:center;gap:12px;padding:8px 12px;border-radius:20px;background:rgba(20,16,70,.96);box-shadow:inset 0 0 0 1.5px rgba(110,120,255,.6),0 6px 18px rgba(0,0,0,.45);color:#fff;cursor:pointer}#hzMe img,#hzMe .meA{width:54px;height:54px;border-radius:50%;object-fit:cover;flex:none;background:#2a1fc9;display:flex;align-items:center;justify-content:center;font-size:26px}#hzMe .meB{flex:1;min-width:0}#hzMe b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hzMe small{display:flex;align-items:center;gap:8px;font-size:14px;opacity:.9;margin-top:3px}#hzMe .dot{width:10px;height:10px;border-radius:50%;background:#2dff72;box-shadow:0 0 8px #2dff72}#hzMe .meG{font-size:26px;opacity:.8;flex:none;margin-right:56px}";
-    document.head.appendChild(st);
-  }
-  function load() {
-    var H = { headers: { "x-init-data": init } };
-    fetch("/api/user/" + encodeURIComponent(user.id), H).then(function (r) { return r.json(); }).then(function (d) {
-      var p = (d && (d.profile || d.stats)) || d || {};
-      info.elo = p.elo != null ? p.elo : (d && d.elo != null ? d.elo : info.elo);
-      if (d && d.name) info.name = d.name;
-    }).catch(function () {});
-    fetch("/api/balance", H).then(function (r) { return r.json(); }).then(function (d) { if (d && d.diamonds != null) info.gems = d.diamonds; }).catch(function () {});
-  }
-  function goProfile() {
-    var all = document.querySelectorAll("button,div,a,span");
-    for (var i = 0; i < all.length; i++) {
-      var e = all[i];
-      if (e.children.length === 0 || e.children.length === 1) {
-        if ((e.textContent || "").replace(/\s+/g, " ").trim().replace(/^\S+\s/, "") === "Profil" || (e.textContent || "").trim() === "Profil") {
-          var t = e; while (t && t !== document.body && getComputedStyle(t).position !== "fixed" && !t.onclick && t.tagName !== "BUTTON") t = t.parentNode;
-          try { (t && t !== document.body ? t : e).click(); } catch (x) {}
-          return;
-        }
-      }
-    }
-  }
-  setInterval(function () {
-    var hero = document.getElementById("hzHero");
-    var show = !!(hero && hero.offsetParent !== null);
-    if (!bar) {
-      bar = document.createElement("div"); bar.id = "hzMe"; document.body.appendChild(bar); bar.onclick = goProfile;
-    }
-    bar.style.display = show ? "flex" : "none";
-    if (!show) return;
-    if (Date.now() - last > 30000) { last = Date.now(); load(); }
-    var s = info.name + "|" + info.elo + "|" + info.gems; if (s === sig) return; sig = s;
-    bar.innerHTML = "<img src=\"/api/av/" + encodeURIComponent(user.id) + "\" onerror=\"this.outerHTML='<span class=meA>👤</span>'\"><div class=\"meB\"><b>" + esc(info.name) + "</b><small><i class=\"dot\"></i>ELO " + (info.elo == null ? "—" : esc(info.elo)) + " &nbsp; 🪙 " + (info.gems == null ? "—" : esc(info.gems)) + "</small></div><div class=\"meG\">›</div>";
-  }, 700);
-})();
+// Legacy fixed profile bar was permanently hidden by hzFix2Css. The real home profile is mounted by arenaview.js.
+
 
 ;(function () {
   if (!document.getElementById("hzFixCss")) {
