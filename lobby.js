@@ -487,13 +487,14 @@ function createLobby({ send, clients, roomsApi }) {
   const _rep = (k, v) => v instanceof Map ? { __map: [...v] } : v instanceof Set ? { __set: [...v] } : v;
   const _rev = (k, v) => v && v.__map ? new Map(v.__map) : v && v.__set ? new Set(v.__set) : v;
   let lastTournamentFile = null;
+  let archiveEpoch=Date.now();
   function saveTournaments() {
     if (!tReady) return;
     try {
       const items = [];
       for (const t of tournaments.values()) {
-        if (t.status !== 'reg' && t.status !== 'finished' && !(t.type === 'arena' && t.status === 'running')) continue;
-        /*TSAVE1*/ try { const s = JSON.stringify(t, _rep); items.push(s === undefined ? 'null' : s); } catch (e) {}
+        if (t.status !== 'reg' && t.status !== 'finished' && !(t.status==='running'&&(t.type==='arena'||(!t.mix&&(!t.type||t.type==='swiss'))))) continue;
+        /*TSAVE1*/ try { const s = JSON.stringify(t, (k,v)=>k==='timer'?undefined:_rep(k,v)); items.push(s === undefined ? 'null' : s); } catch (e) {}
       }
       const _s = '[' + items.join(',') + ']';
       if (lastTournamentFile !== _s) {
@@ -524,6 +525,15 @@ function createLobby({ send, clients, roomsApi }) {
       for (const p of t.players.values()) { p.busy = busy.has(String(p.uid)); if (!p.busy) p.waitingSince = now; }
     }
   }
+  function restoreSwiss(t,now){
+    const boards=Array.isArray(t.cur)?t.cur:[];t.timer=null;let missing=0;
+    for(const b of boards){if(b.done)continue;const r=roomsApi.get(b.roomId);if(!r||r.finished||!r.white||!r.black||String(r.white.uid)!==String(b.white)||String(r.black.uid)!==String(b.black)){missing++;continue;}roomToBoard.set(b.roomId,{t,b});}
+    t.recoveryBlocked=missing>0||!boards.length;
+    if(t.recoveryBlocked){console.log('[swiss recovery] requires review',t.id,missing);return;}
+    if(boards.every(b=>b.done)){if(t.round>=t.rounds||[...t.players.values()].filter(p=>!p.withdrawn).length<2){finishT(t);return;}const delay=Math.max(1000,(t.nextAt||now+(t.interval||NEXT_ROUND_MS))-now);t.nextAt=now+delay;t.timer=setTimeout(()=>{if(t.status==='running')startRound(t);},delay);}
+    else t.timer=setTimeout(()=>checkNoShows(t,t.round),NOSHOW_MS);
+    if(t.timer&&t.timer.unref)t.timer.unref();
+  }
   function tLoad() {
     const st = require('./store');
     if (!st.isReady() || (roomsApi.restore && !roomsApi.restore())) {
@@ -536,6 +546,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     tFix();
     tReady = true;
+    for(const t of tournaments.values())if(t.status==='running'&&!t.mix&&(!t.type||t.type==='swiss'))restoreSwiss(t,Date.now());
     push();
   }
   setTimeout(tLoad, 0);
@@ -635,7 +646,7 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function pubT(t) {
     return {
-      id: t.id, name: t.name, tc: t.tc, status: t.status, finishedAt:t.finishedAt||0, pos: t.pos || 'std', game: t.game || 'sh', mixArena: !!t.mixArena,
+      id: t.id, name: t.name, tc: t.tc, status: t.status, finishedAt:t.finishedAt||0, recoveryBlocked:!!t.recoveryBlocked, pos: t.pos || 'std', game: t.game || 'sh', mixArena: !!t.mixArena,
       roundsWanted: t.roundsWanted || 0, interval: t.interval || 0,
       // 🪙 tanga taqsimoti — faqat turnir tugagach (ilovada ham ko'rinsin, nafaqat Telegramdagi posterda)
       pay: t.status === 'finished' ? { grp: t.payRegSum || [], top: t.payTop || [], mem: (t.payReg || []).filter(x => x.amt > 0).slice(0, 40) } : null,
@@ -722,7 +733,7 @@ function createLobby({ send, clients, roomsApi }) {
   function archivedTours(kind){return [...tournaments.values()].filter(t=>t.status==='finished'&&!t.hiddenAt&&(kind==='admin'||(t.type||'swiss')===kind)).sort((a,b)=>(b.finishedAt||b.created||0)-(a.finishedAt||a.created||0)||String(a.id).localeCompare(String(b.id)));}
   function sharedJson() {
     const sh = {
-      players: playersList(),
+      players: playersList(), archiveEpoch,
       tournaments: [...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)).concat(['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10))).map(pubT), promo: promoInfo(),
       simuls: visibleSimuls(false),
       tables: [...tables.values()].map(pubTbl),
@@ -1064,7 +1075,7 @@ function createLobby({ send, clients, roomsApi }) {
     try { payWin(room, b.white, b.black, t.id); } catch (e) {}   // ⭐ durang ham reytingli (mukofot faqat g'olibga — payWin ichida)
     toast(loseP.uid, '❌ ' + t.name + ': turnirdan chiqdingiz');
     toast(winP.uid, '✅ ' + t.name + ': keyingi turga o‘tdingiz');
-    if (t.status === 'running' && t.cur.every(x => x.done)) {
+    if (t.status === 'running' && !t.recoveryBlocked && t.cur.every(x => x.done)) {
       const left = [...t.players.values()].filter(p => !p.withdrawn && !p.out).length;
       if (t.round >= t.rounds || left < 2) finishT(t);
       else {
@@ -1217,7 +1228,7 @@ function createLobby({ send, clients, roomsApi }) {
     for (const p of [pw, pb]) {
       if (p.noshows >= 2 && !p.withdrawn) { p.withdrawn = true; toast(p.uid, '⚠️ ' + t.name + ': ketma-ket 2 marta kelmadingiz, turnirdan chiqarildingiz'); }
     }
-    if (t.status === 'running' && t.cur.every(x => x.done)) {
+    if (t.status === 'running' && !t.recoveryBlocked && t.cur.every(x => x.done)) {
       const left = [...t.players.values()].filter(p => !p.withdrawn).length;
       if (t.round >= t.rounds || left < 2) finishT(t);
       else {
@@ -1357,7 +1368,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (t.status === 'finished') return;
     if (t.timer) clearTimeout(t.timer);
     t.status = 'finished';
-    t.finishedAt = Date.now(); groupDeletes.finishTournament(t.id,t.finishedAt);groupDeletes.flush(); if (!t.paidOut) { t.paidOut = true; const r = economy.finishTournament(t.creatorUid, [...(t.paid || [])]); if (r.bonus) toast(t.creatorUid, '🪙 Yaratuvchi bonusi: +' + r.bonus); }
+    t.finishedAt = Date.now(); archiveEpoch++; groupDeletes.finishTournament(t.id,t.finishedAt);groupDeletes.flush(); if (!t.paidOut) { t.paidOut = true; const r = economy.finishTournament(t.creatorUid, [...(t.paid || [])]); if (r.bonus) toast(t.creatorUid, '🪙 Yaratuvchi bonusi: +' + r.bonus); }
     t.nextAt = 0;
     const st = t.type === 'arena' ? arenaStandings(t) : standings(t);
     if (t.type !== 'arena' && st[0]) sysChat(t, { sys: 'end', text: 'Turnir tugadi · G‘olib: ' + st[0].name });
@@ -2114,12 +2125,12 @@ function createLobby({ send, clients, roomsApi }) {
     if(m.type==='lbTHide'){
       if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;
       if(!t0||t0.status!=='finished')return err(c,'Faqat tugagan turnir'),true;
-      t0.hiddenAt=Date.now();saveTournaments();push();return true;
+      t0.hiddenAt=Date.now();archiveEpoch++;saveTournaments();push();return true;
     }
     if(m.type==='lbTArchivePage'){
       const kind=String(m.kind);if(!['swiss','arena','olympic','admin'].includes(kind)||kind==='admin'&&(!c.lb.tg||!economy.isAdmin(uid)))return true;
       const all=archivedTours(kind),page=Math.max(0,Math.min(Math.max(0,Math.ceil(all.length/10)-1),Math.floor(Number(m.page)||0)));
-      send(c.ws,{type:'lbTArchivePage',kind,page,total:all.length,items:all.slice(page*10,page*10+10).map(pubT)});return true;
+      send(c.ws,{type:'lbTArchivePage',kind,page,epoch:archiveEpoch,total:all.length,items:all.slice(page*10,page*10+10).map(pubT)});return true;
     }
     if(m.type==='lbTGame'){
       const player=t0&&t0.players.get(String(m.uid)),round=Number(m.round),r=player&&(player.res||[]).find(x=>x.rd===round&&!x.bye&&x.rid&&x.opp);
