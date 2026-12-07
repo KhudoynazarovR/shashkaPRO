@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
       - run: |
           for f in perfcontrol.js server.js memguard.js lobby.js kestoai.js botarena.js store.js; do node --check "$f" || exit 1; done
           node --test tests/perfcontrol.test.js tests/gamearchive.test.js tests/weekly.test.js test/tundraai.test.js test/dragonbook.test.js
