@@ -56,10 +56,18 @@ function edit(file, fn) { const p = path.join(ROOT, file); fs.writeFileSync(p, f
         ? 'gradle-8.11.1-' + kind + '.zip' : m);
   });
 
-  // 2) Versiya: har bir GitHub yig'ishida versionCode oshadi (Play shuni talab qiladi)
-  edit('android/app/build.gradle', s => s
-    .replace(/versionCode\s+\d+/, 'versionCode ' + RUN)
-    .replace(/versionName\s+"[^"]*"/, 'versionName "1.0.' + RUN + '"'));
+  // Test APK and Play release can coexist on the same device.
+  edit('android/app/build.gradle', s => {
+    const buildTypes = /^([ \t]*)buildTypes[ \t]*\{/m;
+    if (!buildTypes.test(s)) throw new Error('buildTypes not found');
+    return s.replace(buildTypes, '$&\n$1    debug {\n$1        applicationIdSuffix ".test"\n$1    }')
+      .replace(/versionCode\s+\d+/, 'versionCode ' + RUN)
+      .replace(/versionName\s+"[^"]*"/, 'versionName "1.0.' + RUN + '"');
+  });
+  const debugValues = path.join(ROOT, 'android/app/src/debug/res/values');
+  fs.mkdirSync(debugValues, { recursive: true });
+  fs.writeFileSync(path.join(debugValues, 'strings.xml'),
+    '<resources>\n    <string name="app_name">ShashkaPRO Test</string>\n    <string name="title_activity_main">ShashkaPRO Test</string>\n</resources>\n');
 
   // 3) Ikonkalar
   const D = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
