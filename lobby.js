@@ -481,8 +481,12 @@ function createLobby({ send, clients, roomsApi }) {
   function saveTournaments() {
     if (!tReady) return;
     try {
-      const arr = [...tournaments.values()].filter(t => { if (t.status !== 'reg' && t.status !== 'finished' && !(t.type === 'arena' && t.status === 'running')) return false; /*TSAVE1*/ try { JSON.stringify(t, _rep); return true; } catch (e) { return false; } });
-      const _s = JSON.stringify(arr, _rep);
+      const items = [];
+      for (const t of tournaments.values()) {
+        if (t.status !== 'reg' && t.status !== 'finished' && !(t.type === 'arena' && t.status === 'running')) continue;
+        /*TSAVE1*/ try { items.push(JSON.stringify(t, _rep)); } catch (e) {}
+      }
+      const _s = '[' + items.join(',') + ']';
       if (lastTournamentFile !== _s) {
         fs.writeFileSync(T_FILE + '.tmp', _s);
         fs.renameSync(T_FILE + '.tmp', T_FILE); /*TSAVE2*/
