@@ -182,6 +182,7 @@ const VER = String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8);
 const _zlib = require("zlib"), _cr = require("crypto");
 const _gzc = new Map();
 const _perf = require("./perfcontrol"), _compress = _perf.createCompressor(_gzc);
+const _htmlCache = new Map();
 const TXT = new Set([".html", ".js", ".css", ".svg", ".webmanifest"]);
 // ⚡ fayl mazmuni xeshi: index.html dagi skriptlar ?h=<xesh> bilan beriladi va telefonda 1 yil saqlanadi
 // (mazmun o'zgarsa xesh ham o'zgaradi — eski nusxa qolib ketmaydi). Takroriy kirishda bu fayllarga so'rov ketmaydi.
@@ -264,6 +265,11 @@ function serveFile(req, res) {
 
   // index.html ga guruh (xona) rejimi skriptini avtomatik ulaymiz
   if (base === "index.html") {
+    const flags = [/[?&]pad=1/.test(req.url || ""), /[?&]emb=1/.test(req.url || "")];
+    let theme = ""; try { theme = (require("./store").db || {}).platformTheme || ""; } catch (e) {}
+    const cacheKey = JSON.stringify([file, ...flags, theme]), old = _htmlCache.get(cacheKey), now = Date.now();
+    const headers = { "Content-Type": types[".html"], "Cache-Control": "no-cache" };
+    if (old && old.until > now) return sendSmart(req, res, headers, old.tag, () => old.buf);
     let html = fs.readFileSync(file, "utf8");
     // Telegramdan tashqarida kirish (sayt / Play Market ilovasi) — boshqa skriptlardan oldin
     if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?v=4"></script><script src="/i18n.js?v=11"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
@@ -323,7 +329,7 @@ function serveFile(req, res) {
     // 🎨 Admin tanlagan platforma foni sahifa bilan birga yuboriladi — qo'shimcha so'rov
     // ham, mavzu almashganda ko'z ilg'aydigan sakrash ham bo'lmaydi.
     try {
-      const _pth = (require('./store').db || {}).platformTheme || '';
+      const _pth = theme;
       if (_pth) html = html.replace('<script src="/theme.js', '<script>window.spPlatformTheme=' + JSON.stringify(_pth) + '</script><script src="/theme.js');
     } catch (e) {}
     // ⏳ Birinchi ekranga kerak bo'lmagan skriptlar sahifa ochilgandan keyin yuklanadi.
@@ -344,7 +350,10 @@ function serveFile(req, res) {
     }
     // 🪟 o'yin xonasi zal ichidagi oynada (emb=1): Telegram obyekti asosiy sahifadan olinadi (qayta yuklanmaydi, tebranish va h.k. ishlaydi)
     if (/[?&]emb=1/.test(req.url || "")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script>try{if(window.parent!==window&&window.parent.Telegram&&window.parent.Telegram.WebApp){window.Telegram=window.parent.Telegram;window.__spEmb=1}}catch(e){}</script>');
-    return sendSmart(req, res, { "Content-Type": types[".html"], "Cache-Control": "no-cache" }, "h-" + _cr.createHash("md5").update(html).digest("hex"), () => Buffer.from(html));
+    const page = { buf: Buffer.from(html), tag: "h-" + _cr.createHash("md5").update(html).digest("hex"), until: now + 5000 };
+    if (_htmlCache.size >= 8 && !_htmlCache.has(cacheKey)) _htmlCache.delete(_htmlCache.keys().next().value);
+    _htmlCache.set(cacheKey, page);
+    return sendSmart(req, res, headers, page.tag, () => page.buf);
   }
 
   if (TXT.has(ext)) { const _st = fs.statSync(file), _hq = new URL(req.url, "http://localhost").searchParams.get("h"); return sendSmart(req, res, { "Content-Type": types[ext], "Cache-Control": ((_hq && _hq === fileHash(requested)) || new URL(req.url, "http://localhost").searchParams.get("d") === VER) ? "public, max-age=31536000, immutable" : "no-cache" }, ext.slice(1) + "-" + _cr.createHash("md5").update(file).digest("hex").slice(0, 12) + "-" + _st.size + "-" + _st.mtimeMs, () => fs.readFileSync(file)); }
