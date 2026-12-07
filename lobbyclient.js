@@ -1902,7 +1902,7 @@
           de.style.display = "flex";
           setHtml(de, "<div class=\"hzDi\">🧩</div><div style=\"flex:1;min-width:0\"><small>Kunning masala ustasi</small><b>👑 " + esc(daily.name) + "</b></div><span class=\"hzN\">✅ " + esc(daily.n) + " ta</span>");
         }
-        if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) { loadDaily(); loadRecent(); }
+        if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) { loadDaily(); }
         renderRecent();
       }
       window.spBuildHome = tick;
