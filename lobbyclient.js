@@ -294,7 +294,7 @@
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; refreshPresence(); }
       } else if (m.type === "lbState") {
-        if (!m.clubs && S && S.clubs) m.clubs = S.clubs; if(window.__tlArchive&&window.__tlArchive.epoch!==m.archiveEpoch)window.__tlArchive=null; if(window.__tlArchive){var ar=window.__tlArchive.items||[];m.tournaments=(m.tournaments||[]).concat(ar.filter(t=>!m.tournaments.some(x=>x.id===t.id)));}   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
+        if (!m.clubs && S && S.clubs) m.clubs = S.clubs; if(!m.groupCups&&S&&S.groupCups)m.groupCups=S.groupCups; if(window.__tlArchive&&window.__tlArchive.epoch!==m.archiveEpoch)window.__tlArchive=null; if(window.__tlArchive){var ar=window.__tlArchive.items||[];m.tournaments=(m.tournaments||[]).concat(ar.filter(t=>!m.tournaments.some(x=>x.id===t.id)));}   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
         hasLobbyState = true; initialCounts = null; S = m; recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
@@ -4523,7 +4523,7 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=quiet-archive3";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=quiet-archive4";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
 ;(function(){var s=document.createElement("script");s.src="/tform.js?v=tournament-integration1";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */

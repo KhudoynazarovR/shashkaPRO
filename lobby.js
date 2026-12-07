@@ -717,10 +717,11 @@ function createLobby({ send, clients, roomsApi }) {
       outgoing: [...challenges.values()].filter(x => x.fromUid === uid)
         .map(x => ({ id: x.id, toUid: x.toUid, tc: x.tc }))
         .concat([...friends.values()].filter(f => f.fromUid === uid && f.toUid && Date.now() - f.at < BINV_TTL).map(f => ({ id: f.id, toUid: f.toUid, tc: f.tc, bot: 1 }))),
-      ...clubsPart(c, uid),
+      ...clubsPart(c, uid), ...groupCupPart(c,uid),
       clubOne: c.lb.cview ? clubsApi.one(uid, c.lb.cview) : null   // 🔍 faqat ochib turgan klubning to'liq ma'lumoti
     };
   }
+  function groupCupPart(c,uid){let rows=[];try{if(c.lb.tg)rows=require('./gcup.js').publicCups(uid,economy.isAdmin(uid));}catch(e){}const j=JSON.stringify(rows);if(c.lb.gcSent===j)return {};c.lb.gcSent=j;return {groupCups:rows};}
   // 👥 klublar ro'yxati o'zgarmagan bo'lsa qayta yuborilmaydi (mijoz oldingisini saqlab turadi)
   function clubsPart(c, uid) {
     let cl; try { cl = clubsApi.list(uid); } catch (e) { return {}; }
@@ -729,7 +730,7 @@ function createLobby({ send, clients, roomsApi }) {
     c.lb.clSent = j;
     return { clubs: cl };
   }
-  function visibleSimuls(test) { const list=[...simuls.values()].filter(x=>!!x.test===test); return list.filter(x=>['reg','running'].includes(x.status)).concat(list.filter(x=>!['reg','running'].includes(x.status)).sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0)).slice(0,test?10:50)).map(pubSimul); }
+  function visibleSimuls(test) { const list=[...simuls.values()].filter(x=>!x.hiddenAt&&!!x.test===test); return list.filter(x=>['reg','running'].includes(x.status)).concat(list.filter(x=>!['reg','running'].includes(x.status)).sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0)).slice(0,test?10:50)).map(pubSimul); }
   function archivedTours(kind){return [...tournaments.values()].filter(t=>t.status==='finished'&&!t.hiddenAt&&(kind==='admin'||(t.type||'swiss')===kind)).sort((a,b)=>(b.finishedAt||b.created||0)-(a.finishedAt||a.created||0)||String(a.id).localeCompare(String(b.id)));}
   function sharedJson() {
     const sh = {
@@ -2040,15 +2041,15 @@ function createLobby({ send, clients, roomsApi }) {
     if (!tReady) return false;
     const uid = String(c.lb.uid);
     for (const t of tournaments.values()) {
-      if (t.type !== 'arena' || t.mixArena || (t.game && t.game !== 'sh') || t.status !== 'running') continue;
+      const arena=t.type==='arena'; if(t.status!=='running'||t.mix||t.mixArena||(t.game&&t.game!=='sh')||(!arena&&t.type&&t.type!=='swiss'))continue;
       const b = (t.cur || []).find(x => !x.done && !x.bb && (String(x.white) === uid || String(x.black) === uid));
       if (!b) continue;
       const room = roomsApi.get(b.roomId);
-      if (!room || !room.arena || room.finished || !room.white || !room.black ||
+      if (!room || !!room.arena!==arena || room.finished || !room.white || !room.black ||
           String(room.white.uid) !== String(b.white) || String(room.black.uid) !== String(b.black)) continue;
       const color = String(b.white) === uid ? 'white' : 'black';
       const opp = t.players.get(color === 'white' ? b.black : b.white);
-      send(c.ws, { type: 'lbGo', resume: true, roomId: b.roomId, tid: t.id, regional: !!t.flag, reason: 'arena', mixArena: false, tname: t.name, round: 0, color, opponent: opp ? opp.name : '', tc: t.tc });
+      send(c.ws, { type: 'lbGo', resume: true, roomId: b.roomId, tid: t.id, regional: !!t.flag, reason: arena?'arena':'tournament', mixArena: false, tname: t.name, round: arena?0:t.round, color, opponent: opp ? opp.name : '', tc: t.tc });
       return true;
     }
     return false;
@@ -2122,6 +2123,7 @@ function createLobby({ send, clients, roomsApi }) {
     const uid = c.lb.uid;
     if(m.type==='lbSMChat')return smChatHandle(c,m);
     const t0 = tournaments.get(String(m.tid || ''));
+    if(m.type==='lbSMHide'){if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;const sm=simuls.get(String(m.sid||''));if(!sm||sm.status!=='finished')return err(c,'Faqat tugagan turnir'),true;sm.hiddenAt=Date.now();saveSimuls();push();return true;}
     if(m.type==='lbTHide'){
       if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;
       if(!t0||t0.status!=='finished')return err(c,'Faqat tugagan turnir'),true;

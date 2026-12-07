@@ -20,3 +20,31 @@ test('message expiry survives checkpoint; 429 retries; private messages ignored'
  q=C.createQueue({...opts,initial:saved});await q.tick();assert.equal(calls,0);now+=C.RESULT_MS;r={error_code:429,parameters:{retry_after:30}};await q.tick();assert.equal(calls,1);assert.equal(q.size(),1);now+=29000;await q.tick();assert.equal(calls,1);now+=1000;r={ok:true};await q.tick();assert.equal(calls,2);assert.equal(q.size(),0);
  assert.equal(C.cardDue({text:'🏁 x',cancelled:true},now).due,now+C.CANCEL_MS);
 });
+
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),os=require('node:os');
+const src=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+test('compact podium order and safe text, no podium on second page',()=>{
+ const code=src('lobbyclient.js').split('/* lobbyclient.js')[0],box={innerHTML:''},win={__tvPg:{}};
+ vm.runInNewContext(code,{window:win,document:{getElementById:id=>id==='tvPod'?box:null}});
+ const t={id:'x',status:'finished',players:[{uid:'a',name:'First',score:8,games:4},{uid:'b',name:'Second',score:7,games:4},{uid:'c',name:'<Third>',score:6,games:4}]};
+ win.spPod(t);assert.ok(box.innerHTML.indexOf('Second')<box.innerHTML.indexOf('First'));assert.ok(box.innerHTML.indexOf('First')<box.innerHTML.indexOf('&lt;Third&gt;'));assert.ok(!box.innerHTML.includes('<Third>'));
+ win.__tvPg.x=1;win.spPod(t);assert.equal(box.innerHTML,'');assert.ok(!src('tarena.js').includes('function fanfare()'));assert.ok(!src('lobbyclient.js').includes('src="/podium.jpg"'));
+});
+test('legacy game lookup survives restart and does not return wrong opponent',async()=>{
+ const {createArchive}=require('../gamearchive'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-tarchive-'));
+ try{
+ const store={users:()=>({}),isReady:()=>true},game={id:'TabcR1B1',at:1700000000000,wu:'1',bu:'2',w:'A',b:'B',win:'white',m:[[5,0,4,1,[]]]};
+ let a=createArchive(store,dir,{background:false,log:false});assert.equal(a.record(game),true);await a.sync();
+ a=createArchive(store,dir,{background:false,log:false});assert.equal((await a.findRoom(game.id,'1','2')).w,'A');assert.equal(await a.findRoom(game.id,'2','1'),null);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('Swiss recovery reattaches exact seats and blocks missing boards',()=>{
+ const s=src('lobby.js'),i=s.indexOf('  function restoreSwiss('),j=s.indexOf('  function tLoad()',i),rooms=new Map(),links=new Map(),timers=[];
+ const restore=vm.runInNewContext(s.slice(i,j)+'\nrestoreSwiss',{roomsApi:{get:id=>rooms.get(id)},roomToBoard:links,console:{log:()=>{}},NOSHOW_MS:120000,NEXT_ROUND_MS:1000,setTimeout:(fn,ms)=>{timers.push(ms);return{unref(){}}},finishT:()=>{},startRound:()=>{},checkNoShows:()=>{}});
+ const t={id:'t',status:'running',round:1,rounds:2,cur:[{roomId:'r',white:'1',black:'2'}],players:new Map()};rooms.set('r',{white:{uid:'1'},black:{uid:'2'}});restore(t,100);assert.equal(t.recoveryBlocked,false);assert.equal(links.get('r').t,t);assert.equal(timers[0],120000);rooms.clear();restore(t,100);assert.equal(t.recoveryBlocked,true);assert.equal(timers.length,1);
+});
+test('finished results can be hidden by authenticated admin only',()=>{
+ const s=src('lobby.js'),i=s.indexOf("    if(m.type==='lbTHide'){"),j=s.indexOf("    if(m.type==='lbTArchivePage'){",i);let saved=0,denied=0;const t={status:'finished',players:new Map()};
+ const fn=vm.runInNewContext('(function(c,m){const uid=c.lb.uid;'+s.slice(i,j)+'})',{t0:t,archiveEpoch:1,economy:{isAdmin:id=>id==='admin'},err:()=>denied++,saveTournaments:()=>saved++,push:()=>{},Date});
+ assert.equal(fn({lb:{uid:'owner',tg:true}},{type:'lbTHide'}),true);assert.equal(t.hiddenAt,undefined);assert.equal(fn({lb:{uid:'admin',tg:false}},{type:'lbTHide'}),true);assert.equal(t.hiddenAt,undefined);assert.equal(fn({lb:{uid:'admin',tg:true}},{type:'lbTHide'}),true);assert.ok(t.hiddenAt>0);assert.equal(saved,1);assert.equal(denied,2);
+});
