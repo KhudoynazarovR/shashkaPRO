@@ -15,5 +15,5 @@ jobs:
         with:
           node-version: '22'
       - run: |
-          for f in perfcontrol.js server.js memguard.js lobby.js kestoai.js botarena.js; do node --check "$f" || exit 1; done
+          for f in perfcontrol.js server.js memguard.js lobby.js kestoai.js botarena.js store.js; do node --check "$f" || exit 1; done
           node --test tests/perfcontrol.test.js
