@@ -98,15 +98,22 @@ function encode(board, side, secs) {
 const CFILE = path.join(__dirname, 'data', 'engcache.json');
 const CACHE = new Map(), DEEP = new Set(), ROOMK = new Map();
 try { const o = JSON.parse(fs.readFileSync(CFILE, 'utf8')); (o.c || []).forEach(x => CACHE.set(x[0], x[1])); (o.d || []).forEach(k => DEEP.add(k)); console.log('[KestoG] xotira:', CACHE.size, 'pozitsiya,', DEEP.size, 'saboq'); } catch (e) {}
-let cDirty = false;
-setInterval(() => {
-  if (!cDirty) return; cDirty = false;
-  try { fs.mkdirSync(path.dirname(CFILE), { recursive: true }); fs.writeFileSync(CFILE, JSON.stringify({ c: [...CACHE.entries()].slice(-60000), d: [...DEEP].slice(-20000) })); } catch (e) {}
+let cDirty = false, cWriting = false, memRevision = 0;
+setInterval(async () => {
+  if (!cDirty || cWriting) return;
+  cDirty = false; cWriting = true;
+  try {
+    const snapshot = JSON.stringify({ c: [...CACHE.entries()].slice(-60000), d: [...DEEP].slice(-20000) });
+    await fs.promises.mkdir(path.dirname(CFILE), { recursive: true });
+    await fs.promises.writeFile(CFILE + '.tmp', snapshot);
+    await fs.promises.rename(CFILE + '.tmp', CFILE);
+  } catch (e) { cDirty = true; console.log('[KestoG] xotira saqlash xato:', e.message); }
+  finally { cWriting = false; }
 }, 5 * 60 * 1000).unref();
 function remember(key, secs, r) {
   CACHE.delete(key); CACHE.set(key, { secs, r });
   if (CACHE.size > 60000) CACHE.delete(CACHE.keys().next().value);
-  cDirty = true;
+  cDirty = true; memRevision++;
 }
 // bot yutqazdi → o'sha o'yindagi pozitsiyalarni "saboq" sifatida belgilaymiz
 function learn(roomId) {
@@ -115,12 +122,12 @@ function learn(roomId) {
   const last = ks.slice(-LEARN_LAST);   // xato odatda yutqazishdan oldingi oxirgi yurishlarda — butun partiyani emas
   last.forEach(k => { CACHE.delete(k); DEEP.add(k); });
   while (DEEP.size > 20000) DEEP.delete(DEEP.values().next().value);
-  cDirty = true;
+  cDirty = true; memRevision++;
   console.log('[KestoG] saboq olindi:', roomId, last.length, 'pozitsiya');
   return last.length;
 }
 const LEARN_LAST = 10;
-function clearDeep() { const n = DEEP.size; DEEP.clear(); cDirty = true; return n; }   // 🧹 ustaxonadan: hamma saboqlarni o'chirish
+function clearDeep() { const n = DEEP.size; DEEP.clear(); cDirty = true; memRevision++; return n; }   // 🧹 ustaxonadan: hamma saboqlarni o'chirish
 function track(roomId, key) {
   if (!roomId) return;
   const id = String(roomId).slice(0, 40); let a = ROOMK.get(id);
@@ -245,26 +252,29 @@ function review(list, cb) {
 
 // ---------- xotira (saboqlar + chuqur hisoblar) bazada saqlanadi — deploydan keyin ham yo'qolmaydi
 const zlib = require("zlib");
-function packMem() {
+async function packMem() {
   const c = [...CACHE.entries()].filter(e => e[1].secs >= 5).slice(-12000);
-  return zlib.gzipSync(Buffer.from(JSON.stringify({ c: c, d: [...DEEP].slice(-8000) }))).toString("base64");
+  const snapshot = Buffer.from(JSON.stringify({ c: c, d: [...DEEP].slice(-8000) }));
+  return (await require('util').promisify(zlib.gzip)(snapshot)).toString("base64");
 }
 setTimeout(() => {
   let st = null; try { st = require("./store.js"); } catch (e) { return; }
   if (!st.kvGet) return;
-  st.kvGet("engmem").then(v => {
+  st.kvGet("engmem").then(async v => {
     if (typeof v === "string") {
       try {
-        const o = JSON.parse(zlib.gunzipSync(Buffer.from(v, "base64")).toString());
+        const o = JSON.parse((await require("util").promisify(zlib.gunzip)(Buffer.from(v, "base64"))).toString());
         (o.c || []).forEach(x => { if (!CACHE.has(x[0])) CACHE.set(x[0], x[1]); }); (o.d || []).forEach(k => DEEP.add(k));
         console.log("[KestoG] bazadan xotira:", (o.c || []).length, "chuqur hisob,", (o.d || []).length, "saboq");
       } catch (e) { console.log("[KestoG] xotira o'qilmadi:", e.message); }
     }
-    let memDirty = false, lastN = CACHE.size + DEEP.size;
-    setInterval(() => {
-      const n = CACHE.size + DEEP.size + PONDER.n;
-      if (n === lastN && !memDirty) return; lastN = n;
-      st.kvSet("engmem", packMem());
+    let lastRevision = -1, saving = false;
+    setInterval(async () => {
+      if (saving || lastRevision === memRevision) return;
+      const rev = memRevision; saving = true;
+      try { if (await st.kvSet("engmem", await packMem())) lastRevision = rev; }
+      catch (e) { console.log("[KestoG] bazaga xotira saqlash xato:", e.message); }
+      finally { saving = false; }
     }, 10 * 60 * 1000).unref();
   });
 }, 5000).unref();
