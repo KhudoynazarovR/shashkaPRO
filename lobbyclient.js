@@ -133,6 +133,7 @@
         if(frame&&/^Sm[0-9a-f]{16}G\d+$/.test(oldRoom)&&oldRoom.replace(/G\d+$/,"")===id.replace(/G\d+$/,"")){
           try{if(frame.contentWindow.__rcSwitch&&frame.contentWindow.__rcSwitch(id)){ov.dataset.room=id;return;}}catch(e){}
         }
+        if (quickAssignedRoom && quickAssignedRoom !== id) quickAssignedRoom = "";
         ov.dataset.room = id; ov.dataset.assigned = assigned ? "1" : "";
         ov.innerHTML = "<iframe src=\"" + location.pathname + "?room=" + encodeURIComponent(id) + "&emb=1" + (assigned ? "&assigned=1" : "") + "\" allow=\"autoplay; microphone; clipboard-read; clipboard-write\" style=\"position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b1017\"></iframe>";
         sendMsg({ type: "lbInRoom", v: true });
