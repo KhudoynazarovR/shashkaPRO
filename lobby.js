@@ -209,6 +209,10 @@ function createLobby({ send, clients, roomsApi }) {
   const groupQuick = new Map(), groupQuickCd = new Map(), groupQuickUserCd = new Map();
   const GROUP_QUICK_MS = 300000, GROUP_QUICK_DELAY = 5000, GROUP_QUICK_COOLDOWN = 60000;
   const groupCommandCd = new Map();
+  const cleanup = require('./groupcleanup.js');
+  const groupDeletes = cleanup.start(tgCall);
+  function trackQuick(ad,x,card){const info=cleanup.cardDue(card);if(info.kind==='search')info.due=ad.expires+15000;groupDeletes.track(x.chat,x.mid,info);groupDeletes.flush();}
+  function stageQuick(ad,x,card){const info=cleanup.cardDue(card);if(info.kind==='search')info.due=ad.expires+15000;if(!groupDeletes.stage(x.chat,x.mid,info.kind,info.due))groupDeletes.track(x.chat,x.mid,info);groupDeletes.flush();}
   const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
   function quickAvailable(uid) {
     const id = String(uid);
@@ -233,7 +237,9 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function deleteQuickAd(chat, mid, tries = 0) {
     if (!mid) return;
+    if (!groupDeletes.stage(chat,mid,'cancel',Date.now()))groupDeletes.track(chat,mid,{kind:'cancel',due:Date.now()});groupDeletes.flush();
     tgCall('deleteMessage', { chat_id: chat, message_id: mid }).then(r => {
+      if(r&&(r.ok||/message to delete not found/i.test(r.description||''))){groupDeletes.forget(chat,mid);groupDeletes.flush();}
       if (r && !r.ok && r.error_code === 429 && tries < 2) {
         setTimeout(() => deleteQuickAd(chat, mid, tries + 1), Math.max(1, Number((r.parameters || {}).retry_after) || 1) * 1000).unref();
       }
@@ -277,7 +283,7 @@ function createLobby({ send, clients, roomsApi }) {
     const finalRow = [{text:'🔄 Yangi o‘yin',callback_data:'spq:new',style:'success'}];
     if (room.quickArchiveKey) finalRow.push({text:'▶ O‘yinni ko‘rish',url:quickAppLink()+'?startapp=ar_'+room.quickArchiveKey,style:'primary'});
     kb.push(finalRow);
-    return { text:'🏁 SHASHKAPRO — NATIJA\n\n'+label+'\n\n⚪ '+side(W,'white',meta.we)+'\n⚫ '+side(B,'black',meta.be)+'\n\n'+score+' · '+status+(why?'\n'+why:'')+(!d?'\nReyting o‘zgarmadi':'')+'\n\n⏱ '+dur+' · '+Math.ceil((room.plies||0)/2)+' yurish\n👁 '+(room.quickViewers ? room.quickViewers.size : 0)+' ta tomoshabin', reply_markup:{inline_keyboard:kb} };
+    return { cancelled, text:'🏁 SHASHKAPRO — NATIJA\n\n'+label+'\n\n⚪ '+side(W,'white',meta.we)+'\n⚫ '+side(B,'black',meta.be)+'\n\n'+score+' · '+status+(why?'\n'+why:'')+(!d?'\nReyting o‘zgarmadi':'')+'\n\n⏱ '+dur+' · '+Math.ceil((room.plies||0)/2)+' yurish\n👁 '+(room.quickViewers ? room.quickViewers.size : 0)+' ta tomoshabin', reply_markup:{inline_keyboard:kb} };
   }
   function editGroupQuick(ad, x) {
     const card = ad.card;
@@ -287,7 +293,8 @@ function createLobby({ send, clients, roomsApi }) {
       for (let i=0;i<3;i++) {
         if (ad.card !== card) return;
         let r;
-        try { r = await tgCall('editMessageText',{chat_id:x.chat,message_id:x.mid,...card}); } catch (_) { continue; }
+        const {cancelled,...payload}=card;
+        try { r = await tgCall('editMessageText',{chat_id:x.chat,message_id:x.mid,...payload}); } catch (_) { continue; }
         if (r && (r.ok || /message is not modified/i.test(r.description||''))) return;
         if (r && r.error_code===429) {
           await new Promise(resolve=>setTimeout(resolve,Math.max(1,Number((r.parameters||{}).retry_after)||1)*1000));
@@ -297,7 +304,7 @@ function createLobby({ send, clients, roomsApi }) {
     });
   }
   function setGroupQuickCard(ads, card) {
-    for (const ad of ads || []) { ad.card = card; ad.ended = card.text.startsWith('🏁'); for (const x of ad.messages) editGroupQuick(ad,x); }
+    for (const ad of ads || []) { ad.card = card; ad.ended = card.text.startsWith('🏁'); for (const x of ad.messages) {stageQuick(ad,x,card);editGroupQuick(ad,x);} }
   }
   function takeQuickAds(...uids) { return uids.map(uid=>dropQuick(uid,true)).filter(Boolean); }
   function dropQuick(uid, keepAd = false) {
@@ -327,11 +334,12 @@ function createLobby({ send, clients, roomsApi }) {
       try {
         const searchCard = groupQuickSearchCard(ad, link);
         const sentCard = ad.card || searchCard;
-        const r = await tgCall('sendMessage', { chat_id: chat, disable_notification:true, ...sentCard });
+        const {cancelled,...payload}=sentCard;
+        const r = await tgCall('sendMessage', { chat_id: chat, disable_notification:true, ...payload });
         const mid = r && r.ok && r.result && r.result.message_id;
         if (mid) {
           if (groupQuickActive(ad) || ad.claimed) {
-            const x = { chat, mid }; ad.messages.push(x);
+            const x = { chat, mid }; ad.messages.push(x);trackQuick(ad,x,ad.card||sentCard);
             if (ad.card && ad.card !== sentCard) editGroupQuick(ad,x);
           } else deleteQuickAd(chat, mid);
         }
@@ -391,7 +399,7 @@ function createLobby({ send, clients, roomsApi }) {
       const mid=r&&r.ok&&r.result&&r.result.message_id;
       if (!mid) {console.log('[shashkapro send]',r&&r.error_code,r&&r.description);closeCommandAd(ad);return 'Telegram xabarni yubormadi. Qayta bosing';}
       if (!groupQuickActive(ad)&&!ad.claimed) {deleteQuickAd(chat,mid);return '';}
-      const x={chat,mid};ad.messages.push(x);if(ad.card!==sentCard)editGroupQuick(ad,x);
+      const x={chat,mid};ad.messages.push(x);trackQuick(ad,x,ad.card||sentCard);if(ad.card!==sentCard)editGroupQuick(ad,x);
     } catch(e) {console.log('[shashkapro send]',e.message);closeCommandAd(ad);return 'Xabar yuborilmadi. Qayta bosing';}
     setTimeout(()=>{if(groupQuick.get(ad.id)===ad)closeCommandAd(ad);},Math.max(0,ad.expires-Date.now())).unref();
     return '';
@@ -1341,7 +1349,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (t.status === 'finished') return;
     if (t.timer) clearTimeout(t.timer);
     t.status = 'finished';
-    t.finishedAt = Date.now(); if (!t.paidOut) { t.paidOut = true; const r = economy.finishTournament(t.creatorUid, [...(t.paid || [])]); if (r.bonus) toast(t.creatorUid, '🪙 Yaratuvchi bonusi: +' + r.bonus); }
+    t.finishedAt = Date.now(); groupDeletes.finishTournament(t.id,t.finishedAt);groupDeletes.flush(); if (!t.paidOut) { t.paidOut = true; const r = economy.finishTournament(t.creatorUid, [...(t.paid || [])]); if (r.bonus) toast(t.creatorUid, '🪙 Yaratuvchi bonusi: +' + r.bonus); }
     t.nextAt = 0;
     const st = t.type === 'arena' ? arenaStandings(t) : standings(t);
     if (t.type !== 'arena' && st[0]) sysChat(t, { sys: 'end', text: 'Turnir tugadi · G‘olib: ' + st[0].name });
