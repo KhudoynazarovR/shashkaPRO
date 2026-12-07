@@ -17,6 +17,6 @@ jobs:
       - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
       - run: |
           for f in dbserialize.js perfcontrol.js server.js memguard.js lobby.js kestoai.js botarena.js store.js webauth.js homex.js arenaview.js lobbyclient.js navbar.js rooms.js economy.js weblogin.js pztour.js quests.js socialview.js voice.js tekshir.js tlist.js tarena.js roomclient.js; do node --check "$f" || exit 1; done
-          node --test tests/quick-room-routing.test.js tests/admin-announcement.test.js tests/read-save.test.js tests/transport-regression.test.js tests/dbserialize.test.js tests/home-startup.test.js tests/perfcontrol.test.js tests/gamearchive.test.js tests/weekly.test.js test/tundraai.test.js test/dragonbook.test.js
+          node --test tests/tournament-integration.test.js tests/quick-room-routing.test.js tests/admin-announcement.test.js tests/read-save.test.js tests/transport-regression.test.js tests/dbserialize.test.js tests/home-startup.test.js tests/perfcontrol.test.js tests/gamearchive.test.js tests/weekly.test.js test/tundraai.test.js test/dragonbook.test.js
           node tests/dbserialize-bench.js
           node tests/db-real-compare.js --synthetic

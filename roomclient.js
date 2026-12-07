@@ -1355,7 +1355,7 @@
       st.arenaFirstDeadline = performance.now() + Math.max(0, raw - (Number(m.srvNow) || raw));
     }
     function canBerserk() {
-      if (!st.everJoined || !st.arena || st.noBerserk || st.finished || !bothIn() || !/^(white|black)$/.test(st.color) || (st.berserk && st.berserk[st.color]) || st.optN > 0) return false;
+      if (!st.everJoined || (!st.arena && !st.swissBerserk) || st.noBerserk || st.finished || !bothIn() || !/^(white|black)$/.test(st.color) || (st.berserk && st.berserk[st.color]) || st.optN > 0) return false;
       if (typeof st.berserkAllowed === "boolean") return st.berserkAllowed;
       var first = st.opening && st.opening.side === "b" ? "black" : "white";
       return st.color === first ? st.moves.length === 0 : st.moves.length <= 1;
@@ -2309,7 +2309,7 @@
         st.drawOffer = m.drawOffer || null;
         st.kingOnly = m.kingOnly;
         st.drawInfo = m.drawInfo || null; st.drawText = m.drawText || null; st.canDraw = !!m.canDraw;
-        st.arena = !!m.arena; st.quickFirst = !!m.quickFirst;
+        st.arena = !!m.arena; st.swissBerserk = !!m.swissBerserk; st.quickFirst = !!m.quickFirst;
         syncFirstDeadline(m);
         st.berserkAllowed = typeof m.berserkAllowed === "boolean" ? m.berserkAllowed : undefined;
         st.berserk = m.berserk || { white: false, black: false };

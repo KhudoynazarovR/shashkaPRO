@@ -1,33 +1,16 @@
 ;(function () {
-  if (window.spPod) return;
-  function e(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  var PZT = { 3: [50,30,20], 4: [40,28,20,12], 5: [35,25,18,13,9], 6: [30,22,17,13,10,8], 7: [28,20,15,12,10,8,7], 8: [26,19,15,12,10,8,5,5], 9: [24,18,14,11,10,8,6,5,4], 10: [22,17,13,11,9,8,7,5,4,4] };
-  window.spPod = function (t) {
-    var box = document.getElementById("tvPod");
-    var live = document.getElementById("tvLive");
-    if (live && live.parentNode) live.parentNode.style.display = t.status === "finished" ? "none" : "";
-    if (!box) return;
-    if (t.status !== "finished") { box.innerHTML = ""; return; }
-    var pl = (t.players || []).filter(function (p) { return p.games > 0 && (t.type === "arena" || !p.withdrawn); });
-    var aw = t.awards || [];
-    if (!aw.length && t.prize > 0) {
-      var sh = pl.length >= 3 ? PZT[Math.min(t.places || 3, pl.length)] : pl.length === 2 ? [60, 40] : pl.length === 1 ? [100] : [];
-      aw = sh.map(function (pc, i) { return { uid: pl[i].uid, name: pl[i].name, place: i + 1, amt: Math.floor(t.prize * pc / 100) }; });
-    }
-    var top = [0, 1, 2].map(function (i) { var p = pl[i]; if (!p) return null; var a = aw.filter(function (x) { return x.place === i + 1; })[0]; return { name: p.name, amt: a ? a.amt : 0 }; });
-    if (!top[0]) { box.innerHTML = ""; return; }
-    var M = ["🥇", "🥈", "🥉"], H = [118, 88, 66], C = ["#f5c542", "#c9d1dc", "#d58a4e"];
-    function col(i) {
-      var p = top[i]; if (!p) return '<div style="flex:1"></div>';
-      return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0">' +
-        '<div style="font-size:30px;line-height:1">' + M[i] + '</div>' +
-        '<div style="max-width:100%;font-weight:700;font-size:14px;margin:4px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + e(p.name) + '</div>' +
-        (p.amt ? '<div style="font-size:13px;color:#ffd54a;margin-bottom:6px">+' + p.amt + ' 🪙</div>' : '<div style="height:6px"></div>') +
-        '<div style="width:100%;height:' + H[i] + 'px;border-radius:10px 10px 0 0;background:linear-gradient(180deg,' + C[i] + ',' + C[i] + '88);display:flex;align-items:flex-start;justify-content:center;padding-top:8px;box-sizing:border-box;font-size:26px;font-weight:800;color:#1a1a1a">' + (i + 1) + '</div></div>';
-    }
-    box.innerHTML = '<div class="tvSec"><div class="tvSh">🏆 Shohsupa</div><div style="display:flex;gap:8px;align-items:flex-end;padding:6px 4px 0">' + col(1) + col(0) + col(2) + '</div></div>';
+  if(window.spPod)return;
+  function e(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+  window.spPod=function(t){
+    var box=document.getElementById('tvPod'),live=document.getElementById('tvLive');
+    if(live&&live.parentNode)live.parentNode.style.display=t.status==='finished'?'none':'';
+    if(!box)return;
+    if(t.status!=='finished'||(window.__tvPg||{})[String(t.id)]>0){box.innerHTML='';return;}
+    var top=(t.players||[]).filter(p=>p.games>0).slice(0,3),aw=t.awards||[],med=['🥇','🥈','🥉'];
+    box.innerHTML=top.length?'<div class="tvSec"><div style="display:grid;grid-template-columns:repeat('+top.length+',minmax(0,1fr));gap:6px;padding:4px 0">'+(top.length===3?[1,0,2]:top.map((p,i)=>i)).map(i=>{var p=top[i],a=aw.find(x=>String(x.uid)===String(p.uid));return '<div style="min-width:0;text-align:center;padding:7px 3px;border:1px solid '+(i===0?'#bda052':'rgba(255,255,255,.15)')+';border-radius:9px;background:rgba(255,255,255,.04)"><div style="font-size:20px">'+med[i]+'</div><div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e(p.name)+'</div><div style="font-size:14px;font-weight:700">'+e(p.score||0)+' ochko</div>'+(a&&a.amt>0?'<div style="font-size:12px;color:#e7c36c">🪙 '+e(a.amt)+'</div>':'')+'</div>';}).join('')+'</div></div>':'';
   };
 })();
+
 /* lobbyclient.js — onlayn zal va turnirlar (brauzer qismi).
    index.html ga server avtomatik ulaydi. O'yin xonalari roomclient.js orqali ochiladi (?room=ID). */
 (function () {
@@ -311,7 +294,7 @@
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; refreshPresence(); }
       } else if (m.type === "lbState") {
-        if (!m.clubs && S && S.clubs) m.clubs = S.clubs;   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
+        if (!m.clubs && S && S.clubs) m.clubs = S.clubs; if(!m.groupCups&&S&&S.groupCups)m.groupCups=S.groupCups; if(window.__tlArchive&&window.__tlArchive.epoch!==m.archiveEpoch)window.__tlArchive=null; if(window.__tlArchive){var ar=window.__tlArchive.items||[];m.tournaments=(m.tournaments||[]).concat(ar.filter(t=>!m.tournaments.some(x=>x.id===t.id)));}   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
         hasLobbyState = true; initialCounts = null; S = m; recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
@@ -331,6 +314,9 @@
       } else if(m.type==="lbSMChatState"){smChatRender(m);
       } else if(m.type==="lbSMReplay"){smReplay(m);
       } else if(m.type==="lbSMStats"){masterStatsData=m.data;if(panelOpen&&curTab==="s")renderSimuls();
+      } else if(m.type==='lbTGame'){var req=window.__tvArchiveRequest;if(req&&String(window.__tvCur)===req.tid&&m.tid===req.tid&&m.uid===req.uid&&m.round===req.round){window.__tvArchiveRequest=null;if(m.game){var g=m.game;window.spBoardOpen({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:(g.m||[]).map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});}else toast(m.error||'Partiya arxivda topilmadi',null,3000);}
+      } else if(m.type==='lbGroupsList'||m.type==='lbGroupsSaved'||m.type==='lbGroupsError'){if(window.__tlGroupsResponse)window.__tlGroupsResponse(m);
+      } else if(m.type==='lbTArchivePage'){if(S&&S.archiveEpoch!==m.epoch)return;window.__tlArchive=m;if(S){S.tournaments=(S.tournaments||[]).filter(t=>!m.items.some(x=>x.id===t.id)).concat(m.items);}if(window.__tlRefresh)window.__tlRefresh();
       } else if (m.type === "lbShareReady" || m.type === "lbShareFail") {
         var ps = pendingShare; pendingShare = null;
         if (ps) {
@@ -748,8 +734,8 @@
         $("lbTdur").style.display = a ? "" : "none";
         $("lbTin").style.display = "none";
         $("lbSw").style.display = this.value === "swiss" ? "" : "none";
-        var K = this.value, I = $("lbTinfo"); if (I) I.textContent = K === "swiss" ? "Shveytsar: turlar bo‘yicha o‘ynaladi, kamida 3 o‘yinchi kerak." : K === "olympic" ? "Olimpiya: yutgan keyingi bosqichga o‘tadi, yutqazgan o‘yindan chiqadi." : "Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1).";
-        { var br = $("lbTbzr"); if (br) br.style.display = K === "arena" ? "" : "none"; } { var bo = $("lbTbotr"); if (bo) bo.style.display = K === "arena" ? "" : "none"; } { var mr = $("lbTmgr"); if (mr) mr.style.display = K === "arena" ? "" : "none"; }
+        var K = this.value, I = $("lbTinfo"); if (I) I.textContent = K === "swiss" ? "Shveytsar: kamida 3 o‘yinchi. 2/1/0 ochko. Ixtiyoriy Berserk: vaqt yarmi, qo‘shimcha vaqt yo‘q, kamida 7 yurishdan keyingi g‘alabaga +1." : K === "olympic" ? "Olimpiya: yutgan keyingi bosqichga o‘tadi, yutqazgan o‘yindan chiqadi." : "Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1).";
+        { var br = $("lbTbzr"), bz = $("lbTbz"); if (br) br.style.display = (K === "arena" || K === "swiss") ? "" : "none"; if (bz && bz.dataset.kind !== K) { bz.checked = K === "arena"; bz.dataset.kind = K; } } { var bo = $("lbTbotr"); if (bo) bo.style.display = K === "arena" ? "" : "none"; } { var mr = $("lbTmgr"); if (mr) mr.style.display = K === "arena" ? "" : "none"; }
       };
       $("lbTk").onchange();
       var PZT = { 3: [50,30,20], 4: [40,28,20,12], 5: [35,25,18,13,9], 6: [30,22,17,13,10,8], 7: [28,20,15,12,10,8,7], 8: [26,19,15,12,10,8,5,5], 9: [24,18,14,11,10,8,6,5,4], 10: [22,17,13,11,9,8,7,5,4,4] };
@@ -763,6 +749,7 @@
       (function () { var _f0 = $("lbTform"); if (_f0) _f0.style.display = "none"; })();
       $("lbTCreate").onclick = function () {
         if($("lbTk").value==="master"){if(window.lbMasterCreate)window.lbMasterCreate();return;}
+        if(window.__tfTimeOK&&!window.__tfTimeOK()){toast('Vaqt noto‘g‘ri: 0–180 daqiqa, 0–60 soniya',null,3000);return;}
         var _okc = window.lbAtOk(); _okc && sendMsg(Object.assign({ type: "lbTCreate", startAt: window.lbAt(), clubIds: lbClubIds(), kind: $("lbTk").value, pos: $("lbTp").value, duration: Number($("lbTdur").value), startIn: Number($($("lbTk").value === "arena" ? "lbTin" : "lbTsin").value), rounds: Number($("lbTr").value), interval: Number($("lbTiv").value), name: $("lbTn").value, tc: (window.__tfTc ? window.__tfTc() : $("lbTtc").value), berserk: $("lbTbz").checked, rated: !($("lbTrated") && $("lbTrated").value === "0"), chat: !($("lbTchat") && $("lbTchat").value === "0"), botIds: [].map.call(document.getElementsByClassName("lbTbot"), function (x) { return x.checked ? x.value : null; }).filter(Boolean), prize: Number($("lbTpz").value)||0, places: Number($("lbTpl").value)||3, minGames: $("lbTmg") ? Number($("lbTmg").value) || 0 : 0 }, window.__tfx ? window.__tfx() : {}));
         $("lbTn").value = ""; if (_okc) { var _tf = $("lbTform"); if (_tf) _tf.style.display = "none"; } try { var _d = $("lbTclD"); if (_d) _d.open = false; var _cb = document.querySelectorAll("#lbTclD input[type=checkbox]"); for (var _i = 0; _i < _cb.length; _i++) _cb[_i].checked = false; } catch (e) {}
       };
@@ -2129,7 +2116,7 @@ document.head.appendChild(_as); }
         var _p2 = function (n) { return ("0" + n).slice(-2); }, _ex = [];
         if (t.startAt && t.status === "reg") { var _d = new Date(t.startAt); _ex.push("🕐 " + (_d.toDateString() === new Date().toDateString() ? "" : _p2(_d.getDate()) + "." + _p2(_d.getMonth() + 1) + " ") + _p2(_d.getHours()) + ":" + _p2(_d.getMinutes())); }
         if (t.prize > 0) _ex.push("🪙 Mukofot: " + t.prize + " (" + (t.places || 3) + " o‘ringa)");
-        if (arena) _ex.push(t.berserk === false ? "⚡ Berserk yo‘q" : "⚡ Berserk");
+        if (arena || (t.type === 'swiss' && t.berserk)) _ex.push(t.berserk === false ? "⚡ Berserk yo‘q" : "⚡ Berserk");
         _ex.push(t.rated === false ? "🤝 Reytingsiz" : "⭐ Reytingli");
         var _st0 = st; if (_ex.length) st += (st ? "<br>" : "") + _ex.join(" · ");
         var _bs = t.status === "reg" ? "Ro‘yxat ochiq" : (t.status === "running" ? "O‘ynalmoqda" : "Tugagan");
@@ -2804,7 +2791,7 @@ document.head.appendChild(_as); }
       var a = b.getAttribute('data-tv');
       if (a === 'join') send({ type: 'lbTJoin', tid: curId });
       else if (a === 'leave') { if (confirm('Turnirdan chiqasizmi?')) send({ type: 'lbTLeave', tid: curId }); }
-      else if (a === 'game') { if (window.__tvShowGame) window.__tvShowGame(b.getAttribute('data-rid')); }
+      else if (a === 'game') { if(b.hasAttribute('data-round')){var tr=b.closest('tr'),uid=tr&&tr.getAttribute('data-uid');window.__tvArchiveRequest={tid:String(curId),uid:String(uid),round:Number(b.getAttribute('data-round'))};send({type:'lbTGame',...window.__tvArchiveRequest});}else if(window.__tvShowGame)window.__tvShowGame(b.getAttribute('data-rid')); }
       else if (a === 'pg') { var _N = window.__tvNav || { np: 1, me: 0 }, _PG = window.__tvPg || (window.__tvPg = {}), _c = _PG[curId] || 0, _k = b.getAttribute('data-pg'); if (_k === 'first') _c = 0; else if (_k === 'prev') _c = Math.max(0, _c - 1); else if (_k === 'next') _c = Math.min(_N.np - 1, _c + 1); else if (_k === 'last') _c = _N.np - 1; else if (_k === 'me') _c = _N.me; _PG[curId] = _c; lastMain = ''; render(); }
       else if (a === 'pl') showPl(b.getAttribute('data-uid'));
       else if (a === 'plch') { try { if (window.lbChallengeUid) window.lbChallengeUid(b.getAttribute('data-uid')); } catch (e) {} var _o1 = g('tvPlOv'); if (_o1) _o1.remove(); }
@@ -2817,6 +2804,7 @@ document.head.appendChild(_as); }
       else if (a === 'rpx') { replyTo = null; lastChat = ''; render(); }
       else if (a === 'men') { var _n = b.getAttribute('data-n') || '', _i = g('tvTxt'); if (_n && _i && !b.getAttribute('data-me')) { _i.value = (_i.value ? _i.value.replace(/\s*$/, ' ') : '') + '@' + _n + ' '; try { _i.focus(); } catch (e) {} } }
       else if (a === 'ann') send({ type: 'lbTAnnList', tid: curId });
+      else if(a==='hide'){if(St()?.me?.adm&&confirm('Natija yashirilsinmi? Reyting va partiyalar saqlanadi.')){send({type:'lbTHide',tid:curId});close();}}
       else if (a === 'cancel') { if (confirm('Turnir o‘chirilsinmi? E’lon kanal va guruhlardan ham o‘chiriladi.')) send({ type: 'lbTCancel', tid: curId }); }
       else if (a === 'share' && St()?.me?.adm) { try { var _tt = findT(curId) || {}; var _u = 'https://t.me/share/url?url=' + encodeURIComponent(location.href.split('#')[0]) + '&text=' + encodeURIComponent((_tt.name || 'Turnir') + ' — ShashkaPRO'); if (window.Telegram && Telegram.WebApp && Telegram.WebApp.openTelegramLink) Telegram.WebApp.openTelegramLink(_u); else window.open(_u, '_blank'); } catch (e) {} }
       else if (a === 'start') send({ type: 'lbTStart', tid: curId });
@@ -2851,7 +2839,7 @@ document.head.appendChild(_as); }
     g('tvName').textContent = (ar ? '⚔️ ' : t.type === 'olympic' ? '🏆 ' : '♟ ') + t.name;
     var ch = ['🎯 ' + (ar ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'), '⏱ ' + t.tc, '👥 ' + (t.players || []).length];
     if (t.prize) ch.push('🪙 ' + t.prize + (t.places ? ' (' + t.places + ' o‘ringa)' : ''));
-    if (ar && t.berserk) ch.push('⚡ Berserk');
+    if ((ar || t.type === 'swiss') && t.berserk) ch.push('⚡ Berserk');
     ch.push(t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli');
     if (t.startAt && t.status === 'reg') ch.push('🕐 ' + hm(t.startAt));
     if (t.creatorName) ch.push('👤 ' + t.creatorName);
@@ -2867,15 +2855,15 @@ document.head.appendChild(_as); }
     // ---- Jadval: raqib/vaqt paneli, shohsupa, sahifalash, tur ustunlari, «sizning o‘rningiz» ----
     var me = meUid(), M = ['🥇', '🥈', '🥉'], ps = t.players || [];
     var R = Math.max(1, t.rounds || 1), PER = 10, fin = t.status === 'finished';
-    var pod = !t.mix && !fin && ps.length >= 3 && (t.round || 0) >= 1 && (ps[0].score || 0) > 0, off = pod ? 3 : 0, list = ps.slice(off);
+    var pod = false, off = 0, list = ps.slice();
     var np = Math.max(1, Math.ceil(list.length / PER));
-    var myIdx = -1, byU = {}; ps.forEach(function(p, i){ byU[String(p.uid)] = p; if (String(p.uid) === me) myIdx = i; });
+    var myIdx = -1, byU = {}, rankByUid={}; ps.forEach(function(p, i){ rankByUid[String(p.uid)]=i+1;byU[String(p.uid)] = p; if (String(p.uid) === me) myIdx = i; });
     var mePg = myIdx >= off ? Math.floor((myIdx - off) / PER) : 0;
     var PG = window.__tvPg || (window.__tvPg = {}), pk = String(t.id);
     if (PG[pk] == null) PG[pk] = mePg;
     var pg = Math.max(0, Math.min(np - 1, PG[pk] || 0)); PG[pk] = pg;
     window.__tvNav = { np: np, me: mePg };
-    var hasD = ps.some(function(p){ return p.d != null; });
+    var hasD = t.type==="olympic" && ps.some(function(p){ return p.d != null; });
     var liveOf = {}; (t.boards || []).forEach(function(b){ if (!b.done && b.roomId) { liveOf[String(b.white)] = b.roomId; liveOf[String(b.black)] = b.roomId; } });
     var IC = function(d){ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>'; };
 
@@ -2885,6 +2873,7 @@ document.head.appendChild(_as); }
     if (mine) {
       var iw = String(mine.white) === me, ou = iw ? mine.black : mine.white, on = iw ? mine.blackName : mine.whiteName, op = byU[String(ou)] || { uid: ou, name: on };
       ban = '<div class="lzBan"><div class="lzCap2">' + (t.round || 0) + '-tur · raqibingiz</div><div class="bw">' + tvAvS(op, 40) + '<div class="tx"><b>' + esc(on) + '</b><small>' + (op.elo ? op.elo + ' · ' : '') + 'siz ' + ((mine.g === 'go' || mine.g === 'gomoku' ? !iw : iw) ? 'oq' : 'qora') + ' bilan</small></div><button class="go" data-tv="watch" data-room="' + esc(mine.roomId) + '">O‘yinga o‘tish</button></div></div>';
+    } else if(t.status==='running'&&byU[me]?.joinedRound>t.round){ban='<div class="lzBan">Siz '+byU[me].joinedRound+'-turdan o‘ynaysiz. Oldingi turlar: 0 ochko.</div>';
     } else if (t.status === 'reg' && t.startAt) {
       ban = '<div class="lzBan"><div class="bw"><div class="tx"><div class="lzCap2">Turnir boshlanishiga</div><small>' + ps.length + ' o‘yinchi yozildi</small></div><b class="cd" data-cd="' + t.startAt + '"></b></div></div>';
     } else if (t.status === 'running' && t.nextAt) {
@@ -2906,11 +2895,11 @@ document.head.appendChild(_as); }
       '<button class="lzI" data-tv="pg" data-pg="next"' + (pg >= np - 1 ? ' disabled' : '') + '>' + IC('M7 5v14l10-7z') + '</button>' +
       '<button class="lzI" data-tv="pg" data-pg="last"' + (pg >= np - 1 ? ' disabled' : '') + '>' + IC('M16.5 5H19v14h-2.5zM5 5v14l9-7z') + '</button>' +
       (St()?.me?.adm ? '<button class="lzI lzSh" data-tv="share" title="Ulashish"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>' : '') +
-      (fin ? '' : joined(t) ? '<button class="lzJ lv" data-tv="leave">CHIQISH</button>' : '<button class="lzJ" data-tv="join"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>QO‘SHILISH</button>') +
+      (fin ? '' : joined(t) ? '<button class="lzJ lv" data-tv="leave">CHIQISH</button>' : (t.status==='reg'||t.canLateJoin||t.type==='arena'&&!t.ending) ? '<button class="lzJ" data-tv="join"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>QO‘SHILISH</button>':'') +
       '</div>';
     var hd = '<tr><th>#</th><th class="nmh">O‘yinchi</th>';
     for (var r = 1; r <= R; r++) hd += '<th class="rn">' + r + '</th>';
-    hd += '<th class="sch">Ochko</th>' + (hasD ? '<th class="sbh">±</th>' : '<th class="sbh">SB</th>') + '</tr>';
+    hd += '<th class="sch">Ochko</th>' + (hasD ? '<th class="sbh">±</th>' : '<th class="sbh">BH</th>') + '</tr>';
     var h = '<table class="tvTb tvGrid lzT' + (R >= 8 ? ' lzMany' : '') + '">' + hd;
     list.slice(pg * PER, pg * PER + PER).forEach(function(p, k){
       var i = off + pg * PER + k, gm = {}; (p.grid || []).forEach(function(x){ gm[x.rd] = x; });
@@ -2921,20 +2910,20 @@ document.head.appendChild(_as); }
         if (x && x.bye) cells += '<td class="rc"><i class="rm">B</i></td>';
         else if (x) {
           var cl = x.pts >= 2 ? 'rw' : (x.pts >= 1 ? 'rd' : 'rl');
-          var lab = x.pts >= 2 ? '2' : (x.pts >= 1 ? '1' : '0');
-          cells += x.rid ? '<td class="rc"><button class="rbtn ' + cl + '" data-tv="game" data-rid="' + esc(x.rid) + '">' + lab + '</button></td>' : '<td class="rc"><i class="' + cl + '">' + lab + '</i></td>';
+          var lab = String(Number(x.pts) || 0), opp=rankByUid[String(x.opp)]||'–', cell=lab+'<small style="display:block;font-size:10px;opacity:.8">#'+opp+'</small>';
+          cells += x.rid ? '<td class="rc"><button class="rbtn ' + cl + '" data-tv="game" data-rid="' + esc(x.rid) + '" data-round="'+rr+'" aria-label="'+esc((byU[String(x.opp)]||{}).name||'Raqib')+'">' + cell + '</button></td>' : '<td class="rc"><i class="' + cl + '">' + lab + '</i></td>';
         }
         else if (t.status === 'running' && rr === (t.round || 0) && lr) cells += '<td class="rc"><button class="rbtn rg" data-tv="watch" data-room="' + esc(lr) + '">*</button></td>';
         else if (rr < (t.round || 0) || (fin && rr <= (t.round || 0))) cells += '<td class="rc"><i class="rm">–</i></td>';
         else cells += '<td class="rc"></td>';
       }
-      var rank = (fin && M[i]) ? M[i] : (p.withdrawn ? '<span class="lzPs"></span>' : (i + 1));
-      var last = hasD ? '<td class="sbc dl ' + (p.d > 0 ? 'rw' : p.d < 0 ? 'rl' : '') + '">' + (p.d != null ? dTxt(p.d) : '') + '</td>' : '<td class="sbc">' + (p.sb != null ? p.sb : '') + '</td>';
-      h += '<tr class="' + (String(p.uid) === me ? 'me' : '') + '" data-tv="pl" data-uid="' + esc(p.uid) + '"><td class="lzRk">' + rank + '</td><td class="nmc"><div class="nw">' + tvAvS(p, 22) + esc(p.name) + (run >= 3 ? SV.flame : '') + (p.elo ? '<span class="el">' + p.elo + '</span>' : '') + '</div></td>' + cells + '<td class="sc">' + (p.score || 0) + '</td>' + last + '</tr>';
+      var rank = fin ? (i+1) : (p.withdrawn ? '<span class="lzPs"></span>' : (i + 1));
+      var last = hasD ? '<td class="sbc dl ' + (p.d > 0 ? 'rw' : p.d < 0 ? 'rl' : '') + '">' + (p.d != null ? dTxt(p.d) : '') + '</td>' : '<td class="sbc">' + (p.buch != null ? p.buch : '') + '</td>';
+      h += '<tr class="' + (String(p.uid) === me ? 'me' : '') + '" data-tv="pl" data-uid="' + esc(p.uid) + '"><td class="lzRk">' + rank + '</td><td class="nmc"><div class="nw">' + tvAvS(p, 22) + esc(p.name) + (!fin && p.fire ? SV.flame : '') + (p.elo ? '<span class="el">' + p.elo + '</span>' : '') + '</div></td>' + cells + '<td class="sc">' + (p.score || 0) + '</td>' + last + '</tr>';
     });
     var pct = Math.min(100, Math.round((t.round || 0) / (t.rounds || 1) * 100));
     var prog = '<div class="tvProg" title="Tur ' + (t.round || 0) + '/' + (t.rounds || 0) + '"><i style="width:' + pct + '%"></i></div>';
-    g('tvTable').innerHTML = prog + ban + podH + bar + (list.length ? '<div class="tvWrap">' + h + '</table></div>' : (ps.length ? '' : '<div class="tvEmpty" style="padding:14px 12px">Hali ishtirokchi yo‘q</div>'));
+    g('tvTable').innerHTML = (fin?'':prog + ban + podH) + bar + (list.length ? '<div class="tvWrap">' + h + '</table></div>' : (ps.length ? '' : '<div class="tvEmpty" style="padding:14px 12px">Hali ishtirokchi yo‘q</div>'));
 
     // «sizning o‘rningiz» — jadval ostida doim ko‘rinib turadi
     try {
@@ -2951,7 +2940,7 @@ document.head.appendChild(_as); }
 
     // pastki panel: faqat tashkilotchi/admin amallari (Qo‘shilish va Ulashish — jadval ustidagi qatorda)
     var f = '', own = String(t.creatorUid) === me;
-    if (fin) { try { window.spPod(t); } catch (e) {} }
+    if (fin) { try { window.spPod(t); } catch (e) {} if(St()?.me?.adm)f+='<button class="tvL" data-tv="hide">Ro‘yxatdan olib tashlash</button>'; }
     else if (t.status === 'reg') {
       if (own) f += '<button class="tvS" data-tv="start">Boshlash</button>';
       if (St()?.me?.adm) f += '<button class="tvJ" data-tv="ann">Guruhga yuborish</button>';
@@ -3003,7 +2992,7 @@ document.head.appendChild(_as); }
     var rows = gr.map(function(x){
       if (x.bye) return '<div class="plG"><span class="t">' + (x.rd || '') + '</span><span class="avS avI" style="width:30px;height:30px;font-size:13px">–</span><div class="o"><b>O‘yinsiz tur</b><small>juftlik yetmadi</small></div><span class="rs rm">+' + (x.pts || 0) + '</span><span class="e"></span></div>';
       var o = byU[String(x.opp)], nm = o ? o.name : 'Raqib', cl = x.pts >= 2 ? 'rw' : (x.pts >= 1 ? 'rd' : 'rl');
-      return '<div class="plG"><span class="t">' + (x.rd || '') + '</span>' + tvAvS(o || { name: nm }, 30) + '<div class="o"><b>' + esc(nm) + '</b>' + (o && o.elo ? '<i>' + o.elo + '</i>' : '') + '<small>' + (x.col === 'w' ? 'oq bilan' : x.col === 'b' ? 'qora bilan' : '&nbsp;') + '</small></div><span class="rs ' + cl + '">' + (x.pts >= 2 ? 2 : x.pts >= 1 ? 1 : 0) + '</span>' + (x.rid ? '<button class="e" type="button" data-tv="game" data-rid="' + esc(x.rid) + '" title="O‘yinni ko‘rish">' + SV.eye + '</button>' : '<span class="e"></span>') + '</div>';
+      return '<div class="plG"><span class="t">' + (x.rd || '') + '</span>' + tvAvS(o || { name: nm }, 30) + '<div class="o"><b>' + esc(nm) + '</b>' + (o && o.elo ? '<i>' + o.elo + '</i>' : '') + '<small>' + (x.col === 'w' ? 'oq bilan' : x.col === 'b' ? 'qora bilan' : '&nbsp;') + '</small></div><span class="rs ' + cl + '">' + (Number(x.pts) || 0) + '</span>' + (x.rid ? '<button class="e" type="button" data-tv="game" data-rid="' + esc(x.rid) + '" title="O‘yinni ko‘rish">' + SV.eye + '</button>' : '<span class="e"></span>') + '</div>';
     }).join('');
     var isMe = String(p.uid) === me, tgU = /^\d+$/.test(String(p.uid));
     var btns = '';
@@ -3038,7 +3027,7 @@ document.head.appendChild(_as); }
   }
   function close(){
     try { var _po = g('tvPlOv'); if (_po) _po.remove(); } catch (e) {} chatSel = ''; replyTo = null;
-    if (P) P.classList.remove('on'); curId = null;
+    if (P) P.classList.remove('on'); curId = null;window.__tvArchiveRequest=null;
     if (timer) { clearInterval(timer); timer = null; }
   }
   window.tvOpen = open; window.tvClose = close;
@@ -3650,8 +3639,8 @@ document.head.appendChild(_as); }
     X + '.lzT td.rc i.rm{opacity:.45;font-weight:600}' +
     X + '.lzT td.sc{width:34px;min-width:34px;text-align:right;font-weight:800;font-size:15px;padding-right:6px!important;color:inherit!important}' +
     X + '.lzT td.sbc{width:36px;min-width:36px;text-align:right;font-size:13px;opacity:.7;padding-right:10px!important}' +
-    X + '.lzT.lzMany .el,' + X + '.lzT.lzMany td.sbc,' + X + '.lzT.lzMany th.sbh{display:none!important}' +
-    X + '.lzT.lzMany td.rc,' + X + '.lzT.lzMany th.rn{width:21px;min-width:21px}' +
+    X + '.lzT.lzMany .el{display:inline!important}' + X + '.lzT.lzMany td.sbc,' + X + '.lzT.lzMany th.sbh{display:table-cell!important}' +
+    X + '.lzT td.rc,' + X + '.lzT th.rn{width:30px;min-width:30px}' + X + '.lzT .nmc,' + X + '.lzT .nmh{position:sticky;left:27px;z-index:2;background:var(--spCard,#242547)!important;min-width:110px}' + X + '.lzT .lzRk,' + X + '.lzT th:first-child{position:sticky;left:0;z-index:3;background:var(--spCard,#242547)!important;width:27px;min-width:27px}' + X + '.lzT .rbtn{height:auto!important;min-height:34px!important;line-height:1.15!important}' + X + '.tvWrap{overflow-x:auto!important}' +
     X + '.lzT.lzMany td.sc{padding-right:10px!important;width:38px;min-width:38px}' + X + '.lzT.lzMany th.sch{padding-right:10px!important}' +
     X + '.lzT.lzMany .nw{min-width:78px}' +
     X + '.lzPs{display:inline-block;width:9px;height:11px;border-left:3px solid currentColor;border-right:3px solid currentColor;vertical-align:middle}' +
@@ -3670,7 +3659,7 @@ document.head.appendChild(_as); }
     X + '#tvLead .tvMb .lt{background:#cbb9ee}' + X + '#tvLead .tvMb .dk{background:#6d55b8}' + X + '#tvLead .tvMb .dk.hl{background:#9a8f4a}' +
     X + '.tvFoot button{font-size:14px!important;min-height:46px!important;padding:0 6px!important}' +
     // --- sarlavha: chat tugmasi tabga ko'chdi, qo'ng'iroq qo'shildi ---
-    X + '#tvChatBtn,' + X + '#tvRef{display:none!important}' +
+    X + '#tvRef{display:none!important}' +
     X + '#tvBell{display:grid;place-items:center}' + X + '#tvBell.on{color:#f5b72b!important}' + X + '#tvBell.on svg{fill:#f5b72b}' +
     // --- tablar: bitta qatorli ixcham boshqaruv ---
     X + '#tvTabs{gap:4px!important;padding:4px!important;margin:10px 0 12px!important;background:rgba(0,0,0,.28)!important;border-radius:14px!important}' +
@@ -3927,7 +3916,7 @@ document.head.appendChild(_as); }
     var L = g('tvLead');
     if (!L) { L = document.createElement('div'); L.id = 'tvLead'; leadSig = ''; }
     if (L.parentNode !== host || host.lastElementChild !== L) host.appendChild(L);
-    var lb = leaderBoard(t, lv || []);
+    if(t.status==='finished'){L.style.display='none';leadSig='';return;}L.style.display='';var lb = leaderBoard(t, lv || []);
     if (!lb) { if (leadSig !== '-') { leadSig = '-'; L.innerHTML = '<div class="lzCap">Lider o‘yini</div><div class="lzNo">Hozir jonli o‘yin yo‘q</div>'; } return; }
     if (mixLabel(lb)) {
       if (leadSig !== lb.roomId) {
@@ -4020,8 +4009,9 @@ document.head.appendChild(_as); }
     if (tabFor !== window.__tvCur) {
       tabFor = window.__tvCur; lastP = ''; lastL = ''; peekData = {}; boardCache = {};
       var sv = null; try { sv = sessionStorage.getItem(key()); } catch(e){}
-      setTab(sv || 't', false);
+      setTab(t.status==='finished'?'t':sv==='p'?'p':'t', false);
     }
+    g('tvTabs').style.display=t.status==='finished'?'none':'flex';if(t.status==='finished'&&tab!=='t')setTab('t',false);var liveBtn=g('tvTabs').querySelector('[data-tab="l"]');if(liveBtn)liveBtn.style.setProperty('display','none','important');
     var sp = JSON.stringify([t.boards, t.hist, t.bye, t.round, t.status, (t.players || []).map(function(p){ return [p.uid, p.score]; }), me()]);
     if (sp !== lastP) { lastP = sp; renderPairs(t); }
     renderLive();
@@ -4087,61 +4077,7 @@ document.head.appendChild(_as); }
   document.head.appendChild(s);
 })();
 
-/* SPPOD2 — shohsupa: tayyor fon rasmi (/podium.jpg) ustiga jonli ism, avatar, ochko va tanga */
-;(function () {
-  function e(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  var PZT = { 3: [50,30,20], 4: [40,28,20,12], 5: [35,25,18,13,9], 6: [30,22,17,13,10,8], 7: [28,20,15,12,10,8,7], 8: [26,19,15,12,10,8,5,5], 9: [24,18,14,11,10,8,6,5,4], 10: [22,17,13,11,9,8,7,5,4,4] };
-  if (!document.getElementById("spPd2Css")) {
-    var st = document.createElement("style"); st.id = "spPd2Css";
-    st.textContent =
-      ".spPd{position:relative;width:100%;aspect-ratio:1149/958;border-radius:18px;overflow:hidden;margin-bottom:12px;background:#0b0920 center/cover no-repeat;box-shadow:0 3px 0 #0e0b30;font-family:Roboto,system-ui,sans-serif;color:#fff}" +
-      ".spPd img.bg{position:absolute;left:0;top:0;width:100%;height:142.86%;object-fit:fill}" +
-      ".spPd .tt{position:absolute;left:12%;right:12%;top:28.71%;transform:translateY(-50%);text-align:center;font:900 2.3em Georgia,'Times New Roman',serif;color:#ffe08a;text-shadow:0 2px 0 #7a4c00,0 0 12px rgba(255,190,60,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-      ".spPd .sl{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;text-align:center}" +
-      ".spPd .av{border-radius:50%;overflow:hidden;background:#1f4fd6;border:.18em solid #ffd76a;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;box-sizing:border-box}" +
-      ".spPd .av img{width:100%;height:100%;object-fit:cover}" +
-      ".spPd .nm{margin-top:.35em;max-width:100%;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}" +
-      ".spPd .sc{font-weight:900;margin-top:.15em;text-shadow:0 1px 2px #000}" +
-      ".spPd .pz{display:inline-block;margin-left:.2em;font-size:.9em;font-weight:900;color:#1a1205;background:#f5c542;border-radius:999px;padding:.05em .55em;white-space:nowrap}";
-    document.head.appendChild(st);
-  }
-  // kartalar joyi (rasmga nisbatan %)
-  var SL = [
-    // rasmning yuqori 70% ko'rsatiladi (zinapoya kesilgan) — y: to'liq rasmdagi %, K ga bo'linadi
-    { x: 50.0, y: 31.5, w: 21, d: 15.5, f: 1.25 },  // 1-o'rin
-    { x: 23.3, y: 39.6, w: 17, d: 11.5, f: 1.05 },  // 2-o'rin
-    { x: 76.8, y: 40.6, w: 17, d: 11.5, f: 1.05 }   // 3-o'rin
-  ];
-  function fit(el) { if (el && el.clientWidth) el.style.fontSize = (el.clientWidth / 40) + "px"; }
-  window.addEventListener("resize", function () { fit(document.querySelector(".spPd")); });
-  window.spPod = function (t) {
-    var box = document.getElementById("tvPod");
-    var live = document.getElementById("tvLive");
-    if (live && live.parentNode) live.parentNode.style.display = t.status === "finished" ? "none" : "";
-    if (!box) return;
-    if (t.status !== "finished") { box.innerHTML = ""; return; }
-    var pl = (t.players || []).filter(function (p) { return p.games > 0 && (t.type === "arena" || !p.withdrawn); });
-    if (!pl.length) { box.innerHTML = ""; return; }
-    var aw = t.awards || [];
-    if (!aw.length && t.prize > 0) {
-      var sh = pl.length >= 3 ? PZT[Math.min(t.places || 3, pl.length)] : pl.length === 2 ? [60, 40] : [100];
-      aw = sh.map(function (pc, i) { return { place: i + 1, amt: Math.floor(t.prize * pc / 100) }; });
-    }
-    var h = '<div class="spPd"><img class="bg" src="/podium.jpg" alt=""><div class="tt">' + e(t.name) + '</div>';
-    for (var i = 0; i < 3; i++) {
-      var p = pl[i]; if (!p) continue;
-      var s = SL[i], a = aw.filter(function (x) { return x.place === i + 1; })[0], ini = e(String(p.name || "?").charAt(0).toUpperCase());
-      var av = /^\d+$/.test(String(p.uid)) ? '<img src="/api/av/' + encodeURIComponent(p.uid) + '" alt="" onerror="this.parentNode.textContent=\'' + ini.replace(/'/g, "") + '\'">' : ini;
-      h += '<div class="sl" style="left:' + s.x + '%;top:' + (s.y / 0.70).toFixed(2) + '%;width:' + s.w + '%;font-size:' + s.f + 'em">' +
-        '<div class="av" style="width:' + (s.d / s.w * 100) + '%;aspect-ratio:1;font-size:1.6em">' + av + '</div>' +
-        '<div class="nm">' + e(p.name) + '</div>' +
-        '<div class="sc">⭐ ' + (p.score || 0) + (a && a.amt ? ' <span class="pz">+' + a.amt + ' 🪙</span>' : '') + '</div></div>';
-    }
-    box.innerHTML = h + '</div>';
-    var el = box.querySelector(".spPd"); fit(el); setTimeout(function () { fit(el); }, 60);
-  };
-})();
-
+/* Quiet compact podium. */
 /* TKCD — kartada katta teskari sanoq (Havola va Bekor qilish orasida) + yaqqolroq matn */
 ;(function(){
   if (window.__tkCd) return; window.__tkCd = 1;
@@ -4501,7 +4437,7 @@ it.appendChild(ar);
 })();
 
 /* TARENA — arena turniri lidraughts uslubidagi sahifada (tarena.js) */
-;(function(){var s=document.createElement("script");s.src="/tarena.js?v=8";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tarena.js?v=quiet-archive3";document.head.appendChild(s)})();
 
 ;(function () {
   if (window.__tvAddBots) return; window.__tvAddBots = 1;
@@ -4591,9 +4527,9 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=master9";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=group-directory2";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
-;(function(){var s=document.createElement("script");s.src="/tform.js?v=master2";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tform.js?v=swiss-custom-time1";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
 ;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master13";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */

@@ -118,6 +118,7 @@ function createArchive(store, dir, options = {}) {
     if (!schema) {
       await db('CREATE TABLE IF NOT EXISTS game_archive (game_key text PRIMARY KEY, at bigint NOT NULL, wu text NOT NULL, bu text NOT NULL, beautiful boolean NOT NULL, game jsonb NOT NULL)');
       await db('CREATE INDEX IF NOT EXISTS game_archive_recent ON game_archive (at DESC, game_key DESC)');
+      await db("CREATE INDEX IF NOT EXISTS game_archive_room_lookup ON game_archive ((game->>'id'),wu,bu)");
       await db('CREATE INDEX IF NOT EXISTS game_archive_wu ON game_archive (wu, at DESC, game_key DESC)');
       await db('CREATE INDEX IF NOT EXISTS game_archive_bu ON game_archive (bu, at DESC, game_key DESC)');
       await db('CREATE INDEX IF NOT EXISTS game_archive_beautiful ON game_archive (at DESC, game_key DESC) WHERE beautiful');
@@ -200,6 +201,15 @@ function createArchive(store, dir, options = {}) {
       return {...pageOf(cachedGames(scope,uid),scope,uid,before),partial:true};
     }
   }
+  async function findRoom(id,wu,bu){
+    id=String(id);wu=String(wu);bu=String(bu);
+    if(!/^[A-Za-z0-9_-]{3,80}$/.test(id))return null;
+    const matches=new Map(),add=e=>{if(e&&e.game.id===id&&e.game.wu===wu&&e.game.bu===bu)matches.set(e.key,e.game);};
+    let failed=false;if(db){try{await sync();const r=await db("SELECT game_key,game FROM game_archive WHERE game->>'id'=$1 AND wu=$2 AND bu=$3 LIMIT 2",[id,wu,bu]);r.rows.forEach(x=>add({key:x.game_key,game:x.game}));}catch(e){failed=true;log(e);}}
+    if(matches.size===1)return [...matches.values()][0];if(matches.size>1)return null;
+    for(const e of cachedGames('all',''))add(e);
+    if(!matches.size&&failed)throw Error('Archive temporarily unavailable');return matches.size===1?[...matches.values()][0]:null;
+  }
   async function find(key) {
     key=String(key);
     if (!/^[a-f0-9]{64}$/.test(key)) return null;
@@ -222,7 +232,7 @@ function createArchive(store, dir, options = {}) {
     if(failed)throw Error('Archive temporarily unavailable');
     return null;
   }
-  return { record, list, find, sync, isMigrated: () => migrated };
+  return { record, list, find, findRoom, sync, isMigrated: () => migrated };
 }
 let instance;
 function get() {
@@ -232,4 +242,4 @@ function get() {
   }
   return instance;
 }
-module.exports = { createArchive, highlight, entryOf, pageOf, record: g => get().record(g), list: (...a) => get().list(...a), find: key => get().find(key), isMigrated: () => get().isMigrated() };
+module.exports = { createArchive, highlight, entryOf, pageOf, record: g => get().record(g), list: (...a) => get().list(...a), find: key => get().find(key), findRoom:(...a)=>get().findRoom(...a), isMigrated: () => get().isMigrated() };
