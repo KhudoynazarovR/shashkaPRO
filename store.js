@@ -149,7 +149,7 @@ async function tgBackup(chatId) {
   const to = chatId ? [String(chatId)] : ADMINS;
   if (!to.length || !process.env.BOT_TOKEN) return false;
   const zlib = require('zlib');
-  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(db)));
+  const gz = await require('util').promisify(zlib.gzip)(Buffer.from(JSON.stringify(db)));
   const day = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
   let ok = false;
   for (const id of to) {
