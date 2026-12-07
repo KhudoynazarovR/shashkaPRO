@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const dbSerialize = require('./dbserialize');
 
 const FILE = process.env.DB_FILE || path.join(__dirname, 'data', 'players.json');
 let db = { users: {} };
@@ -85,8 +86,7 @@ async function q(text, params) {
     catch (e) { if (i >= 2 || !TRANSIENT.test(String(e.message))) throw e; await new Promise(r => setTimeout(r, 1500 * (i + 1))); }
   }
 }
-async function putRow(k, str) {
-  const h = crypto.createHash('sha1').update(str).digest('hex');
+async function putRow(k, str, h = crypto.createHash('sha1').update(str).digest('hex')) {
   if (lastHash.get(k) === h) return false;
   await q("insert into kv(k, v) values($1, $2) on conflict (k) do update set v = excluded.v", [k, str]);
   lastHash.set(k, h); return true;
@@ -104,24 +104,20 @@ async function writeDb(force) {
   let success = false;
   try {
     if (force) lastHash.clear();
-    const blobs = new Map(), rows = [];
-    const keys = Object.keys(db).filter(k => k !== 'users' && db[k] !== undefined);
-    for (const k of keys) rows.push(['s:' + k, packVal(db[k], blobs)]);
-    const ub = Array.from({ length: UB }, () => ({}));
-    for (const id of Object.keys(db.users)) ub[bucketOf(id)][id] = db.users[id];
-    for (let i = 0; i < UB; i++) rows.push(['u:' + i, packVal(ub[i], blobs)]);
-    for (const [h, v] of blobs) {   // rasmlar — bir marta
+    const packed = await dbSerialize.run('rows', db, {ub: UB, hashes: [...lastHash], blobs: [...savedBlobs]});
+    const {keys, rows, blobs} = packed;
+    for (const [h, value] of blobs) {
       if (savedBlobs.has(h)) continue;
-      await q("insert into kv(k, v) values($1, $2) on conflict (k) do nothing", ['blob:' + h, JSON.stringify(v, rep)]);
+      await q("insert into kv(k, v) values($1, $2) on conflict (k) do nothing", ['blob:' + h, value]);
       savedBlobs.add(h);
     }
     let n = 0;
-    for (const [k, str] of rows) if (await putRow(k, str)) n++;
+    for (const [k, str, h] of rows) if (await putRow(k, str, h)) n++;
     if (n || !v2) {
       if (!v2Since) v2Since = Date.now();
-      await putRow('meta', JSON.stringify({ v: 2, since: v2Since, keys, ub: UB, users: nUsers, puzzles: (db.puzzles || []).length }));
+      await putRow('meta', JSON.stringify({ v: 2, since: v2Since, keys, ub: UB, users: packed.nUsers, puzzles: packed.puzzles }));
       v2 = true; writes++;
-      if (nUsers > loadedUsers) loadedUsers = nUsers;
+      if (packed.nUsers > loadedUsers) loadedUsers = packed.nUsers;
     }
     // kunlik zaxira nusxa bazaning o'zida (oxirgi 7 kun, to'liq)
     if (Date.now() - lastBk > 24 * 3600e3) {
@@ -149,7 +145,7 @@ async function tgBackup(chatId) {
   const to = chatId ? [String(chatId)] : ADMINS;
   if (!to.length || !process.env.BOT_TOKEN) return false;
   const zlib = require('zlib');
-  const gz = await require('util').promisify(zlib.gzip)(Buffer.from(JSON.stringify(db)));
+  const gz = await require('util').promisify(zlib.gzip)(Buffer.from(await dbSerialize.run('snapshot', db)));
   const day = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
   let ok = false;
   for (const id of to) {
@@ -195,10 +191,9 @@ function writeFile() {
 function writeFileBackground() {
   if (backgroundWrite) return backgroundWrite.then(() => masterClosing ? false : writeFileBackground());
   const generation = ++fileGeneration, tmp = FILE + '.bg.tmp';
-  let snapshot;
-  try { snapshot = JSON.stringify(db); } catch (e) { console.log('Fayl yozish xatosi:', e.message); return Promise.resolve(false); }
   backgroundWrite = (async () => {
     try {
+      const snapshot = await dbSerialize.run('snapshot', db);
       await fs.promises.mkdir(path.dirname(FILE), { recursive: true });
       await fs.promises.writeFile(tmp, snapshot);
       // A synchronous restore/shutdown snapshot always wins over an older background save.
