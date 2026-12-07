@@ -3017,11 +3017,6 @@ function createLobby({ send, clients, roomsApi }) {
 
   function remindTick() { /*TREMIND*/
     const now = Date.now(), appLink = (process.env.TG_APP_LINK || process.env.APP_LINK || '').replace(/\/$/, '');
-    for (const t of tournaments.values()) {   // 📣 e'lon qilingan turnir: 3 soat oldin kanalga «Bugun!» eslatmasi
-      if (t.status !== 'reg' || !t.announce || !t.startAt || t.remind3h || t.rec) continue;
-      const lf = t.startAt - now; if (lf > 3 * 3600e3 || lf <= 20 * 60000) continue;
-      t.remind3h = true; try { require('./tposter.js').today(t); } catch (e) {}
-    }
     for (const t of tournaments.values()) {
       if (t.status !== 'reg' || !t.startAt || t.remind15) continue;
       const left = t.startAt - now;
@@ -3044,7 +3039,6 @@ function createLobby({ send, clients, roomsApi }) {
         if (url) wm.reply_markup = { inline_keyboard: [[{ text: '▶ Turnirga kirish', url }]] };
         tgCall('sendMessage', wm).catch(() => {});
       }
-      if (t.announce) { try { require('./tposter.js').remind(t); } catch (e) {} }
       console.log('[turnir] 15 daqiqa eslatmasi:', t.name);
     }
   }

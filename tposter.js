@@ -1,5 +1,5 @@
 'use strict';
-// tposter.js — 📣 turnir e'loni va natijasi kanalga (va kerak bo'lsa guruhlarga) rasm + matn + «Qo'shilish» tugmasi bilan.
+// tposter.js — turnir e’lonlari va natijalari, rasm va qo‘shilish tugmasi bilan.
 // Rasm: SVG → PNG (sharp). Telegram'da 🪙 qora ko'rinadi, shuning uchun matnda 💰, rasmda tangani o'zimiz chizamiz.
 const store = require('./store');
 const W = 1280, H = 720, F = 'DejaVu Sans, Arial, sans-serif';
@@ -274,19 +274,41 @@ async function announcementImage(t) {
   return (isHvb(t) && await hvbPng(t)) || png(annSvg(t));
 }
 
+// Telegram membership updates put only groups and supergroups in store.db.groups.
+async function tournamentGroups(includeExtras = true) {
+  const groups = new Set((store.db.groups || []).map(String));
+  const configured = [process.env.T_GROUPS, includeExtras && process.env.EXTRA_GROUP_IDS]
+    .filter(Boolean).flatMap(value => value.split(',')).map(id => id.trim()).filter(Boolean);
+  for (const id of new Set(configured)) {
+    if (groups.has(id)) continue;
+    const chat = await tg('getChat', { chat_id: id });
+    if (chat?.ok && ['group', 'supergroup'].includes(chat.result?.type)) groups.add(String(chat.result.id));
+  }
+  return [...groups];
+}
+
+async function postToGroups(t, groups, buf, caption, kb, announcement = false) {
+  let fileId = '';
+  for (const group of groups) {
+    const original = !announcement && t.annGrp?.[group];
+    const extra = original ? { reply_parameters: { message_id: original, allow_sending_without_reply: true } } : {};
+    try {
+      const res = fileId ? await tg('sendPhoto', { chat_id: group, photo: fileId,
+        caption: caption.slice(0, 1024), parse_mode: 'HTML', reply_markup: kb, ...extra })
+        : await sendPhoto(group, buf, caption, kb, extra);
+      if (!res?.ok || !res.result) continue;
+      fileId ||= res.result.photo?.at(-1)?.file_id || '';
+      if (announcement) (t.annGrp ||= {})[group] = res.result.message_id;
+    } catch (e) { console.log('[tposter] guruh', group, e.message); }
+  }
+}
+
 async function announce(t) {
   try {
-    const buf = await announcementImage(t);
-    const r = await sendPhoto(CH(), buf, annCap(t), joinKb(t));
-    if (r && r.ok && r.result) t.annMsg = r.result.message_id;
-    console.log('[tposter] e\'lon:', t.name, r && r.ok ? 'yuborildi' : JSON.stringify(r && r.description));
-    let fid = ''; try { const a = r.result.photo; fid = a[a.length - 1].file_id; } catch (e) {}
-    const GR = Array.from(new Set((store.db.groups || []).map(String).concat(String(process.env.T_GROUPS || '').split(','), String(process.env.EXTRA_GROUP_IDS || '').split(',')).map(z => z.trim()).filter(Boolean)));
-    for (const g of GR) {   // 👥 bot admin bo'lgan barcha guruhlarga (avtomatik ro'yxat) + T_GROUPS
-      try { const r2 = fid ? await tg('sendPhoto', { chat_id: g, photo: fid, caption: annCap(t), parse_mode: 'HTML', reply_markup: joinKb(t) }) : await sendPhoto(g, buf, annCap(t), joinKb(t)); if (r2 && r2.ok && r2.result) { t.annGrp = t.annGrp || {}; t.annGrp[g] = r2.result.message_id; } console.log('[tposter] guruh', g, r2 && r2.ok ? 'ok' : JSON.stringify(r2 && r2.description)); } catch (e) {}
-    }
-    // o'yinchilarga shaxsiy xabar yuborilmaydi — e'lon faqat kanal va guruhlarda
-  } catch (e) { console.log('[tposter] e\'lon xato', e.message); }
+    const groups = await tournamentGroups();
+    if (!groups.length) return;
+    await postToGroups(t, groups, await announcementImage(t), annCap(t), joinKb(t), true);
+  } catch (e) { console.log('[tposter] e’lon xato', e.message); }
 }
 // 📨 platformadagi o'yinchilarga botda shaxsiy xabar (rasm bilan). Oxirgi 60 kunda kirganlar, «turnir xabarlari»ni o'chirmaganlar.
 // Telegram cheklovi: sekundiga ~25 xabar — biz 15/s yuboramiz.
@@ -306,12 +328,6 @@ function broadcast(t, fid, buf) {
     console.log('[tposter] o‘yinchilarga xabar:', ids.length, 'kishi');
     next();
   } catch (e) { console.log('[tposter] broadcast xato', e.message); }
-}
-async function remind(t) {
-  try {
-    const extra = t.annMsg ? { reply_parameters: { message_id: t.annMsg, allow_sending_without_reply: true } } : {};
-    await tg('sendMessage', Object.assign({ chat_id: CH(), parse_mode: 'HTML', text: '⏰ <b>' + h(t.name) + '</b> — 15 daqiqadan keyin boshlanadi!\n👥 ' + t.players.size + ' kishi yozildi' + (t.prize > 0 ? ' · 💰 ' + fmt(t.prize) : ''), reply_markup: joinKb(t) }, extra));
-  } catch (e) {}
 }
 // st: o'yinchilar (o'rin tartibida, rg/rc bilan), regs: viloyatlar hisobi, pay: { reg: [{name, amt}], top: [{name, amt}] }
 // 🤖 Botlar va Insonlar: natija — umumiy g'olib (bot ham bo'lishi mumkin) + mukofot olgan insonlar; inson 1-o'rinda bo'lsa — «Botlar ovchisi»
@@ -376,15 +392,11 @@ async function hvbResult(t, all, hum, pay) {
     hum.slice(0, 3).forEach((p, i) => { const a = pay && pay.top && pay.top[i]; c += med[i] + ' ' + h(p.name) + ' — ' + p.score + ' ochko' + (a && a.amt ? ' · ' + fmt(a.amt) + ' 💰' : '') + '\n'; });
     const games = Math.round(all.reduce((a, p) => a + (p.games || 0), 0) / 2);
     c += '\n🎮 ' + games + ' o‘yin · ' + all.length + ' o‘yinchi';
+    const groups = await tournamentGroups(false);
+    if (!groups.length) return;
     const buf = await hvbResPng(t, all, hum, hunter);
     const kb = { inline_keyboard: [[{ text: '🎮 ShashkaPRO', url: APP() }]] };
-    const r = await sendPhoto(CH(), buf, c, kb, t.annMsg ? { reply_parameters: { message_id: t.annMsg, allow_sending_without_reply: true } } : {});
-    let fid = ''; try { const a = r.result.photo; fid = a[a.length - 1].file_id; } catch (e) {}
-    const GR = Array.from(new Set((require('./store.js').db.groups || []).map(String).concat(String(process.env.T_GROUPS || '').split(',')).map(z => z.trim()).filter(Boolean)));
-    for (const g of GR) {
-      const mid = t.annGrp && t.annGrp[g], ex = mid ? { reply_parameters: { message_id: mid, allow_sending_without_reply: true } } : {};
-      try { if (fid) await tg('sendPhoto', Object.assign({ chat_id: g, photo: fid, caption: c.slice(0, 1024), parse_mode: 'HTML', reply_markup: kb }, ex)); else await sendPhoto(g, buf, c, kb, ex); } catch (e) {}
-    }
+    await postToGroups(t, groups, buf, c, kb);
   } catch (e) { console.log('[tposter] hvb natija xato', e.message); }
 }
 
@@ -460,24 +472,13 @@ async function result(t, st, regs, pay, all) {
     st.slice(0, 3).forEach((p, i) => { const a = pay && pay.top && pay.top[i]; c += med[i] + ' ' + (p.rg ? (/^[A-Z]+$/.test(p.rg) ? h(p.rg) + ' ' : p.rg + ' ') : '') + h(p.name) + ' — ' + p.score + ' ochko' + (a && a.amt ? ' · ' + fmt(a.amt) + ' tanga' : '') + '\n'; });
     const games = Math.round(st.reduce((a, p) => a + (p.games || 0), 0) / 2);
     c += '\n🎮 ' + games + ' o‘yin · ' + st.length + ' o‘yinchi';
+    const groups = await tournamentGroups();
+    if (!groups.length) return;
     const buf = (t.type === 'arena' && !(regs && regs.length) ? await podiumPng(t, st, pay, all).catch(() => null) : null) || await png(resSvg(t, st, regs, pay));
-    const extra = t.annMsg ? { reply_parameters: { message_id: t.annMsg, allow_sending_without_reply: true } } : {};
     if (c.length > 1020) c = c.slice(0, Math.max(0, c.lastIndexOf('\n', 1020)));   // Telegram izoh chegarasi — qator chegarasidan kesamiz
     const kb = { inline_keyboard: [[{ text: '🎮 ShashkaPRO', url: APP() }]] };
-    const r = await sendPhoto(CH(), buf, c, kb, extra);
-    let fid = ''; try { const a = r.result.photo; fid = a[a.length - 1].file_id; } catch (e) {}
-    const GR = Array.from(new Set((store.db.groups || []).map(String).concat(String(process.env.T_GROUPS || '').split(','), String(process.env.EXTRA_GROUP_IDS || '').split(',')).map(z => z.trim()).filter(Boolean)));
-    for (const g of GR) {   // 👥 natija bot admin bo'lgan guruhlarga ham
-      const ex = (t.annGrp && t.annGrp[g]) ? { reply_parameters: { message_id: t.annGrp[g], allow_sending_without_reply: true } } : {};
-      try { if (fid) await tg('sendPhoto', Object.assign({ chat_id: g, photo: fid, caption: c.slice(0, 1024), parse_mode: 'HTML', reply_markup: kb }, ex)); else await sendPhoto(g, buf, c, kb, ex); } catch (e) {}
-    }
+    await postToGroups(t, groups, buf, c, kb);
   } catch (e) { console.log('[tposter] natija xato', e.message); }
-}
-async function today(t) {
-  try {
-    const extra = t.annMsg ? { reply_parameters: { message_id: t.annMsg, allow_sending_without_reply: true } } : {};
-    await tg('sendMessage', Object.assign({ chat_id: CH(), parse_mode: 'HTML', text: '📣 <b>Bugun ' + hm(t.startAt) + ' da — ' + h(t.name) + '!</b>\n⏱ ' + tcTxt(t.tc) + ' ' + tcCat(t.tc) + (t.flag ? ' · 🏳️ viloyatingiz uchun' : '') + (t.prize > 0 ? ' · 💰 ' + fmt(t.prize) : '') + '\n👥 ' + t.players.size + ' kishi yozildi — siz ham qo‘shiling 👇', reply_markup: joinKb(t) }, extra));
-  } catch (e) {}
 }
 async function cancelAnn(t) {   // ❌ turnir bekor qilindi — kanal va guruhlardagi e'lon o'chiriladi
   try { if (t.annMsg) await tg('deleteMessage', { chat_id: CH(), message_id: t.annMsg }); } catch (e) {}
@@ -560,4 +561,4 @@ async function sponsorSend(t, sp, top) {
   } catch (e) { console.log('[tposter] homiy', e.message); return null; }
 }
 
-module.exports = { sponsorSvg, sponsorSend, announceTo, hvbResPng, hvbResult, cancelAnn, hvbPng, isHvb, today, announce, remind, result, annSvg, resSvg, png, dayStr, hm };
+module.exports = { sponsorSvg, sponsorSend, announceTo, hvbResPng, hvbResult, cancelAnn, hvbPng, isHvb, announce, result, annSvg, resSvg, png, dayStr, hm };
