@@ -25,3 +25,14 @@ test('snapshot is isolated from later mutations while worker runs',async()=>{con
 test('concurrent saves return their respective data',async()=>{const dbs=Array.from({length:5},(_,i)=>({users:{x:{elo:i}}}));const out=await Promise.all(dbs.map(d=>ser.run('snapshot',d)));assert.deepEqual(out,dbs.map(d=>JSON.stringify(d)));});
 test('uncloneable JSON values retain compatibility fallback',async()=>{const db={users:{x:{elo:10,ignored:()=>1}}};assert.equal(await ser.run('snapshot',db),JSON.stringify(db));});
 test('worker can be switched off for emergency rollback without data changes',async()=>{const old=process.env.SP_DB_WORKER;try{process.env.SP_DB_WORKER='0';assert.deepEqual(await ser.run('rows',fixture()),legacy(fixture()));}finally{if(old===undefined)delete process.env.SP_DB_WORKER;else process.env.SP_DB_WORKER=old;}});
+
+test('JSON transferable row snapshot preserves values and isolates later mutations',async()=>{
+ const db=fixture(),before=legacy(db),pending=ser.run('rows',db);
+ db.users['101'].elo=999;db.users['101'].avatar='changed';
+ assert.deepEqual(await pending,before);
+});
+test('legacy structured clone transport remains available and equivalent',async()=>{
+ const prior=process.env.SP_DB_TRANSFER;
+ try{process.env.SP_DB_TRANSFER='clone';assert.deepEqual(await ser.run('rows',fixture()),legacy(fixture()));}
+ finally{if(prior===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=prior;}
+});
