@@ -56,11 +56,37 @@
     document.head.appendChild(s2); })();
   function myId() { try { var u = Telegram.WebApp.initDataUnsafe.user; return u && u.id ? String(u.id) : ''; } catch (e) { return ''; } }
   function myName() { try { var u = Telegram.WebApp.initDataUnsafe.user || {}; return ((u.first_name || '') + ' ' + (u.last_name || '')).trim(); } catch (e) { return ''; } }
+  // Share one authenticated home request between the profile and home widgets.
+  var homeRequest = null;
+  function loadHome(auth) {
+    if (!auth) return Promise.resolve(null);
+    if (homeRequest && homeRequest.auth === auth &&
+        (homeRequest.pending || (homeRequest.ok && Date.now() - homeRequest.at < 750))) return homeRequest.promise;
+    var entry = {auth: auth, pending: true, ok: false, at: 0};
+    homeRequest = entry;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var options = {headers: {'x-init-data': auth}}, timer;
+    if (controller) { options.signal = controller.signal; options.spBootHome = true; }
+    var request = Promise.resolve().then(function () { return fetch('/api/home', options); })
+      .then(function (r) { return r.ok ? r.json() : null; });
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        if (controller) controller.abort();
+        reject(new Error('Home request timeout'));
+      }, 5000);
+    });
+    entry.promise = Promise.race([request, timeout]).then(function (d) {
+      entry.ok = !!(d && !d.error); return d;
+    }).finally(function () {
+      clearTimeout(timer); entry.pending = false; entry.at = Date.now();
+    });
+    return entry.promise;
+  }
+  window.spLoadHome = loadHome;
   function loadMe() {
     var id = myId(); if (!id || mePending || Date.now() - meAt < 2000) return;
     meAt = Date.now(); mePending = true;
-    fetch('/api/home', { headers: { 'x-init-data': init() } })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    loadHome(init())
       .then(function (d) { if (d && !d.error && myId() === id) { me = d; drawMe(); } })
       .catch(function () {}).finally(function () { mePending = false; });
   }

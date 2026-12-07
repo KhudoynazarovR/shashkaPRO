@@ -342,7 +342,7 @@
     var auth = idata();
     if (!auth || dPending || (!force && Date.now() - dAt < (D ? 60000 : 2500))) return;
     dAt = Date.now(); dPending = true;
-    fetch('/api/home', { headers: { 'x-init-data': auth } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && auth === idata()) { D = j; fxSet(j.fx); tickSet(j.tick); draw(); } }).catch(function () {}).finally(function () { dPending = false; });
+    (window.spLoadHome ? window.spLoadHome(auth) : fetch('/api/home', { headers: { 'x-init-data': auth } }).then(function (r) { return r.ok ? r.json() : null; })).then(function (j) { if (j && auth === idata()) { D = j; fxSet(j.fx); tickSet(j.tick); draw(); } }).catch(function () {}).finally(function () { dPending = false; });
   }
   function nav(rx) { var b = [].slice.call(document.querySelectorAll('#nvBar button')).find(function (x) { return rx.test(x.textContent || ''); }); if (b) b.click(); }
   function openDaily() {
