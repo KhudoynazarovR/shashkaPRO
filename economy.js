@@ -251,7 +251,7 @@ function handle(req, res, url) {
   if (p === '/api/ticket') {   // 🎟 chipta: holati (GET) va sotib olish (POST)
     const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
-    const uid = String(_tg.id); store.getOrCreate(_tg);
+    const uid = String(_tg.id); store.getOrCreate(_tg, req.method !== 'GET');
     if (req.method === 'GET') { send(res, 200, { left: ticketLeft(uid), price: ticketPrice(uid), hours: TKT.HOURS, balance: balance(uid) }); return true; }
     if (req.method === 'POST') { const r = buyTicket(uid); send(res, r.ok ? 200 : 400, Object.assign(r, { left: ticketLeft(uid), price: ticketPrice(uid), balance: balance(uid) })); return true; }
   }
@@ -1170,7 +1170,7 @@ function handle(req, res, url) {
   if (p === '/api/profile' && req.method === 'GET') {
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!tg) { send(res, 401, { error: 'auth' }); return true; }
-    const u = store.getOrCreate(tg);
+    const u = store.getOrCreate(tg, false);
     const _fresh = require('./ach.js').sync(tg.id);
     send(res, 200, {
       ach: require('./ach.js').list(tg.id, true), achNew: _fresh.map(x => x.ic + ' ' + x.name + ' +' + x.coins),

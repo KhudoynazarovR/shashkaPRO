@@ -150,7 +150,7 @@ function handle(req, res, p, h) {
   if (!p.startsWith('/api/premium')) return false;
   const t = h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
   if (!t) { h.send(res, 401, { error: 'auth' }); return true; }
-  const uid = String(t.id), u = store.getOrCreate(t);
+  const uid = String(t.id), u = store.getOrCreate(t, req.method !== 'GET');
   if (p === '/api/premium' && req.method === 'GET') {
     const packs = require('./payments.js').PACKS;
     h.send(res, 200, {
