@@ -41,3 +41,28 @@ test('save source diagnostics are capped, log only code location, and file retri
  assert.equal(timers.filter(t=>t.ms===10000).length,1);
  assert.equal(timers.filter(t=>t.ms===60000).length,2);
 });
+
+test('quest activity persists new days and at five-minute intervals, not every read',()=>{
+ const raw=src('quests.js'),a=raw.indexOf('const activitySavedAt'),b=raw.indexOf('const addDay',a);
+ let now=1000000,day='2026-12-07';
+ const touch=vm.runInNewContext(raw.slice(a,b)+'\ntouch',{Date:{now:()=>now},dayKey:()=>day});
+ const u={created:1,days:[day],seen:now};
+ assert.equal(touch(u),false);
+ now+=1000;assert.equal(touch(u),false);assert.equal(u.seen,now);
+ now+=299000;assert.equal(touch(u),true);
+ now+=1000;assert.equal(touch(u),false);
+ day='2026-12-08';assert.equal(touch(u),true);assert.equal(u.days.at(-1),day);
+});
+test('quest reads persist changed daily tasks but do not persist identical views',()=>{
+ const raw=src('quests.js'),a=raw.indexOf("  if (p === '/api/quests' && req.method === 'GET')"),b=raw.indexOf("  if (p === '/api/admin/stats'",a);
+ assert(a>=0&&b>a);let saves=0,activity=false,change=false;
+ const u={qd:{d:'today'}};
+ const fn=vm.runInNewContext('(function(){'+raw.slice(a,b)+'})',{p:'/api/quests',req:{method:'GET'},u,uid:'1',touch:()=>activity,view:()=>{if(change)u.qd.pzs=[1,2];return{}},isAdmin:()=>false,store:{save:()=>saves++},send(){},res:{}});
+ fn();assert.equal(saves,0);change=true;fn();assert.equal(saves,1);fn();assert.equal(saves,1);activity=true;fn();assert.equal(saves,2);
+});
+test('league view persists initialization and new awards, not identical reads',()=>{
+ const raw=src('leagues.js'),a=raw.indexOf('function view(uid)'),b=raw.indexOf('function handle(',a);
+ const u={diamonds:5};let saves=0,award=false;
+ const view=vm.runInNewContext(raw.slice(a,b)+'\nview',{rollover(){},users:()=>({'1':u}),lg:u=>u.lg||(u.lg={tier:0,w:'today',xp:0}),checkAch:u=>{u.ach=u.ach||{got:{}};if(award&&!u.ach.got.a){u.ach.got.a=1;u.diamonds+=10;return ['a']}return[]},table:()=>({}),ACH:[],TIERS:[],XP:{},PRIZE:[],weekEnd:()=>0,store:{save:()=>saves++}});
+ view('1');assert.equal(saves,1);view('1');assert.equal(saves,1);award=true;view('1');assert.equal(saves,2);assert.equal(u.diamonds,15);view('1');assert.equal(saves,2);
+});
