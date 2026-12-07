@@ -4,6 +4,8 @@ const fs=require('node:fs'),path=require('node:path'),v8=require('node:v8'),asse
 const {performance}=require('node:perf_hooks');
 const ser=require(path.resolve(process.cwd(),'dbserialize.js'));
 if(!isMainThread){
+  // Imported serializer registers its own worker handler; this isolated benchmark uses a different protocol.
+  parentPort.removeAllListeners('message');
   parentPort.once('message',m=>{
     try{
       const db=m.format==='json'?JSON.parse(Buffer.from(m.data).toString('utf8')):v8.deserialize(Buffer.from(m.data));
