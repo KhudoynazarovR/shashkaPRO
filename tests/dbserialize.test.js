@@ -36,3 +36,18 @@ test('legacy structured clone transport remains available and equivalent',async(
  try{process.env.SP_DB_TRANSFER='clone';assert.deepEqual(await ser.run('rows',fixture()),legacy(fixture()));}
  finally{if(prior===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=prior;}
 });
+
+
+test('cooperative transport preserves nested snapshot while yielding between chunks',async()=>{
+ const db=fixture();db.users['101'].avatar='data:image/png;base64,'+'X'.repeat(900000);
+ db.users['101'].history=Array.from({length:1200},(_,i)=>({i,moves:[1,2,3]}));
+ db.misc={arr:[undefined,,null,NaN,Infinity,'😀','a\\b\n'],skip:undefined};
+ const before=JSON.stringify(db), expected=legacy(JSON.parse(before));
+ const rows=ser.run('rows',db),snap=ser.run('snapshot',db);
+ db.users['101'].elo=1;db.users['101'].history[0].moves.push(99);db.misc.arr[0]=3;
+ assert.deepEqual(await rows,expected);assert.equal(await snap,before);
+});
+test('chunked encoding retains JSON semantics for plain database values',()=>{
+ const db=fixture();db.misc={a:[undefined,,null,NaN,-Infinity,'😀','\\','\u0000'],b:undefined};
+ assert.equal([...ser.jsonParts(ser.capture(db))].join(''),JSON.stringify(db));
+});
