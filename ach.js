@@ -57,8 +57,8 @@ function sync(uid, opts) {
     if (!first) u.diamonds = (u.diamonds || 0) + coins;   // eski (oldin bajarilgan) yutuqlar tangasiz ochiladi — iqtisod buzilmasin
   }
   if (first) u.ach2Init = Date.now();
+  if (first || fresh.length) store.save();
   if (fresh.length) {
-    store.save();
     if (!first && !(opts && opts.quiet)) {
       const sum = fresh.reduce((s, x) => s + x.coins, 0);
       tg('sendMessage', { _cat: 'ach', chat_id: String(uid), parse_mode: 'HTML', text: '🏅 <b>Yangi yutuq' + (fresh.length > 1 ? 'lar' : '') + '!</b>\n\n' + fresh.map(x => x.ic + ' <b>' + x.name + '</b> — +' + x.coins + ' 🪙').join('\n') + (fresh.length > 1 ? '\n\nJami: +' + sum + ' 🪙' : '') });
