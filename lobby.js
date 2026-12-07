@@ -368,19 +368,28 @@ function createLobby({ send, clients, roomsApi }) {
     const uid=String(msg.from.id), chat=String(msg.chat.id), now=Date.now();
     if (!/^-\d+$/.test(chat) || !/^\d+$/.test(uid)) return 'Guruh yoki foydalanuvchi noto‘g‘ri';
     if (require('./mod.js').playText(uid)) return 'Hozir o‘yin ochib bo‘lmaydi';
-    if (_liveRoomOf(uid) || queue.has(uid) || [...groupQuick.values()].some(a=>a.uid===uid && groupQuickActive(a))) return 'Sizda faol o‘yin yoki qidiruv bor';
-    if ((groupCommandCd.get(chat)||0)>now) return 'Bir ozdan keyin urinib ko‘ring';
-    groupCommandCd.set(chat,now+10000);
+    if (_liveRoomOf(uid) || (roomsApi.rooms && [...roomsApi.rooms.values()].some(r=>!r.finished&&r.white&&r.black&&[String(r.white.uid),String(r.black.uid)].includes(uid)))) return 'Avval davom etayotgan o‘yinni tugating';
+    const existing=[...groupQuick.values()].find(a=>a.origin&&a.uid===uid&&groupQuickActive(a));
+    if(existing) {
+      // Do not create duplicate cards when the same user taps twice.
+      if(existing.messages.some(x=>x.chat===chat)||existing.origin===chat)return 'Sizning yangi o‘yin taklifingiz shu guruhda mavjud';
+      return 'Boshqa guruhda faol taklifingiz bor. Avval uni bekor qiling';
+    }
+    const cooldown=chat+':'+uid;
+    if ((groupCommandCd.get(cooldown)||0)>now) return 'Bir ozdan keyin qayta bosing';
+    groupCommandCd.set(cooldown,now+3000);
+    // An explicit new group game replaces an old lobby search, not a running game.
+    if(queue.has(uid)){dropQuick(uid);push();}
     const ad={id:'q'+hex(12),uid,name:quickName([msg.from.first_name,msg.from.last_name].filter(Boolean).join(' ')||msg.from.username),row:{uid,tc:'3+2',pos:'std',games:1,voice:false,stake:0},origin:chat,pending:true,expires:now+GROUP_QUICK_MS,messages:[]};
     ad.row.groupAd=ad; groupQuick.set(ad.id,ad); renderCommandAd(ad);
     const sentCard=ad.card;
     try {
       const r=await tgCall('sendMessage',{chat_id:chat,disable_notification:true,...sentCard});
       const mid=r&&r.ok&&r.result&&r.result.message_id;
-      if (!mid) {closeCommandAd(ad);return 'Xabar yuborilmadi';}
+      if (!mid) {console.log('[shashkapro send]',r&&r.error_code,r&&r.description);closeCommandAd(ad);return 'Telegram xabarni yubormadi. Qayta bosing';}
       if (!groupQuickActive(ad)&&!ad.claimed) {deleteQuickAd(chat,mid);return '';}
       const x={chat,mid};ad.messages.push(x);if(ad.card!==sentCard)editGroupQuick(ad,x);
-    } catch(e) {closeCommandAd(ad);return 'Xabar yuborilmadi';}
+    } catch(e) {console.log('[shashkapro send]',e.message);closeCommandAd(ad);return 'Xabar yuborilmadi. Qayta bosing';}
     setTimeout(()=>{if(groupQuick.get(ad.id)===ad)closeCommandAd(ad);},Math.max(0,ad.expires-Date.now())).unref();
     return '';
   };
