@@ -1,0 +1,19 @@
+name: Performance regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['perf/contabo-latency']
+permissions:
+  contents: read
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for f in perfcontrol.js server.js memguard.js lobby.js kestoai.js botarena.js; do node --check "$f" || exit 1; done
+          node --test tests/perfcontrol.test.js
