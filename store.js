@@ -193,7 +193,7 @@ function writeFile() {
 }
 
 function writeFileBackground() {
-  if (backgroundWrite) return backgroundWrite;
+  if (backgroundWrite) return backgroundWrite.then(() => masterClosing ? false : writeFileBackground());
   const generation = ++fileGeneration, tmp = FILE + '.bg.tmp';
   let snapshot;
   try { snapshot = JSON.stringify(db); } catch (e) { console.log('Fayl yozish xatosi:', e.message); return Promise.resolve(false); }
