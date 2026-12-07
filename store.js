@@ -338,8 +338,19 @@ process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 
 let dbTimer = null, fullPending = false;
 const sectionPending = new Set();
+const fullSaveCauses = new Map();
+let fullSaveSamples = 0;
+function noteFullSave() {
+  // Bounded, code-only diagnostics: never include arguments or user data.
+  if (fullSaveSamples >= 32) return;
+  fullSaveSamples++;
+  const frame = String(new Error().stack || '').split('\n')[3] || '';
+  const m = /(?:^|[(/\\])([A-Za-z0-9_.-]+\.js):(\d+):\d+\)?$/.exec(frame);
+  const key = m ? m[1]+':'+m[2] : 'unknown';
+  fullSaveCauses.set(key,(fullSaveCauses.get(key)||0)+1);
+}
 function scheduleFile() {
-  if (!timer) timer = setTimeout(() => { timer = null; writeFileBackground().then(ok => { if (!ok && !masterClosing) save(); }); }, URL_ ? 60000 : 5000);
+  if (!timer) timer = setTimeout(() => { timer = null; writeFileBackground().then(ok => { if (!ok && !masterClosing) scheduleFile(); }); }, URL_ ? 60000 : 5000);
 }
 function scheduleDb(delay=10000) {
   if (!URL_ || masterClosing || dbTimer) return;
@@ -352,6 +363,10 @@ async function flushScheduled() {
   if (!fullPending && !sectionPending.size) return;
   const full=fullPending, sections=[...sectionPending];
   fullPending=false; sectionPending.clear();
+  if(full) {
+    console.log('[db-perf] full save causes '+JSON.stringify(Object.fromEntries(fullSaveCauses))+' samples '+fullSaveSamples);
+    fullSaveCauses.clear(); fullSaveSamples=0;
+  }
   const ok=await writeDb(false,full?null:sections);
   // Changes arriving during the await stay queued. Failures restore the
   // old work as well, with unknown/full changes always taking priority.
@@ -362,6 +377,7 @@ async function flushScheduled() {
   if(fullPending||sectionPending.size)scheduleDb();
 }
 function save() {
+  noteFullSave();
   fullPending=true;
   scheduleFile(); scheduleDb();
 }
