@@ -2116,6 +2116,7 @@ function createLobby({ send, clients, roomsApi }) {
           sm.paused=m.pause;
           for(const g of sm.games)if(!g.done)roomsApi.pauseMaster(g.roomId,sm.paused);
         }else if(m.type==='lbSMAnnounce'){
+          if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Turnir e’lonini faqat admin yuborishi mumkin'),true;
           if(sm.status!=='reg'||sm.test)return true;
           if(sm.lastAnnouncement&&Date.now()-sm.lastAnnouncement<60000)return err(c,'E’lonni bir daqiqadan keyin takrorlang'),true;
           sm.lastAnnouncement=Date.now();sm.announce=true;smNotify(sm,'♛ '+sm.name+' · '+sm.hostName+' · '+sm.tc+' · G‘alaba '+sm.winReward+' / Durrang '+sm.drawReward,true);
@@ -2234,7 +2235,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
 
     if (m.type === 'lbTAnnList' || m.type === 'lbTAnnSend') {
-      if (!economy.isAdmin(uid)) { err(c, 'Turnir e’lonini faqat admin yuborishi mumkin'); return true; }
+      if (!c.lb.tg || !economy.isAdmin(uid)) { err(c, 'Turnir e’lonini faqat admin yuborishi mumkin'); return true; }
       if (!t0) { err(c, 'Turnir topilmadi'); return true; }
       const tp = require('./tposter.js');
       if (m.type === 'lbTAnnList') {
@@ -2250,8 +2251,9 @@ function createLobby({ send, clients, roomsApi }) {
       tp.announceTo(t0, ids).then(out => err(c, out.filter(x => x.ok).length + ' ta joyga e’lon yuborildi'));
       return true;
     }
-    if (m.type === 'lbTInvite') {   // 📣 yaratuvchi yoki admin: barcha foydalanuvchilarga botdan chaqiriq
-      if (!t0 || t0.status !== 'reg' || (String(t0.creatorUid) !== String(uid) && !economy.isAdmin(uid))) { err(c, 'Faqat turnir yaratuvchisi yoki admin chaqira oladi'); return true; }
+    if (m.type === 'lbTInvite') {   // 📣 faqat admin: barcha foydalanuvchilarga botdan chaqiriq
+      if (!c.lb.tg || !economy.isAdmin(uid)) { err(c, 'Turnir e’lonini faqat admin yuborishi mumkin'); return true; }
+      if (!t0 || t0.status !== 'reg') { err(c, 'Turnir topilmadi yoki ro‘yxat yopilgan'); return true; }
       const link = (process.env.TG_APP_LINK || process.env.APP_LINK || '').replace(/\/$/, '');
       const ids = Object.keys(require('./store').users()).filter(x => /^\d+$/.test(x));
       // Telegram taklif xabari: turnir ma'lumotlari dinamik, HTML xavfsiz.
@@ -3043,6 +3045,7 @@ function createLobby({ send, clients, roomsApi }) {
       const id = String(m.id || '');
       let title, text, prefix, master=null;
       if (m.kind === 't') {
+        if (!economy.isAdmin(me.uid)) return fail('admin');
         const t = tournaments.get(id);
         if (!t) return fail('notfound');
         prefix = 'lbt_';
@@ -3054,6 +3057,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (!sm) return fail('notfound');
         prefix = 'lbs_';
         if(sm.master){
+          if(!economy.isAdmin(me.uid))return fail('admin');
           if(sm.test||sm.status==='cancelled')return fail('notfound');
           master=sm;const ms=require('./mastershare');title='♛ Master-klass · '+sm.name;text=ms.caption(sm);
           img=ms.imageUrl(sm,process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'');
