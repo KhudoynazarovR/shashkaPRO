@@ -797,6 +797,15 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       }
 
       let room = rooms.get(roomId);
+      if (!room && /^L[0-9a-f]{10}$/.test(roomId)) {
+        const ready = restore();
+        room = rooms.get(roomId);
+        if (!room) {
+          send(c.ws, { type: "error", roomId, code: ready ? "matchGone" : "matchLoading",
+            message: ready ? "Bu jonli o‘yin endi ochiq emas. Guruhdagi natijadan «O‘yinni qayta ko‘rish»ni bosing." : "O‘yin doskasi yuklanmoqda…" });
+          return true;
+        }
+      }
       if (/^A[0-9a-f]{6}G\d+$/.test(roomId) && (!room || !room.arena)) {
         // Arena IDs belong to the pairing service. A stale link must never claim a casual seat.
         const ready = restore();

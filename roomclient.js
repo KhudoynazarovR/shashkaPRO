@@ -44,13 +44,14 @@
 
   loadTg(function () {
     var tg = window.Telegram && window.Telegram.WebApp;
+    var startParam = q.get("tgWebAppStartParam") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
     var roomId = "";
     // ?room= (o'yinga o'tish) Telegram start_param dan ustun: aks holda eski havola/turnir havolasi o'yinni bosib ketadi
     // 🧠 Xotira havolasi (mm_KOD): shashka/AI doskasi emas — Xotira o'yinini ochamiz
-    try { var _sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || ""; var _du = /^du_(gomoku|go|chess|pod)_([A-Z0-9]{6})$/i.exec(_sp); if (!q.get("room") && /^rp_[A-Z0-9]{6}$/i.test(_sp)) _du = ["", "__rp", _sp.slice(3)]; if (!q.get("room") && (/^ug_[A-Z0-9]{6}$/i.test(_sp) || _du)) { var _ugGo = function () { if (document.getElementById("ugOv")) return; var o = document.createElement("div"); o.id = "ugOv"; o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#100c33"; o.innerHTML = '<iframe src="' + (_du && _du[1] === "__rp" ? "/rps.html?room=" + _du[2].toUpperCase() : _du ? "/duo.html?g=" + _du[1].toLowerCase() + "&room=" + _du[2].toUpperCase() : "/ugolki.html?room=" + _sp.slice(3).toUpperCase()) + '" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe><button style="position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:2;width:40px;height:40px;border:0;border-radius:50%;background:#000a;color:#fff;font-size:20px">✕</button>'; o.querySelector("button").onclick = function () { o.remove(); }; document.body.appendChild(o); }; if (document.body) setTimeout(_ugGo, 300); else document.addEventListener("DOMContentLoaded", function () { setTimeout(_ugGo, 300); }); return; }   // 🏁 Ugolki: do'st havolasi
+    try { var _sp = startParam; var _du = /^du_(gomoku|go|chess|pod)_([A-Z0-9]{6})$/i.exec(_sp); if (!q.get("room") && /^rp_[A-Z0-9]{6}$/i.test(_sp)) _du = ["", "__rp", _sp.slice(3)]; if (!q.get("room") && (/^ug_[A-Z0-9]{6}$/i.test(_sp) || _du)) { var _ugGo = function () { if (document.getElementById("ugOv")) return; var o = document.createElement("div"); o.id = "ugOv"; o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#100c33"; o.innerHTML = '<iframe src="' + (_du && _du[1] === "__rp" ? "/rps.html?room=" + _du[2].toUpperCase() : _du ? "/duo.html?g=" + _du[1].toLowerCase() + "&room=" + _du[2].toUpperCase() : "/ugolki.html?room=" + _sp.slice(3).toUpperCase()) + '" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe><button style="position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:2;width:40px;height:40px;border:0;border-radius:50%;background:#000a;color:#fff;font-size:20px">✕</button>'; o.querySelector("button").onclick = function () { o.remove(); }; document.body.appendChild(o); }; if (document.body) setTimeout(_ugGo, 300); else document.addEventListener("DOMContentLoaded", function () { setTimeout(_ugGo, 300); }); return; }   // 🏁 Ugolki: do'st havolasi
     if (!q.get("room") && /^mm_[A-Z0-9]{6}$/i.test(_sp)) { if (!window.spMemori) { var _ms = document.createElement("script"); _ms.src = "/memori.js?v=9"; document.head.appendChild(_ms); } return; } } catch (e) {}
     if (q.get("room")) roomId = q.get("room");
-    else if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|lbt_|lbs_|lbf_|adv$|perf$)/.test(tg.initDataUnsafe.start_param)) roomId = String(tg.initDataUnsafe.start_param);
+    else if (startParam && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|lbt_|lbs_|lbf_|adv$|perf$)/.test(startParam)) roomId = startParam;
     var _nb = function () { var bt = document.getElementById("rcBoot"); if (bt) bt.remove(); };
     if (/^lb[ts]_/.test(roomId)) return _nb(); // turnir/sians havolasi - xona emas
     if (!ROOM_RE.test(roomId)) return _nb(); // xona rejimi emas
@@ -2245,10 +2246,16 @@
     function onMessage(m) {
       if(!m||(m.roomId&&m.roomId!==roomId))return;
       if (m.type === "error" && m.code === "arenaGone") { rcExit(); return; }
-      if (m.type === "error" && m.code === "arenaLoading") {
+      if (m.type === "error" && (m.code === "arenaLoading" || m.code === "matchLoading")) {
         clearTimeout(joinTimer);
         showJoinStatus(m.message, false);
         joinTimer = setTimeout(requestJoin, 1000);
+        return;
+      }
+      if (m.type === "error" && m.code === "matchGone") {
+        joinError = true;
+        clearTimeout(joinTimer);
+        showJoinStatus(m.message, "back");
         return;
       }
       if(m.type==="error"&&!st.joined){joinError=true;clearTimeout(joinTimer);showJoinStatus(m.message||"Xonaga kirib bo‘lmadi",true);return;}
@@ -2387,7 +2394,7 @@
         retry.textContent="Qayta ulanish";back.textContent="Zalga qaytish";
         retry.style.cssText=back.style.cssText="border:0;border-radius:9px;padding:10px 16px;background:#33445a;color:#fff;font:600 15px system-ui";
         retry.onclick=function(){joinError=false;joinRetry=0;showJoinStatus("O‘yinga qayta ulanmoqda…",false);if(ws&&ws.readyState===1)requestJoin();else if(!ws||ws.readyState===3)connect();};
-        back.onclick=rcLeave;el.appendChild(retry);el.appendChild(back);
+        back.onclick=rcLeave;if(actions!=="back")el.appendChild(retry);el.appendChild(back);
       }
     }
     function requestJoin(){

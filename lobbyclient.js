@@ -48,10 +48,11 @@
 
   function boot() {
     var tg = window.Telegram && window.Telegram.WebApp;
+    var startParam = q.get("tgWebAppStartParam") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
     var curRoom = "";
     // ?room= (o'yinga o'tish) Telegram start_param dan ustun: aks holda eski havola/turnir havolasi o'yinni bosib ketadi
     if (q.get("room")) curRoom = q.get("room");
-    else if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|perf$)/.test(tg.initDataUnsafe.start_param)) curRoom = String(tg.initDataUnsafe.start_param);
+    else if (startParam && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|perf$)/.test(startParam)) curRoom = startParam;
     // havola orqali kirish: startapp=lbt_<turnir> / lbs_<sians> yoki ?t= / ?s=
     var linkTid = "", linkSid = "", linkFid = "";
     if (/^lbt_/.test(curRoom)) { var _tp = curRoom.slice(4), _rm = _tp.match(/^(.+)_r(\d{3,15})$/); if (_rm) { _tp = _rm[1]; window.__tRefInv = _rm[2]; } linkTid = _tp; curRoom = ""; window.__tvLinkTid = linkTid; }
@@ -62,7 +63,7 @@
       if (/^[A-Za-z0-9_-]{1,64}$/.test(q.get("s") || "")) linkSid = q.get("s");
       if (/^[A-Za-z0-9_-]{1,64}$/.test(q.get("f") || "")) linkFid = q.get("f");
     }
-    var quickStart = !q.get('room') && /^qp_(\d{1,2}(?:d\d{1,2})?)p(\d{1,2})$/.exec((tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||q.get('tgWebAppStartParam')||'');
+    var quickStart = !q.get('room') && /^qp_(\d{1,2}(?:d\d{1,2})?)p(\d{1,2})$/.exec(startParam);
     var inRoom = ROOM_RE.test(curRoom);
     var initData = (tg && tg.initData) || "";
 
