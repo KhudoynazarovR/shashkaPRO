@@ -268,7 +268,7 @@ function serveFile(req, res) {
 
   // index.html ga guruh (xona) rejimi skriptini avtomatik ulaymiz
   if (base === "index.html") {
-    const flags = [/[?&]pad=1/.test(req.url || ""), /[?&]emb=1/.test(req.url || "")];
+    const flags = [/[?&]pad=1/.test(req.url || ""), /[?&]emb=1/.test(req.url || ""), /[?&]room=/.test(req.url || "")];
     let theme = ""; try { theme = (require("./store").db || {}).platformTheme || ""; } catch (e) {}
     const cacheKey = JSON.stringify([file, ...flags, theme]), old = _htmlCache.get(cacheKey), now = Date.now();
     const headers = { "Content-Type": types[".html"], "Cache-Control": "no-cache" };
