@@ -1170,7 +1170,7 @@ function handle(req, res, url) {
   if (p === '/api/profile' && req.method === 'GET') {
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!tg) { send(res, 401, { error: 'auth' }); return true; }
-    const u = store.getOrCreate(tg);
+    const u = store.getOrCreate(tg, false);
     const _fresh = require('./ach.js').sync(tg.id);
     send(res, 200, {
       ach: require('./ach.js').list(tg.id, true), achNew: _fresh.map(x => x.ic + ' ' + x.name + ' +' + x.coins),
