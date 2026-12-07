@@ -33,7 +33,7 @@ function lg(u) {
 function rollover() {
   if (!store) store = require('./store');
   const db = store.db, w = weekKey();
-  db.lgw = db.lgw || w;
+  if (!db.lgw) { db.lgw = w; store.save(); return false; }
   if (db.lgw === w) return false;
   const prev = db.lgw, us = users(), groups = [];
   // avval barcha ligalarni o'zgartirmasdan saralaymiz (aks holda ko'tarilgan o'yinchi yana hisoblanadi)
@@ -134,10 +134,11 @@ function table(u, uid) {
 function view(uid) {
   rollover();
   const u = users()[uid]; if (!u) return { error: 'no_user' };
+  const beforeLg = JSON.stringify(u.lg), beforeAch = JSON.stringify(u.ach);
   const L = lg(u), fresh = checkAch(u), tb = table(u, uid);
   const ach = ACH.map(a => ({ id: a.id, ic: a.ic, t: a.t, d: a.d, r: a.r, v: Math.min(achVal(u, a), achNeed(a)), n: achNeed(a), got: (u.ach.got || {})[a.id] || 0 }));
   const newAch = (u.ach.fresh || []).map(id => ach.find(a => a.id === id)).filter(Boolean);
-  store.save();
+  if (fresh.length || beforeLg !== JSON.stringify(u.lg) || beforeAch !== JSON.stringify(u.ach)) store.save();
   return {
     tiers: TIERS, tier: L.tier || 0, xp: L.xp, week: L.w, ends: weekEnd(), xpTable: XP, prize: PRIZE.map(p => p * ((L.tier || 0) + 1)),
     table: tb, last: L.last && !L.last.seen ? L.last : null, ach, newAch, got: Object.keys(u.ach.got || {}).length, fresh,
