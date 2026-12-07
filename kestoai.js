@@ -56,7 +56,7 @@ function next() {
   cur.tm = setTimeout(() => finish("timeout"), (cur.secs + 8) * 1000);
   child.stdin.write(cur.input);
 }
-let LOWFLAG = false;
+const { backgroundAllowed } = require('./perfcontrol');
 // 📊 dvigatel statistikasi (cpustat.js har daqiqada oladi va nolga qaytaradi)
 const ENG = { ms: 0, n: 0, pon: 0, low: 0, cut: 0, qmax: 0 };
 let LAG = 0;   // server kechikishi (ms) — cpustat.js yangilaydi
@@ -69,12 +69,12 @@ function loadFactor() {
 // navbat tartibi (pri — kichigi oldin): ⏱ vaqtli King Kong — javob kerak bo'lgan vaqt (due) bo'yicha, eng shoshilinchi birinchi;
 // oddiy so'rovlar; vaqtsiz King Kong; fon ishlari (arena, ponder) — eng oxirida
 function run(input, secs, cb, opt) {
-  const pon = !!(opt && opt.ponder), now = Date.now(), low = (opt && opt.low) || LOWFLAG || pon;
+  const pon = !!(opt && opt.ponder), now = Date.now(), low = !!(opt && opt.low) || pon;
   const it = { input: input, secs: secs, cb: cb, low, ponder: pon, mk: opt && opt.mk, due: opt && opt.due, slow: !!(opt && opt.slow) };
   it.pri = it.due ? it.due : low ? now + 1e12 : it.slow ? now + 60e3 : now + 3e3;
   const i = queue.findIndex(q => q.pri > it.pri); if (i < 0) queue.push(it); else queue.splice(i, 0, it);
   // haqiqiy so'rov kelsa — oldindan o'ylash (ponder) darhol to'xtatiladi
-  if (!pon && cur && cur.ponder) finish("preempt");
+  if (!low && cur && cur.ponder) finish("preempt");
   next();
 }
 function newGame(b) { let n = 0; for (const v of b) if (Math.abs(v) === 1) n++; return n === 24 && !b.some(v => Math.abs(v) === 2); }
@@ -133,7 +133,7 @@ const QS = { n: 0, sum: 0, max: 0, slow: 0 };
 function qNote(ms) { QS.n++; QS.sum += ms; if (ms > QS.max) QS.max = ms; if (ms > 1500) QS.slow++; }
 function move(j, cb) {
   if (j && j.kk && process.env.KKLOG) { const _c = cb; cb = r => { try { console.log("[KK]", JSON.stringify({ room: j.room, t: j.time, rem: j.rem, from: r.from, to: r.to, ev: r.ev, ms: r.ms, book: r.book, colette: r.colette, admin: r.admin, tb: r.tb, cached: r.cached, deep: r.deep, err: r.error })); } catch (e) {} return _c(r); }; }
-  LOWFLAG = !!(j && j.arena);
+  const lowNow = !!(j && j.arena);
   if (process.env.KDEBUG) console.log("[KestoG] request", j && j.time);
   if (!ready) return cb({ error: "notready", code: 503 });
   const b = j && j.board, side = (j && j.side > 0) ? 1 : -1;
@@ -169,7 +169,7 @@ function move(j, cb) {
   let used = secs, capped = false;
   // uzoq o'ylash (vaqtsiz o'yin) 1 s lik bo'laklarga bo'linadi: oraliqda vaqtli o'yinlar navbatsiz o'tib ketadi,
   // dvigatel xesh-jadvali saqlangani uchun keyingi bo'lak oldingisidan davom etadi
-  const lowNow = LOWFLAG, CH = lowNow ? 0.4 : 1.0;   // fon ishlari (arena bot-bot) 0.4 s lik bo'laklarda — odamning o'yini 0.4 s dan ko'p kutmaydi
+  const CH = lowNow ? 0.4 : 1.0;   // fon ishlari (arena bot-bot) 0.4 s lik bo'laklarda — odamning o'yini 0.4 s dan ko'p kutmaydi
   const go = (left, cb2) => {
     if (due || left <= CH + 0.3) return run(mk(left), left, cb2, { mk: s => { used = s; capped = s < left - 0.01; return mk(s); }, due, slow: !!(j.kk && !due), low: lowNow });
     run(mk(CH), CH, (err, v) => { if (err) return cb2(err, v); go(left - CH, (e2, v2) => cb2(null, e2 ? v : v2)); }, { slow: true, low: lowNow });
@@ -196,13 +196,13 @@ let ponderTok = 0;
 const PONDER = { n: 0, hit: 0 };
 function engMove(v) { return { from: v[1] * 8 + (7 - v[0]), to: v[3] * 8 + (7 - v[2]), jumps: v[4], ev: v.length > 5 ? v[5] : null }; }
 function ponder(b, humanSide, kkSecs, room, predict) {
-  if (!ready || !RULES || !Array.isArray(b) || b.length !== 64) return;
+  if (!ready || !RULES || !Array.isArray(b) || b.length !== 64 || !backgroundAllowed() || busy > 0 || queue.some(q => !q.low)) return;
   const tok = ++ponderTok;
   queue = queue.filter(q => !q.ponder);   // eski ponderlar bekor
   if (cur && cur.ponder) finish("preempt");
   const legal = RULES.moves(b, humanSide); if (!legal.length) return;
   const go2 = mv => {
-    if (tok !== ponderTok || !mv) return;
+    if (tok !== ponderTok || !mv || !backgroundAllowed() || busy > 0 || queue.some(q => !q.low)) return;
     const b2 = mv.board, side2 = -humanSide, key2 = b2.join(",") + "|" + side2, secs2 = Math.min(30, kkSecs * 1.6);
     if (BOOK[b2.join("") + side2] || COLETTE[b2.join("") + side2]) return;
     const h = CACHE.get(key2); if (h && h.secs >= secs2 * 0.9) return;
