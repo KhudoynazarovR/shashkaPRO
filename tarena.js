@@ -155,8 +155,8 @@
         } else send({ type: 'lbTJoin', tid: cur });
       }
       else if (a === 'pause') { send({ type: 'lbTLeave', tid: cur }); }
-      else if (a === 'invite') { send({ type: 'lbTInvite', tid: cur }); }
-      else if (a === 'ann') { send({ type: 'lbTAnnList', tid: cur }); }
+      else if (a === 'invite' && St()?.me?.adm) { send({ type: 'lbTInvite', tid: cur }); }
+      else if (a === 'ann' && St()?.me?.adm) { send({ type: 'lbTAnnList', tid: cur }); }
       else if (a === 'cancel') { if (confirm('Turnir o‘chirilsinmi? E’lon kanal va guruhlardan ham o‘chiriladi.')) send({ type: 'lbTCancel', tid: cur }); }
       else if (a === 'leave') { if (confirm('Arenadan chiqasizmi?')) send({ type: 'lbTLeave', tid: cur }); }
       else if (a === 'start') { send({ type: 'lbTStart', tid: cur }); }
@@ -181,6 +181,7 @@
     document.body.appendChild(ov);
     ov.onclick = function (ev) { if (ev.target === ov || ev.target.id === 'taAnnNo') ov.remove(); };
     document.getElementById('taAnnGo').onclick = function () {
+      if (!St()?.me?.adm) { ov.remove(); return; }
       var ids = [].slice.call(ov.querySelectorAll('input[data-id]:checked')).map(function (i) { return i.getAttribute('data-id'); });
       if (!ids.length) return;
       send({ type: 'lbTAnnSend', tid: m.tid, ids: ids }); ov.remove();
@@ -352,7 +353,7 @@
     var adm = '', jb = '';
     if (t.status !== 'finished' && !t.ending) {
       if (t.status === 'reg' && !t.startAt && String(t.creatorUid) === u) adm += '<button class="taJ s" data-a="start">▶ BOSHLASH</button>';
-      if (t.status === 'reg' && String(t.creatorUid) === u) adm += '<button class="taJ p" data-a="invite">📣 CHAQIRISH</button>';
+      if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="invite">📣 CHAQIRISH</button>';
       if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="ann">GURUHGA YUBORISH</button>';
       if (t.status === 'reg' && (String(t.creatorUid) === u || window.__isAdmin)) adm += '<button class="taJ d" data-a="cancel">TURNIRNI O‘CHIRISH</button>';
       if (!mp || mp.withdrawn) jb += '<button class="taJ" data-a="join">▶ QATNASHISH</button>';
