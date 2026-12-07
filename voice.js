@@ -211,7 +211,7 @@
       if (err && !alts.length) {
         fails++;
         if (err === 'not-allowed' || err === 'service-not-allowed') return say('🎤 Mikrofonga ruxsat bering', 4000);
-        if (fails >= 2 && W.Telegram && W.Telegram.WebApp && W.Telegram.WebApp.initData) return say('🎤 Telegram ichida ovoz tanish ishlamayapti (' + err + '). Saytni Chrome’da oching: shashkapro.onrender.com', 7000);
+        if (fails >= 2 && W.Telegram && W.Telegram.WebApp && W.Telegram.WebApp.initData) return say('🎤 Telegram ichida ovoz tanish ishlamayapti (' + err + '). Saytni Chrome’da oching: shashkapro.uz', 7000);
         return say('🤔 Eshitilmadi, qayta urinib ko‘ring (' + err + ')');
       }
       fails = 0; handle(alts); }); };
