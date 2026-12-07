@@ -1322,8 +1322,7 @@
 
     function remaining(color) {
       var ms = st.clock[color] || 0;
-      var kkSide = st.vsBot && st.botColor === color && /King ?Kong/i.test(String(st[color] || ""));   // 🦍 soati yurmaydi
-      if (st.clockRunning && !st.finished && st.turn === color && !kkSide) ms -= performance.now() - st.clockAt;
+      if (st.clockRunning && !st.finished && st.turn === color) ms -= performance.now() - st.clockAt;
       return Math.max(0, ms);
     }
 
@@ -1349,7 +1348,7 @@
     }
 
     function syncFirstDeadline(m) {
-      var raw = Number(m.arenaFirstDeadline) || 0;
+      var raw = Number(m.firstDeadline || m.arenaFirstDeadline) || 0;
       if (!raw) { st.arenaDeadlineRaw = 0; st.arenaFirstDeadline = 0; return; }
       if (raw === st.arenaDeadlineRaw) return;
       st.arenaDeadlineRaw = raw;
@@ -2204,10 +2203,10 @@
         var ae = document.getElementById("spAE"); if (ae && !st.finished) ae.remove();
         var bar = document.getElementById("spFM");
         var turn = st.turn || (st.moves.length % 2 === 0 ? "white" : "black");
-        var on = !st.finished && st.everJoined && !st.masterSimul && !/^Sm/.test(roomId) && (st.arena ? !!st.arenaFirstDeadline : st.moves.length < 2 && bothIn() && !st.vsBot);
+        var on = !st.finished && st.everJoined && !st.masterSimul && !/^Sm/.test(roomId) && ((st.arena || st.quickFirst) ? !!st.arenaFirstDeadline : st.moves.length < 2 && bothIn() && !st.vsBot);
         if (!on) { if (bar) bar.remove(); _fmKey = -1; _fmLast = -1; return; }
         if (_fmKey !== st.moves.length) { _fmKey = st.moves.length; _fmT0 = Date.now(); _fmLast = -1; }
-        var left = st.arena ? Math.max(0, Math.min(30, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000))) : Math.max(0, 15 - Math.floor((Date.now() - _fmT0) / 1000));
+        var left = (st.arena || st.quickFirst) ? Math.max(0, Math.min(st.arena ? 30 : 15, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000))) : Math.max(0, 15 - Math.floor((Date.now() - _fmT0) / 1000));
         if (!bar) { bar = document.createElement("div"); bar.id = "spFM"; bar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;width:min(94vw,520px);box-sizing:border-box;border-radius:10px;text-align:center;color:#fff;font:600 15px Arial,sans-serif;padding:7px;box-shadow:0 4px 12px rgba(0,0,0,.25)"; root.appendChild(bar); }   // ekran tepasida (bo'sh joyda): doim ko'rinadi, doska va tugmalarni yopmaydi
         bar.style.background = left <= 5 ? "#cf2a2a" : "#629924";
         // kimning vaqti — o'sha tomonda: pastdagi o'yinchi (odatda siz) — pastki tugmalar ustida, tepadagi (raqib) — ekran tepasida
@@ -2243,6 +2242,19 @@
         if (n <= 0) { autoZalStop(); try { elZal.onclick(); } catch (e) {} } else upd();
       }, 1000);
     }
+    function leaveQuickNoShow(winner) {
+      if (st.color === "spectator" || st.quickLeaving) return false;
+      st.quickLeaving = true;
+      if (winner === st.color) {
+        try {
+          if (q.get("emb") === "1" && window.parent !== window && window.parent.rcClose && window.parent.__lbSend) {
+            window.parent.rcClose(window); window.parent.__lbSend({type:"lbQuickRetry",roomId:roomId}); return true;
+          }
+          sessionStorage.setItem("spQuickRetry", JSON.stringify({roomId:roomId,at:Date.now()}));
+        } catch(e) {}
+      }
+      rcLeave(); return true;
+    }
     function onMessage(m) {
       if(!m||(m.roomId&&m.roomId!==roomId))return;
       if (m.type === "error" && m.code === "arenaGone") { rcExit(); return; }
@@ -2266,6 +2278,7 @@
       if (m.type === "roomState" && m.roomId === roomId) {
         clearTimeout(joinTimer);joinRetry=0;joinFrom="";joinError=false;
         var firstState=!st.joined;
+        if (!firstState && !st.finished && !m.finished && (m.played || 0) === (st.played || 0) && (m.opening ? m.opening.id : null) === (st.opening ? st.opening.id : null) && Array.isArray(m.moves) && m.moves.length < st.moves.length) return;
         st.joined = true; st.everJoined = true;
         st.color = m.color;
         try { sitBar(m); } catch (e) {}
@@ -2288,6 +2301,7 @@
         st.finished = !!m.finished;
         st.winner = m.winner;
         st.reason = m.reason || null;
+        if (st.finished && st.reason === "quick_noshow" && leaveQuickNoShow(st.winner)) return;
         st.timeMs = m.timeMs || 0;
         st.incMs = m.incMs || 0;
         st.tc = m.tc || "";
@@ -2295,7 +2309,7 @@
         st.drawOffer = m.drawOffer || null;
         st.kingOnly = m.kingOnly;
         st.drawInfo = m.drawInfo || null; st.drawText = m.drawText || null; st.canDraw = !!m.canDraw;
-        st.arena = !!m.arena;
+        st.arena = !!m.arena; st.quickFirst = !!m.quickFirst;
         syncFirstDeadline(m);
         st.berserkAllowed = typeof m.berserkAllowed === "boolean" ? m.berserkAllowed : undefined;
         st.berserk = m.berserk || { white: false, black: false };
@@ -2303,7 +2317,7 @@
         if (m.chat) { st.chat = m.chat; rebuildChat(); }
         setClock(m.clock, m.clockRunning);
         if(!same||st.needRebuild){st.needRebuild=false;st.anim=null;rebuild(m.position);}
-        else {var sb=confirmedBoard(m.position);if(sb){if(JSON.stringify(sb)!==JSON.stringify(st.board)){st.selected=null;st.cand=null;st.anim=null;if(drag.on)dragEnd(false);}st.board=sb;st.forced=m.position.forced||null;}}
+        else if(!keepPending) {var sb=confirmedBoard(m.position);if(sb){if(JSON.stringify(sb)!==JSON.stringify(st.board)){st.selected=null;st.cand=null;st.anim=null;if(drag.on)dragEnd(false);}st.board=sb;st.forced=m.position.forced||null;}}
         render();
         hideJoinStatus();
         botKick();
@@ -2318,7 +2332,7 @@
         if(st.needRebuild){requireRoomSync();return;}
         if(!m.move||!m.move.from||!m.move.to){requireRoomSync();return;}
         if(drag.on)dragEnd(false);
-        if (m.arenaFirstDeadline !== undefined) syncFirstDeadline(m);
+        if (m.arenaFirstDeadline !== undefined || m.firstDeadline !== undefined) syncFirstDeadline(m);
         if (m.color === st.color) st.berserkAllowed = false;
         st.moves.push(m.move);
         st.kingOnly = m.kingOnly;
@@ -2366,6 +2380,8 @@
       } else if (m.type === "botCoins" && m.roomId === roomId) { try { window.__coinFx(m.n); } catch (e) {}
       } else if (m.type === "roomFinished" && m.roomId === roomId) {
         st.finished = true;clearPending();st.voiceQueue=null;if(drag.on)dragEnd(false);
+        st.winner = m.winner; st.reason = m.reason || null;
+        if (st.reason === "quick_noshow" && leaveQuickNoShow(st.winner)) return;
         autoZalStart();
         st.drawOffer = null;
         st.drawInfo = null; st.drawText = m.text || null;
