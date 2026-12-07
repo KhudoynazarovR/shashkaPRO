@@ -63,3 +63,27 @@ test('cooperative mode remains compatible when explicitly selected',async()=>{
  try{process.env.SP_DB_TRANSFER='cooperative';assert.deepEqual(await ser.run('rows',db),legacy(db));assert.equal(await ser.run('snapshot',db),JSON.stringify(db));}
  finally{if(prior===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=prior;}
 });
+
+
+test('sliced native serialization preserves full JSON and packed rows',async()=>{
+ const db=fixture();db.misc={arr:[undefined,,null,NaN,Infinity,'😀'],drop:undefined};db.sections=Array.from({length:800},(_,i)=>({i,text:'text'+i}));
+ const out=await ser.slicedSnapshot(db,()=>true,0);
+ assert.equal(out.json,JSON.stringify(db));
+ const old=process.env.SP_DB_TRANSFER;
+ try{process.env.SP_DB_TRANSFER='sliced';assert.deepEqual(await ser.run('rows',db,{},()=>true),ser.packRows(JSON.parse(JSON.stringify(db))));}
+ finally{if(old===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=old;}
+});
+test('sliced scan rejects a changed revision rather than returning mixed data',async()=>{
+ const db=fixture();db.sections=Array.from({length:200},(_,i)=>({i}));
+ let epoch=0;const p=ser.slicedSnapshot(db,()=>epoch===0,0);
+ db.users['101'].elo=2222;epoch++;
+ await assert.rejects(p,/revision changed/);
+});
+test('sliced scan requires explicit validity guard',async()=>{
+ await assert.rejects(ser.slicedSnapshot(fixture()),/revision guard/);
+});
+test('invalidated sliced worker falls back to a complete native snapshot',async()=>{
+ const old=process.env.SP_DB_TRANSFER,db=fixture();
+ try{process.env.SP_DB_TRANSFER='sliced';assert.equal(await ser.run('snapshot',db,{},()=>false),JSON.stringify(db));}
+ finally{if(old===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=old;}
+});

@@ -108,8 +108,66 @@ async function sendJsonChunks(worker, json, kind, opts, alive) {
   }
   if(alive()) worker.postMessage({format:'end',kind,opts});
 }
+
+// Experimental scan: capture native JSON for individual records, yielding
+// between records. The caller must supply a revision guard for live data.
+// No mixed-generation snapshot is returned if that guard reports a change.
+async function slicedSnapshot(db, valid, budget=8) {
+  if(typeof valid!=='function') throw Error('Sliced snapshot requires revision guard');
+  const check=()=>{if(!valid())throw Error('Snapshot revision changed');};
+  const plain=v=>v&&typeof v==='object'&&!Array.isArray(v)&&
+    (Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null)&&typeof v.toJSON!=='function';
+  if(!plain(db))throw Error('Unsupported database root');
+  const parts=['{'];let first=true,start=performance.now(),max=0;
+  async function pause(){
+    const elapsed=performance.now()-start;
+    if(elapsed<budget)return;
+    max=Math.max(max,elapsed);check();await new Promise(setImmediate);check();start=performance.now();
+  }
+  // A property wrapper preserves JSON.stringify's actual property key,
+  // undefined omission and toJSON semantics.
+  function property(key,value) {
+    const pair=JSON.stringify({[key]:value});
+    return pair==='{}'?'':pair.slice(1,-1);
+  }
+  function append(part, state) {
+    if(!part)return;
+    if(!state.first)parts.push(',');
+    state.first=false;parts.push(part);
+  }
+  for(const key of Object.keys(db)){
+    check();const value=db[key];
+    if(value===undefined)continue;
+    if((Array.isArray(value)&&typeof value.toJSON!=='function')||plain(value)){
+      if(!first)parts.push(',');first=false;
+      parts.push(JSON.stringify(key),':',Array.isArray(value)?'[':'{');
+      const child={first:true};
+      if(Array.isArray(value)){
+        const length=value.length;
+        for(let i=0;i<length;i++){
+          const p=property(String(i),value[i]);
+          append(p?p.slice(p.indexOf(':')+1):'null',child);
+          if(performance.now()-start>=budget)await pause();
+        }
+      }else{
+        for(const k of Object.keys(value)){
+          append(property(k,value[k]),child);
+          if(performance.now()-start>=budget)await pause();
+        }
+      }
+      parts.push(Array.isArray(value)?']':'}');
+    }else{
+      const p=property(key,value);
+      if(p){if(!first)parts.push(',');first=false;parts.push(p);}
+    }
+    if(performance.now()-start>=budget)await pause();
+  }
+  check();parts.push('}');const json=parts.join('');check();
+  max=Math.max(max,performance.now()-start);
+  return {json,maxSlice:Math.round(max)};
+}
 let jobs=0;
-async function run(kind,db,opts={}){
+async function run(kind,db,opts={},valid){
   const start=performance.now();
   if(process.env.SP_DB_WORKER==='0')return execute({kind,db,opts});
   // At most two concurrent jobs (one database save and one file snapshot).
@@ -130,7 +188,20 @@ async function run(kind,db,opts={}){
         const t=performance.now();
         // Contabo's real-data benchmark favors JSON + transferable bytes for row packing.
         // Keep the full-object snapshot protocol for other jobs and an emergency override.
-        if(process.env.SP_DB_TRANSFER==='cooperative'){
+        if(process.env.SP_DB_TRANSFER==='sliced' && typeof valid==='function'){
+          slicedSnapshot(db,valid).then(({json,maxSlice})=>{
+            if(done)return;
+            if(maxSlice>50)console.log('[db-perf] '+kind+' sliced max '+maxSlice+' ms');
+            return sendJsonChunks(worker,json,kind,opts,()=>!done);
+          }).catch(e=>{
+            if(done)return;
+            // Invalidation never writes a mixed revision. Fall back to the
+            // existing atomic native JSON capture instead of dropping a save.
+            console.log('[db-perf] '+kind+' sliced fallback: '+e.message);
+            try{return sendJsonChunks(worker,JSON.stringify(db),kind,opts,()=>!done).catch(finish);}
+            catch(err){finish(err);}
+          });
+        }else if(process.env.SP_DB_TRANSFER==='cooperative'){
           let snapshot;
           try { snapshot=capture(db); } catch(e) {
             // Non-plain data keeps the previous compatibility path.
@@ -174,4 +245,4 @@ if(!isMainThread&&parentPort){
     catch(e){chunks=null;parentPort.postMessage({ok:false,error:String(e.message)});}
   });
 }
-module.exports={packRows,run,bucketOf,capture,jsonParts};
+module.exports={packRows,run,bucketOf,capture,jsonParts,slicedSnapshot};
