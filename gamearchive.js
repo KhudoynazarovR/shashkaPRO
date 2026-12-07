@@ -160,21 +160,67 @@ function createArchive(store, dir, options = {}) {
     if (db) kick();
     return ok;
   }
+  // A failed database write/migration must not hide already saved games.
+  function readDisk(key) {
+    try { const e=JSON.parse(fs.readFileSync(filename(key),'utf8'));return e.key===key&&e.game&&Array.isArray(e.game.m)?e.game:null; }
+    catch(e){if(e.code!=='ENOENT')log(e);return null;}
+  }
+  function cachedGames(scope,uid) {
+    const found=new Map();
+    const add=e=>{if(e&&!found.has(e.key))found.set(e.key,e);};
+    try { for(const e of diskEntries())add(e); } catch(e){log(e);}
+    // Only the recent per-player cache is used if the authoritative store is unavailable.
+    const users=store.users();
+    const pool=scope==='mine'?[users[uid]]:Object.values(users);
+    for(const u of pool)for(const g of (u&&Array.isArray(u.arch)?u.arch:[])) {
+      const e=entryOf(g);if(e)add(e);
+    }
+    return [...found.values()];
+  }
   async function list(scope, uid, before) {
     scope = ['all', 'beautiful', 'mine'].includes(scope) ? scope : 'mine';
     uid = String(uid);
     if (before && !cursorRead(before)) throw new Error('Invalid archive cursor');
-    await sync();
-    if (!db) return pageOf(diskEntries(), scope, uid, before);
+    let syncError=false;
+    try { await sync(); } catch(e){syncError=true;log(e);}
+    if (!db) {
+      if(!syncError) {try{return pageOf(diskEntries(),scope,uid,before);}catch(e){log(e);}}
+      return {...pageOf(cachedGames(scope,uid),scope,uid,before),partial:true};
+    }
     const c = cursorRead(before);
-    const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 <> 'mine' OR wu = $2 OR bu = $2) AND ($1 <> 'beautiful' OR beautiful) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
-    return response(r.rows.map(e => ({ key: e.game_key, game: e.game })), scope);
+    try {
+      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 <> 'mine' OR wu = $2 OR bu = $2) AND ($1 <> 'beautiful' OR beautiful) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
+      const rows=r.rows.map(e=>({key:e.game_key,game:e.game}));
+      if(!syncError)return response(rows,scope);
+      const combined=new Map(cachedGames(scope,uid).map(e=>[e.key,e]));
+      for(const e of rows)combined.set(e.key,e);
+      return {...pageOf([...combined.values()],scope,uid,before),partial:true};
+    } catch(e) {
+      log(e);
+      return {...pageOf(cachedGames(scope,uid),scope,uid,before),partial:true};
+    }
   }
   async function find(key) {
-    if (!/^[a-f0-9]{64}$/.test(String(key))) return null;
-    await sync();
-    if (!db) { try { const e=JSON.parse(fs.readFileSync(filename(key),'utf8'));return e.key===key?e.game:null; } catch(e){if(e.code==='ENOENT')return null;throw e;} }
-    const r=await db('SELECT game FROM game_archive WHERE game_key = $1',[key]);return r.rows[0]?.game||null;
+    key=String(key);
+    if (!/^[a-f0-9]{64}$/.test(key)) return null;
+    // The retry journal is durable even before PostgreSQL commits the row.
+    const local=readDisk(key);
+    if(local)return local;
+    let failed=false;
+    try{await sync();}catch(e){failed=true;log(e);}
+    if(db)try{
+      const r=await db('SELECT game FROM game_archive WHERE game_key = $1',[key]);
+      if(r.rows[0]?.game)return r.rows[0].game;
+    }catch(e){failed=true;log(e);}
+    const retry=readDisk(key);if(retry)return retry;
+    // Recover old links from the player's saved recent games, matching the exact original key.
+    for(const u of Object.values(store.users()))for(const g of (u&&Array.isArray(u.arch)?u.arch:[])){
+      if(!g||!g.id||!Number.isSafeInteger(g.at)||!g.wu||!g.bu||!Array.isArray(g.m)||!g.m.length)continue;
+      const k=crypto.createHash('sha256').update(JSON.stringify([String(g.id),g.at,String(g.wu),String(g.bu)])).digest('hex');
+      if(k===key){const e=entryOf(g);if(e){try{if(stage(g)&&db)kick();}catch(err){log(err);}return e.game;}}
+    }
+    if(failed)throw Error('Archive temporarily unavailable');
+    return null;
   }
   return { record, list, find, sync, isMigrated: () => migrated };
 }
