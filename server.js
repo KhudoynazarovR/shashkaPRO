@@ -175,12 +175,13 @@ function leaveClient(c) {
 
 const BLOCKED = new Set([
   "quests.js", "leagues.js", "weblogin.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js",
-  "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json"
+  "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "perfcontrol.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json"
 ]);
 
 const VER = String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8);
 const _zlib = require("zlib"), _cr = require("crypto");
 const _gzc = new Map();
+const _perf = require("./perfcontrol"), _compress = _perf.createCompressor(_gzc);
 const TXT = new Set([".html", ".js", ".css", ".svg", ".webmanifest"]);
 // ⚡ fayl mazmuni xeshi: index.html dagi skriptlar ?h=<xesh> bilan beriladi va telefonda 1 yil saqlanadi
 // (mazmun o'zgarsa xesh ham o'zgaradi — eski nusxa qolib ketmaydi). Takroriy kirishda bu fayllarga so'rov ketmaydi.
@@ -205,35 +206,21 @@ function sendSmart(req, res, headers, tag, getBuf) {
     res.writeHead(304, { "ETag": etag, "Cache-Control": headers["Cache-Control"], "Vary": "Accept-Encoding" });
     return res.end();
   }
-  // Brotli for static text when supported; retain gzip and identity fallback.
-  const ae = String(req.headers["accept-encoding"] || "");
-  if (ae.split(",").some(v => /^br(?:\s*;|\s*$)/i.test(v.trim()) && !/;\s*q=0(?:\.0*)?\s*$/i.test(v))) {
-    const key = "br:" + tag;
-    let br = _gzc.get(key);
-    if (!br) {
-      const b = getBuf();
-      if (b.length <= 1024) { headers["Content-Length"] = b.length; res.writeHead(200, headers); return res.end(b); }
-      br = _zlib.brotliCompressSync(b, { params: { [_zlib.constants.BROTLI_PARAM_QUALITY]: 4 } });
-      if (_gzc.size > 80) _gzc.clear();
-      _gzc.set(key, br);
-    }
-    headers["Content-Encoding"] = "br"; headers["Content-Length"] = br.length;
-    res.writeHead(200, headers); return res.end(br);
+  const kind = _perf.encoding(req.headers["accept-encoding"]);
+  const send = (buf, enc) => {
+    if (res.destroyed || res.writableEnded) return;
+    if (enc) headers["Content-Encoding"] = enc;
+    headers["Content-Length"] = buf.length;
+    res.writeHead(200, headers); res.end(buf);
+  };
+  if (kind) {
+    const hit = _gzc.get(kind + ":" + tag);
+    if (hit) return send(hit, kind);
+    const b = getBuf();
+    if (b.length <= 1024) return send(b);
+    return void _compress(tag, kind, b).then(z => send(z, kind), () => send(b));
   }
-  if (/\bgzip\b/.test(String(req.headers["accept-encoding"] || ""))) {
-    let gz = _gzc.get(tag);
-    if (!gz) {
-      const b = getBuf();
-      if (b.length <= 1024) { headers["Content-Length"] = b.length; res.writeHead(200, headers); return res.end(b); }
-      gz = _zlib.gzipSync(b, { level: 6 });
-      if (_gzc.size > 80) _gzc.clear();
-      _gzc.set(tag, gz);
-    }
-    headers["Content-Encoding"] = "gzip"; headers["Content-Length"] = gz.length;
-    res.writeHead(200, headers); return res.end(gz);
-  }
-  const b = getBuf(); headers["Content-Length"] = b.length;
-  res.writeHead(200, headers); return res.end(b);
+  return send(getBuf());
 }
 function serveFile(req, res) {
   let requested = new URL(req.url, "http://localhost").pathname;
@@ -360,7 +347,7 @@ function serveFile(req, res) {
     return sendSmart(req, res, { "Content-Type": types[".html"], "Cache-Control": "no-cache" }, "h-" + _cr.createHash("md5").update(html).digest("hex"), () => Buffer.from(html));
   }
 
-  if (TXT.has(ext)) { const _st = fs.statSync(file), _hq = new URL(req.url, "http://localhost").searchParams.get("h"); return sendSmart(req, res, { "Content-Type": types[ext], "Cache-Control": ((_hq && _hq === fileHash(requested)) || new URL(req.url, "http://localhost").searchParams.get("d") === VER) ? "public, max-age=31536000, immutable" : "no-cache" }, ext.slice(1) + "-" + _st.size + "-" + Math.floor(_st.mtimeMs), () => fs.readFileSync(file)); }
+  if (TXT.has(ext)) { const _st = fs.statSync(file), _hq = new URL(req.url, "http://localhost").searchParams.get("h"); return sendSmart(req, res, { "Content-Type": types[ext], "Cache-Control": ((_hq && _hq === fileHash(requested)) || new URL(req.url, "http://localhost").searchParams.get("d") === VER) ? "public, max-age=31536000, immutable" : "no-cache" }, ext.slice(1) + "-" + _cr.createHash("md5").update(file).digest("hex").slice(0, 12) + "-" + _st.size + "-" + _st.mtimeMs, () => fs.readFileSync(file)); }
   { const _sp = new URL(req.url, "http://localhost").searchParams;   // ⚡ versiyali rasm/ovoz (?v=…) — 30 kun, versiyasizi — 1 kun + ETag (takroriy kirishda qayta yuklanmaydi)
     const _st2 = fs.statSync(file), _tag2 = 'W/"' + ext.slice(1) + '-' + _st2.size + '-' + Math.floor(_st2.mtimeMs) + '"';
     const _cc2 = (_sp.get("v") || _sp.get("d") === VER) ? "public, max-age=2592000, immutable" : "public, max-age=86400";
@@ -387,7 +374,19 @@ function bootReq(req, res) {
   const fin = () => {
     if (done) return; done = true; clearTimeout(tm);
     const b = Buffer.from(JSON.stringify(out)), h = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
-    if (/\bgzip\b/.test(String(req.headers["accept-encoding"] || "")) && b.length > 1024) { const z = _zlib.gzipSync(b, { level: 6 }); h["Content-Encoding"] = "gzip"; h["Content-Length"] = z.length; res.writeHead(200, h); return res.end(z); }
+    const kind = _perf.encoding(req.headers["accept-encoding"]);
+    h["Vary"] = "Accept-Encoding";
+    if (kind && b.length > 1024) {
+      const send = (e, z) => {
+        if (res.destroyed || res.writableEnded) return;
+        if (!e && z) h["Content-Encoding"] = kind;
+        const body = !e && z ? z : b;
+        h["Content-Length"] = body.length; res.writeHead(200, h); res.end(body);
+      };
+      if (kind === "br") _zlib.brotliCompress(b, { params: { [_zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }, send);
+      else _zlib.gzip(b, { level: 6 }, send);
+      return;
+    }
     h["Content-Length"] = b.length; res.writeHead(200, h); res.end(b);
   };
   const tm = setTimeout(fin, 1500);
