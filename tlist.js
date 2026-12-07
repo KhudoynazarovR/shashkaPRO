@@ -332,7 +332,7 @@
       '</div>' +
       (reg ? '<div style="' + lab + '">VAQT NAZORATI</div>' + chips('eTc', TC.map(function (x) { return [x, x]; }), t.tc || '3+2') : '') +
       (reg ? '<div style="' + lab + '">BOSHLANG‘ICH HOLAT</div>' + chips('ePos', [['Standart', 'std'], ['Tasodifiy (IDF)', 'idf']], t.pos || 'std') : '') +
-      (reg ? '<div style="' + lab + '">BERSERK</div>' + chips('eBz', [['Yoniq', '1'], ['O‘chiq', '0']], t.berserk !== false ? '1' : '0') : '') +
+      (reg && (t.type === 'arena' || (t.type === 'swiss' && !t.mix)) ? '<div style="' + lab + '">BERSERK</div>' + chips('eBz', [['Yoniq', '1'], ['O‘chiq', '0']], t.berserk !== false ? '1' : '0') : '') +
       (reg ? '<div style="' + lab + '">REYTINGGA TA’SIR</div>' + chips('eRt', [['Ha', '1'], ['Yo‘q', '0']], t.rated !== false ? '1' : '0') : '') +
       (reg ? '<div style="' + lab + '">CHAT</div>' + chips('eCh', [['Ochiq', '1'], ['Yopiq', '0']], t.chatOff ? '0' : '1') : '') +
       (reg && adm && (t.type === 'arena') ? '<div style="' + lab + '">🏳️ VILOYATLAR KUBOGI</div>' + chips('eFl', [['Ha', '1'], ['Yo‘q', '0']], t.flag ? '1' : '0') : '') +
@@ -492,7 +492,7 @@
     })();
     var fmtTx = (t.pos === 'idf' ? 'IDF 780' : 'Standart') + (t.tc && t.tc !== '∞' && !t.mix ? ' · ' + esc(tcTxt(t.tc)) + (sp[1] ? ' ' + sp[1] : '') : '') + (kind ? ' · ' + kind : '');
     var feat = '';
-    if (t.type === 'arena') feat += '<span class="c">' + (t.berserk === false ? '⚡ Berserk yo‘q' : '⚡ Berserk') + '</span>';
+    if (t.type === 'arena' || (t.type === 'swiss' && t.berserk)) feat += '<span class="c">' + (t.berserk === false ? '⚡ Berserk yo‘q' : '⚡ Berserk') + '</span>';
     feat += '<span class="c">' + (t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli') + '</span>';
     if (t.status !== 'finished') feat += '<span class="c tk' + (TK.left > 0 ? ' on' : '') + '" data-tk="1">' + tkTxt() + '</span>';
     if ((t.clubIds || []).length) feat += '<span class="c">🛡 ' + ((t.clubIds || []).length > 1 ? 'klublar jangi' : 'klub') + '</span>';

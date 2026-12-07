@@ -568,7 +568,7 @@ function createLobby({ send, clients, roomsApi }) {
       const o = t.players.get(r.opp);
       if (!o) continue;
       buch += o.score;
-      sb += r.pts * o.score;
+      sb += (r.basePts == null ? r.pts : r.basePts) * o.score;
     }
     return { buch: Math.round(buch * 100) / 100, sb: Math.round(sb * 100) / 100 };
   }
@@ -630,7 +630,7 @@ function createLobby({ send, clients, roomsApi }) {
       roundsWanted: t.roundsWanted || 0, interval: t.interval || 0,
       // 🪙 tanga taqsimoti — faqat turnir tugagach (ilovada ham ko'rinsin, nafaqat Telegramdagi posterda)
       pay: t.status === 'finished' ? { grp: t.payRegSum || [], top: t.payTop || [], mem: (t.payReg || []).filter(x => x.amt > 0).slice(0, 40) } : null,
-      type: t.type || 'swiss', durationMin: t.durationMin || 0, awards: t.awards || [], prize: t.prize || 0, places: t.places || 0, berserk: t.berserk !== false, rated: t.rated !== false, tc: t.tc || "", pos: t.pos || "std", startAt: t.startAt || 0, endAt: t.endAt || 0, ending: !!t.ending,
+      type: t.type || 'swiss', durationMin: t.durationMin || 0, awards: t.awards || [], prize: t.prize || 0, places: t.places || 0, berserk: t.type === 'arena' ? t.berserk !== false : (!t.mix && (!t.type || t.type === 'swiss') && t.berserk === true), rated: t.rated !== false, tc: t.tc || "", pos: t.pos || "std", startAt: t.startAt || 0, endAt: t.endAt || 0, ending: !!t.ending,
       creatorUid: t.creatorUid, creatorName: t.creatorName, created: t.created || 0, sponsors: (t.sponsors || []).slice(-10), clubIds: t.clubIds || [], clubs: clubStandings(t),
       round: t.round, rounds: t.rounds, waitingOnline: t.status === 'running' && !!t.mixWaitUntil, nextAt: t.nextAt || 0,
       players: t.flag ? arenaStandings(t).map(p => Object.assign({}, p, require('./flags.js').badge(p.uid) || {})) : (t.type === 'arena' ? arenaStandings(t) : standings(t)),
@@ -736,8 +736,8 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   // ---------- xona ochish ----------
-  function openRoom(roomId, tc, w, b, arena, opening, noBz, voice) {
-    roomsApi.create(roomId, { tc, arena: !!arena, noBerserk: !!noBz, voice: !!voice, opening: opening || null, white: { uid: w.uid, name: w.name }, black: { uid: b.uid, name: b.name } });
+  function openRoom(roomId, tc, w, b, arena, opening, noBz, voice, swissBerserk) {
+    roomsApi.create(roomId, { tc, arena: !!arena, swissBerserk: !!swissBerserk, locked: !!swissBerserk, noBerserk: !!noBz, voice: !!voice, opening: opening || null, white: { uid: w.uid, name: w.name }, black: { uid: b.uid, name: b.name } });
   }
 
   function cleanOpts(m) {
@@ -1139,7 +1139,7 @@ function createLobby({ send, clients, roomsApi }) {
         return;
       }
       const tcR = mg ? MIX_G.sh.tc : t.tc;
-      openRoom(roomId, tcR, w, b, false, t.pos === 'idf' ? pickOpening() : null);
+      openRoom(roomId, tcR, w, b, false, t.pos === 'idf' ? pickOpening() : null, false, false, !t.mix && (!t.type || t.type === 'swiss') && t.berserk === true);
       const board = { board: i + 1, roomId, white: w.uid, black: b.uid, done: false, winner: null };
       t.cur.push(board);
       roomToBoard.set(roomId, { t, b: board });
@@ -1193,8 +1193,14 @@ function createLobby({ send, clients, roomsApi }) {
     else if (room.winner === 'white') sw = 2;   // shashka: g‘alaba 2 ochko
     else if (room.winner === 'black') sb = 2;
     else { sw = 1; sb = 1; }                     // durang 1 ochko
+    const baseW = sw, baseB = sb;
+    // Swiss Berserk is an opt-in custom scoring rule; no bonus for a no-show.
+    if (!t.mix && (!t.type || t.type === 'swiss') && t.berserk === true && room.swissBerserk && !room.noshowBoth && room.reason !== 'noshow' && room.plies >= ARENA_BERSERK_MIN_PLIES && room.berserk) {
+      if (sw === 2 && room.berserk.white) sw++;
+      if (sb === 2 && room.berserk.black) sb++;
+    }
     pw.score += sw; pb.score += sb; payWin(room, b.white, b.black, t.id);
-    pw.res.push({ opp: pb.uid, pts: sw, rd: t.round, rid: b.roomId, col: 'w' }); pb.res.push({ opp: pw.uid, pts: sb, rd: t.round, rid: b.roomId, col: 'b' });
+    pw.res.push({ opp: pb.uid, pts: sw, basePts: baseW, rd: t.round, rid: b.roomId, col: 'w' }); pb.res.push({ opp: pw.uid, pts: sb, basePts: baseB, rd: t.round, rid: b.roomId, col: 'b' });
     if (b.board === 1) sysChat(t, { sys: 'res', w: pw.name, b: pb.name, wu: pw.uid, bu: pb.uid, sw, sb });
     if (room.reason === 'noshow') {
       if (room.noshowBoth) { pw.noshows++; pb.noshows++; }
@@ -1269,6 +1275,7 @@ function createLobby({ send, clients, roomsApi }) {
       players: new Map(), round: 0, rounds: 0, cur: [], curBye: null, nextAt: 0,
       pos: m.pos === 'idf' ? 'idf' : 'std',
       prize: m._prize || 0, prizePaid: m._paid || 0, places: Math.max(3, Math.min(10, Math.floor(Number(m.places)) || 3)),
+      berserk: m.kind === 'swiss' && m.berserk === true,
       roundsWanted: SWISS_ROUNDS.includes(Number(m.rounds)) ? Number(m.rounds) : 0,
       interval: SWISS_INTERVALS.includes(Number(m.interval)) ? Number(m.interval) * 1000 : 0,
       startAt: sys ? Number(m.startAt) : (validStart(m.startAt) || (SWISS_STARTS.includes(Number(m.startIn)) ? Date.now() + Number(m.startIn) * 60000 : 0))
@@ -2927,7 +2934,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (t.status === 'reg') {
           if (typeof m.tc === 'string' && m.tc) t.tc = tcOf(m.tc);
           if (m.pos != null) t.pos = m.pos === 'idf' ? 'idf' : 'std';
-          if (m.berserk != null) t.berserk = !!m.berserk;
+          if (m.berserk != null && (t.type === 'arena' || (!t.mix && (!t.type || t.type === 'swiss')))) t.berserk = !!m.berserk;
           if (m.rated != null) t.rated = !!m.rated;
           if (m.chat != null) t.chatOff = !m.chat;
           if (m.places != null) t.places = Math.max(3, Math.min(10, Math.floor(Number(m.places)) || 3));

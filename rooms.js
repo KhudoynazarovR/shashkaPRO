@@ -216,7 +216,7 @@ function createRooms({ send, clients, onFinish }) {
     });
   }
   function berserkAllowed(room, color) {
-    if (!color || !room.arena || room.noBerserk || room.finished || !room.white || !room.black || room.berserk[color]) return false;
+    if (!color || (!room.arena && !room.swissBerserk) || (room.swissBerserk && (!Number.isFinite(room.timeMs) || room.timeMs <= 0)) || room.noBerserk || room.finished || !room.white || !room.black || room.berserk[color]) return false;
     if (room.firstMoved && room.firstMoved[color]) return false;
     const first = room.first || (room.opening && room.opening.side === 'b' ? 'black' : 'white');
     if (color === first) return room.plies === 0 && room.moves.length === 0;
@@ -257,7 +257,7 @@ function createRooms({ send, clients, onFinish }) {
       tcs: room.vsBot ? BOT_TCS : Object.keys(TCS).filter(k => k !== "0.5+0" && k !== "7+5"),
       vsBot: !!room.vsBot, etude: room.etude || null, botUid: (room.vsBot ? ((botColorOf(room) === 'white' ? room.white : room.black) || {}).uid : null) || null, botStarted: !!room.botStarted, botColor: botColorOf(room),
       masterTest:!!room.masterTest, srvBot: srvBotOn(room), botSecs: botSecsFor(room), botBlunder: room.botCfg ? room.botCfg.blunder : 0, botEng: (room.botCfg && room.botCfg.eng) || "",
-      rmOk: rmOk(room), arena: !!room.arena, noBerserk: !!room.noBerserk, voice: !!room.voice, voiceSaid: room.voiceSaid || null,
+      rmOk: rmOk(room), arena: !!room.arena, swissBerserk: !!room.swissBerserk, noBerserk: !!room.noBerserk, voice: !!room.voice, voiceSaid: room.voiceSaid || null,
       opening: room.opening,
       berserk: room.berserk, berserkAllowed: berserkAllowed(room, color),
       drawOffer: room.drawOffer,
@@ -504,6 +504,7 @@ function createRooms({ send, clients, onFinish }) {
     if (room) return room;
     room = newRoom(roomId, opts && opts.tc);
     room.arena = !!(opts && opts.arena);
+    room.swissBerserk = !!(opts && opts.swissBerserk);
     room.noBerserk = !!(opts && opts.noBerserk);
     room.locked = !!(opts && opts.locked);
     room.masterSimul=!!(opts&&opts.masterSimul);
@@ -983,7 +984,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
 
     if (m.type === "roomBerserk") {
       if (!col) return err(c, "Siz tomoshabinsiz"), true;
-      if (!room.arena) return err(c, "Berserk faqat Arena o‘yinlarida"), true;
+      if (!room.arena && !room.swissBerserk) return err(c, "Berserk bu o‘yinda mavjud emas"), true;
       if (room.noBerserk) return err(c, "Bu turnirda berserk o‘chirilgan"), true;
       if (room.finished || !room.white || !room.black) return true;
       if (room.berserk[col]) return true;

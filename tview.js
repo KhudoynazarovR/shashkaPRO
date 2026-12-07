@@ -150,7 +150,7 @@
     var ch = t.mix ? ['🎯 Miks · shveytsar', '👥 ' + (t.players || []).length].concat(t.mix.map(function (x, i) { var n = i + 1, cur = t.status === 'running' && t.round === n; return (cur ? '▶ ' : (t.status === 'finished' || (t.status !== 'reg' && n < t.round)) ? '✅ ' : n + '. ') + (MXN[x] || x); }))
       : ['🎯 ' + (ar ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'), '⏱ ' + t.tc, '👥 ' + (t.players || []).length];
     if (t.prize) ch.push('🪙 ' + t.prize + (t.places ? ' (' + t.places + ' o‘ringa)' : ''));
-    if (ar && t.berserk) ch.push('⚡ Berserk');
+    if ((ar || t.type === 'swiss') && t.berserk) ch.push('⚡ Berserk');
     if (t.startAt && t.status === 'reg') ch.push('🕐 ' + hm(t.startAt));
     if (t.creatorName) ch.push('👤 ' + t.creatorName);
     g('tvInfo').innerHTML = ch.map(function(x){ return '<span class="tvChip">' + esc(x) + '</span>'; }).join('');
