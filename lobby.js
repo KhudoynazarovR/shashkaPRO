@@ -223,7 +223,10 @@ function createLobby({ send, clients, roomsApi }) {
     }
     return true;
   }
+  const quickRetryPairs = new Map();
+  const retryPairKey = (a,b) => JSON.stringify([String(a),String(b)].sort());
   function quickBlocked(a, b) {
+    if ((quickRetryPairs.get(retryPairKey(a,b)) || 0) > Date.now()) return true;
     const us = require('./store').users();
     return ((us[String(a)] || {}).blocked || []).includes(String(b)) ||
       ((us[String(b)] || {}).blocked || []).includes(String(a));
@@ -264,7 +267,7 @@ function createLobby({ send, clients, roomsApi }) {
     };
     const label = quickMode(room.tc) + ' · ' + room.tc + (meta.total > 1 ? ' · ' + meta.game + '/' + meta.total : '');
     if (!finished) return { text: '🔴 SHASHKAPRO — JONLI EFIR\n\n' + label + '\n\n⚪ ' + side(W,'white',meta.we) + '\n⚫ ' + side(B,'black',meta.be) + '\n\n🟢 Raqib topildi!', reply_markup: { inline_keyboard: [[{text:'👁 Tomosha qilish',url:quickAppLink()+'?startapp='+room.id,style:'success'}]] } };
-    const cancelled = ['abort','arena_cancel'].includes(room.reason) || room.noshowBoth;
+    const cancelled = ['abort','arena_cancel','quick_noshow'].includes(room.reason) || room.noshowBoth;
     const score = cancelled ? '—' : room.winner === 'white' ? '1 : 0' : room.winner === 'black' ? '0 : 1' : '½ : ½';
     const status = cancelled ? 'O‘yin bekor qilindi' : room.winner === 'draw' ? '🤝 Durang' : '🏆 G‘olib: ' + (room.winner === 'white' ? W : B);
     const why = cancelled ? '' : ({timeout:'Vaqt bo‘yicha',noshow:'Birinchi yurish qilinmadi',resign:'Taslim bo‘ldi',abandon:'Raqib chiqib ketdi'})[room.reason] || '';
@@ -799,6 +802,10 @@ function createLobby({ send, clients, roomsApi }) {
     openRoom(roomId, s.tc, w, k, false, s.opening, false, s.voice);
     if (s.stake) { const _r = roomsApi.get(roomId); if (_r) _r.stake = s.stake; }
     const quickRoom = roomsApi.get(roomId);
+    if (quickRoom && s.reason === 'quick' && s.total === 1 && !s.stake && !s.voice) {
+      quickRoom.quickFirst = true; quickRoom.quickDeadline = Date.now() + 15000;
+      quickRoom.quickOptions = { tc: s.tc, pos: s.pos, games: 1, voice: false, stake: 0 };
+    }
     if (quickRoom && s.groupAds && s.groupAds.length) {
       quickRoom.quickViewers = new Set();
       quickRoom.quickMeta = { at: Date.now(), we: quickRating(w.uid,s.tc), be: quickRating(k.uid,s.tc), game:g+1,total:s.total };
@@ -814,6 +821,12 @@ function createLobby({ send, clients, roomsApi }) {
 
   function seriesGameDone(ref, room) {
     const { s, w, k } = ref;
+    if (room.reason === 'quick_noshow') {
+      quickRetryPairs.set(retryPairKey(w,k), Date.now() + 60000);
+      room.quickRetryUntil = Date.now() + 60000;
+      if (room.quickMeta && s.groupAds && s.groupAds.length) setGroupQuickCard(s.groupAds, groupQuickCard(room,true,room.quickMeta));
+      push(); return;
+    }
     s.played++;
     if (room.winner === 'white') s.pts[w] += 1;
     else if (room.winner === 'black') s.pts[k] += 1;
@@ -2375,6 +2388,13 @@ function createLobby({ send, clients, roomsApi }) {
         }
         break;
       }
+      case 'lbQuickRetry': {
+        const r = roomsApi.get(String(m.roomId || ''));
+        if (!r || r.reason !== 'quick_noshow' || !r.quickOptions || r.quickRetryUsed || !(r.quickRetryUntil > Date.now()) || !r[r.winner] || String(r[r.winner].uid) !== String(me.uid) || !quickAvailable(me.uid)) break;
+        if (queue.has(me.uid)) break;
+        r.quickRetryUsed = true;
+        return handleInner(c, { type: 'lbQuick', ...r.quickOptions });
+      }
       case 'lbQuick': {
         const tc = tcOf(m.tc);
         const o = cleanOpts(m);
@@ -3072,7 +3092,7 @@ function createLobby({ send, clients, roomsApi }) {
     const now = Date.now();
     let changed = false;
     for (const ad of groupQuick.values()) if (!groupQuickActive(ad)) { if (queue.get(ad.uid) === ad.row) dropQuick(ad.uid); else if(ad.origin)closeCommandAd(ad); changed = true; }
-    for (const cd of [groupQuickCd, groupQuickUserCd, groupCommandCd]) for (const [k, v] of cd) if (v <= now) cd.delete(k);
+    for (const cd of [groupQuickCd, groupQuickUserCd, groupCommandCd, quickRetryPairs]) for (const [k, v] of cd) if (v <= now) cd.delete(k);
     for (const [id, ch] of challenges) if (now - ch.at > CHALLENGE_TTL) { challenges.delete(id); changed = true; }
     for (const [id, t] of tables) {   // egasi chiqib ketgan (90 s) yoki 60 daqiqa harakatsiz stollar yopiladi
       if (t.playing) continue;
