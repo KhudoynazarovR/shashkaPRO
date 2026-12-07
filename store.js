@@ -66,6 +66,8 @@ const UB = 16;
 const bucketOf = id => { let h = 0; const s = String(id); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % UB; };
 const lastHash = new Map();   // qator -> oxirgi yozilgan sha1
 let v2 = false, v2Since = 0;
+let persistedSections = new Set(), lastFullAt = 0;
+const CHECKPOINT_SECTIONS = new Set(['rSave','tSave']);
 function packVal(val, blobs) {
   return JSON.stringify(val, (k, v) => {
     if (typeof v === 'string') v = clean(v);
@@ -91,7 +93,15 @@ async function putRow(k, str, h = crypto.createHash('sha1').update(str).digest('
   await q("insert into kv(k, v) values($1, $2) on conflict (k) do update set v = excluded.v", [k, str]);
   lastHash.set(k, h); return true;
 }
-async function writeDb(force) {
+// Only the two audited string checkpoints may skip unrelated rows.
+// Full saves, new sections, daily backups and periodic reconciliation
+// still use the original complete database snapshot.
+function canSaveSections(sections, force, now=Date.now()) {
+  return !force && v2 && Array.isArray(sections) && sections.length > 0 &&
+    now-lastFullAt < 60000 && now-lastBk <= 24*3600e3 &&
+    sections.every(k=>CHECKPOINT_SECTIONS.has(k)&&persistedSections.has(k)&&typeof db[k]==='string');
+}
+async function writeDb(force, sections) {
   if (!pool || !ready) return;
   if (writing) { setTimeout(writeDb, 3000); return; }
   const nUsers = Object.keys(db.users).length;
@@ -104,7 +114,15 @@ async function writeDb(force) {
   let success = false;
   try {
     if (force) lastHash.clear();
-    const packed = await dbSerialize.run('rows', db, {ub: UB, hashes: [...lastHash], blobs: [...savedBlobs]});
+    const partial = canSaveSections(sections, force), startedAt = Date.now();
+    const source = partial ? Object.assign({users:{}},Object.fromEntries(sections.map(k=>[k,db[k]]))) : db;
+    const packed = await dbSerialize.run('rows', source, {ub: UB, hashes: [...lastHash], blobs: [...savedBlobs]});
+    if (partial) {
+      // The user buckets in the small input are placeholders, never writes.
+      // Metadata remains unchanged because these keys already exist in it.
+      const allowed = new Set(sections.map(k=>'s:'+k));
+      packed.rows = packed.rows.filter(([k])=>allowed.has(k));
+    }
     const {keys, rows, blobs} = packed;
     for (const [h, value] of blobs) {
       if (savedBlobs.has(h)) continue;
@@ -113,9 +131,10 @@ async function writeDb(force) {
     }
     let n = 0;
     for (const [k, str, h] of rows) if (await putRow(k, str, h)) n++;
-    if (n || !v2) {
+    if (!partial && (n || !v2 || keys.length !== persistedSections.size || keys.some(k=>!persistedSections.has(k)))) {
       if (!v2Since) v2Since = Date.now();
       await putRow('meta', JSON.stringify({ v: 2, since: v2Since, keys, ub: UB, users: packed.nUsers, puzzles: packed.puzzles }));
+      persistedSections = new Set(keys);
       v2 = true; writes++;
       if (packed.nUsers > loadedUsers) loadedUsers = packed.nUsers;
     }
@@ -130,6 +149,8 @@ async function writeDb(force) {
       await q('vacuum kv');
     }
     if (failN) { failN = 0; alertAdmin('ok', '✅ bazaga yozish yana ishlayapti.'); }
+    if (!partial) lastFullAt = Date.now();
+    else console.log('[db-perf] checkpoint '+sections.join(',')+' rows '+n+' total '+(Date.now()-startedAt)+' ms');
     success = true;
   } catch (e) {
     console.log('DB yozish xatosi:', e.message);
@@ -265,6 +286,7 @@ if (URL_) {
         const v=cp.rows[0].v;
         db.masterCheckpoint=v;db.masterSimuls=v.events;masterLast=JSON.stringify(v,rep);
       }
+      if (v2 && mr.rows.length && mr.rows[0].v) persistedSections = new Set(mr.rows[0].v.keys || []);
       loadedUsers = Object.keys(db.users).length;
       try { const bk = await pool.query("select k from kv where k like 'backup:2%' order by k desc limit 1"); if (bk.rows.length && bk.rows[0].k.slice(7) === new Date().toISOString().slice(0, 10)) lastBk = Date.now(); } catch (e) {}
       ready = true;
@@ -314,10 +336,39 @@ async function shutdown(){
 }
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 
-let dbTimer = null;
+let dbTimer = null, fullPending = false;
+const sectionPending = new Set();
+function scheduleFile() {
+  if (!timer) timer = setTimeout(() => { timer = null; writeFileBackground().then(ok => { if (!ok && !masterClosing) save(); }); }, URL_ ? 60000 : 5000);
+}
+function scheduleDb(delay=10000) {
+  if (!URL_ || masterClosing || dbTimer) return;
+  dbTimer = setTimeout(flushScheduled,delay);
+}
+async function flushScheduled() {
+  dbTimer=null;
+  if (masterClosing) return;
+  if (writing || !ready) { scheduleDb(3000); return; }
+  if (!fullPending && !sectionPending.size) return;
+  const full=fullPending, sections=[...sectionPending];
+  fullPending=false; sectionPending.clear();
+  const ok=await writeDb(false,full?null:sections);
+  // Changes arriving during the await stay queued. Failures restore the
+  // old work as well, with unknown/full changes always taking priority.
+  if (!ok) {
+    fullPending=fullPending||full;
+    for(const k of sections)sectionPending.add(k);
+  }
+  if(fullPending||sectionPending.size)scheduleDb();
+}
 function save() {
-  if (!timer) timer = setTimeout(() => { timer = null; writeFileBackground().then(ok => { if (!ok && !masterClosing) save(); }); }, URL_ ? 60000 : 5000);   // Postgres bor bo'lsa disk nusxasi — zaxira, har daqiqada
-  if (!dbTimer) dbTimer = setTimeout(() => { dbTimer = null; writeDb(); }, 10000);
+  fullPending=true;
+  scheduleFile(); scheduleDb();
+}
+function saveSection(key) {
+  if(!CHECKPOINT_SECTIONS.has(key))return save();
+  sectionPending.add(key);
+  scheduleFile(); scheduleDb();
 }
 
 
@@ -405,4 +456,4 @@ async function kvSet(k, v) {
   catch (e) { console.log('kv yozish xatosi:', e.message); return false; }
 }
 
-module.exports = { archiveQuery: pool ? (sql, params) => q(sql, params) : null, isReady, saveMasterCheckpoint, saveBotProfile, onShutdown, kvGet, kvSet, backups, restoreDay, tgBackup, restore, db, getOrCreate, save, isPremium, avOf, users: () => db.users };
+module.exports = { archiveQuery: pool ? (sql, params) => q(sql, params) : null, isReady, saveMasterCheckpoint, saveBotProfile, onShutdown, kvGet, kvSet, backups, restoreDay, tgBackup, restore, db, getOrCreate, save, saveSection, isPremium, avOf, users: () => db.users };

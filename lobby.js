@@ -492,7 +492,7 @@ function createLobby({ send, clients, roomsApi }) {
         fs.renameSync(T_FILE + '.tmp', T_FILE); /*TSAVE2*/
         lastTournamentFile = _s;
       }
-      if (tReady) { try { const _st = require('./store'); if (_st.db.tSave !== _s) { _st.db.tSave = _s; _st.save(); } } catch (e) { console.log('[turnir] bazaga saqlash xato:', e.message); } }
+      if (tReady) { try { const _st = require('./store'); if (_st.db.tSave !== _s) { _st.db.tSave = _s; _st.saveSection('tSave'); } } catch (e) { console.log('[turnir] bazaga saqlash xato:', e.message); } }
     } catch (e) { console.log('[turnir] saqlashda xato:', e.message); }
   }
   try { for (const t of JSON.parse(fs.readFileSync(T_FILE, 'utf8'), _rev)) tournaments.set(t.id, t); } catch (e) {}

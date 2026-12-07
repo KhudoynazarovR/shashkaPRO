@@ -64,7 +64,7 @@ test('actual tournament persistence skips unchanged files and preserves map seri
   const tournaments=new Map([['a',{id:'a',status:'reg',players:new Map([['u',1]])}],['b',{id:'b',status:'running',type:'swiss'}]]);
   const db={},files=[];let saves=0;
   const code=section(source('lobby.js'),'  let lastTournamentFile = null;','  try { for (const t of JSON.parse(fs.readFileSync(T_FILE')+'\nsaveTournaments';
-  const save=vm.runInNewContext(code,{tReady:true,tournaments,T_FILE:'tournaments.json',_rep:(k,v)=>v instanceof Map?{__map:[...v]}:v,fs:{writeFileSync(f,s){files.push(s);},renameSync(){}},require:()=>({db,save(){saves++;}}),console});
+  const save=vm.runInNewContext(code,{tReady:true,tournaments,T_FILE:'tournaments.json',_rep:(k,v)=>v instanceof Map?{__map:[...v]}:v,fs:{writeFileSync(f,s){files.push(s);},renameSync(){}},require:()=>({db,saveSection(key){assert.equal(key,'tSave');saves++;}}),console});
   save();save();
   assert.equal(files.length,1);assert.equal(saves,1);
   assert.deepEqual(JSON.parse(files[0]),[{id:'a',status:'reg',players:{__map:[['u',1]]}}]);

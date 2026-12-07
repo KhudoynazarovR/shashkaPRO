@@ -38,11 +38,25 @@ if(!isMainThread){
       }catch(e){finish(e);}
     });
   }
+  const mibOf=d=>Math.round(Buffer.byteLength(JSON.stringify(d))/1048576*10)/10;
   (async()=>{
     const filename=process.argv[2]||'data/players.json';
     const db=filename==='--synthetic'?fixture():JSON.parse(fs.readFileSync(filename,'utf8'));
     const baseline=ser.packRows(db),opts={hashes:baseline.rows.map(([k,s,h])=>[k,h]),blobs:baseline.blobs.map(([h])=>h)};
     console.log('FIXTURE '+JSON.stringify({users:Object.keys(db.users).length,mib:Math.round(Buffer.byteLength(JSON.stringify(db))/1048576*10)/10}));
+    // Compare an actual changed room/tournament checkpoint against the full
+    // capture with the same persisted hashes. Does not write the database.
+    const ck='rSave', oldValue=typeof db[ck]==='string'?db[ck]:'[]';
+    const changed=Object.assign({},db,{[ck]:oldValue+' '});
+    const subset={users:{},[ck]:changed[ck]};
+    for(let round=1;round<=2;round++){
+      const full=await measure(()=>ser.run('rows',changed,opts));
+      const part=await measure(()=>ser.run('rows',subset,opts));
+      const only=v=>v.rows.filter(([k])=>k==='s:'+ck);
+      assert.deepEqual(only(part.value),only(full.value));
+      console.log('CHECKPOINT '+JSON.stringify({round,full_wall_ms:full.wall,full_lag_ms:full.lag,partial_wall_ms:part.wall,partial_lag_ms:part.lag,full_mib:mibOf(changed),partial_kib:Math.round(Buffer.byteLength(JSON.stringify(subset))/1024)}));
+    }
+    if(process.argv.includes('--checkpoints-only'))return;
     const mode=async name=>{const old=process.env.SP_DB_TRANSFER;process.env.SP_DB_TRANSFER=name;try{return await ser.run('rows',db,opts);}finally{if(old===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=old;}};
     const methods=[['split-json',()=>mode('split')],['cooperative',()=>mode('cooperative')],['sync',()=>ser.packRows(db,opts)],['current-worker',async()=>{const old=process.env.SP_DB_TRANSFER;process.env.SP_DB_TRANSFER='clone';try{return await ser.run('rows',db,opts);}finally{if(old===undefined)delete process.env.SP_DB_TRANSFER;else process.env.SP_DB_TRANSFER=old;}}],['json-transfer',mark=>packedWorker(db,opts,'json',mark)],['v8-transfer',mark=>packedWorker(db,opts,'v8',mark)]];
     for(let i=0;i<2;i++){
