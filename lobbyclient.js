@@ -266,6 +266,7 @@
     try { if (!inRoom && localStorage.getItem("etOpen") === "1") { localStorage.removeItem("etOpen"); setTimeout(function () { var se = document.createElement("script"); se.src = "/etudeview.js?v=1"; se.onload = function () { window.spEtudes(); }; document.head.appendChild(se); }, 900); } } catch (e) {}
     window.__lbSend = function (m) { sendMsg(m); };
     function sendMsg(m) {
+      if ((m.type === "lbTAnnList" || m.type === "lbTAnnSend") && !S.me?.adm) return;
       var s = JSON.stringify(m);
       if (ws && ws.readyState === 1 && ready) ws.send(s); else outbox.push(s);
     }
@@ -327,7 +328,8 @@
         window.__mmInvT[_mc] = toast((m.all ? "<b>" + esc(m.fromName) + "</b> <b>Xotira</b> o‘yini uchun raqib qidiryapti — birinchi qabul qilgan o‘ynaydi!" : "🧠 <b>" + esc(m.fromName) + "</b> sizni <b>Xotira</b> o‘yiniga taklif qilyapti") + (m.size ? " (" + esc(m.size.replace("x", "×")) + ")" : ""),
           [["▶ Qabul qilish", function () { var go = function () { window.spMemori({ join: _mc }); }; if (window.spMemori) go(); else { var sm = document.createElement("script"); sm.src = "/memori.js?v=9"; sm.onload = go; document.head.appendChild(sm); } }],
            ["Rad etish", function () { sendMsg({ type: "mmDecline", code: _mc, init: (tg && tg.initData) || "" }); }, "no"]], 30000);
-      } else if (m.type === "lbTAnnList") { window.dispatchEvent(new CustomEvent("lbTAnnList", { detail: m }));
+      } else if (m.type === "lbTAnnList") {
+        if (S.me?.adm) window.dispatchEvent(new CustomEvent("lbTAnnList", { detail: m }));
       } else if (m.type === "lbRec") { if (window.tfRec) window.tfRec(m.list || []);
       } else if (m.type === "gmJoinIn") {   // 👥 guruh kartasi: do'st o'yiningizga qo'shildi — ilova ochiq bo'lsa o'yin o'zi ochiladi
         var _gid = "mx:" + m.g + ":" + m.code, _gb = !!(document.getElementById("mxOv") || document.getElementById("ugOv") || $("rcFrameOv") || inRoom), _gl = 3, _gt = 0;
@@ -2963,7 +2965,8 @@ document.head.appendChild(_as); }
     if (fin) { try { window.spPod(t); } catch (e) {} }
     else if (t.status === 'reg') {
       if (own) f += '<button class="tvS" data-tv="start">Boshlash</button>';
-      if (own || window.__isAdmin) f += '<button class="tvJ" data-tv="ann">Guruhga yuborish</button><button class="tvL" data-tv="cancel">O‘chirish</button>';
+      if (St()?.me?.adm) f += '<button class="tvJ" data-tv="ann">Guruhga yuborish</button>';
+      if (own || window.__isAdmin) f += '<button class="tvL" data-tv="cancel">O‘chirish</button>';
     }
     var _ft = g('tvFoot'); _ft.innerHTML = f; _ft.style.display = f ? '' : 'none';
     try { var _root = g('tvP'); if (_root) _root.style.paddingBottom = f ? (_ft.offsetHeight + 12) + 'px' : ''; } catch (e) {}   // jadval pastki panel ostida qolmasin

@@ -172,7 +172,8 @@
     if (t.status === 'finished') { f = '<button class="tvD" disabled>🏁 Turnir tugagan</button>'; try { window.spPod(t); } catch (e) {} }
     else {
       if (t.status === 'reg' && String(t.creatorUid) === me) f += '<button class="tvS" data-tv="start">▶ Boshlash</button>';
-      if (t.status === 'reg' && (String(t.creatorUid) === me || window.__isAdmin)) f += '<button class="tvJ" data-tv="ann">📣 Guruhga yuborish</button><button class="tvL" data-tv="cancel">🗑 Turnirni o‘chirish</button>';
+      if (t.status === 'reg' && St()?.me?.adm) f += '<button class="tvJ" data-tv="ann">📣 Guruhga yuborish</button>';
+      if (t.status === 'reg' && (String(t.creatorUid) === me || window.__isAdmin)) f += '<button class="tvL" data-tv="cancel">🗑 Turnirni o‘chirish</button>';
       f += joined(t) ? '<button class="tvL" data-tv="leave">🚪 Chiqish</button>' : '<button class="tvJ" data-tv="join">✅ Qo‘shilish</button>';
     }
     g('tvFoot').innerHTML = f;

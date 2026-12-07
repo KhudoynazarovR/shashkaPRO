@@ -219,6 +219,7 @@
   // 📣 turnir yaratilgandan so'ng e'lon joyini shu yerda tanlanadi (alohida bosqich bo'lmaydi)
   var annAsked = {};
   function annCheck(T, u) {
+    if (!St()?.me?.adm) return;
     for (var i = 0; i < T.length; i++) {
       var t = T[i]; if (t.status !== 'reg' || String(t.creatorUid) !== String(u) || annAsked[t.id]) continue;
       var age = Date.now() - (t.created || 0); if (!(age >= 0 && age < 120000)) continue;
@@ -268,7 +269,7 @@
     var ov = sheet('⋯ Amallar',
       (reg && !t.startAt ? '<button data-a="start" class="aB">▶ Boshlash</button>' : '') +
       (reg ? '<button data-a="invite" class="aB">📣 Chaqirish</button>' : '') +
-      '<button data-a="ann" class="aB">📨 Guruhga yuborish</button>' +
+      (St()?.me?.adm ? '<button data-a="ann" class="aB">📨 Guruhga yuborish</button>' : '') +
       '<div class="aT">⏱ Vaqtni siljitish</div>' +
       '<div style="display:flex;gap:8px;margin-bottom:10px">' + [['+15', 15], ['+1 soat', 60], ['+1 kun', 1440], ['−15', -15]].map(function (p) {
         return '<button data-add="' + p[1] + '" style="flex:1;border:1px solid rgba(255,214,130,.3);background:rgba(255,255,255,.07);color:#ffd76a;border-radius:12px;padding:11px 4px;font-weight:800;font-size:14px">' + p[0] + '</button>';

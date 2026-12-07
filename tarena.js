@@ -168,6 +168,7 @@
   // 📣 admin: e'lon joyini tanlash oynasi (guruh/kanal, belgilanganlar yuboriladi)
   function annEsc(v) { return String(v).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
   window.__taShowAnn = function (m) {
+    if (!St()?.me?.adm) return;
     var old = document.getElementById('taAnnOv'); if (old) old.remove();
     var ov = document.createElement('div'); ov.id = 'taAnnOv';
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483000;display:flex;align-items:flex-end;justify-content:center';
@@ -352,7 +353,7 @@
     if (t.status !== 'finished' && !t.ending) {
       if (t.status === 'reg' && !t.startAt && String(t.creatorUid) === u) adm += '<button class="taJ s" data-a="start">▶ BOSHLASH</button>';
       if (t.status === 'reg' && String(t.creatorUid) === u) adm += '<button class="taJ p" data-a="invite">📣 CHAQIRISH</button>';
-      if (t.status === 'reg' && (String(t.creatorUid) === u || window.__isAdmin)) adm += '<button class="taJ p" data-a="ann">GURUHGA YUBORISH</button>';
+      if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="ann">GURUHGA YUBORISH</button>';
       if (t.status === 'reg' && (String(t.creatorUid) === u || window.__isAdmin)) adm += '<button class="taJ d" data-a="cancel">TURNIRNI O‘CHIRISH</button>';
       if (!mp || mp.withdrawn) jb += '<button class="taJ" data-a="join">▶ QATNASHISH</button>';
       else jb += t.status === 'running' ? '<button class="taJ p" data-a="pause">⏸ PAUZA</button>' : '<button class="taJ p" data-a="leave"><svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>TARK ETISH</button>';
