@@ -2792,7 +2792,7 @@ document.head.appendChild(_as); }
       var a = b.getAttribute('data-tv');
       if (a === 'join') send({ type: 'lbTJoin', tid: curId });
       else if (a === 'leave') { if (confirm('Turnirdan chiqasizmi?')) send({ type: 'lbTLeave', tid: curId }); }
-      else if (a === 'game') { if(b.hasAttribute('data-round')){var tr=b.closest('tr'),uid=tr&&tr.getAttribute('data-uid');window.__tvArchiveRequest={tid:String(curId),uid:String(uid),round:Number(b.getAttribute('data-round'))};send({type:'lbTGame',...window.__tvArchiveRequest});}else if(window.__tvShowGame)window.__tvShowGame(b.getAttribute('data-rid')); }
+      else if (a === 'game') { if(b.hasAttribute('data-round')){var tr=b.closest('[data-uid]'),uid=tr&&tr.getAttribute('data-uid');window.__tvArchiveRequest={tid:String(curId),uid:String(uid),round:Number(b.getAttribute('data-round'))};send({type:'lbTGame',...window.__tvArchiveRequest});}else if(window.__tvShowGame)window.__tvShowGame(b.getAttribute('data-rid')); }
       else if (a === 'pg') { var _N = window.__tvNav || { np: 1, me: 0 }, _PG = window.__tvPg || (window.__tvPg = {}), _c = _PG[curId] || 0, _k = b.getAttribute('data-pg'); if (_k === 'first') _c = 0; else if (_k === 'prev') _c = Math.max(0, _c - 1); else if (_k === 'next') _c = Math.min(_N.np - 1, _c + 1); else if (_k === 'last') _c = _N.np - 1; else if (_k === 'me') _c = _N.me; _PG[curId] = _c; lastMain = ''; render(); }
       else if (a === 'pl') showPl(b.getAttribute('data-uid'));
       else if (a === 'plch') { try { if (window.lbChallengeUid) window.lbChallengeUid(b.getAttribute('data-uid')); } catch (e) {} var _o1 = g('tvPlOv'); if (_o1) _o1.remove(); }
@@ -3727,7 +3727,7 @@ document.head.appendChild(_as); }
     var e = document.createElement('style'); e.id = 'tvLzCss'; e.textContent = c; document.head.appendChild(e);
   })();
 
-  var tab = null, tabFor = null, lastP = '', lastL = '';
+  var tab = null, tabFor = null, lastP = '', lastL = '', pairRound = 0;
   function key(){ return 'tvTab_' + window.__tvCur; }
 
   function setup(){
@@ -3750,6 +3750,7 @@ document.head.appendChild(_as); }
       setTab(b.getAttribute('data-tab'), true);
     });
     var P = g('tvP');
+    g('tvPairs').addEventListener('change',function(e){if(e.target.id==='tvPairRound'){pairRound=Number(e.target.value)||0;var t=findT(window.__tvCur);if(t)renderPairs(t);}});
     P.addEventListener('click', function(e){
       var c = e.target.closest('.tvLc[data-room]'); if (!c || e.target.closest('[data-tv]')) return;
       var w = document.createElement('button'); w.setAttribute('data-tv', 'watch'); w.setAttribute('data-room', c.getAttribute('data-room')); w.style.display = 'none';
@@ -3782,11 +3783,12 @@ document.head.appendChild(_as); }
       var p = pm[String(uid)], sc = p ? (p.score || 0) : '';
       return '<div class="pn' + (String(uid) === u ? ' me' : '') + '"><span>' + esc(name) + '</span>' + (sc !== '' ? '<small>' + sc + '</small>' : '') + (won ? '<em class="w" style="font-style:normal">yutdi</em>' : '') + '</div>';
     }
-    function row(no, b, live){
+    function row(no, b, live, rd){
       var res = live
         ? '<button class="rs" data-tv="watch" data-room="' + esc(b.roomId) + '">👁 Kuzatish</button>'
         : b.noShow ? '<span class="rs d">' + (b.noShow === 'both' ? 'Ikkalasi kelmadi · 0–0' : 'Texnik g‘alaba') + '</span>'
         : (b.winner === 'draw' || (!b.winner && b.done) ? '<span class="rs d">Durang</span>' : '');
+      if(!live&&rd&&b.roomId&&!b.noShow)res+='<button class="rs" data-tv="game" data-uid="'+esc(b.white)+'" data-rid="'+esc(b.roomId)+'" data-round="'+rd+'">Takrorlash</button>';
       return '<div class="tvPr"><div class="no">' + no + '</div><div class="pl">' +
         line(b.white, (b.g === 'go' || b.g === 'gomoku' ? '⚫ ' : '⚪ ') + b.whiteName, !live && b.winner === 'white') +
         line(b.black, (b.g === 'go' || b.g === 'gomoku' ? '⚪ ' : '⚫ ') + b.blackName, !live && b.winner === 'black') + '</div>' + res + '</div>';
@@ -3797,13 +3799,30 @@ document.head.appendChild(_as); }
       if (lv.length) { h += '<div class="tvPh">🔴 Hozir o‘ynalmoqda</div>'; lv.forEach(function(b, i){ h += row(i + 1, b, true); }); }
       if (hs.length) { h += '<div class="tvPh">🏁 Tugagan o‘yinlar</div>'; hs.forEach(function(b, i){ h += row(i + 1, b, false); }); }
     } else {
-      if (bs.length) h += '<div class="tvPh">♟ ' + (t.round || 1) + '-tur juftliklari</div>';
-      bs.forEach(function(b, i){ h += row(b.board || i + 1, b, !b.done); });
-      if (t.bye) { var bp = pm[String(t.bye)]; h += '<div class="tvPr"><div class="no">—</div><div class="pl">' + line(t.bye, (bp ? bp.name : '?')) + '</div><span class="rs d">Bo‘sh (+1)</span></div>'; }
+      var maxR=Math.max(0,Number(t.round)||0,...ps.flatMap(function(p){return (p.grid||[]).map(function(x){return Number(x.rd)||0;});}));
+      var rd=Math.min(maxR,pairRound||maxR), nPairs=0;
+      if(maxR){
+        h='<div class="tvPh">Tur <select id="tvPairRound" aria-label="Turnir turi">'+Array.from({length:maxR},function(_,i){var z=i+1;return '<option value="'+z+'"'+(z===rd?' selected':'')+'>'+z+'-tur</option>';}).join('')+'</select></div>';
+        var seen=new Set(), byRoom=new Set();
+        if(rd===Number(t.round)){
+          bs.forEach(function(b,i){h+=row(b.board||i+1,b,!b.done,rd);nPairs++;if(b.roomId)byRoom.add(String(b.roomId));seen.add(String(b.white));seen.add(String(b.black));});
+          if(t.bye){var bp=pm[String(t.bye)];seen.add(String(t.bye));h+='<div class="tvPr"><div class="no">—</div><div class="pl">'+line(t.bye,bp?bp.name:'?')+'</div><span class="rs d">Bo‘sh</span></div>';}
+        }
+        ps.forEach(function(p){var x=(p.grid||[]).find(function(z){return Number(z.rd)===rd;});if(!x||seen.has(String(p.uid)))return;
+          if(x.bye){seen.add(String(p.uid));h+='<div class="tvPr"><div class="no">—</div><div class="pl">'+line(p.uid,p.name)+'</div><span class="rs d">Bo‘sh</span></div>';return;}
+          var opp=pm[String(x.opp)];if(!opp||!x.rid||byRoom.has(String(x.rid)))return;
+          var y=(opp.grid||[]).find(function(z){return Number(z.rd)===rd&&String(z.rid)===String(x.rid);});
+          var w=x.col==='b'?opp:p,b=x.col==='b'?p:opp,wp=x.col==='b'?y:x,bp=x.col==='b'?x:y;
+          var winner=wp&&bp?(Number(wp.pts)>Number(bp.pts)?'white':Number(wp.pts)<Number(bp.pts)?'black':'draw'):null;
+          seen.add(String(p.uid));seen.add(String(opp.uid));byRoom.add(String(x.rid));
+          h+=row(++nPairs,{white:w.uid,black:b.uid,whiteName:w.name,blackName:b.name,roomId:x.rid,done:true,winner:winner},false,rd);
+        });
+        if(!nPairs&&!t.bye)h+='<div class="tvLe">Bu turda saqlangan juftliklar yo‘q.</div>';
+      }
     }
     if (!h) h = '<div class="tvLe">' + (t.status === 'reg' ? 'Juftliklar turnir boshlangach shu yerda chiqadi' : t.status === 'finished' ? 'Turnir tugagan' : 'Juftlash kutilmoqda…') + '</div>';
     g('tvPairs').innerHTML = h;
-    var n = ar ? liveBoards(t).length + (t.hist || []).length : bs.length;
+    var n = ar ? liveBoards(t).length + (t.hist || []).length : (nPairs||0);
     g('tvTabPn').textContent = n;
   }
 
@@ -4008,12 +4027,12 @@ document.head.appendChild(_as); }
     if (!setup()) return;
     var t = findT(window.__tvCur); if (!t) return;
     if (tabFor !== window.__tvCur) {
-      tabFor = window.__tvCur; lastP = ''; lastL = ''; peekData = {}; boardCache = {};
+      tabFor = window.__tvCur; lastP = ''; lastL = ''; pairRound=0; peekData = {}; boardCache = {};
       var sv = null; try { sv = sessionStorage.getItem(key()); } catch(e){}
       setTab(t.status==='finished'?'t':(sv==='p'||sv==='l')?sv:'t', false);
     }
     g('tvTabs').style.display='flex';var liveBtn=g('tvTabs').querySelector('[data-tab="l"]');if(liveBtn)liveBtn.style.removeProperty('display');
-    var sp = JSON.stringify([t.boards, t.hist, t.bye, t.round, t.status, (t.players || []).map(function(p){ return [p.uid, p.score]; }), me()]);
+    var sp = JSON.stringify([t.boards, t.hist, t.bye, t.round, t.status, (t.players || []).map(function(p){ return [p.uid, p.score, p.grid]; }), me()]);
     if (sp !== lastP) { lastP = sp; renderPairs(t); }
     renderLive();
     var n = Date.now();
