@@ -282,10 +282,12 @@ function handle(req, res, url) {
   const p = url.pathname; if (!p.startsWith('/api/quiz')) return false;
   const u = auth(req); if (!u) { send(res, 403, { error: 'Faqat admin' }); return true; }
   const s = S();
+  if(p==='/api/quiz/daily'&&req.method==='GET'){require('./kanal.js').qAdminView().then(d=>send(res,200,d)).catch(e=>send(res,500,{error:e.message}));return true;}
   if (p === '/api/quiz' && req.method === 'GET') { send(res, 200, view()); return true; }
   if (req.method !== 'POST') { send(res, 404, { error: 'yo‘q' }); return true; }
   body(req, async j => {
     try {
+      if(p==='/api/quiz/daily')return send(res,200,await require('./kanal.js').qAdminSave(j));
       if (p === '/api/quiz/tog') {
         const id = String(j.id || ''), P = pz(id); if (!P) return send(res, 200, { error: 'Masala topilmadi' });
         const i = s.q.indexOf(id);
