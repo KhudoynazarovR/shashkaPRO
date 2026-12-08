@@ -310,7 +310,7 @@ if (URL_) {
         // The authoritative database, not a stale local JSON file, decides finality.
         const final=src&&src.campaignDec26Final;
         if(!final)delete db.campaignDec26Final;
-        campaignSafe=how==='v2'&&!!src&&!remoteReceipt.rows.length&&!final;
+        campaignSafe=how==='v2'&&!!src&&!remoteReceipt.rows.length&&!final&&mr.rows[0].v.ub===UB&&Object.keys(src.users||{}).length>=Number(mr.rows[0].v.users||0);
         campaignFinalDurable=!!(final&&remoteReceipt.rows.length&&remoteReceipt.rows[0].v.settledAt===final.settledAt&&remoteReceipt.rows[0].v.coins===final.coins);
         if(!campaignSafe&&!campaignFinalDurable)console.log('[campaign] automatic payout blocked: database/receipt reconciliation required');
       }
@@ -345,7 +345,7 @@ function saveMasterCheckpoint(value){
   return masterQueue;
 }
 function isReady(){return ready||!pool;}
-function campaignStatus(){return {safe:!!(pool&&ready&&campaignSafe),paid:campaignFinalDurable};}
+function campaignStatus(){return {safe:!!(pool&&ready&&campaignSafe&&!campaignFinalDurable),paid:campaignFinalDurable};}
 setInterval(()=>{if(process.env.CAMPAIGN_DEC26_LIVE==='1'&&pool&&ready&&campaignSafe&&!campaignFinalDurable&&Date.now()>=require('./campaign-settlement').end)save();},30000).unref();
 function onShutdown(fn){if(typeof fn==='function')shutdownHooks.push(fn);}
 async function shutdown(){

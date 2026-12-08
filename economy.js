@@ -285,6 +285,7 @@ function handle(req, res, url) {
     if(!require('./campaign-live').isLive()&&!isAdmin(t.id)&&process.env.CAMPAIGN_DEC26_TEST_USERS!=='1'){send(res,403,{error:'admin preview only'});return true;}
     if(!store.isReady()){send(res,503,{error:'database not ready'});return true;}
     res.setHeader('Cache-Control','no-store');
+    if(t._campaignStart&&!store.users()[String(t.id)])store.getOrCreate(t,false);
     const state=require('./campaign-preview').view(t.id);
     const live=require('./campaign-live').isLive(),status=store.campaignStatus();
     state.preview=!live;state.payoutsEnabled=live&&status.safe;state.paid=live&&status.paid;

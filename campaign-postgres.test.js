@@ -64,3 +64,20 @@ test('PostgreSQL: missing or misplaced user bucket rejected without payment',{sk
  await assert.rejects(settle(c,{apply:true,expected:dry.digest,now}),/misplaced/);
  assert.equal(await receipt(c),undefined);
 }));
+
+test('PostgreSQL online atomic writer: receipt failure, successful retry, conflict guard, restart',{skip:!url},async()=>scenario(async(c,reconnect)=>{
+ const L=require('./campaign-live'),u=await balance(c,'1'),i=bucketOf('1');
+ const original=(await c.query('SELECT v FROM kv WHERE k=$1',['u:'+i])).rows[0].v;
+ const next=JSON.parse(JSON.stringify(original));next['1'].diamonds=u.diamonds+10100;
+ const final={campaign:'dec26',settledAt:now,coins:10100,confirmed:1,participants:1,premiumRecipients:0};
+ const writes=[['u:'+i,JSON.stringify(next)],['s:campaignDec26Final',JSON.stringify(final)]];
+ await c.query("ALTER TABLE kv ADD CONSTRAINT fixture_final_failure CHECK (k <> 's:campaignDec26Final')");
+ await assert.rejects(L.atomicRows(c,writes,null,final),/fixture_final_failure/);
+ assert.equal((await balance(c,'1')).diamonds,500);assert.equal(await receipt(c),undefined);
+ await c.query('ALTER TABLE kv DROP CONSTRAINT fixture_final_failure');
+ await L.atomicRows(c,writes,null,final);
+ const other=await reconnect();assert.equal((await balance(other,'1')).diamonds,10600);assert.equal((await receipt(other)).settledAt,now);
+ await L.atomicRows(other,writes,null,final);assert.equal((await balance(other,'1')).diamonds,10600);
+ await assert.rejects(L.atomicRows(other,writes,null,{...final,coins:999}),/receipt conflict/);
+ assert.equal((await balance(other,'1')).diamonds,10600);
+}));
