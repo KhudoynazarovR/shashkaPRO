@@ -712,7 +712,7 @@
         "<div class=\"row\" id=\"lbSw\" style=\"display:none\"><span class=\"muted\">Turlar:</span><select id=\"lbTr\">" +
         "<option value=\"3\">3</option><option value=\"4\">4</option><option value=\"5\" selected>5</option><option value=\"6\">6</option><option value=\"7\">7</option><option value=\"8\">8</option><option value=\"9\">9</option><option value=\"10\">10</option><option value=\"11\">11</option></select>" +
         "<span class=\"muted\">Tanaffus:</span><select id=\"lbTiv\"><option value=\"10\">10 s</option><option value=\"20\" selected>20 s</option><option value=\"60\">1 daq</option><option value=\"120\">2 daq</option><option value=\"300\">5 daq</option></select>" +
-        "<select id=\"lbTsin\"><option value=\"0\">qo‘lda boshlash</option><option value=\"2\">2 daq</option><option value=\"5\">5 daq</option><option value=\"10\">10 daq</option><option value=\"30\">30 daq</option></select></div>" +
+        "<select id=\"lbTsin\"><option value=\"2\">2 daq</option><option value=\"5\" selected>5 daq</option><option value=\"10\">10 daq</option><option value=\"30\">30 daq</option></select></div>" +
         "<div id=\"lbTinfo\" class=\"muted\">Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1). Shveytsar: kamida 3 o‘yinchi.</div></div>" +
         "<div id=\"lbTs\"></div></div>";
       document.body.appendChild(panel);
@@ -2696,7 +2696,7 @@ document.head.appendChild(_as); }
   function myP(t){ var u = meUid(), ps = t.players || []; for (var i = 0; i < ps.length; i++) if (String(ps[i].uid) === u) return ps[i]; return null; }
   function joined(t){ var p = myP(t); return !!(p && !p.withdrawn); }
   function send(m){ var l = L(); if (l && l.send) l.send(m); }
-  function fmt(ms){ ms = Math.max(0, ms); var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+  function fmt(ms){ var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; var z = function(n){return (n < 10 ? '0' : '') + n;}; return d ? d + ' kun ' + z(h) + ':' + z(m) + ':' + z(x) : (h ? h + ':' + z(m) : m) + ':' + z(x); }
   function hm(ts){ var d = new Date(ts); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
 
   var CSS =
@@ -2705,7 +2705,7 @@ document.head.appendChild(_as); }
   ".tvHead{display:flex;align-items:center;gap:8px;padding:12px;background:rgba(3,25,14,.9);border-bottom:1px solid rgba(110,230,150,.25)}" +
   ".tvIc{width:42px;height:42px;min-height:0!important;padding:0!important;border-radius:12px!important;background:rgba(5,40,22,.9)!important;color:#dfffe8!important;border:1px solid rgba(90,210,130,.45)!important;font-size:18px}" +
   ".tvTit{flex:1;min-width:0}.tvTit b{display:block;font-size:18px;color:#ffd76a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tvTit small{color:#9fe3b4;font-size:13px}" +
-  "#tvBody{flex:1;overflow-y:auto;padding:12px 12px 100px;-webkit-overflow-scrolling:touch}" +
+  "#tvBody{flex:1;overflow-y:auto;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}" +
   ".tvInfo{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}" +
   ".tvChip{background:rgba(20,80,50,.6);border:1px solid rgba(110,230,150,.3);border-radius:999px;padding:5px 10px;font-size:13px}" +
   ".tvSec{background:linear-gradient(180deg,rgba(10,60,35,.92),rgba(5,35,20,.95));border:1px solid rgba(110,230,150,.3);border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,.35)}" +
@@ -2750,8 +2750,7 @@ document.head.appendChild(_as); }
       '<div id="tvChatBox"><div id="tvPin"></div><div id="tvMsgs"></div><div id="tvRp"></div><div class="tvIn"><input id="tvTxt" maxlength="200" placeholder="Xabar yozing..."><button id="tvSend" type="button" aria-label="Yuborish"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg></button></div></div></div>' +
     '<div class="tvSec"><div class="tvSh">🔴 Live o‘yinlar <span id="tvLiveN"></span></div><div id="tvLive" class="tvLive"></div></div>' +
     '<div id="tvPod"></div>' + '<div class="tvSec"><div class="tvSh">🏅 Jadval</div><div id="tvTable"></div></div>' +
-  '</div>' +
-  '<div class="tvFoot" id="tvFoot"></div>';
+  '</div>';
 
   var st = document.createElement('style'); st.id = 'tvCss'; st.textContent = CSS; document.head.appendChild(st);
 
@@ -2804,11 +2803,7 @@ document.head.appendChild(_as); }
       else if (a === 'pin') { send({ type: 'lbTChatPin', tid: curId, mid: b.getAttribute('data-mid') }); chatSel = ''; lastChat = ''; render(); }
       else if (a === 'rpx') { replyTo = null; lastChat = ''; render(); }
       else if (a === 'men') { var _n = b.getAttribute('data-n') || '', _i = g('tvTxt'); if (_n && _i && !b.getAttribute('data-me')) { _i.value = (_i.value ? _i.value.replace(/\s*$/, ' ') : '') + '@' + _n + ' '; try { _i.focus(); } catch (e) {} } }
-      else if (a === 'ann') send({ type: 'lbTAnnList', tid: curId });
-      else if(a==='hide'){if(St()?.me?.adm&&confirm('Natija yashirilsinmi? Reyting va partiyalar saqlanadi.')){send({type:'lbTHide',tid:curId});}}
-      else if (a === 'cancel') { if (confirm('Turnir o‘chirilsinmi? E’lon kanal va guruhlardan ham o‘chiriladi.')) send({ type: 'lbTCancel', tid: curId }); }
       else if (a === 'share' && St()?.me?.adm) { try { var _tt = findT(curId) || {}; var _u = 'https://t.me/share/url?url=' + encodeURIComponent(location.href.split('#')[0]) + '&text=' + encodeURIComponent((_tt.name || 'Turnir') + ' — ShashkaPRO'); if (window.Telegram && Telegram.WebApp && Telegram.WebApp.openTelegramLink) Telegram.WebApp.openTelegramLink(_u); else window.open(_u, '_blank'); } catch (e) {} }
-      else if (a === 'start') send({ type: 'lbTStart', tid: curId });
       else if (a === 'like') send({ type: 'lbTChatLike', tid: curId, mid: b.getAttribute('data-mid') }); /*TVLKC*/
       else if (a === 'watch') { var r = b.getAttribute('data-room'), l = L(); close(); if (l && l.go) l.go(r); }
     });
@@ -2939,16 +2934,8 @@ document.head.appendChild(_as); }
       var bl = g('tvBell'); if (bl) { bl.style.display = (t.status === 'reg' && /^\d+$/.test(me)) ? '' : 'none'; bl.classList.toggle('on', (t.remind || []).indexOf(me) >= 0); }
     } catch (e) {}
 
-    // pastki panel: faqat tashkilotchi/admin amallari (Qo‘shilish va Ulashish — jadval ustidagi qatorda)
-    var f = '', own = String(t.creatorUid) === me;
-    if (fin) { try { window.spPod(t); } catch (e) {} if(St()?.me?.adm)f+='<button class="tvL" data-tv="hide">Ro‘yxatdan olib tashlash</button>'; }
-    else if (t.status === 'reg') {
-      if (own) f += '<button class="tvS" data-tv="start">Boshlash</button>';
-      if (St()?.me?.adm) f += '<button class="tvJ" data-tv="ann">Guruhga yuborish</button>';
-      if (own || window.__isAdmin) f += '<button class="tvL" data-tv="cancel">O‘chirish</button>';
-    }
-    var _ft = g('tvFoot'); _ft.innerHTML = f; _ft.style.display = f ? '' : 'none';
-    try { var _root = g('tvP'); if (_root) _root.style.paddingBottom = f ? (_ft.offsetHeight + 12) + 'px' : ''; } catch (e) {}   // jadval pastki panel ostida qolmasin
+    // Turnir boshqaruvi faqat Admin bo‘limida. Pastki panel yo‘q.
+    if (fin) { try { window.spPod(t); } catch (e) {} }
   }
 
   function renderChat(t){
@@ -3096,7 +3083,7 @@ document.head.appendChild(_as); }
   function isIn(t){ var u = me(); return (t.players || []).some(function(p){ return String(p.uid) === u && !p.withdrawn; }); }
   function find(id){ var s = S(); if (!s || !s.tournaments) return null; for (var i = 0; i < s.tournaments.length; i++) if (String(s.tournaments[i].id) === String(id)) return s.tournaments[i]; return null; }
   function ls(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } }
-  function fmt(ms){ ms = Math.max(0, ms); var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+  function fmt(ms){ var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; var z = function(n){return (n < 10 ? '0' : '') + n;}; return d ? d + ' kun ' + z(h) + ':' + z(m) + ':' + z(x) : (h ? h + ':' + z(m) : m) + ':' + z(x); }
   function hm(ts){ var d = new Date(ts); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
 
   var css =
@@ -4038,7 +4025,7 @@ document.head.appendChild(_as); }
     var n = Date.now();
     try {
       var cds = P.querySelectorAll('[data-cd]');
-      for (var ci = 0; ci < cds.length; ci++) { var ms = Number(cds[ci].getAttribute('data-cd')) - n, sx = Math.max(0, Math.ceil(ms / 1000)), tx = Math.floor(sx / 60) + ':' + (sx % 60 < 10 ? '0' : '') + (sx % 60); if (cds[ci].textContent !== tx) cds[ci].textContent = tx; }
+      for (var ci = 0; ci < cds.length; ci++) { var ms = Number(cds[ci].getAttribute('data-cd')) - n, sx = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(sx / 86400), h = Math.floor(sx % 86400 / 3600), m = Math.floor(sx % 3600 / 60), sc = sx % 60, z = function(v){return (v < 10 ? '0' : '') + v;}, tx = d ? d + ' kun ' + z(h) + ':' + z(m) + ':' + z(sc) : (h ? h + ':' + z(m) : m) + ':' + z(sc); if (cds[ci].textContent !== tx) cds[ci].textContent = tx; }
       var cbb = document.querySelector('#tvChatBtn b'), ctn = g('tvTabCn');
       if (ctn) { var un = cbb && g('tvChatBtn').classList.contains('has') ? cbb.textContent : ''; if (ctn.textContent !== un) ctn.textContent = un; ctn.style.display = un ? '' : 'none'; }
     } catch (e) {}
