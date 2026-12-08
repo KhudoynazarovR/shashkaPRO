@@ -277,6 +277,7 @@ function handle(req, res, url) {
   if (p === '/api/region') { if (require('./region.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p.startsWith('/api/gift/')) { if (require('./gift.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p.startsWith('/api/premium')) { if (require('./premium.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
+  if (p === '/api/campaign-preview') { const t=verifyInitData(req.headers['x-init-data']||'',process.env.BOT_TOKEN); if(process.env.CAMPAIGN_DEC26_PREVIEW!=='1') { send(res,404,{error:'disabled'}); return true; } if(!t||!isAdmin(t.id)){send(res,403,{error:'admin only'});return true;} if(req.method!=='GET'){send(res,405,{error:'read only'});return true;} if(!store.isReady()){send(res,503,{error:'database not ready'});return true;} send(res,200,require('./campaign-preview').view());return true; }
   if (p === '/api/ref') { if (require('./ref.js').handle(req, res, p, { verifyInitData, send })) return true; }
   if (p === '/api/report' || p === '/api/mod') { if (require('./mod.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p === '/api/quick-ad-groups') return require('./quickadgroups').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});

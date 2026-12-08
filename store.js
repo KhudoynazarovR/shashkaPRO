@@ -429,6 +429,7 @@ function getOrCreate(tg, saveUnchanged = true) {
       id, name, elo: 1500, diamonds: 500, premiumUntil: 0,
       wins: 0, losses: 0, games: 0, lastDaily: '', created: Date.now()
     };
+    if(process.env.CAMPAIGN_DEC26_PREVIEW==='1'&&tg._campaignStart) { try { require('./campaign-preview').capture(u,tg._campaignStart); } catch(e) { console.log('[campaign-preview]',e.message); } }
     try { require('./premium.js').giveTrial(u); } catch (e) {}
     try { require('./quiz.js').claim(u); } catch (e) {}   // 🧠 viktorinada yutgan tangasi   // 🎁 yangi o'yinchiga 7 kunlik Premium
   } else {
