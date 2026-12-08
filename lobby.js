@@ -2145,11 +2145,11 @@ function createLobby({ send, clients, roomsApi }) {
     }
     if(m.type==='lbSMChat')return smChatHandle(c,m);
     const t0 = tournaments.get(String(m.tid || ''));
-    if(m.type==='lbSMHide'){if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;const sm=simuls.get(String(m.sid||''));if(!sm||sm.status!=='finished')return err(c,'Faqat tugagan turnir'),true;sm.hiddenAt=Date.now();saveSimuls();push();return true;}
+    if(m.type==='lbSMHide'){if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;const sm=simuls.get(String(m.sid||''));if(!sm||!['finished','cancelled'].includes(sm.status))return err(c,'Faqat tugagan yoki bekor qilingan turnir'),true;sm.hiddenAt=Date.now();saveSimuls();push();return true;}
     if(m.type==='lbTHide'){
       if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Faqat admin'),true;
       if(!t0||t0.status!=='finished')return err(c,'Faqat tugagan turnir'),true;
-      t0.hiddenAt=Date.now();archiveEpoch++;saveTournaments();push();return true;
+      t0.hiddenAt=Date.now();archiveEpoch++;saveTournaments();send(c.ws,{type:'lbTHidden',tid:String(t0.id||m.tid),epoch:archiveEpoch});push();return true;
     }
     if(m.type==='lbTArchivePage'){
       const kind=String(m.kind);if(!['swiss','arena','olympic','admin'].includes(kind)||kind==='admin'&&(!c.lb.tg||!economy.isAdmin(uid)))return true;
