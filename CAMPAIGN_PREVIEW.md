@@ -1,0 +1,3 @@
+# 9–16 dekabr aksiya — shadow pilot
+
+Default disabled. Test only with CAMPAIGN_DEC26_PREVIEW=1 on isolated database. No payout, no broadcast, no public UI. Signed Telegram startapp=promo_dec26_<inviter> is captured on new account creation; ranked human games counted only through lobby payWin, distinct opponents, inviter excluded. Admin GET /api/campaign-preview (x-init-data). No changes to permanent ref.js. Next: verify all first-login paths, anti-cheat, atomic reward transaction, public UI, admin upload and opt-in Telegram delivery. Never enable in production until reviewed. Run node --test campaign-preview.test.js and existing regression tests.
