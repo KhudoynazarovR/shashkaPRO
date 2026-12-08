@@ -44,9 +44,9 @@ test('Swiss recovery reattaches exact seats and blocks missing boards',()=>{
  const t={id:'t',status:'running',round:1,rounds:2,cur:[{roomId:'r',white:'1',black:'2'}],players:new Map()};rooms.set('r',{white:{uid:'1'},black:{uid:'2'}});restore(t,100);assert.equal(t.recoveryBlocked,false);assert.equal(links.get('r').t,t);assert.equal(timers[0],120000);rooms.clear();restore(t,100);assert.equal(t.recoveryBlocked,true);assert.equal(timers.length,1);
 });
 test('finished results can be hidden by authenticated admin only',()=>{
- const s=src('lobby.js'),i=s.indexOf("    if(m.type==='lbTHide'){"),j=s.indexOf("    if(m.type==='lbTArchivePage'){",i);let saved=0,denied=0;const t={status:'finished',players:new Map()};
- const fn=vm.runInNewContext('(function(c,m){const uid=c.lb.uid;'+s.slice(i,j)+'})',{t0:t,archiveEpoch:1,economy:{isAdmin:id=>id==='admin'},err:()=>denied++,saveTournaments:()=>saved++,push:()=>{},Date});
- assert.equal(fn({lb:{uid:'owner',tg:true}},{type:'lbTHide'}),true);assert.equal(t.hiddenAt,undefined);assert.equal(fn({lb:{uid:'admin',tg:false}},{type:'lbTHide'}),true);assert.equal(t.hiddenAt,undefined);assert.equal(fn({lb:{uid:'admin',tg:true}},{type:'lbTHide'}),true);assert.ok(t.hiddenAt>0);assert.equal(saved,1);assert.equal(denied,2);
+ const s=src('lobby.js'),i=s.indexOf("    if(m.type==='lbTHide'){"),j=s.indexOf("    if(m.type==='lbTArchivePage'){",i);let saved=0,denied=0,acks=[];const t={id:'t',status:'finished',players:new Map()};
+ const fn=vm.runInNewContext('(function(c,m){const uid=c.lb.uid;'+s.slice(i,j)+'})',{t0:t,archiveEpoch:1,economy:{isAdmin:id=>id==='admin'},err:()=>denied++,saveTournaments:()=>saved++,send:(_ws,msg)=>acks.push(msg),push:()=>{},Date});
+ assert.equal(fn({lb:{uid:'owner',tg:true}},{type:'lbTHide'}),true);assert.equal(t.hiddenAt,undefined);assert.equal(fn({lb:{uid:'admin',tg:false}},{type:'lbTHide'}),true);assert.equal(t.hiddenAt,undefined);assert.equal(fn({lb:{uid:'admin',tg:true}},{type:'lbTHide'}),true);assert.ok(t.hiddenAt>0);assert.equal(saved,1);assert.equal(denied,2);assert.equal(acks.length,1);assert.equal(acks[0].type,'lbTHidden');assert.equal(acks[0].tid,'t');assert.equal(acks[0].epoch,2);
 });
 
 test('500 player Swiss result grid renders 50 pages of ten, opponent numbers and BH',()=>{
