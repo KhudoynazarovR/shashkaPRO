@@ -461,7 +461,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
   // ⏳ holat qatori: yorliq · sanoq · izoh (sanoq har soniyada yangilanadi)
   function sbarParts(t, now, top0) {
     if (!top0) { var ps0 = t.players || []; top0 = ps0.filter(function (p) { return p.games > 0 || p.score > 0; })[0] || ps0[0]; }
-    var hum = (t.players || []).filter(function (p) { return !p.bot; }).length;
+    var hum = (t.players || []).length;
     if (t.status === 'running') {
       if (t.ending) return { lbl: 'YAKUNLANMOQDA', val: 'oxirgi o‘yinlar', when: hum + ' ishtirokchi' };
       var live = (t.boards || []).filter(function (b) { return !b.done; }).length;
@@ -527,7 +527,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     var R = function (ic, tx) { return '<div class="rw"><i>' + ic + '</i><span>' + tx + '</span></div>'; };
     // 👥 ishtirokchilar yuzi: 5 ta avatar + «+N», keyin soni
     var avRow = (function () {
-      var L = ps.filter(function (p) { return !p.withdrawn && !p.bot; });
+      var L = ps;
       if (!L.length) return '<div class="rw tlAv empty">Hali hech kim qo‘shilmagan — birinchi bo‘ling</div>';
       var a = L.slice(0, 5).map(function (p) {
         var cl = avCls(p.uid), ch = ini(p.name);
@@ -535,7 +535,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
           ? '<i class="' + cl + '"><img src="/api/av/' + encodeURIComponent(p.uid) + '" alt="" onerror="this.parentNode.textContent=\'' + ch + '\'"></i>'
           : '<i class="' + cl + '">' + ch + '</i>';
       }).join('') + (L.length > 5 ? '<i class="mo">+' + (L.length - 5) + '</i>' : '');
-      return '<div class="rw tlAv"><span class="av">' + a + '</span><span class="tx"><b>' + hum + '</b> ishtirokchi' + (bots ? ' · 🤖 ' + bots : '') + '</span></div>';
+      return '<div class="rw tlAv"><span class="av">' + a + '</span><span class="tx"><b>' + ps.length + '</b> ishtirokchi' + (bots ? ' · 🤖 ' + bots : '') + '</span></div>';
     })();
     var fmtTx = (t.pos === 'idf' ? 'IDF 780' : 'Standart') + (t.tc && t.tc !== '∞' && !t.mix ? ' · ' + esc(tcTxt(t.tc)) + (sp[1] ? ' ' + sp[1] : '') : '') + (kind ? ' · ' + kind : '');
     var feat = '';
