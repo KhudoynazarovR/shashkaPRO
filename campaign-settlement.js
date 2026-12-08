@@ -13,7 +13,8 @@ function settlementCore(){
  }
  function summary(rows){return {participants:rows.length,confirmed:rows.reduce((a,r)=>a+r.count,0),coins:rows.reduce((a,r)=>a+r.coins,0),premiumRecipients:rows.filter(r=>r.premiumDays).length,premiumDays:rows.reduce((a,r)=>a+r.premiumDays,0)}}
  function apply(users,rows,now){
-  if(now<end)throw Error('campaign has not ended');
+  if(!Number.isSafeInteger(now)||now<end)throw Error('campaign has not ended');
+  if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('duplicate settlement recipient');
   // Validate all before mutating any user.
   for(const r of rows){const u=users[r.id];if(!u||u.campaignDec26Receipt||!Number.isSafeInteger(u.diamonds??0)||u.diamonds<0||!Number.isSafeInteger((u.diamonds??0)+r.coins)||!Number.isSafeInteger(u.premiumUntil??0)||!Number.isSafeInteger(Math.max(now,u.premiumUntil||0)+r.premiumDays*day))throw Error('invalid or already rewarded account');}
   for(const r of rows){const u=users[r.id];u.diamonds=(u.diamonds??0)+r.coins;if(r.premiumDays)u.premiumUntil=Math.max(now,u.premiumUntil||0)+r.premiumDays*day;u.campaignDec26Receipt={rank:r.rank,count:r.count,coins:r.coins,premiumDays:r.premiumDays,at:now};u.log=Array.isArray(u.log)?u.log.slice(-29):[];u.log.push({t:now,d:r.coins,why:'campaign-dec26'});if(r.premiumDays){u.premLog=Array.isArray(u.premLog)?u.premLog.slice(-19):[];u.premLog.push({t:now,days:r.premiumDays,why:'campaign-dec26'});}}

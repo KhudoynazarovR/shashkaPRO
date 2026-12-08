@@ -2,6 +2,7 @@
 // Maintenance-only CLI. Never run alongside any ShashkaPRO database writer.
 const crypto=require('node:crypto'), C=require('./campaign-settlement');
 const KEY='x:campaignDec26Settlement';
+const bucketOf=id=>{let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;return h%16;};
 const hash=rows=>crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');
 async function settle(client,{apply=false,expected='',now=Date.now()}={}){
  await client.query('BEGIN');
@@ -13,13 +14,13 @@ async function settle(client,{apply=false,expected='',now=Date.now()}={}){
   if(map.has(KEY)){await client.query('ROLLBACK');return {alreadySettled:true,...map.get(KEY)};}
   const meta=map.get('meta');if(!meta||meta.v!==2||meta.ub!==16||!Number.isSafeInteger(meta.users))throw Error('expected v2 database with 16 buckets');
   const users=Object.create(null), buckets=[];
-  for(let i=0;i<16;i++){const k='u:'+i,b=map.get(k);if(!b||typeof b!=='object'||Array.isArray(b))throw Error('missing bucket '+i);buckets.push(b);for(const [id,u] of Object.entries(b)){if(Object.hasOwn(users,id))throw Error('duplicate account');users[id]=u;}}
+  for(let i=0;i<16;i++){const k='u:'+i,b=map.get(k);if(!b||typeof b!=='object'||Array.isArray(b))throw Error('missing bucket '+i);buckets.push(b);for(const [id,u] of Object.entries(b)){if(Object.hasOwn(users,id)||bucketOf(id)!==i||!u||typeof u!=='object'||Array.isArray(u))throw Error('duplicate, misplaced or malformed account');users[id]=u;}}
   const n=Object.keys(users).length,old=map.get('players');if(n<meta.users||n<Object.keys(old?.users||{}).length)throw Error('incomplete account snapshot');
   const rows=C.plan(users),digest=hash(rows),summary=C.summary(rows),report={campaign:'dec26',digest,...summary};
   if(!apply){await client.query('ROLLBACK');return {...report,dryRun:true,ended:now>=C.end};}
   if(now<C.end||!rows.length||expected!==digest)throw Error('not ended, empty plan, or approval digest mismatch');
   C.apply(users,rows,now);
-  const affected=new Set(rows.map(r=>{let h=0;for(const ch of r.id)h=(h*31+ch.charCodeAt(0))>>>0;return h%16;}));
+  const affected=new Set(rows.map(r=>bucketOf(r.id)));
   for(const i of affected){const r=await client.query('update kv set v=$2::jsonb where k=$1',['u:'+i,JSON.stringify(buckets[i])]);if(r.rowCount!==1)throw Error('bucket update failed');}
   const receipt={...report,settledAt:now};await client.query('insert into kv(k,v) values($1,$2::jsonb)',[KEY,JSON.stringify(receipt)]);
   await client.query('COMMIT');return {...receipt,applied:true};
