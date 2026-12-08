@@ -358,7 +358,7 @@ async function topPost(kind, test) {
   }
   const cap = '<b>' + title + '</b>\n\n' + (lines.join('\n') || 'Bugun hali hech kim yechmadi — ertaga birinchi bo‘ling!') + inv
     + (kind === 'd' && R.length ? '\n\n👥 Bugun ' + Object.keys((dayP && dayP.sv) || {}).length + ' kishi yechdi · 🥇🥈🥉 +5 🪙, qolganlarga +1 🪙' : '')
-    + '\n\n🧩 Har kuni 12:00 va 17:00 da yangi viktorina' + (kind === 'd' ? '\n🏆 Haftalik TOP — yakshanba 22:55 · 👑 Oylik — oy oxirida' : '');
+    + (qstate(s).config?'\n\n🧩 Yangi viktorina guruh jadvali bo‘yicha':'\n\n🧩 Har kuni 12:00 va 17:00 da yangi viktorina') + (kind === 'd' ? '\n🏆 Haftalik TOP — yakshanba 22:55 · 👑 Oylik — oy oxirida' : '');
   let r=null; for(const id of (test?[test]:await qgroupTargets())){const v=await sendPhoto(id,buf,cap,{inline_keyboard:[[{text:'🎮 ShashkaPRO',url:APP}]]});if(v?.ok)r=v;}
   if (!test) store.save();
   return r;
@@ -466,31 +466,35 @@ function qPickManaged(s,t,id,x,day){
 }
 async function qAdminView(){
  const s=S(),config=qstate(s).config,ids=await qgroupTargets(),t=T();
- return {on:config?config.on:s.on,managed:!!config,day:t.day,hm:t.hm,groups:ids.map(id=>{
+ return {on:config?config.on&&s.on:s.on,managed:!!config,day:t.day,hm:t.hm,groups:ids.map(id=>{
   const c=[...groupCache.values()].find(v=>v.id===id),g=config?.groups[id];
   return {id,title:c?.title||id,enabled:config?!!g?.enabled:true,slots:g?.slots||qDefaultSlots(),sent:Object.values(qstate(s).days[t.day]?.posts||{}).filter(P=>String(P.chat)===id&&P.pollMid).map(P=>({slot:P.slot,time:P.scheduled,pid:P.pid}))};
  })};
 }
 async function qAdminSave(input){
- const s=S(),ids=await qgroupTargets(),next=qValidateConfig(input,ids,id=>{
+ const s=S(),ids=await qgroupTargets();
+ if(input?.on&&!ids.length)throw Error('Guruhlarni Telegram orqali tekshirib bo‘lmadi');
+ const next=qValidateConfig(input,ids,id=>{
   const p=(store.db.puzzles||[]).find(v=>String(v.id)===id&&!v.chBad);return !!(p&&qoptions(p));
  });
- qstate(s).config=next;if(next.on)s.on=true;store.save();return qAdminView();
+ const d=qstate(s),today=d.days[T().day];
+ if(today){today.lastTry=0;for(const key of Object.keys(today.sources||{})){if(!key.startsWith('managed:'))continue;const src=today.sources[key];const id=key.split(':')[1],old=d.config?.groups[id]?.slots[src.slot],now=next.groups[id]?.slots[src.slot];if(JSON.stringify(old)!==JSON.stringify(now)&&!Object.values(today.posts).some(P=>String(P.chat)===id&&P.slot===src.slot))delete today.sources[key];}}
+ d.config=next;if(next.on)s.on=true;store.save();return qAdminView();
 }
 async function qManagedTick(s,t,day,config){
  if(!config.on)return;
  const targets=await qgroupTargets();day.sources=day.sources||{};
  for(const id of targets){
-  for(const x of qPlan(config,id,t)){
+  for(const x of qPlan(qstate(s).config,id,t)){
    const existing=Object.values(day.posts).find(P=>qIsGroup(P)&&String(P.chat)===id&&(P.slot===x.slot||P.scheduled===x.time));
-   if(existing){if(!existing.pollMid&&Date.now()<existing.end)await qsendPoll(existing);continue;}
+   if(existing){if(!existing.pollMid&&Date.now()<existing.end&&qstate(s).config?.on&&qstate(s).config?.groups[id]?.enabled)await qsendPoll(existing);continue;}
    const k='managed:'+id+':'+x.slot;let src=day.sources[k];
    if(!src){
     const q=qPickManaged(s,t,id,x,day);if(!q)continue;
     src={slot:x.slot,scheduled:x.time,pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,level:q.p.level||2,end:Date.parse(t.day+'T'+x.end+':00+05:00')};
     day.sources[k]=src;const d=qstate(s);if(!d.used.includes(src.pid))d.used.push(src.pid);d.used=d.used.slice(-6000);store.save();
    }
-   if(src.scheduled===x.time&&Date.now()<src.end&&qstate(s).config?.on&&qstate(s).config?.groups[id]?.enabled)await qmirror(s,t,x.slot,src,[id]);
+   if(src.scheduled===x.time&&Date.now()<src.end&&qstate(s).config?.on&&qstate(s).config?.groups[id]?.enabled&&JSON.stringify(qstate(s).config.groups[id].slots[x.slot])===JSON.stringify({time:x.time,level:x.level,pid:x.pid,date:x.date}))await qmirror(s,t,x.slot,src,[id]);
   }
  }
 }
@@ -569,11 +573,12 @@ async function qmirror(s,t,i,src,targets){
   const k=(src.level?'managed:'+src.scheduled.replace(':',''):qkey(i))+'g:'+id;if(day.posts[k])continue;
   const P={slot:i,scheduleVersion:2,level:src.level,scheduled:src.scheduled,pid:src.pid,side:src.side,opts:src.opts,correct:src.correct,answers:{},at:Date.now(),end:src.end,grp:1,native:true};
   if(!buf){try{buf=await png(await qsvg(p,i,t));}catch(e){return;}if(!buf)return;}
+  if(src.level&&(!qstate(s).config?.on||!qstate(s).config?.groups[id]?.enabled))continue;
   const r=await sendPhoto(id,buf,qcap(P),null);
   if(!r?.ok){console.log('[daily quiz] guruh',id,r?.description);continue;}
   P.mid=r.result.message_id;P.chat=String(r.result.chat?.id||id);P.ctype=String(r.result.chat?.type||'');
   if(!qIsGroup(P))continue;
-  day.posts[k]=P;store.save();await qsendPoll(P);
+  day.posts[k]=P;store.save();if(!src.level||(qstate(s).config?.on&&qstate(s).config?.groups[id]?.enabled))await qsendPoll(P);
  }
 }
 async function qsendPoll(P){
@@ -730,7 +735,7 @@ function start() { if (started) return; started = true; setTimeout(tick, 30e3); 
 async function cmd(msg, text) {
   if (!ADM().includes(String(msg.from && msg.from.id))) return false;
   const s = S(), a = text.trim().split(/\s+/).slice(1), t = T(), c = msg.chat.id;
-  if (a[0] === 'on' || a[0] === 'off') { s.on = a[0] === 'on'; store.save(); await tg('sendMessage', { chat_id: c, text: s.on ? '✅ Guruh viktorinalari yoqildi (kanal o‘chiq)' : '⏸ Guruh viktorinalari to‘xtatildi' }); return true; }
+  if (a[0] === 'on' || a[0] === 'off') { s.on = a[0] === 'on'; if(qstate(s).config)qstate(s).config.on=s.on; store.save(); await tg('sendMessage', { chat_id: c, text: s.on ? '✅ Guruh viktorinalari yoqildi (kanal o‘chiq)' : '⏸ Guruh viktorinalari to‘xtatildi' }); return true; }
   if (a[0] && /^@\w{4,}$|^-100\d+$/.test(a[0])) { s.ch = a[0]; store.save(); await tg('sendMessage', { chat_id: c, text: '✅ Kanal: ' + s.ch }); return true; }
   if (a[0] === 'yangila' || a[0] === 'almashtir') {
     const ks = Object.keys(s.posts).filter(k => k.startsWith(t.day + '#')).sort(), key = a[1] ? t.day + '#' + (Number(a[1]) - 1) : ks[ks.length - 1];
