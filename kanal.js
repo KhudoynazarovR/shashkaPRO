@@ -424,6 +424,46 @@ function inlineResults(q) {
 
 const QTIME=['12:00','17:00'],QEND=['17:00','22:00'],QLEV=['O‘rta','Qiyin'],QDIFF=[2,3];
 const qkey=i=>QTIME[i].replace(':','');
+
+// Admin sozlamalari: eski jadval va barcha guruhlar birinchi saqlashgacha o‘zgarishsiz qoladi.
+function qconfig(s){
+ const c=s.quizConfig||{};
+ return {enabled:c.enabled!==false,ids:Array.isArray(c.ids)?c.ids:null,times:Array.isArray(c.times)?c.times:['12:00','17:00','22:00'],manual:Array.isArray(c.manual)?c.manual:['',''],reveal:c.reveal!==false,results:c.results!==false};
+}
+function qallowed(c,id){return c.ids===null||c.ids.includes(String(id));}
+function qvalidate(j,known){
+ if(!j||!Array.isArray(j.ids)||j.ids.length>1000||j.ids.some(id=>typeof id!=='string'||!known.includes(id)))throw Error('Guruhlar ro‘yxati o‘zgargan. Qayta oching.');
+ if(!Array.isArray(j.times)||j.times.length!==3||j.times.some(x=>typeof x!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x))||!(j.times[0]<j.times[1]&&j.times[1]<j.times[2]))throw Error('Vaqtlar ketma-ket bo‘lishi kerak.');
+ if(!Array.isArray(j.manual)||j.manual.length!==2||j.manual.some(x=>typeof x!=='string'||x.length>128)||j.manual[0]&&j.manual[0]===j.manual[1])throw Error('Masalalarni tekshiring.');
+ if(['enabled','reveal','results'].some(x=>typeof j[x]!=='boolean'))throw Error('Sozlamalar noto‘g‘ri.');
+ return {enabled:j.enabled,ids:[...new Set(j.ids)],times:j.times.slice(),manual:j.manual.slice(),reveal:j.reveal,results:j.results};
+}
+function qschedule(day,c){return day.times||c.times;}
+function qsearch(q){
+ q=String(q||'').trim().toLowerCase().slice(0,80);
+ if(!q)return [];
+ return (store.db.puzzles||[]).filter(p=>p?.id&&p.board&&!p.chBad&&[p.id,p.title,p.no,p.folder].some(v=>String(v??'').toLowerCase().includes(q))).slice(0,50).filter(p=>qoptions(p)).slice(0,20).map(p=>({id:String(p.id),name:String(p.title||('Masala '+(p.no||p.id))).slice(0,120)}));
+}
+function qadmin(req,res,url,h){
+ const u=h.verifyInitData(req.headers['x-init-data']||'',process.env.BOT_TOKEN);
+ if(!u||!h.isAdmin(u.id)){h.send(res,403,{error:'Faqat admin'});return true;}
+ if(!store.isReady()){h.send(res,503,{error:'Baza yuklanmoqda'});return true;}
+ const s=S();
+ if(req.method==='GET'&&url.searchParams.has('q')){h.send(res,200,{items:qsearch(url.searchParams.get('q'))});return true;}
+ if(req.method==='GET'){
+  qgroupTargets(true).then(ids=>{const c=qconfig(s);h.send(res,200,{config:c,items:ids.map(id=>({id,name:[...groupCache.values()].find(x=>x.id===id)?.title||id,on:qallowed(c,id)}))});}).catch(()=>h.send(res,503,{error:'Guruhlar yuklanmadi'}));return true;
+ }
+ if(req.method!=='POST'){h.send(res,405,{error:'method'});return true;}
+ h.readBody(req,64000,async body=>{
+  try{
+   const j=JSON.parse(body),known=await qgroupTargets(true),c=qvalidate(j,known);
+   for(const id of c.manual){if(id){const p=(store.db.puzzles||[]).find(p=>String(p.id)===id&&!p.chBad);if(!p||!qoptions(p))throw Error('Tanlangan masala viktorinaga yaroqsiz.');}}
+   s.quizConfig=c;store.save();h.send(res,200,{ok:true,config:c});
+  }catch(err){h.send(res,400,{error:err.message||'Saqlanmadi'});}
+ });
+ return true;
+}
+
 function qstate(s){return s.dailyQuiz||(s.dailyQuiz={days:{},used:[],tests:{}});}
 function qwindow(hm){return QTIME.findIndex((x,i)=>hm>=x&&hm<QEND[i]);}
 function qoptions(p){
@@ -477,13 +517,13 @@ function qcap(P,closed=false){   // bitta qator — uzun matn rasmni toraytiradi
 function qkb(key,P,closed=false){return {inline_keyboard:closed?[[{text:'🧩 To‘liq yechim',url:solveUrl(P.pid)}]]:P.opts.map((m,i)=>[{text:String.fromCharCode(65+i)+') '+m,callback_data:'kn:q:'+key+':'+i}])};}
 function qgroups(){try{return Array.from(new Set((store.db.groups||[]).map(String).concat(String(process.env.QUIZ_GROUPS||'').split(',')).map(z=>z.trim()).filter(Boolean)));}catch(e){return [];}}
 const groupCache=new Map();
-async function qgroupTargets(){
+async function qgroupTargets(all=false){
  const out=new Set(),now=Date.now(),ids=qgroups();
  for(const k of groupCache.keys())if(!ids.includes(k))groupCache.delete(k);
  for(const id of ids){
   let c=groupCache.get(id);
-  if(!c||c.until<=now){const r=await tg('getChat',{chat_id:id}),v=r?.result;c={id:r?.ok&&['group','supergroup'].includes(v?.type)?String(v.id):null,until:now+(r?.ok?300000:30000)};groupCache.set(id,c);}
-  if(c.id)out.add(c.id);
+  if(!c||c.until<=now){const r=await tg('getChat',{chat_id:id}),v=r?.result;c={id:r?.ok&&['group','supergroup'].includes(v?.type)?String(v.id):null,title:String(v?.title||id).slice(0,120),until:now+(r?.ok?300000:30000)};groupCache.set(id,c);}
+  if(c.id&&(all||qallowed(qconfig(S()),c.id)))out.add(c.id);
  }
  return [...out];
 }
@@ -494,6 +534,7 @@ async function qmirror(s,t,i,src,targets){
  let buf;
  for(const id of targets){
   if(Date.now()+5000>=src.end)return;
+  const cfg=qconfig(s);if(!cfg.enabled||!qallowed(cfg,id))continue;
   const old=Object.values(day.posts).find(P=>P.slot===i&&qIsGroup(P)&&String(P.chat)===id);
   if(old){old.grp=1;old.native=true;if(!old.pollMid)await qsendPoll(old);continue;}
   const k=qkey(i)+'g:'+id;if(day.posts[k])continue;
@@ -576,11 +617,11 @@ async function qclose(P,key){
    else if(/already closed/i.test(r?.description||'')&&P.pollStats){P.pollStats.closed=true;store.save();}
   }
   if(P.closedUI)return;
-  const r=await tg('editMessageCaption',{chat_id:P.chat,message_id:P.mid,caption:qcap(P,true),parse_mode:'HTML'});
+  const r=await tg('editMessageCaption',{chat_id:P.chat,message_id:P.mid,caption:qcap(P,qconfig(S()).reveal),parse_mode:'HTML'});
   if(r?.ok||/message is not modified/i.test(r?.description||'')){P.closedUI=true;store.save();}
   return;
  }
- if(P.closedUI)return;const r=await tg('editMessageCaption',{chat_id:P.chat,message_id:P.mid,caption:qcap(P,true),parse_mode:'HTML',reply_markup:qkb(key,P,true)});
+ if(P.closedUI)return;const r=await tg('editMessageCaption',{chat_id:P.chat,message_id:P.mid,caption:qcap(P,qconfig(S()).reveal),parse_mode:'HTML',reply_markup:qkb(key,P,true)});
  if(r?.ok||/message is not modified/i.test(r?.description||'')){P.closedUI=true;store.save();}
 }
 function qstats(day){
@@ -593,7 +634,7 @@ async function qresult(s,t,day){
  const groups=[...new Set(Object.values(day.posts).filter(qIsGroup).map(P=>String(P.chat)))];
  day.groupResults=day.groupResults||{};
  for(const chat of groups){
-  if(day.groupResults[chat])continue;
+  const cfg=qconfig(s);if(!cfg.enabled||!cfg.results||!qallowed(cfg,chat)||day.groupResults[chat])continue;
   const posts=Object.fromEntries(Object.entries(day.posts).filter(([,P])=>qIsGroup(P)&&String(P.chat)===chat&&P.pollMid));
   if(!Object.keys(posts).length)continue;
   const ps=qstats({posts}),known=ps.filter(P=>P.votes!==null),total=known.reduce((n,P)=>n+P.votes,0),correct=known.reduce((n,P)=>n+P.correct,0);
@@ -605,7 +646,7 @@ async function qresult(s,t,day){
   });
   const top=winners.slice(0,15).map((x,i)=>(i+1)+'. '+esc(x.name)+' — '+x.ok+'/'+ps.length);
   const missing=correct>ranking.reduce((n,x)=>n+x.ok,0);
-  const text='🏆 <b>KUNLIK VIKTORINA · '+t.dd+'</b>\n\n'+detail.join('\n\n')+'\n\n'+(top.length?'🏅 <b>To‘g‘ri yechganlar reytingi</b>\n'+top.join('\n')+(winners.length>15?'\nYana '+(winners.length-15)+' kishi':''):'Ismi qayd etilgan g‘olib yo‘q.')+'\n\n👥 Javoblar: '+total+' · ✅ To‘g‘ri: '+correct+' · ❌ Xato: '+Math.max(0,total-correct)+(missing?'\n⚠️ Ayrim to‘g‘ri javoblarning egasi qayd etilmagan.':'')+(known.length<ps.length?'\n⚠️ Ayrim statistika mavjud emas.':'')+'\n\nErtaga 12:00 da yangi misol!';
+  const text='🏆 <b>KUNLIK VIKTORINA · '+t.dd+'</b>\n\n'+detail.join('\n\n')+'\n\n'+(top.length?'🏅 <b>To‘g‘ri yechganlar reytingi</b>\n'+top.join('\n')+(winners.length>15?'\nYana '+(winners.length-15)+' kishi':''):'Ismi qayd etilgan g‘olib yo‘q.')+'\n\n👥 Javoblar: '+total+' · ✅ To‘g‘ri: '+correct+' · ❌ Xato: '+Math.max(0,total-correct)+(missing?'\n⚠️ Ayrim to‘g‘ri javoblarning egasi qayd etilmagan.':'')+(known.length<ps.length?'\n⚠️ Ayrim statistika mavjud emas.':'')+'\n\nErtaga '+qconfig(s).times[0]+' da yangi misol!';
   const r=await tg('sendMessage',{chat_id:chat,text,parse_mode:'HTML'});if(r?.ok){day.groupResults[chat]=true;store.save();}
  }
 }
@@ -617,21 +658,39 @@ async function qtick(s,t){
   if(qIsGroup(P)){P.grp=1;P.native=true;}
   if(Date.now()>=P.end&&(!P.closedUI||(P.native&&P.pollMid&&!P.pollStats?.closed)))await qclose(P,t.day+'-'+k);
  }
- const i=qwindow(t.hm);
+ const cfg=qconfig(s),times=qschedule(day,cfg);
+ if(!cfg.enabled)return;
+ const i=times.findIndex((x,j)=>j<2&&t.hm>=x&&t.hm<times[j+1]);
  if(i>=0&&Date.now()-(day.lastTry||0)>=60000){
   day.lastTry=Date.now();
   const targets=await qgroupTargets();
   if(targets.length){
    day.sources=day.sources||{};
    let src=day.sources[qkey(i)]||Object.values(day.posts).find(P=>P.slot===i&&P.pid&&P.end>Date.now());
-   if(!src){const q=qpick(s,t,i);if(q){src={slot:i,scheduled:QTIME[i],pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,end:Date.parse(t.day+'T'+QEND[i]+':00+05:00')};}}
+   let consumed='';
+   if(!src){
+    const manual=cfg.manual[i];let q;
+    if(manual){
+     const p=(store.db.puzzles||[]).find(x=>String(x.id)===manual&&!x.chBad);
+     const duplicate=Object.values(day.sources).some(x=>String(x.pid)===manual);
+     const o=p&&!duplicate&&qoptions(p);if(o){q={p,...o};consumed=manual;}
+     else console.log('[daily quiz] tanlangan masala yaroqsiz',manual);
+    }else q=qpick(s,t,i);
+    if(q)src={slot:i,scheduled:times[i],pid:q.p.id,side:q.p.side,opts:q.opts,correct:q.correct,end:Date.parse(t.day+'T'+times[i+1]+':00+05:00')};
+   }
    if(src){
-    if(!day.sources[qkey(i)]){day.sources[qkey(i)]={slot:i,scheduled:src.scheduled,pid:src.pid,side:src.side,opts:src.opts,correct:src.correct,end:src.end};if(!d.used.includes(src.pid))d.used.push(src.pid);d.used=d.used.slice(-6000);store.save();}
+    if(!day.sources[qkey(i)]){
+     day.times=times.slice();
+     day.sources[qkey(i)]={slot:i,scheduled:src.scheduled,pid:src.pid,side:src.side,opts:src.opts,correct:src.correct,end:src.end};
+     if(!d.used.includes(src.pid))d.used.push(src.pid);d.used=d.used.slice(-6000);
+     if(consumed&&s.quizConfig?.manual?.[i]===consumed)s.quizConfig.manual[i]='';
+     store.save();
+    }
     await qmirror(s,t,i,day.sources[qkey(i)],targets);
    }
   }
  }
- if(t.hm>='22:00'&&Object.values(day.posts).some(qIsGroup))await qresult(s,t,day);
+ if(cfg.results&&t.hm>=times[2]&&Object.values(day.posts).some(qIsGroup))await qresult(s,t,day);
 }
 
 // ---------- jadval
@@ -676,4 +735,4 @@ async function cmd(msg, text) {
 }
 function folders() { return (S().folders || []).slice(); }
 function toggleFolder(f) { const s = S(); s.folders = s.folders || []; const i = s.folders.indexOf(f); if (i >= 0) s.folders.splice(i, 1); else s.folders.push(f); store.save(); return s.folders.slice(); }
-module.exports = { onPoll:qpoll, onPollAnswer:qpollAnswer, folders, toggleFolder, start, tick, onSolve, onCallback, shareStart, inlineResults, cmd, notation, refresh, replace, _t: { T, pick, pickChecked, engineOk, boardSvg, topSvg, rank, S, qstate, qwindow, qoptions, qvote, qrank, qcap, qkb, qsvg, qtick, qstats, qpoll, qpollAnswer, qsendPoll } };
+module.exports = { qadmin, onPoll:qpoll, onPollAnswer:qpollAnswer, folders, toggleFolder, start, tick, onSolve, onCallback, shareStart, inlineResults, cmd, notation, refresh, replace, _t: { qconfig, qvalidate, qallowed, qschedule, T, pick, pickChecked, engineOk, boardSvg, topSvg, rank, S, qstate, qwindow, qoptions, qvote, qrank, qcap, qkb, qsvg, qtick, qstats, qpoll, qpollAnswer, qsendPoll } };
