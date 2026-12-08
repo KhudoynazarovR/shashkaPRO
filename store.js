@@ -350,7 +350,7 @@ function noteFullSave() {
   fullSaveCauses.set(key,(fullSaveCauses.get(key)||0)+1);
 }
 function scheduleFile() {
-  if (!timer) timer = setTimeout(() => { timer = null; writeFileBackground().then(ok => { if (!ok && !masterClosing) scheduleFile(); }); }, URL_ ? 60000 : 5000);
+  if (!timer) timer = setTimeout(() => { timer = null; writeFileBackground().then(ok => { if (!ok && !masterClosing) scheduleFile(); }); }, URL_ ? 600000 : 5000);
 }
 function scheduleDb(delay=10000) {
   if (!URL_ || masterClosing || dbTimer) return;

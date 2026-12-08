@@ -37,9 +37,9 @@ test('save source diagnostics are capped, log only code location, and file retri
  for(let i=0;i<100;i++)h.save();
  await h.flushScheduled();assert.equal(writes,1);assert.equal(logs.length,1);
  assert(logs[0].endsWith('samples 32'));assert(!logs[0].includes('/home/'));
- const file=timers.find(t=>t.ms===60000);file.f();await Promise.resolve();
+ const file=timers.find(t=>t.ms===600000);file.f();await Promise.resolve();
  assert.equal(timers.filter(t=>t.ms===10000).length,1);
- assert.equal(timers.filter(t=>t.ms===60000).length,2);
+ assert.equal(timers.filter(t=>t.ms===600000).length,2);
 });
 
 test('quest activity persists new days and at five-minute intervals, not every read',()=>{
