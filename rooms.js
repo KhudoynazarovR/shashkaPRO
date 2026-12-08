@@ -41,7 +41,7 @@ function verifyInitData(initData) {
     if (!u || !u.id) return null;
     const name =
       [u.first_name, u.last_name].filter(Boolean).join(" ") || u.username || "Player";
-    return { id: String(u.id), name: name.slice(0, 20), ...(process.env.CAMPAIGN_DEC26_PREVIEW==='1'?{_campaignStart:params.get("start_param")||''}:{}) };
+    return { id: String(u.id), name: name.slice(0, 20), ...((process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1')?{_campaignStart:params.get("start_param")||''}:{}) };
   } catch {
     return null;
   }

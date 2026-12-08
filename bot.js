@@ -143,12 +143,18 @@ async function onMessage(msg) {
     }
   }
   const text = (msg.text || "").trim();
-  if(msg.chat&&msg.chat.type==='private'&&msg.from&&process.env.CAMPAIGN_DEC26_PREVIEW==='1'){
+  if(msg.chat&&msg.chat.type==='private'&&msg.from&&require('./campaign-live').enabled()){
     const admin=(process.env.ADMIN_IDS||'').split(',').map(x=>x.trim()).filter(Boolean).includes(String(msg.from.id));
     if(admin&&msg.photo&&/^\/aksiyabanner(?:@\w+)?(?:\s|$)/i.test(msg.caption||'')){
       const st=require('./store');if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
       st.db.campaignDec26Banner=msg.photo[msg.photo.length-1].file_id;st.save();
       await api('sendMessage',{chat_id:msg.chat.id,text:'Banner saqlandi. /aksiyasinov — faqat o‘zingizga sinov xabari.'});return;
+    }
+    if(admin&&/^\/aksiyaelon(?:@\w+)?$/i.test(text)){
+      const C=require('./campaign-live'),st=require('./store');
+      const photo=st.db.campaignDec26Banner||process.env.CAMPAIGN_DEC26_BANNER_FILE_ID;
+      C.broadcast({store:st,api,admin:String(msg.from.id),bot:BOT,app:APP,photo}).then(r=>api('sendMessage',{chat_id:msg.chat.id,text:'Aksiya e’loni: yuborildi '+r.sent+', o‘tkazildi '+r.skipped+', yetmadi '+r.failed})).catch(e=>api('sendMessage',{chat_id:msg.chat.id,text:'Aksiya e’loni: '+e.message})).catch(()=>{});
+      return;
     }
     if(admin&&/^\/aksiyasinov(?:@\w+)?$/i.test(text)){
       const st=require('./store');if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
