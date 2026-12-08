@@ -604,8 +604,55 @@
     function mb(b) { var h = '<div style="width:84px;height:84px;flex:none;display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden">'; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) { var v = b[r][c], d = (r + c) % 2 === 1; h += '<div style="background:' + (d ? '#b6695f' : '#f1d4cc') + ';display:flex;align-items:center;justify-content:center">' + (v ? '<i style="width:78%;height:78%;border-radius:50%;background:' + (v === 1 || v === 3 ? '#fff' : '#111') + ';box-shadow:inset 0 0 0 ' + (v > 2 ? '2px #f5b72b' : '1px #777') + '"></i>' : '') + '</div>'; } return h + '</div>'; }
     var IN = 'background:#0f1330;color:#fff;border:1px solid #2c3370;border-radius:10px;padding:8px;font-size:15px;width:70px;text-align:center';
     function ld(k) { api('/api/quiz').then(function (d) { if (d && !d.error) { Q = d; S.qz = d.q.map(function (x) { return x.id; }); } else qm = (d && d.error) || 'Xato'; keep = k ? ov.scrollTop : 0; dr(); }).catch(function () { qm = 'Server bilan aloqa yo‘q'; dr(); }); }
+
+    function dailyPanel(){
+      var D=null,idx=0,slot=0,query='',msg='';
+      var st='background:#0f1330;color:#fff;border:1px solid #2c3370;border-radius:8px;padding:8px;max-width:100%';
+      function render(){
+       var h=head('Kunlik viktorina');
+       if(msg)h+='<div style="padding:8px;margin-bottom:8px">'+esc(msg)+'</div>';
+       if(!D){ov.innerHTML=h+'<div>Yuklanmoqda…</div>';on('#pzBack',qzPanel);return;}
+       h+='<div style="'+CARD+'"><label><input type="checkbox" id="qdOn" '+(D.on?'checked':'')+'> Avtomatik viktorina</label><div style="font-size:12px;opacity:.75;margin:8px 0">Toshkent vaqti · faqat belgilangan guruhlarga</div>';
+       D.groups.forEach(function(g,i){h+='<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="checkbox" data-dgroup="'+i+'" '+(g.enabled?'checked':'')+'><span style="flex:1">'+esc(g.title)+'</span><button data-dedit="'+i+'" style="'+BG+'">Sozlash</button></label>';});
+       h+='</div>';
+       var g=D.groups[idx];
+       if(g){
+        h+='<div style="'+CARD+'"><b>'+esc(g.title)+'</b><div style="display:flex;gap:6px;align-items:center;margin:8px 0">Kunlik savollar <select id="qdCount" style="'+st+'">'+[1,2,3,4,5].map(function(n){return '<option '+(g.slots.length===n?'selected':'')+'>'+n+'</option>';}).join('')+'</select></div>';
+        g.slots.forEach(function(x,i){
+          var p=S.list.find(function(v){return String(v.id)===x.pid;});
+          var sent=(g.sent||[]).some(function(v){return v.slot===i;});
+          h+='<div style="padding:8px;border-top:1px solid #ffffff20"><b>'+(i+1)+'-savol</b>'+(sent?' · ✅ yuborilgan':'')+'<div style="display:flex;gap:6px;margin:6px 0"><input type="time" data-dtime="'+i+'" value="'+esc(x.time)+'" style="'+st+'"><select data-dlevel="'+i+'" style="'+st+'">'+['Aralash','Oson','O‘rta','Qiyin'].map(function(n,j){return '<option value="'+j+'" '+(x.level===j?'selected':'')+'>'+n+'</option>';}).join('')+'</select></div><div style="display:flex;gap:8px;align-items:center">'+(p&&p.board?mb(p.board):'')+'<div style="flex:1">'+(p?esc(p.title):x.pid?esc(x.pid):'Avtomatik misol')+(x.pid?'<div><input type="date" data-ddate="'+i+'" value="'+esc(x.date)+'" style="'+st+'"></div>':'')+'</div><button data-dpick="'+i+'" style="'+BG+'">Tanlash</button>'+(x.pid?'<button data-dclear="'+i+'" style="'+BG+'">×</button>':'')+'</div></div>';
+        });
+        h+='<div style="font-size:12px;opacity:.7">Qo‘lda tanlangan misol belgilangan sanada tushadi. Boshqa kunlari avtomatik. Yuborilgan savol shu kuni takrorlanmaydi.</div></div>';
+       }
+       h+='<button id="qdSave" style="'+BS+'">Saqlash</button>';
+       ov.innerHTML=h;on('#pzBack',qzPanel);
+       var el=ov.querySelector('#qdOn');el.onchange=function(){D.on=el.checked;};
+       function bind(sel,fn){Array.prototype.forEach.call(ov.querySelectorAll(sel),function(b){fn(b);});}
+       bind('[data-dgroup]',function(b){b.onchange=function(){D.groups[+b.dataset.dgroup].enabled=b.checked;};});
+       bind('[data-dedit]',function(b){b.onclick=function(){idx=+b.dataset.dedit;render();};});
+       if(g){
+        var count=ov.querySelector('#qdCount');count.onchange=function(){var n=+count.value;g.slots=g.slots.slice(0,n);while(g.slots.length<n){var prev=g.slots[g.slots.length-1],m=prev?Math.min(1315,+prev.time.slice(0,2)*60 + +prev.time.slice(3)+60):720;g.slots.push({time:String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),level:2,pid:'',date:''});}render();};
+        bind('[data-dtime]',function(b){b.onchange=function(){g.slots[+b.dataset.dtime].time=b.value;};});
+        bind('[data-dlevel]',function(b){b.onchange=function(){g.slots[+b.dataset.dlevel].level=+b.value;};});
+        bind('[data-ddate]',function(b){b.onchange=function(){g.slots[+b.dataset.ddate].date=b.value;};});
+        bind('[data-dclear]',function(b){b.onclick=function(){var x=g.slots[+b.dataset.dclear];x.pid='';x.date='';render();};});
+        bind('[data-dpick]',function(b){b.onclick=function(){slot=+b.dataset.dpick;query='';picker();};});
+       }
+       on('#qdSave',function(){var b=ov.querySelector('#qdSave');b.disabled=true;api('/api/quiz/daily',{on:D.on,groups:D.groups}).then(function(d){if(d&&d.error)msg=d.error;else if(d&&d.groups){D=d;msg='✅ Saqlandi';}else msg='Saqlash tasdiqlanmadi';render();}).catch(function(){msg='Server bilan aloqa yo‘q';render();});});
+      }
+      function picker(){
+       var h=head('Misol tanlash')+'<input id="qdSearch" placeholder="Raqam yoki nom" value="'+esc(query)+'" style="'+st+';width:100%;box-sizing:border-box;margin-bottom:8px">';
+       var list=S.list.filter(function(p){return p.board&&!p.et&&(String(p.title||'').toLowerCase().indexOf(query.toLowerCase())>=0||String(p.id).indexOf(query)>=0);});
+       list.slice(0,60).forEach(function(p,i){h+='<div style="'+CARD+';display:flex;align-items:center;gap:8px">'+mb(p.board)+'<div style="flex:1">'+esc(p.title||p.id)+'</div><button data-dchoose="'+i+'" style="'+BG+'">Tanlash</button></div>';});
+       ov.innerHTML=h;on('#pzBack',render);var q=ov.querySelector('#qdSearch');q.onchange=function(){query=q.value.trim();picker();};
+       Array.prototype.forEach.call(ov.querySelectorAll('[data-dchoose]'),function(b){b.onclick=function(){var p=list[+b.dataset.dchoose],x=D.groups[idx].slots[slot];x.pid=String(p.id);x.date=D.day;render();};});
+      }
+      render();api('/api/quiz/daily').then(function(d){if(d&&d.groups){D=d;}else msg=(d&&d.error)||'Xato';render();}).catch(function(){msg='Server bilan aloqa yo‘q';render();});
+    }
+
     function dr() {
-      var h = head('Viktorina');
+      var h = head('Viktorina')+'<button id="qzDaily" style="'+BS+';margin-bottom:10px">Kunlik viktorina · guruhlar va jadval</button><div style="font-size:13px;opacity:.7;margin-bottom:8px">Quyidagi sozlamalar alohida viktorina turniri uchun.</div>';
       if (qm) h += '<div style="margin:0 0 10px;padding:8px;border-radius:10px;background:#2a2560">' + esc(qm) + '</div>';
       if (!Q) { ov.innerHTML = h + '<div style="padding:24px;opacity:.7">Yuklanmoqda…</div>'; on('#pzBack', function () { list(); }); return; }
       var c = Q.cfg, dl = function (d) { return d === 0 ? 'bugun' : d === 1 ? 'ertaga' : (d + 1) + '-kun'; };
@@ -642,6 +689,7 @@
       if (all.length > pn) h += '<button id="qzMore" style="' + BG + '">Yana ' + Math.min(24, all.length - pn) + ' ta</button>';
       ov.innerHTML = h; ov.scrollTop = keep; keep = 0;
       on('#pzBack', function () { list(); });
+      on('#qzDaily',dailyPanel);
       var g = function (id) { return ov.querySelector(id); };
       var fo = g('#qzFo'); if (fo) fo.onchange = function () { pf = fo.value; pn = 24; keep = 0; dr(); };
       var qi = g('#qzQ'); if (qi) qi.onchange = function () { pq = qi.value.trim(); pn = 24; keep = ov.scrollTop; dr(); };
