@@ -23,18 +23,20 @@ function makePreview(store, enabled, clock) {
     }
     if(changed)store.save();return changed;
   }
-  function view(){
+  function view(uid){
     const scores=new Map();
-    let pending=0;
+    let pending=0,minePending=0;
     for(const u of Object.values(users())){
       const r=u.campaignDec26;if(!r||!users()[r.inviter])continue;
-      if(r.qualifiedAt===null){pending++;continue;}
+      if(r.qualifiedAt===null){pending++;if(r.inviter===String(uid))minePending++;continue;}
       const s=scores.get(r.inviter)||{id:r.inviter,name:String(users()[r.inviter].name||'O‘yinchi').slice(0,20),count:0,reachedAt:0};s.count++;s.reachedAt=Math.max(s.reachedAt,r.qualifiedAt);scores.set(r.inviter,s);
     }
     const rows=[...scores.values()].sort((a,b)=>b.count-a.count||a.reachedAt-b.reachedAt||a.id.localeCompare(b.id)).map((r,i)=>({...r,rank:i+1,referralCoins:r.count*100,prize:prize(i+1)}));
-    return {preview:true,start,end,now:clock(),pending,participants:rows.length,top:rows.slice(0,20),payoutsEnabled:false};
+    const mine=rows.find(r=>r.id===String(uid));
+    const publicRow=({id,reachedAt,...r})=>({...r,me:id===String(uid)});
+    return {preview:true,start,end,now:clock(),pending,participants:rows.length,top:rows.slice(0,20).map(publicRow),mine:mine?{...publicRow(mine),pending:minePending}:{rank:null,count:0,referralCoins:0,pending:minePending,prize:null},payoutsEnabled:false};
   }
   return {capture,game,view};
 }
 const live=()=>makePreview(require('./store'),()=>process.env.CAMPAIGN_DEC26_PREVIEW==='1',Date.now);
-module.exports={makePreview,capture:(...a)=>live().capture(...a),game:(...a)=>live().game(...a),view:()=>live().view()};
+module.exports={makePreview,capture:(...a)=>live().capture(...a),game:(...a)=>live().game(...a),view:(uid)=>live().view(uid)};

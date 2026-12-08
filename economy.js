@@ -277,7 +277,18 @@ function handle(req, res, url) {
   if (p === '/api/region') { if (require('./region.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p.startsWith('/api/gift/')) { if (require('./gift.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p.startsWith('/api/premium')) { if (require('./premium.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
-  if (p === '/api/campaign-preview') { const t=verifyInitData(req.headers['x-init-data']||'',process.env.BOT_TOKEN); if(process.env.CAMPAIGN_DEC26_PREVIEW!=='1') { send(res,404,{error:'disabled'}); return true; } if(!t||!isAdmin(t.id)){send(res,403,{error:'admin only'});return true;} if(req.method!=='GET'){send(res,405,{error:'read only'});return true;} if(!store.isReady()){send(res,503,{error:'database not ready'});return true;} send(res,200,require('./campaign-preview').view());return true; }
+  if (p === '/api/campaign-preview') {
+    if(process.env.CAMPAIGN_DEC26_PREVIEW!=='1'){send(res,404,{error:'disabled'});return true;}
+    if(req.method!=='GET'){send(res,405,{error:'read only'});return true;}
+    const t=verifyInitData(req.headers['x-init-data']||'',process.env.BOT_TOKEN);
+    if(!t||!t.id){send(res,401,{error:'auth'});return true;}
+    if(!isAdmin(t.id)&&process.env.CAMPAIGN_DEC26_TEST_USERS!=='1'){send(res,403,{error:'admin preview only'});return true;}
+    if(!store.isReady()){send(res,503,{error:'database not ready'});return true;}
+    res.setHeader('Cache-Control','no-store');
+    const state=require('./campaign-preview').view(t.id);
+    const bot=String(process.env.BOT_USERNAME||'DraughtsPRObot'),app=String(process.env.APP_NAME||'play');
+    send(res,200,{...state,admin:isAdmin(t.id),link:'https://t.me/'+bot+'/'+app+'?startapp=promo_dec26_'+String(t.id)});return true;
+  }
   if (p === '/api/ref') { if (require('./ref.js').handle(req, res, p, { verifyInitData, send })) return true; }
   if (p === '/api/report' || p === '/api/mod') { if (require('./mod.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p === '/api/telegram-inline-games') return require('./telegraminlinegames').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
