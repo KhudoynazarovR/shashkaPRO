@@ -143,6 +143,23 @@ async function onMessage(msg) {
     }
   }
   const text = (msg.text || "").trim();
+  if(msg.chat&&msg.chat.type==='private'&&msg.from&&process.env.CAMPAIGN_DEC26_PREVIEW==='1'){
+    const admin=(process.env.ADMIN_IDS||'').split(',').map(x=>x.trim()).filter(Boolean).includes(String(msg.from.id));
+    if(admin&&msg.photo&&/^\/aksiyabanner(?:@\w+)?(?:\s|$)/i.test(msg.caption||'')){
+      const st=require('./store');if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
+      st.db.campaignDec26Banner=msg.photo[msg.photo.length-1].file_id;st.save();
+      await api('sendMessage',{chat_id:msg.chat.id,text:'Banner saqlandi. /aksiyasinov — faqat o‘zingizga sinov xabari.'});return;
+    }
+    if(admin&&/^\/aksiyasinov(?:@\w+)?$/i.test(text)){
+      const st=require('./store');if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
+      const L='https://t.me/'+BOT+'/'+APP+'?startapp=',personal=L+'promo_dec26_'+String(msg.from.id);
+      const caption='🧪 SINOV · SHASHKAPRO\n🎉 Do‘stingni taklif qil!\n9-dekabr 09:00 — 16-dekabr 21:00 (Toshkent)\n\n1-o‘rin — 10 000 tanga\n2-o‘rin — 5 000 tanga\n3-o‘rin — 3 000 tanga\n4–10 — 1 000 tanga\n11–20 — 30 kun Premium\nHar bir tasdiqlangan do‘st — 100 tanga.\n\nMukofotlar sinovda tarqatilmaydi.\n'+personal;
+      const kb={inline_keyboard:[[{text:'🏆 Jadval',url:L+'promo_dec26'}],[{text:'📨 Do‘stga yuborish',url:'https://t.me/share/url?url='+encodeURIComponent(personal)+'&text='+encodeURIComponent('ShashkaPRO — aksiya sinovi')}]]};
+      const photo=st.db.campaignDec26Banner||process.env.CAMPAIGN_DEC26_BANNER_FILE_ID;
+      if(photo){const r=await api('sendPhoto',{chat_id:msg.chat.id,photo,caption,reply_markup:kb});if(r&&r.ok)return;}
+      await api('sendMessage',{chat_id:msg.chat.id,text:caption,reply_markup:kb});return;
+    }
+  }
   // Telegramdan tashqarida (sayt / Play Market ilovasi) kirishni tasdiqlash
   const _lg = /^\/start(?:@\w+)?\s+login_([A-Za-z0-9]{10,40})$/.exec(text);
   if (_lg && msg.chat && msg.chat.type === "private" && msg.from) {
