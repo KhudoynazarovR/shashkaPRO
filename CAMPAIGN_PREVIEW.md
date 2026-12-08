@@ -13,3 +13,6 @@ The campaign preview workflow uses a disposable PostgreSQL 16 service and synthe
 
 ## Live candidate
 `CAMPAIGN_DEC26_LIVE=1` enables the signed referral, user leaderboard and scheduled end-of-campaign settlement on a healthy v2 PostgreSQL database. Only one store writer is supported. Receipt and snapshot rows are committed in one transaction; an existing mismatched receipt prevents payment. No production activation before the new CI results and Telegram staging check. /aksiyabanner uploads a photo; /aksiyasinov sends admin-only preview; /aksiyaelon sends real private announcements, respecting opt-outs and durable at-most-once claims. Ambiguous/failed deliveries are not automatically retried. Group distribution and configurable future campaigns are not implemented. Never use the offline settlement CLI concurrently with this mode. Backups and restore require manual receipt reconciliation.
+
+## Editable campaign caption
+Admin private chat: `/aksiyapost` displays current text, `/aksiyapost` followed by a newline and custom text saves it to PostgreSQL (max 800 characters; **bold** syntax, escaped HTML), `/aksiyapost reset` restores the styled default. Preview and broadcast share the same formatter; personal link and bot username are appended per recipient. No new mass send is triggered by saving a post. Caption updates apply to future deliveries only.

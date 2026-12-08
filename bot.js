@@ -156,14 +156,28 @@ async function onMessage(msg) {
       C.broadcast({store:st,api,admin:String(msg.from.id),bot:BOT,app:APP,photo}).then(r=>api('sendMessage',{chat_id:msg.chat.id,text:'Aksiya e’loni: yuborildi '+r.sent+', o‘tkazildi '+r.skipped+', yetmadi '+r.failed})).catch(e=>api('sendMessage',{chat_id:msg.chat.id,text:'Aksiya e’loni: '+e.message})).catch(()=>{});
       return;
     }
+    const postCmd=/^\/aksiyapost(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text);
+    if(postCmd){
+      if(!admin){await api('sendMessage',{chat_id:msg.chat.id,text:'Faqat admin uchun.'});return;}
+      const C=require('./campaign-live'),st=require('./store');
+      if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
+      const body=(postCmd[1]||'').trim();
+      try{
+        if(!body){const current=await C.getPost(st);await api('sendMessage',{chat_id:msg.chat.id,text:'Postni o‘zgartirish uchun /aksiyapost va yangi matnni bitta xabarda yuboring. **qalin** shakli ishlaydi. 800 belgigacha. /aksiyapost reset — standart matn.\n\nHozirgi matn:\n'+current});return;}
+        await C.savePost(st,body==='reset'?null:body);
+        await api('sendMessage',{chat_id:msg.chat.id,text:'✅ Post saqlandi. /aksiyasinov orqali ko‘ring.'});
+      }catch(e){await api('sendMessage',{chat_id:msg.chat.id,text:'Post saqlanmadi: '+e.message});}
+      return;
+    }
     if(admin&&/^\/aksiyasinov(?:@\w+)?$/i.test(text)){
-      const st=require('./store');if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
-      const L='https://t.me/'+BOT+'/'+APP+'?startapp=',personal=L+'promo_dec26_'+String(msg.from.id);
-      const caption='🧪 SINOV · SHASHKAPRO\n🎉 Do‘stingni taklif qil!\n9-dekabr 09:00 — 16-dekabr 21:00 (Toshkent)\n\n1-o‘rin — 10 000 tanga\n2-o‘rin — 5 000 tanga\n3-o‘rin — 3 000 tanga\n4–10 — 1 000 tanga\n11–20 — 30 kun Premium\nHar bir tasdiqlangan do‘st — 100 tanga.\n\nMukofotlar sinovda tarqatilmaydi.\n'+personal;
-      const kb={inline_keyboard:[[{text:'🏆 Jadval',url:L+'promo_dec26'}],[{text:'📨 Do‘stga yuborish',url:'https://t.me/share/url?url='+encodeURIComponent(personal)+'&text='+encodeURIComponent('ShashkaPRO — aksiya sinovi')}]]};
-      const photo=st.db.campaignDec26Banner||process.env.CAMPAIGN_DEC26_BANNER_FILE_ID;
-      if(photo){const r=await api('sendPhoto',{chat_id:msg.chat.id,photo,caption,reply_markup:kb});if(r&&r.ok)return;}
-      await api('sendMessage',{chat_id:msg.chat.id,text:caption,reply_markup:kb});return;
+      const C=require('./campaign-live'),st=require('./store');if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
+      try{
+        const post=await C.getPost(st),photo=st.db.campaignDec26Banner||process.env.CAMPAIGN_DEC26_BANNER_FILE_ID;
+        const m=C.message(String(msg.from.id),BOT,APP,photo,true,post);
+        const r=await api(m.method,m.body);
+        if(!r||!r.ok)await api('sendMessage',{chat_id:msg.chat.id,text:'Namuna yuborilmadi: '+String(r?.description||'Telegram xatosi').slice(0,200)});
+      }catch(e){await api('sendMessage',{chat_id:msg.chat.id,text:'Namuna yuborilmadi: '+e.message});}
+      return;
     }
   }
   // Telegramdan tashqarida (sayt / Play Market ilovasi) kirishni tasdiqlash
