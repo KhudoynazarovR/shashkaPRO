@@ -68,7 +68,7 @@ const GAMES_OPTS = [1, 2, 4];   // 1 o'yin, 1 match (2 o'yin), 2 match (4 o'yin)
 const SERIES_GAP_MS = Number(process.env.SERIES_GAP_MS || 5000);  // seriyada o'yinlar orasidagi tanaffus
 const SWISS_ROUNDS = [3, 4, 5, 6, 7, 8, 9, 10, 11];  // turlar soni
 const SWISS_INTERVALS = [10, 20, 60, 120, 300];       // turlar orasidagi tanaffus (soniya)
-const SWISS_STARTS = [2, 5, 10, 30];                  // rejalashtirilgan boshlanish (daqiqa); boshqasi = qo'lda
+const SWISS_STARTS = [2, 5, 10, 30];                  // rejalashtirilgan boshlanish (daqiqa); boshqasi = 5 daqiqa
 const REG_TTL = 24 * 3600 * 1000;
 const KEEP_FINISHED = 24 * 3600 * 1000;
 
@@ -1311,7 +1311,7 @@ function createLobby({ send, clients, roomsApi }) {
       berserk: m.kind === 'swiss' && m.berserk === true && swissRules.berserkTime(String(m.tc)), fire: m.kind === 'swiss' && m.fire === true, bhFirst: m.kind === 'swiss',
       roundsWanted: SWISS_ROUNDS.includes(Number(m.rounds)) ? Number(m.rounds) : 0,
       interval: SWISS_INTERVALS.includes(Number(m.interval)) ? Number(m.interval) * 1000 : 0,
-      startAt: sys ? Number(m.startAt) : (validStart(m.startAt) || (SWISS_STARTS.includes(Number(m.startIn)) ? Date.now() + Number(m.startIn) * 60000 : 0))
+      startAt: sys ? Number(m.startAt) : (validStart(m.startAt) || (Date.now() + (SWISS_STARTS.includes(Number(m.startIn)) ? Number(m.startIn) : 5) * 60000))
     }, extra);
     if (!sys) t.players.set(me.uid, newPlayer(me));
     if (m.kind === 'olympic') { t.type = 'olympic'; t.roundsWanted = 0; }
