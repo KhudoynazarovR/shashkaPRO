@@ -310,18 +310,18 @@
   function actions(tid) {
     var t = (St() && St().tournaments || []).filter(function (x) { return String(x.id) === String(tid); })[0] || {};
     if(t.status==='finished'){if(!adminAllowed(St()))return;var ov=sheet('Turnir natijasi','<button type="button" data-hide="1">🗑 Ro‘yxatdan olib tashlash</button>');ov.querySelector('[data-hide]').onclick=function(){if(confirm('Natija ro‘yxatdan yashirilsinmi? Reyting va o‘yin tarixi saqlanadi.')){if(!window.lbSend){alert('Server bilan aloqa yo‘q.');return;}window.lbSend({type:'lbTHide',tid:tid});ov.remove();}};return;}
-    var reg = t.status === 'reg';
+    var reg = t.status === 'reg', manage = category === 'admin' && adminAllowed(St());
     var ov = sheet('⋯ Amallar',
-      (reg && !t.startAt ? '<button data-a="start" class="aB">▶ Boshlash</button>' : '') +
-      (reg && St()?.me?.adm ? '<button data-a="invite" class="aB">📣 Chaqirish</button>' : '') +
-      (St()?.me?.adm ? '<button data-a="ann" class="aB">📨 Guruhga yuborish</button>' : '') +
+      (manage && reg && !t.startAt ? '<button data-a="start" class="aB">▶ Boshlash</button>' : '') +
+      (manage && reg ? '<button data-a="invite" class="aB">📣 Chaqirish</button>' : '') +
+      (manage ? '<button data-a="ann" class="aB">📨 Guruhga yuborish</button>' : '') +
       '<div class="aT">⏱ Vaqtni siljitish</div>' +
       '<div style="display:flex;gap:8px;margin-bottom:10px">' + [['+15', 15], ['+1 soat', 60], ['+1 kun', 1440], ['−15', -15]].map(function (p) {
         return '<button data-add="' + p[1] + '" style="flex:1;border:1px solid rgba(255,214,130,.3);background:rgba(255,255,255,.07);color:#ffd76a;border-radius:12px;padding:11px 4px;font-weight:800;font-size:14px">' + p[0] + '</button>';
       }).join('') + '</div>' +
       '<button data-a="when" class="aB">📅 Aniq sana va vaqt</button>' +
       '<button data-a="edit" class="aB">✏️ Turnir sozlamalari</button>' +
-      (reg ? '<button data-a="cancel" class="aB d">🗑 Turnirni o‘chirish</button>' : ''));
+      (manage && reg ? '<button data-a="cancel" class="aB d">🗑 Turnirni o‘chirish</button>' : ''));
     var st = document.createElement('style');
     st.textContent = '.aB{width:100%;border:0;border-radius:13px;padding:13px;margin-bottom:8px;background:#2b1f10;color:#f2e9da;font-size:15.5px;font-weight:700;text-align:left}.aB.d{background:#4a1b1b;color:#ffd9d9}.aT{font-size:11.5px;letter-spacing:1px;color:#9d8a6c;margin:12px 2px 7px;font-weight:800}';
     ov.appendChild(st);
@@ -331,6 +331,7 @@
     ov.querySelectorAll('[data-a]').forEach(function (b) {
       b.onclick = function () {
         var a = b.getAttribute('data-a');
+        if (['start','invite','ann','cancel'].includes(a) && !(category === 'admin' && adminAllowed(St()))) return;
         if (a === 'start') window.lbSend({ type: 'lbTStart', tid: tid });
         else if (a === 'invite' && St()?.me?.adm) window.lbSend({ type: 'lbTInvite', tid: tid });
         else if (a === 'ann' && St()?.me?.adm) window.lbSend({ type: 'lbTAnnList', tid: tid });
