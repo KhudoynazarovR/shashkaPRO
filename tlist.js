@@ -633,7 +633,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
       // 👁 Tomosha — har doim ochiq: ro'yxatdan o'tgan ham turnirni ochib ko'ra oladi.
       // ✕ Chiqish — faqat ro'yxat ochiqligida va o'zi yozilgan bo'lsa.
       +'<button type="button" class="cta2" data-master-watch="1">👁 Kuzatish</button>'
-      +(St()?.me?.adm ? (x.status==='finished'?'<button type="button" class="cta2 danger" data-master-hide="1">🗑 Olib tashlash</button>':'<button type="button" class="cta2" data-master-share="1">➤ Ulashish</button>') : '')
+      +(St()?.me?.adm ? (['finished','cancelled'].includes(x.status)?'<button type="button" class="cta2 danger" data-master-hide="1">🗑 Olib tashlash</button>':'<button type="button" class="cta2" data-master-share="1">➤ Ulashish</button>') : '')
       +((x.status==='reg'&&(js==='joined'||js==='pending'))?'<button type="button" class="cta2 danger" data-master-leave="1">✕ Chiqish</button>':'')
       +'</div></div>';}).join('');h=mh+(T.some(function(q){return tab==='fin'?q.status==='finished':q.status!=='finished';})?h:'');}
     g('tlList').innerHTML = (category==='admin'?adminPanel():'')+h;
