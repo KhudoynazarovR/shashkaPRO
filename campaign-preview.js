@@ -38,5 +38,5 @@ function makePreview(store, enabled, clock) {
   }
   return {capture,game,view};
 }
-const live=()=>makePreview(require('./store'),()=>process.env.CAMPAIGN_DEC26_PREVIEW==='1',Date.now);
+const live=()=>makePreview(require('./store'),()=>(process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1'),Date.now);
 module.exports={makePreview,capture:(...a)=>live().capture(...a),game:(...a)=>live().game(...a),view:(uid)=>live().view(uid)};
