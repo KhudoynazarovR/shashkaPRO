@@ -84,6 +84,7 @@ function handle(c, m) {
   let r = rooms.get(String(m.code || '').toUpperCase());
   if (!r && m.type === 'duJoin') r = revive(String(m.code || '').toUpperCase());   // 📣 guruh kartasi (server qayta yongan bo'lsa ham)
   if (!r) return send(c.ws, { type: 'duErr', msg: 'O‘yin topilmadi yoki tugagan' }), true;
+  if (r.inline && r.status === 'wait' && m.type === 'duJoin' && !require('./telegraminlinegames').allowed(r.g)) return send(c.ws,{type:'duErr',msg:require('./telegraminlinegames').MESSAGE}),true;
   if (m.type === 'duJoin') {
     const u = who(m); if (!u) return send(c.ws, { type: 'duErr', msg: 'O‘yinni Telegram ichida oching' }), true;
     let p = r.p.find(x => x.uid === u.uid);
