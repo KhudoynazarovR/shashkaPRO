@@ -23,6 +23,29 @@
   };
   // 🛠 Ilova sozlamalari (til, ovoz, mavzu, AI). Profil sozlamasi — boshqa oyna (profile.js).
   // Nomlar ajratildi: ikkalasi `spSettings` deb atalganda biri ikkinchisini bosib ketardi.
+  window.spQuickAdGroups = function () {
+    var old=document.getElementById('spQuickAdGroupsOv');if(old)old.remove();
+    var ov=document.createElement('div');ov.id='spQuickAdGroupsOv';
+    ov.style.cssText='position:fixed;inset:0;z-index:2147482600;background:#0008;display:flex;align-items:flex-end;justify-content:center';
+    var box=document.createElement('div');box.style.cssText='width:100%;max-width:520px;max-height:86vh;overflow:auto;background:#141040;color:#fff;border-radius:20px 20px 0 0;padding:16px;box-sizing:border-box;font-family:system-ui,sans-serif;padding-bottom:calc(16px + env(safe-area-inset-bottom))';
+    box.innerHTML='<div style="display:flex;align-items:center;gap:10px"><button data-back style="border:0;background:transparent;color:inherit;font-size:24px">‹</button><b style="flex:1;font-size:17px">Telegram guruhlari</b><button data-close style="border:0;background:transparent;color:inherit;font-size:22px">✕</button></div><p style="font-size:13px;opacity:.75">Faqat belgilangan guruhlarga raqib qidirish e’loni va o‘yin natijasi yuboriladi.</p><div data-list>Yuklanmoqda…</div><p data-status style="font-size:13px;min-height:18px" role="status"></p><button data-save disabled style="width:100%;border:0;border-radius:10px;background:#26874e;color:#fff;padding:12px;font-size:15px;font-weight:700">Saqlash</button>';
+    ov.appendChild(box);document.body.appendChild(ov);
+    function q(s){return box.querySelector(s);}
+    q('[data-close]').onclick=function(){ov.remove();};q('[data-back]').onclick=function(){ov.remove();window.spAppSettings();};ov.onclick=function(e){if(e.target===ov)ov.remove();};
+    var tg=window.Telegram&&window.Telegram.WebApp,headers={'x-init-data':(tg&&tg.initData)||'','Content-Type':'application/json'},list=q('[data-list]'),status=q('[data-status]'),save=q('[data-save]');
+    function api(method,body){return fetch('/api/quick-ad-groups',{method:method,headers:headers,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw Error(j.error||'Server xatosi');return j;});});}
+    function count(){status.textContent='Tanlangan: '+list.querySelectorAll('input:checked').length+' ta';}
+    api('GET').then(function(d){
+      list.textContent='';(d.items||[]).forEach(function(g){
+        var row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:12px;border-bottom:1px solid #ffffff1a;padding:12px 2px;cursor:pointer';
+        var name=document.createElement('span');name.textContent=g.name;name.style.cssText='flex:1;font-size:14px;overflow-wrap:anywhere';
+        var input=document.createElement('input');input.type='checkbox';input.checked=g.on;input.value=g.id;input.style.cssText='width:22px;height:22px;accent-color:#33a05e';input.onchange=count;row.append(name,input);list.appendChild(row);
+      });
+      if(!list.children.length)list.textContent='Bot admin bo‘lgan guruhlar topilmadi.';
+      count();save.disabled=false;
+    }).catch(function(e){list.textContent=e.message;});
+    save.onclick=function(){save.disabled=true;var ids=Array.from(list.querySelectorAll('input:checked'),function(el){return el.value;});api('POST',{ids:ids}).then(function(){status.textContent='✓ Saqlandi';}).catch(function(e){status.textContent=e.message;}).finally(function(){save.disabled=false;});};
+  };
   window.spAppSettings = function () {
     var old = document.getElementById("spSetSheet"); if (old) old.remove();
     var ov = document.createElement("div"); ov.id = "spSetSheet";
@@ -35,6 +58,7 @@
       ["🔔", "Bot xabarlari", "Qaysi xabarlar kelishini tanlang", function () { window.spNotify(); }],
       ["🤖", "AI o‘yin sozlamalari", "Doska, vaqt va AI bilan o‘yin sozlamalari", function () { if (window.aiShow) window.aiShow("set"); }]
     ];
+    if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['👥','Telegram guruhlari','Admin: raqib qidirish va o‘yin e’lonlari',window.spQuickAdGroups]);
     // 🎨 Admin: hamma uchun standart fon
     if (window.hzIsAdmin && window.hzIsAdmin()) R.push(["🎨", "Platforma foni", "Admin: hamma uchun standart mavzu", function () { if (window.spPlatformThemePicker) window.spPlatformThemePicker(); }]);
     if (window.hzIsAdmin && window.hzIsAdmin()) R.push(["🛠", "Bosh sahifani tahrirlash", "Admin: tugmalar tartibi va ko‘rinishi", function () { var b = document.querySelector('#nvBar button[data-k="pl"]'); if (b) b.click(); setTimeout(function () { if (window.hzEdit) window.hzEdit(); }, 300); }]);

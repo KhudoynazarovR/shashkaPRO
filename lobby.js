@@ -289,10 +289,12 @@ function createLobby({ send, clients, roomsApi }) {
   function editGroupQuick(ad, x) {
     const card = ad.card;
     if (!card) return;
+    if (!quickGroupAllowed(x.chat)) {deleteQuickAd(x.chat,x.mid);return;}
     x.chain = (x.chain || Promise.resolve()).catch(()=>{}).then(async () => {
       if (ad.card !== card) return;
       for (let i=0;i<3;i++) {
         if (ad.card !== card) return;
+        if (!quickGroupAllowed(x.chat)) {deleteQuickAd(x.chat,x.mid);return;}
         let r;
         const {cancelled,...payload}=card;
         try { r = await tgCall('editMessageText',{chat_id:x.chat,message_id:x.mid,...payload}); } catch (_) { continue; }
@@ -323,13 +325,18 @@ function createLobby({ send, clients, roomsApi }) {
   function groupQuickActive(ad) {
     return groupQuick.get(ad.id) === ad && Date.now() < ad.expires && (ad.pending || (queue.get(ad.uid) === ad.row && quickAvailable(ad.uid)));
   }
+  const quickAdGroups = require('./quickadgroups');
+  const quickGroupAllowed = chat => quickAdGroups.allowed(require('./store').db,chat);
+  global.__spQuickGroupsChanged = () => {
+    for(const ad of groupQuick.values()) ad.messages = ad.messages.filter(x=>{ if(quickGroupAllowed(x.chat)) return true; deleteQuickAd(x.chat,x.mid); return false; });
+  };
   async function publishGroupQuick(ad) {
     const st = require('./store');
     const link = (process.env.TG_APP_LINK || process.env.APP_LINK || 'https://t.me/DraughtsPRObot/play').replace(/\/$/, '');
-    const groups = [...new Set((st.db.groups || []).map(String))].filter(x => /^-\d+$/.test(x));
+    const groups = quickAdGroups.selectedGroups(st.db);
     for (const chat of groups) {
       if (!groupQuickActive(ad) && !(ad.claimed && ad.card && !ad.ended)) break;
-      if (!(st.db.groups || []).some(x => String(x) === chat) || chat === ad.origin) continue;
+      if (!quickGroupAllowed(chat) || chat === ad.origin) continue;
       if ((groupQuickCd.get(chat) || 0) > Date.now()) continue;
       groupQuickCd.set(chat, Date.now() + GROUP_QUICK_COOLDOWN);
       try {
@@ -339,7 +346,7 @@ function createLobby({ send, clients, roomsApi }) {
         const r = await tgCall('sendMessage', { chat_id: chat, disable_notification:true, ...payload });
         const mid = r && r.ok && r.result && r.result.message_id;
         if (mid) {
-          if (groupQuickActive(ad) || ad.claimed) {
+          if (quickGroupAllowed(chat) && (groupQuickActive(ad) || ad.claimed)) {
             const x = { chat, mid }; ad.messages.push(x);trackQuick(ad,x,ad.card||sentCard);
             if (ad.card && ad.card !== sentCard) editGroupQuick(ad,x);
           } else deleteQuickAd(chat, mid);
@@ -355,7 +362,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (!me.tg || row.stake || row.voice) return;
     const now = Date.now();
     if ((groupQuickUserCd.get(me.uid) || 0) > now) return;
-    if (!(require('./store').db.groups || []).length) return;
+    if (!quickAdGroups.selectedGroups(require('./store').db).length) return;
     groupQuickUserCd.set(me.uid, now + GROUP_QUICK_COOLDOWN);
     const ad = { id: 'q' + hex(12), uid: me.uid, name: quickName(me.name), row, expires: now + GROUP_QUICK_MS, messages: [] };
     row.groupAd = ad;
@@ -379,6 +386,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (!msg || !msg.from || msg.from.is_bot || !msg.chat || !['group','supergroup'].includes(msg.chat.type)) return 'Faqat guruhda ishlaydi';
     const uid=String(msg.from.id), chat=String(msg.chat.id), now=Date.now();
     if (!/^-\d+$/.test(chat) || !/^\d+$/.test(uid)) return 'Guruh yoki foydalanuvchi noto‘g‘ri';
+    if (!quickGroupAllowed(chat)) return 'Bu guruhda o‘yin e’lonlari admin tomonidan yoqilmagan';
     if (require('./mod.js').playText(uid)) return 'Hozir o‘yin ochib bo‘lmaydi';
     if (_liveRoomOf(uid) || (roomsApi.rooms && [...roomsApi.rooms.values()].some(r=>!r.finished&&r.white&&r.black&&[String(r.white.uid),String(r.black.uid)].includes(uid)))) return 'Avval davom etayotgan o‘yinni tugating';
     const existing=[...groupQuick.values()].find(a=>a.origin&&a.uid===uid&&groupQuickActive(a));
@@ -399,7 +407,7 @@ function createLobby({ send, clients, roomsApi }) {
       const r=await tgCall('sendMessage',{chat_id:chat,disable_notification:true,...sentCard});
       const mid=r&&r.ok&&r.result&&r.result.message_id;
       if (!mid) {console.log('[shashkapro send]',r&&r.error_code,r&&r.description);closeCommandAd(ad);return 'Telegram xabarni yubormadi. Qayta bosing';}
-      if (!groupQuickActive(ad)&&!ad.claimed) {deleteQuickAd(chat,mid);return '';}
+      if (!quickGroupAllowed(chat)||(!groupQuickActive(ad)&&!ad.claimed)) {deleteQuickAd(chat,mid);if(!ad.claimed)closeCommandAd(ad);return '';}
       const x={chat,mid};ad.messages.push(x);trackQuick(ad,x,ad.card||sentCard);if(ad.card!==sentCard)editGroupQuick(ad,x);
     } catch(e) {console.log('[shashkapro send]',e.message);closeCommandAd(ad);return 'Xabar yuborilmadi. Qayta bosing';}
     setTimeout(()=>{if(groupQuick.get(ad.id)===ad)closeCommandAd(ad);},Math.max(0,ad.expires-Date.now())).unref();
