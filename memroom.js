@@ -190,6 +190,7 @@ function handle(c, m, clients) {
   let r = rooms.get(String(m.code || '').toUpperCase());
   if (!r && (m.type === 'mmJoin' || m.type === 'mmSit' || m.type === 'mmWatch')) r = revive(String(m.code || '').toUpperCase());   // server qayta yongan bo'lsa ham guruh kartasi ishlaydi
   if (!r) return send(c.ws, { type: 'mmErr', msg: 'O‘yin topilmadi yoki tugagan' }), true;
+  if (r.inline && r.status === 'wait' && ['mmJoin','mmSit','mmWatch'].includes(m.type) && !require('./telegraminlinegames').allowed('memory')) return send(c.ws,{type:'mmErr',msg:require('./telegraminlinegames').MESSAGE}),true;
   if (m.type === 'mmJoin') {
     const u = who(m); if (!u) return send(c.ws, { type: 'mmErr', msg: 'Telegram orqali kiring' }), true;
     let p = r.p.find(x => x.uid === u.uid);

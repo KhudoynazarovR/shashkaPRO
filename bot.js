@@ -245,6 +245,7 @@ async function onMessage(msg) {
 }
 
 async function onInline(q) {
+  const controls = require('./telegraminlinegames');
   { const kr = require('./kanal.js').inlineResults(q); if (kr) { await api('answerInlineQuery', { inline_query_id: q.id, cache_time: 0, is_personal: true, results: kr }); return; } }   // 📤 kanal masalasini do'stga yuborish
   const id = require("./chatrate.js").newId(), G = require("./gcard.js"), from = String((q.from && (q.from.first_name || q.from.username)) || "").slice(0, 30);   // imzoli nom: o'yin reytingga yoziladi
   const o = G.parseOpt(q.query), tcC = (o.tc || "").replace("+", "p").replace(".", "d");
@@ -253,7 +254,7 @@ async function onInline(q) {
   const side = o.col === "b" ? "⚪ oq" : o.col === "r" ? "tasodifiy rang" : "⚫ qora", mine = o.col === "b" ? "⚫ qora" : o.col === "r" ? "tasodifiy" : "⚪ oq";
   // 🎮 Shashka kartasi: bir bosishda yuboriladi (article + katta rasm, xuddi Xotira kabi); doska — boshlang‘ich rasm
   const shImg = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '') + '/api/gstart.jpg?u=' + encodeURIComponent(String(q.from.id));
-  if (shImg.startsWith('http')) results.push({
+  if (controls.allowed('mini') && shImg.startsWith('http')) results.push({
     type: 'article', id: 's_' + id + '_' + (tcC || '0') + '_' + o.col, thumbnail_url: shImg, thumbnail_width: 1000, thumbnail_height: 700,
     title: '🎮 Shashka o‘ynash' + (o.tc ? ' · ' + o.tc : ''), description: 'Siz: ' + mine + ' · birinchi kirgan raqib bo‘ladi. Masalan: 3+2 qora',
     input_message_content: { message_text: '🎮 <b>Shashka o‘ynash</b>' + (o.tc ? ' · ⏱ ' + o.tc : '') + '\n🎯 <b>' + from.replace(/[<>&]/g, '') + '</b> raqib qidiryapti — bosing va o‘ynang! 👇\nNatija reytingga yoziladi.', parse_mode: 'HTML', link_preview_options: { url: shImg, prefer_large_media: true, show_above_text: true } },
@@ -262,12 +263,12 @@ async function onInline(q) {
   // Telegram ichida tugmali doska — mavjud Mini App kartasi bilan yonma-yon.
   const gbImg = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '') + '/api/gstart.jpg?style=telegram&v=1';
   const gb = require('./gboard.js').inlineResult(id, o, gbImg);
-  if (/doska|telegram|goplay|доска/i.test(String(q.query || ''))) results.unshift(gb); else results.push(gb);
+  if (controls.allowed('board')) { if (/doska|telegram|goplay|доска/i.test(String(q.query || ''))) results.unshift(gb); else results.push(gb); }
   // 🧠 Xotira kartasi
   const mq = String(q.query || ""), msz = /6\s*[x×х]\s*6/i.test(mq) ? "6x6" : "4x6", mtcF = /\b([235])\s*\+\s*([23])\b/.exec(mq), mtc = mtcF && /^(2\+2|3\+2|5\+3)$/.test(mtcF[1] + '+' + mtcF[2]) ? mtcF[1] + '+' + mtcF[2] : /\b30\s*s/i.test(mq) ? 30 : /\b20\s*s/i.test(mq) ? 20 : /\b10\s*s/i.test(mq) ? 10 : /2\s*(m|daq)|blitz|⚡/i.test(mq) ? -120 : 30;   // ⏱ odatiy — 30 s; stolga birinchi kirgan o'zgartira oladi
   const mcode = (() => { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", bb = crypto.randomBytes(6); let s = ""; for (let i = 0; i < 6; i++) s += a[bb[i] % a.length]; return s; })();
   const mrom = /romant|sevgi|yurak|gul|роман/i.test(mq);
-  try { require('./memroom.js').remember(mcode, { uid: String(q.from.id), name: from.slice(0, 20) || 'O‘yinchi', size: msz, tc: mtc, theme: mrom ? 'romantic' : 'animals', link: roomLink('mm_' + mcode) }); } catch (e) {}   // «tanlandi» xabari kelmasa ham karta ishlasin
+  if (controls.allowed('memory')) try { require('./memroom.js').remember(mcode, { uid: String(q.from.id), name: from.slice(0, 20) || 'O‘yinchi', size: msz, tc: mtc, theme: mrom ? 'romantic' : 'animals', link: roomLink('mm_' + mcode) }); } catch (e) {}   // «tanlandi» xabari kelmasa ham karta ishlasin
   const mph = G.mmUrl(mcode, 0, from, mrom), mres = mph && {
     // rasmli havola (article): Telegram oldindan ko'rsatmasdan, bir bosishda yuboradi; rasm xabar ustida katta ko'rinadi
     type: "article", id: "m_" + mcode + "_" + msz + "_" + String(mtc).replace("+", "p") + (mrom ? "_r" : ""), thumbnail_url: mph, thumbnail_width: 1000, thumbnail_height: 700,
@@ -275,12 +276,13 @@ async function onInline(q) {
     title: (mrom ? "🌹 Xotira · Romantik · " : "🧠 Xotira o‘ynash · ") + msz.replace("x", "×"), description: "Juftliklarni topish o‘yini · birinchi kirgan raqib bo‘ladi. Masalan: xotira romantik 6x6 2+2",
     reply_markup: { inline_keyboard: [[{ text: "▶ O‘yinga kirish", url: roomLink("mm_" + mcode) }]] }
   };
-  if (mres) { if (/xotira|memori|памят|romant/i.test(mq)) results.unshift(mres); else results.push(mres); }
+  if (controls.allowed('memory') && mres) { if (/xotira|memori|памят|romant/i.test(mq)) results.unshift(mres); else results.push(mres); }
   // 🏁♟⚪⭕🔄 boshqa 2 kishilik o'yinlar kartasi: guruhda birinchi bosgan — raqib
   try {
     const UGL = [['ug', /ugolk|уголк|burchak/i, 'Ugolki', '12 dona · burchakdan burchakka'], ['go', /\bgo\b|го\b/i, 'Go 9×9', 'Hudud uchun kurash'], ['gomoku', /gomoku|гомоку|5\s*talik/i, 'Gomoku', '5 tasini qatorga tering']];   // ♟ Shaxmat, 🔄 Poddavki va ✊ Tosh-qaychi-qog'oz olib tashlangan
     const tm = /(\d{1,2})\s*\+\s*(\d{1,2})/.exec(mq), base = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
     if (base) for (const [g, re, nm, ds] of UGL) {
+      if (!controls.allowed(g)) continue;
       const mod = require(g === 'ug' ? './ugroom.js' : './duoroom.js'), ic = { ug: '🏁', chess: '♟', go: '⚪', gomoku: '⭕', pod: '🔄' }[g];
       const tc0 = tm && ['1+1', '3+2', '5+3', '10+5', '10+0'].includes(tm[1] + '+' + tm[2]) ? tm[1] + '+' + tm[2] : /vaqtsiz|∞/i.test(mq) ? '0' : g === 'go' ? '5+3' : '3+2';
       const code = (() => { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", bb = crypto.randomBytes(6); let x = ""; for (let i = 0; i < 6; i++) x += a[bb[i] % a.length]; return x; })();
@@ -292,7 +294,7 @@ async function onInline(q) {
       if (re.test(mq)) results.unshift(r0); else results.push(r0);
     }
   } catch (e) { console.log('[inline o‘yinlar]', e.message); }
-  if (!results.length) results.push({ type: "article", id: id, title: "🎮 Shashka o‘ynash", description: "Yangi xona ochish va havolani yuborish", input_message_content: { message_text: TEXT }, reply_markup: playMarkup(id) });   // zaxira: rasm manzili yo'q bo'lsa
+  if (!results.length && controls.allowed('mini') && !shImg.startsWith('http')) results.push({ type: "article", id: id, title: "🎮 Shashka o‘ynash", description: "Yangi xona ochish va havolani yuborish", input_message_content: { message_text: TEXT }, reply_markup: playMarkup(id) });   // zaxira: rasm manzili yo'q bo'lsa
   await api("answerInlineQuery", { inline_query_id: q.id, cache_time: 0, is_personal: true, results });
 }
 
@@ -397,7 +399,7 @@ async function start() {
           // aks holda guruhdagi bitta sekin xabar ortidan tugma bosishlari navbatda qoladi
           else if (u.message) Promise.resolve().then(() => onMessage(u.message)).catch(e => console.log("[bot] msg xato:", e.message));
           else if (u.inline_query) Promise.resolve().then(() => onInline(u.inline_query)).catch(e => console.log("[bot] inline xato:", e.message));
-          else if (u.chosen_inline_result) { try { const cr = u.chosen_inline_result, pr = String(cr.result_id || '').split('_'); if (pr[0] === 'm' && pr[1]) { const MRm = require('./memroom.js'), nm0 = (cr.from && (cr.from.first_name || cr.from.username)) || ''; if (!MRm.rooms.has(pr[1])) { const r = MRm.createInline(cr.from.id, nm0, pr[2], MRm.normTc(String(pr[3] || '').replace('p', '+')), pr[4] === 'r' ? 'romantic' : 'animals'); MRm.rooms.delete(r.code); r.code = pr[1]; MRm.rooms.set(pr[1], r); } require('./gcard.js').mmChosen(pr[1], cr.inline_message_id, nm0, roomLink('mm_' + pr[1])); MRm.remember(pr[1], { uid: String(cr.from.id), name: String(nm0).slice(0, 20), size: pr[2], tc: MRm.normTc(String(pr[3] || '').replace('p', '+')), theme: pr[4] === 'r' ? 'romantic' : 'animals', imid: cr.inline_message_id, from: nm0, link: roomLink('mm_' + pr[1]) }); } if (pr[0] === 'u' && pr[1] && pr[2]) { try { require(pr[1] === 'ug' ? './ugroom.js' : pr[1] === 'rp' ? './rpsroom.js' : './duoroom.js').remember(pr[2], { imid: cr.inline_message_id }); } catch (e) {} } if (pr[0] === 'g' && pr[1]) { const tc = pr[2] && pr[2] !== '0' ? pr[2].replace('p', '+').replace('d', '.') : ''; require('./gcard.js').chosen(pr[1], cr.inline_message_id, (cr.from && (cr.from.first_name || cr.from.username)) || '', roomLink(pr[1]), cr.from && cr.from.id, tc, pr[3] || 'w'); } } catch (e) { console.log('[gcard]', e.message); } }
+          else if (u.chosen_inline_result) { try { const cr = u.chosen_inline_result, pr = String(cr.result_id || '').split('_'); const ctl=require('./telegraminlinegames'), key=ctl.resultKey(cr.result_id); if(key&&!ctl.allowed(key))continue; if (pr[0] === 'm' && pr[1]) { const MRm = require('./memroom.js'), nm0 = (cr.from && (cr.from.first_name || cr.from.username)) || ''; if (!MRm.rooms.has(pr[1])) { const r = MRm.createInline(cr.from.id, nm0, pr[2], MRm.normTc(String(pr[3] || '').replace('p', '+')), pr[4] === 'r' ? 'romantic' : 'animals'); MRm.rooms.delete(r.code); r.code = pr[1]; MRm.rooms.set(pr[1], r); } require('./gcard.js').mmChosen(pr[1], cr.inline_message_id, nm0, roomLink('mm_' + pr[1])); MRm.remember(pr[1], { uid: String(cr.from.id), name: String(nm0).slice(0, 20), size: pr[2], tc: MRm.normTc(String(pr[3] || '').replace('p', '+')), theme: pr[4] === 'r' ? 'romantic' : 'animals', imid: cr.inline_message_id, from: nm0, link: roomLink('mm_' + pr[1]) }); } if (pr[0] === 'u' && pr[1] && pr[2]) { try { require(pr[1] === 'ug' ? './ugroom.js' : pr[1] === 'rp' ? './rpsroom.js' : './duoroom.js').remember(pr[2], { imid: cr.inline_message_id }); } catch (e) {} } if (pr[0] === 'g' && pr[1]) { const tc = pr[2] && pr[2] !== '0' ? pr[2].replace('p', '+').replace('d', '.') : ''; require('./gcard.js').chosen(pr[1], cr.inline_message_id, (cr.from && (cr.from.first_name || cr.from.username)) || '', roomLink(pr[1]), cr.from && cr.from.id, tc, pr[3] || 'w'); } } catch (e) { console.log('[gcard]', e.message); } }
           // ⚡ tugma bosish kutilmaydi: halqa darhol keyingi yangilanishga o'tadi
           else if (u.callback_query) { const received = Date.now(); Promise.resolve().then(() => onCallback(u.callback_query)).catch(e => console.log("[bot] cb xato:", e.message)).finally(() => { const elapsed = Date.now() - received; LP.callbackN++; LP.callbackSum += elapsed; LP.callbackMax = Math.max(LP.callbackMax, elapsed); }); }
           else if (u.my_chat_member) onMyChat(u.my_chat_member);

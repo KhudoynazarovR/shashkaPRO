@@ -835,6 +835,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
           return true;
         }
       }
+      if (require('./chatrate').isChat(roomId) && (!room || (!room.finished && !(room.white && room.black))) && !require('./telegraminlinegames').allowed('mini')) { err(c,require('./telegraminlinegames').MESSAGE); return true; }
       if(room&&room.masterTest&&!require("./economy").isAdmin(user.id)){err(c,"Yopiq admin sinovi");return true;}
       if(!room&&/^Sm[0-9a-f]{16}G\d+$/.test(roomId)){err(c,!require('./store').isReady()?"Baza yuklanmoqda. Qayta urinib ko‘ring.":"Master-klass doskasi topilmadi");return true;}
       if (m.assigned === true && (!room || ![room.white, room.black].some(s => s && String(s.uid) === String(user.id)))) {
@@ -898,6 +899,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
 
     if (m.type === "roomSit") {   // guruh doskasi: tomoshabin raqib bo'lib o'tiradi
       const u = c.roomUser;
+      if (require('./chatrate').isChat(roomId) && !require('./telegraminlinegames').allowed('mini')) return err(c,require('./telegraminlinegames').MESSAGE),true;
       if (!room.inline || room.finished || !u || (!!room.white === !!room.black)) return true;
       const own = room.white || room.black; if (own.uid === u.id) return true;
       { const _pb = require("./mod.js").playText(u.id); if (_pb) return err(c, _pb), true; }

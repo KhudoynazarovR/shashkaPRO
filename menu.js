@@ -46,6 +46,28 @@
     }).catch(function(e){list.textContent=e.message;});
     save.onclick=function(){save.disabled=true;var ids=Array.from(list.querySelectorAll('input:checked'),function(el){return el.value;});api('POST',{ids:ids}).then(function(){status.textContent='✓ Saqlandi';}).catch(function(e){status.textContent=e.message;}).finally(function(){save.disabled=false;});};
   };
+  window.spTelegramInlineGames = function () {
+    var old=document.getElementById('spTelegramInlineGamesOv');if(old)old.remove();
+    var ov=document.createElement('div');ov.id='spTelegramInlineGamesOv';
+    ov.style.cssText='position:fixed;inset:0;z-index:2147482600;background:#0008;display:flex;align-items:flex-end;justify-content:center';
+    var box=document.createElement('div');box.style.cssText='width:100%;max-width:520px;max-height:88vh;overflow:auto;background:#141040;color:#fff;border-radius:20px 20px 0 0;padding:16px;box-sizing:border-box;font-family:system-ui,sans-serif;padding-bottom:calc(16px + env(safe-area-inset-bottom))';
+    box.innerHTML='<div style="display:flex;align-items:center;gap:10px"><button data-back aria-label="Orqaga" style="border:0;background:transparent;color:inherit;font-size:24px">‹</button><div style="flex:1"><b style="font-size:20px">Telegram o‘yinlari</b><div style="font-size:13px;opacity:.7">@DraughtsPRObot</div></div><small data-count style="color:#8ee6ad"></small><button data-close aria-label="Yopish" style="border:0;background:transparent;color:inherit;font-size:22px">✕</button></div><p style="font-size:12px;opacity:.7">Faqat Telegram orqali yuboriladigan o‘yinlar. Boshlangan o‘yinlar davom etadi.</p><div data-list>Yuklanmoqda…</div><p data-status role="status" style="min-height:18px;font-size:13px"></p><div style="display:flex;gap:8px"><button data-all="off" disabled style="flex:1;border:1px solid #ffffff40;border-radius:12px;background:transparent;color:#fff;padding:12px;font-weight:600">Hammasini bloklash</button><button data-all="on" disabled style="flex:1;border:0;border-radius:12px;background:#238452;color:#fff;padding:12px;font-weight:600">Hammasini ochish</button></div>';
+    ov.appendChild(box);document.body.appendChild(ov);
+    function q(s){return box.querySelector(s);}
+    q('[data-close]').onclick=function(){ov.remove();};q('[data-back]').onclick=function(){ov.remove();window.spAppSettings();};ov.onclick=function(e){if(e.target===ov)ov.remove();};
+    var tg=window.Telegram&&window.Telegram.WebApp,headers={'x-init-data':(tg&&tg.initData)||'','Content-Type':'application/json'},list=q('[data-list]'),status=q('[data-status]'),items=[],busy=false;
+    function api(method,body){return fetch('/api/telegram-inline-games',{method:method,headers:headers,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw Error(j.error||'Server xatosi');return j;});});}
+    function draw(){list.textContent='';q('[data-count]').textContent=items.filter(function(x){return x.on;}).length+'/'+items.length+' faol';
+      items.forEach(function(g){var row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #ffffff18';
+        var icon=document.createElement('span');icon.textContent=g.icon;icon.style.cssText='width:40px;height:40px;border-radius:12px;background:#ffffff12;display:grid;place-items:center;font-size:21px';
+        var label=document.createElement('div');label.style.flex='1';var name=document.createElement('b');name.textContent=g.name;name.style.fontSize='15px';var sub=document.createElement('div');sub.textContent=g.on?'Ochiq':'Bloklangan';sub.style.cssText='font-size:12px;margin-top:3px;color:'+(g.on?'#8ee6ad':'#ff9d9d');label.append(name,sub);
+        var sw=document.createElement('button');sw.type='button';sw.setAttribute('role','switch');sw.setAttribute('aria-label',g.name);sw.setAttribute('aria-checked',String(g.on));sw.disabled=busy;sw.style.cssText='width:46px;height:28px;border:0;border-radius:20px;padding:3px;display:flex;align-items:center;justify-content:'+(g.on?'flex-end':'flex-start')+';background:'+(g.on?'#24a16e':'#777')+';cursor:pointer';var dot=document.createElement('span');dot.style.cssText='width:22px;height:22px;border-radius:50%;background:#fff';sw.appendChild(dot);sw.onclick=function(){change(g.key,!g.on);};row.append(icon,label,sw);list.appendChild(row);
+      });q('[data-all="off"]').disabled=busy||!items.length;q('[data-all="on"]').disabled=busy||!items.length;
+    }
+    function change(key,on){if(busy)return;if(key==='all'&&!on&&!confirm('Barcha Telegram o‘yinlari bloklansinmi?'))return;busy=true;draw();status.textContent='Saqlanmoqda…';api('POST',{key:key,on:on}).then(function(d){items=d.items;status.textContent='✓ Saqlandi';}).catch(function(e){status.textContent=e.message;return api('GET').then(function(d){items=d.items;}).catch(function(){});}).finally(function(){busy=false;draw();});}
+    q('[data-all="off"]').onclick=function(){change('all',false);};q('[data-all="on"]').onclick=function(){change('all',true);};
+    api('GET').then(function(d){items=d.items;draw();}).catch(function(e){list.textContent=e.message;});
+  };
   window.spAppSettings = function () {
     var old = document.getElementById("spSetSheet"); if (old) old.remove();
     var ov = document.createElement("div"); ov.id = "spSetSheet";
@@ -59,6 +81,7 @@
       ["🤖", "AI o‘yin sozlamalari", "Doska, vaqt va AI bilan o‘yin sozlamalari", function () { if (window.aiShow) window.aiShow("set"); }]
     ];
     if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['👥','Telegram guruhlari','Admin: raqib qidirish va o‘yin e’lonlari',window.spQuickAdGroups]);
+    if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['🎮','Telegram o‘yinlari','Admin: o‘yinlarni ochish yoki bloklash',window.spTelegramInlineGames]);
     // 🎨 Admin: hamma uchun standart fon
     if (window.hzIsAdmin && window.hzIsAdmin()) R.push(["🎨", "Platforma foni", "Admin: hamma uchun standart mavzu", function () { if (window.spPlatformThemePicker) window.spPlatformThemePicker(); }]);
     if (window.hzIsAdmin && window.hzIsAdmin()) R.push(["🛠", "Bosh sahifani tahrirlash", "Admin: tugmalar tartibi va ko‘rinishi", function () { var b = document.querySelector('#nvBar button[data-k="pl"]'); if (b) b.click(); setTimeout(function () { if (window.hzEdit) window.hzEdit(); }, 300); }]);

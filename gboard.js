@@ -743,6 +743,7 @@ async function offerKingDraw(g, q) {
   return ans(q, 'KingKong durangga rozi emas');
 }
 function openInline(q, tc, col, previous) {
+  if (!require('./telegraminlinegames').allowed('board')) return ans(q,require('./telegraminlinegames').MESSAGE),true;
   const imid = q.inline_message_id, u = {uid:String(q.from.id),name:nameOf(q.from)};
   if (!imid) return ans(q,'Inline orqali o‘yin yarating'),true;
   const current = [...games.values()].find(g=>inlineView(g)?.imid===imid);
@@ -827,6 +828,7 @@ async function onCallback(q, d, uid) {
         finish(g,'Bekor qilindi',undefined); ans(q,'Bekor qilindi'); draw(g); return true;
       }
       if(a!=='ij') return ans(q,'Qo‘shilish tugmasini bosing'),true;
+      if(!require('./telegraminlinegames').allowed('board')) return ans(q,require('./telegraminlinegames').MESSAGE),true;
       if(owner?.uid===u.uid) return ans(q,'O‘zingizga raqib bo‘la olmaysiz'),true;
       if(!owner || (g.w&&g.k)) return ans(q,'Joylar band'),true;
       g[g.w?'k':'w']=u; const tc=inlineTC(g.tc);
@@ -875,6 +877,7 @@ async function onCallback(q, d, uid) {
   }
   if (g.st === 'over') {
     if (a === 're') {
+      if(inlineView(g)&&!require('./telegraminlinegames').allowed('board'))return ans(q,require('./telegraminlinegames').MESSAGE),true;
       if (!g.w || !g.k || ![g.w.uid, g.k.uid].includes(u.uid)) return ans(q, 'Revansh — faqat o‘yinchilar'), true;
       const bot = [g.w.uid, g.k.uid].includes(BOT.uid);
       g.rematch = [...new Set([...(g.rematch || []), u.uid])];
