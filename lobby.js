@@ -2380,7 +2380,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (!t0.players.has(uid)) { t0.paid.delete(uid); const _f = t0.fee && t0.fee[uid] != null ? t0.fee[uid] : FEE.JOIN_FEE; if (_f) economy.refund(uid, _f, 'refund_leave'); }
       return ret;
     }
-    if (m.type === 'lbTCancel' && t0 && t0.status === 'reg' && (t0.creatorUid === uid || economy.isAdmin(uid))) {
+    if (m.type === 'lbTCancel' && t0 && t0.status === 'reg' && c.lb.tg && economy.isAdmin(uid)) {
       const ret = handleInner(c, m);
       if (!tournaments.has(t0.id)) {
         if (t0.prizePaid && t0.creatorUid !== 'sys') economy.refund(t0.creatorUid, t0.prizePaid, 'refund_create');
@@ -2776,7 +2776,7 @@ function createLobby({ send, clients, roomsApi }) {
       case 'lbTStart': {
         const t = tournaments.get(String(m.tid));
         if (!t || t.status !== 'reg') break;
-        if (t.creatorUid !== me.uid) return err(c, 'Turnirni faqat uni ochgan o‘yinchi boshlay oladi'), true;
+        if (!c.lb.tg || !economy.isAdmin(me.uid)) return err(c, 'Turnirni faqat admin boshlay oladi'), true;
         if (t.type === 'arena') {
           if (t.players.size < 2) return err(c, 'Boshlash uchun kamida 2 o‘yinchi kerak'), true;
           t.startAt = Date.now(); t.endAt = t.startAt + t.durationMin * 60000;
@@ -3066,7 +3066,8 @@ function createLobby({ send, clients, roomsApi }) {
       }
       case 'lbTCancel': {
         const t = tournaments.get(String(m.tid));
-        if (!t || (t.creatorUid !== me.uid && !economy.isAdmin(me.uid)) || t.status !== 'reg') break;
+        if (!t || t.status !== 'reg') break;
+        if (!c.lb.tg || !economy.isAdmin(me.uid)) return err(c, 'Turnirni faqat admin o‘chira oladi'), true;
         console.log('[turnir] bekor qilindi:', t.id, t.name); tournaments.delete(t.id);
         if (t.announce || t.annSentTo || t.annGrp || t.annMsg) { try { require('./tposter.js').cancelAnn(t); } catch (e) {} }
         for (const p of t.players.values()) toast(p.uid, t.name + ' bekor qilindi');
