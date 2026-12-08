@@ -53,9 +53,7 @@
     '#taP .taPg{font-size:14px;color:#d6ccbd;min-width:0;flex:1;text-align:center;white-space:nowrap}' +
     '#taP .taJ{margin-left:auto;flex:none;white-space:nowrap;border:0;border-radius:10px;padding:9px 12px;font-weight:800;font-size:14px;letter-spacing:.3px;color:#fff;background:#81b64c;box-shadow:0 3px 0 #5a8a2e}' +
     '#taP .taJ.p{background:#3a2e24;box-shadow:0 3px 0 #1f1812}#taP .taJ.s{background:#d97706;box-shadow:0 3px 0 #92400e}#taP .taJ.d{background:#c93b3b;box-shadow:0 3px 0 #7f1d1d}' +
-    '#taP #taMenu{flex-direction:column;gap:8px;padding:10px 12px;background:rgba(18,13,9,.84);border-bottom:1px solid rgba(255,255,255,.09)}' +
     '#taP #taJw.taJwIn{display:flex;gap:6px;margin-left:auto;flex:none;align-items:center}#taP #taJw .taJ{margin-left:0;flex:none;padding:7px 11px;font-size:13px;white-space:nowrap;text-align:center}' +
-    '#taP #taMenu[style*="flex"]{display:flex!important}#taP #taMenu .taJ{margin-left:0;width:100%;text-align:left}' +
     '#taP #taRows{margin:10px 10px 0;border-radius:14px;overflow:hidden;background:var(--spCard,rgba(30,22,16,.8));border:1px solid var(--spLine,rgba(255,255,255,.08))}#taP .taTh{display:grid;grid-template-columns:30px minmax(0,1fr) auto 56px;gap:6px;padding:8px 10px;font-size:11px;letter-spacing:1px;font-weight:800;color:var(--spMute2,#a89886);text-transform:uppercase;background:rgba(0,0,0,.2);border-bottom:1px solid rgba(255,255,255,.08)}#taP .taTh span:first-child{text-align:center}#taP .taTh span:last-child{text-align:right}#taP .taRow{display:grid;grid-template-columns:30px 28px minmax(0,1fr) auto 56px;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.06)}#taP .taRow:last-child{border-bottom:0}#taP .taRk.m1,#taP .taRk.m2,#taP .taRk.m3{width:24px;height:24px;line-height:24px;border-radius:50%;color:#2b1d0e;font-weight:900;margin:0 auto}#taP .taRk.m1{background:linear-gradient(145deg,#fde68a,#d4a017)}#taP .taRk.m2{background:linear-gradient(145deg,#f1f5f9,#94a3b8)}#taP .taRk.m3{background:linear-gradient(145deg,#f3c39a,#b06a35)}#taP .taRow.np{opacity:.55}#taP .taNm small .np{margin-left:4px}#taP .taRow.pz .taNm b,#taP .taRow.pz .taAv{opacity:.7}#taP .taNm small .pzL{margin-left:6px;color:#e9c46a}#taP .taWt{margin:10px 10px 0;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);font-size:13.5px;line-height:1.45;color:#e2d9cc}#taP .taWt b{color:#fff}' +
     '#taP .taRow:nth-child(even){background:rgba(255,255,255,.025)}#taP .taRow.me{background:rgba(129,182,76,.14);box-shadow:inset 3px 0 0 #81b64c}' +
     '#taP .taRk{font-size:14px;color:var(--spMute,#b9ab98);text-align:center}#taP .taRk.ps{color:#9c8f80;font-weight:800;letter-spacing:-1px}' +
@@ -113,7 +111,7 @@
     P = document.createElement('div'); P.id = 'taP';
     P.innerHTML = '<div class="taTop"><button class="taBk" id="taBk">←</button><div class="taTt"><b id="taNm"></b><small id="taSub"></small></div><div class="taCd" id="taCd"></div></div>' +
       '<div class="taSc" id="taSc"><div id="taPod"></div><div id="taClubs"></div>' +
-      '<div class="taBar"><button class="n" data-a="me" title="Meni top">🔍</button><button class="n" data-a="first">⏮</button><button class="n" data-a="prev">◀</button><span class="taPg" id="taPg"></span><button class="n" data-a="next">▶</button><button class="n" data-a="last">⏭</button><span id="taJw" class="taJwIn"></span></div><div id="taMenu" style="display:none"></div>' +
+      '<div class="taBar"><button class="n" data-a="me" title="Meni top">🔍</button><button class="n" data-a="first">⏮</button><button class="n" data-a="prev">◀</button><span class="taPg" id="taPg"></span><button class="n" data-a="next">▶</button><button class="n" data-a="last">⏭</button><span id="taJw" class="taJwIn"></span></div>' +
       '<div id="taWt"></div><div id="taRows"></div>' +
       '<div class="taCard" id="taInfo"></div>' +
       '<div class="taCard"><details><summary>ℹ️ Arena qoidalari</summary><div class="taRl" id="taRules" style="margin-top:10px">' + RULES + '</div></details></div>' +
@@ -139,7 +137,6 @@
     P.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b || !cur) return;
       var a = b.getAttribute('data-a'), t = findT(cur); if (!t) return;
-      if (a === 'menu') { var mm = g('taMenu'); mm.style.display = mm.style.display === 'flex' ? 'none' : 'flex'; return; }
       var n = Math.max(1, Math.ceil((t.players || []).length / PER));
       if (a === 'first') page = 0; else if (a === 'prev') page = Math.max(0, page - 1); else if (a === 'next') page = Math.min(n - 1, page + 1); else if (a === 'last') page = n - 1;
       else if (a === 'me') { var i = myIdx(t); if (i >= 0) page = Math.floor(i / PER); }
@@ -155,11 +152,7 @@
         } else send({ type: 'lbTJoin', tid: cur });
       }
       else if (a === 'pause') { send({ type: 'lbTLeave', tid: cur }); }
-      else if (a === 'invite' && St()?.me?.adm) { send({ type: 'lbTInvite', tid: cur }); }
-      else if (a === 'ann' && St()?.me?.adm) { send({ type: 'lbTAnnList', tid: cur }); }
-      else if (a === 'cancel') { if (confirm('Turnir o‘chirilsinmi? E’lon kanal va guruhlardan ham o‘chiriladi.')) send({ type: 'lbTCancel', tid: cur }); }
       else if (a === 'leave') { if (confirm('Arenadan chiqasizmi?')) send({ type: 'lbTLeave', tid: cur }); }
-      else if (a === 'start') { send({ type: 'lbTStart', tid: cur }); }
       else if (a === 'bbw') { pinR = b.getAttribute('data-room'); sigMain = ''; render(); askPeek(); var fc = g('taFeatC'); if (fc) fc.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       else if (a === 'watch') { var r = b.getAttribute('data-room'), l = L(); close(); if (l && l.go) l.go(r); return; }
       sigMain = ''; render();
@@ -340,20 +333,14 @@
     var bs = P.querySelectorAll('.taBar button.n');
     bs[1].disabled = bs[2].disabled = page <= 0; bs[3].disabled = bs[4].disabled = page >= n - 1; bs[0].disabled = mi < 0;
     for (var bi = 0; bi < bs.length; bi++) bs[bi].style.display = n > 1 ? '' : 'none';
-    var adm = '', jb = '';
+    var jb = '';
     if (t.status !== 'finished' && !t.ending) {
-      if (t.status === 'reg' && !t.startAt && String(t.creatorUid) === u) adm += '<button class="taJ s" data-a="start">▶ BOSHLASH</button>';
-      if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="invite">📣 CHAQIRISH</button>';
-      if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="ann">GURUHGA YUBORISH</button>';
-      if (t.status === 'reg' && (String(t.creatorUid) === u || window.__isAdmin)) adm += '<button class="taJ d" data-a="cancel">TURNIRNI O‘CHIRISH</button>';
       if (!mp || mp.withdrawn) jb += '<button class="taJ" data-a="join">▶ QATNASHISH</button>';
       else jb += t.status === 'running' ? '<button class="taJ p" data-a="pause">⏸ PAUZA</button>' : '<button class="taJ p" data-a="leave"><svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>TARK ETISH</button>';
     }
-    adm = '';   // ⋯ Amallar endi turnir kartasida (tlist) — ichkarida takrorlanmaydi
     var own = (t.boards || []).find(function(b) { return !b.done && u && (String(b.white) === u || String(b.black) === u); });
     if (own && !t.flag) jb = '<button class="taJ" data-a="watch" data-room="' + esc(own.roomId) + '">▶ O‘YINIM</button>' + jb;
     g('taJw').innerHTML = jb;
-    g('taMenu').innerHTML = adm;
     // jadval
     var rows = ps.slice(page * PER, page * PER + PER).map(function (p, k) {
       var i = page * PER + k, pl = p.games > 0, d = pl ? Number(p.d) || 0 : 0;   // reyting o‘zgarishi — faqat arenada o‘ynaganda
