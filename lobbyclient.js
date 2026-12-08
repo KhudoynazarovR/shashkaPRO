@@ -779,8 +779,7 @@
         else if (act === "ch") { var _bt = /^bot/.test(id) && window.__botTc ? window.__botTc : null; sendMsg({ type: "lbChallenge", toUid: id, tc: _bt || window.__nvTc || $("lbTc").value, color: _bt ? (window.__botColor || "white") : undefined, pos: _bt && window.__botPos ? window.__botPos : (window.__nvPos || $("lbPos").value), games: _bt ? 1 : Number($("lbGm").value) }); window.__botTc = null; } else if (act === "cx") sendMsg({ type: "lbCancelTo", toUid: id });
         else if (act === "tj") sendMsg({ type: "lbTJoin", tid: id });
         else if (act === "tl") sendMsg({ type: "lbTLeave", tid: id });
-        else if (act === "ts") sendMsg({ type: "lbTStart", tid: id });
-        else if (act === "tc") { if (confirm("Turnir bekor qilinsinmi? E\u2019lon kanal va guruhlardan o\u2018chiriladi.")) sendMsg({ type: "lbTCancel", tid: id }); }
+        // Eski kartadagi boshqaruv amallari olib tashlandi.
         else if (act === "go") go(id);
         else if (act === "acc") sendMsg({ type: "lbRespond", id: id, accept: true });
         else if (act === "rej") sendMsg({ type: "lbRespond", id: id, accept: false });
@@ -2132,9 +2131,7 @@ document.head.appendChild(_as); }
         if (t.status === "reg") {
           if (!joined) h += "<button data-a=\"tj\" data-id=\"" + t.id + "\">Qo‘shilish</button>";
           else if (t.creatorUid !== me) h += "<button class=\"sec\" data-a=\"tl\" data-id=\"" + t.id + "\">Chiqish</button>";
-          if (t.creatorUid === me) {
-            if (!t.startAt) h += "<button class=\"grn\" data-a=\"ts\" data-id=\"" + t.id + "\">▶ Boshlash</button>"; h += "<button class=\"red\" data-a=\"tc\" data-id=\"" + t.id + "\">Bekor qilish</button>";
-          } else if (window.__isAdmin) h += "<button class=\"red\" data-a=\"tc\" data-id=\"" + t.id + "\">Bekor qilish</button>";
+          // Boshqaruv faqat turnirlar Admin bo‘limida.
         }
         if (!arena && t.status === "running") {
           var meS = t.players.filter(function (p) { return p.uid === me; })[0];
