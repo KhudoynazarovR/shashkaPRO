@@ -309,7 +309,7 @@
   // ⋯ tashkilotchi amallari
   function actions(tid) {
     var t = (St() && St().tournaments || []).filter(function (x) { return String(x.id) === String(tid); })[0] || {};
-    if(t.status==='finished'){if(!adminAllowed(St()))return;var ov=sheet('Turnir natijasi','<button type="button" data-hide="1">🗑 Ro‘yxatdan olib tashlash</button>');ov.querySelector('[data-hide]').onclick=function(){if(confirm('Natija ro‘yxatdan yashirilsinmi? Reyting va o‘yin tarixi saqlanadi.')){window.lbSend({type:'lbTHide',tid:tid});window.__tlArchive=null;ov.remove();}};return;}
+    if(t.status==='finished'){if(!adminAllowed(St()))return;var ov=sheet('Turnir natijasi','<button type="button" data-hide="1">🗑 Ro‘yxatdan olib tashlash</button>');ov.querySelector('[data-hide]').onclick=function(){if(confirm('Natija ro‘yxatdan yashirilsinmi? Reyting va o‘yin tarixi saqlanadi.')){if(!window.lbSend){alert('Server bilan aloqa yo‘q.');return;}window.lbSend({type:'lbTHide',tid:tid});ov.remove();}};return;}
     var reg = t.status === 'reg';
     var ov = sheet('⋯ Amallar',
       (reg && !t.startAt ? '<button data-a="start" class="aB">▶ Boshlash</button>' : '') +
@@ -433,9 +433,9 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
   // 🥇 jonli turnirda top-3
   function podium(t) {
     var ps = (t.players || []).filter(function (p) { return (p.score || 0) > 0 || p.games > 0; }).slice(0, 3);
-    if (ps.length < 3) return '';
+    if (!ps.length) return '';
     var md = ['🥇', '🥈', '🥉'];
-    return '<div class="pod">' + [1,0,2].map(function(i){var p=ps[i];
+    return '<div class="pod">' + [0,1,2].filter(function(i){return !!ps[i];}).map(function(i){var p=ps[i];
       return '<div><b>'+md[i]+' '+esc(p.name)+'</b><small>'+(p.score||0)+' ochko</small></div>';
     }).join('') + '</div>';
   }
@@ -542,7 +542,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     feat += '<span class="c">' + (t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli') + '</span>';
     if (t.status !== 'finished') feat += '<span class="c tk' + (TK.left > 0 ? ' on' : '') + '" data-tk="1">' + tkTxt() + '</span>';
     if ((t.clubIds || []).length) feat += '<span class="c">🛡 ' + ((t.clubIds || []).length > 1 ? 'klublar jangi' : 'klub') + '</span>';
-    var joinOpen=t.status==='reg'||t.type==='arena'&&t.status==='running'&&!t.ending||t.canLateJoin;var cta=t.status==='finished'?'Natijalar':inn?'Turnirga kirish':joinOpen?'Qatnashaman':'Kuzatish';if(t.canLateJoin&&!inn)feat+='<span class="c y">'+(t.round+1)+'-turdan qo‘shilish</span>';
+    var joinOpen=t.status==='reg'||t.type==='arena'&&t.status==='running'&&!t.ending||t.canLateJoin;var cta=t.status==='finished'?'Yakuniy natijalar':inn?'Turnirga kirish':joinOpen?'Qatnashaman':'Kuzatish';if(t.canLateJoin&&!inn)feat+='<span class="c y">'+(t.round+1)+'-turdan qo‘shilish</span>';
     if(t.type==='swiss'&&t.fire)feat+='<span class="c">🔥 Olov</span>';
     var P = sbarParts(t, now, top0);if(t.recoveryBlocked){P.lbl='Tiklash tekshiruvi';P.val='Kutilmoqda';P.when='Admin nazorati';}
     var pz = t.prize ? '<span class="pz"><b>' + fmtN(t.prize) + '</b><small>MUKOFOT</small></span>' : '<span class="bdg ' + bcl + '">' + btx + '</span>';
@@ -555,7 +555,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
       (t.desc ? '<div class="crl" style="white-space:normal;overflow-wrap:anywhere">'+esc(t.desc)+'</div>' : '') + (t.creatorName ? '<div class="crl">Tashkilotchi: <b>' + esc(t.creatorName) + '</b>' + (t.prize ? ' · ' + (t.places || 3) + ' o‘ringa' : '') + '</div>' : '') +
       '<div class="btns ico">' + (St()?.me?.adm ? '<button type="button" class="shr" data-share="' + esc(t.id) + '" title="Ulashish">🔗 Ulashish</button>' : '') + (t.status === 'reg' && t.startAt > Date.now() && !inn ? '<button type="button" class="shr bel" data-bell="' + esc(t.id) + '" data-x="' + ((function () { try { return localStorage.getItem('tBell_' + t.id) === '1'; } catch (x) { return false; } })() ? ' on" data-on="1">🔔✓' : '">🔔') + '</button>' : '') + (t.status !== 'finished' ? '<button type="button">👁 Kuzatish</button>' : '') +
       (t.status !== 'finished' ? '<button type="button" class="shr" data-spn="' + esc(t.id) + '" title="Homiy bo‘lish">💰 Homiylik</button>' : '') +
-      ((adminAllowed(St()) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">⋯</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && joinOpen ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
+      ((adminAllowed(St()) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">' + (t.status==='finished'?'🗑 Olib tashlash':'⋯') + '</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && joinOpen ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
   }
   window.__tlRefresh=function(){sig='';render();};
   function render() {
@@ -761,3 +761,5 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
   setInterval(function () { try { render(); enhanceForm(); gear(); } catch (e) {} }, 1000);
   setTimeout(function () { try { render(); } catch (e) {} }, 300);
 })();
+
+;(function(){var s=document.createElement('style');s.textContent=`#tlList .r,#tlList .r.me,#tlList .r.s-run{background:transparent!important;box-shadow:none!important;border:1px solid rgba(157,176,218,.35)!important;border-radius:9px!important;padding:8px!important;margin:6px 0!important}#tlList .r:after{display:none!important}#tlList .r .t2 b.nm{font-size:15px!important;font-weight:900!important}#tlList .r .t2 small{font-size:12px!important;font-weight:700!important;color:#c2cce3!important}#tlList .r .hd .i{width:34px!important;height:34px!important;border-radius:7px!important}#tlList .r .btns{gap:5px!important;margin-top:7px!important}#tlList .r .btns button{height:36px!important;min-height:36px!important;font-size:13px!important;font-weight:800!important;border-radius:6px!important}#tlList .r .btns.ico button{height:32px!important;min-height:32px!important;font-size:11px!important}#tlList .r .sbar{margin-top:6px!important;padding:6px!important;border-radius:6px!important;background:transparent!important}#tlList .r .sbar .val{font-weight:900!important;font-size:16px!important}#tlList .r.s-fin .sbar,#tlList .r.s-fin .pbar{display:none!important}#tlList .r .pod{gap:3px!important;margin-top:6px!important}#tlList .r .pod div{background:transparent!important;padding:4px 0!important}#tlList .r .pod b{font-weight:800!important}#tlList .r .ft{margin-top:6px!important}#tlList .r .ft .c{padding:3px 5px!important;font-weight:700!important}#tlList .r .rw.tlAv{margin-top:6px!important}#tlList .r .crl{margin-top:5px!important;color:#c2cce3!important}#tlList .r .btns .cta{background:#6654d8!important;box-shadow:none!important;color:#fff!important}`;document.head.appendChild(s);})();
