@@ -263,7 +263,7 @@
   // 📣 turnir yaratilgandan so'ng e'lon joyini shu yerda tanlanadi (alohida bosqich bo'lmaydi)
   var annAsked = {};
   function annCheck(T, u) {
-    if (!St()?.me?.adm) return;
+    if (category !== 'admin' || !adminAllowed(St())) return;
     for (var i = 0; i < T.length; i++) {
       var t = T[i]; if (t.status !== 'reg' || String(t.creatorUid) !== String(u) || annAsked[t.id]) continue;
       var age = Date.now() - (t.created || 0); if (!(age >= 0 && age < 120000)) continue;
@@ -309,7 +309,7 @@
   // ⋯ tashkilotchi amallari
   function actions(tid) {
     var t = (St() && St().tournaments || []).filter(function (x) { return String(x.id) === String(tid); })[0] || {};
-    if(t.status==='finished'){if(!adminAllowed(St()))return;var ov=sheet('Turnir natijasi','<button type="button" data-hide="1">🗑 Ro‘yxatdan olib tashlash</button>');ov.querySelector('[data-hide]').onclick=function(){if(confirm('Natija ro‘yxatdan yashirilsinmi? Reyting va o‘yin tarixi saqlanadi.')){if(!window.lbSend){alert('Server bilan aloqa yo‘q.');return;}window.lbSend({type:'lbTHide',tid:tid});ov.remove();}};return;}
+    if(t.status==='finished'){if(category!=='admin'||!adminAllowed(St()))return;var ov=sheet('Turnir natijasi','<button type="button" data-hide="1">🗑 Ro‘yxatdan olib tashlash</button>');ov.querySelector('[data-hide]').onclick=function(){if(confirm('Natija ro‘yxatdan yashirilsinmi? Reyting va o‘yin tarixi saqlanadi.')){if(!window.lbSend){alert('Server bilan aloqa yo‘q.');return;}window.lbSend({type:'lbTHide',tid:tid});ov.remove();}};return;}
     var reg = t.status === 'reg', manage = category === 'admin' && adminAllowed(St());
     var ov = sheet('⋯ Amallar',
       (manage && reg && !t.startAt ? '<button data-a="start" class="aB">▶ Boshlash</button>' : '') +
@@ -556,7 +556,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
       (t.desc ? '<div class="crl" style="white-space:normal;overflow-wrap:anywhere">'+esc(t.desc)+'</div>' : '') + (t.creatorName ? '<div class="crl">Tashkilotchi: <b>' + esc(t.creatorName) + '</b>' + (t.prize ? ' · ' + (t.places || 3) + ' o‘ringa' : '') + '</div>' : '') +
       '<div class="btns ico">' + (St()?.me?.adm ? '<button type="button" class="shr" data-share="' + esc(t.id) + '" title="Ulashish">🔗 Ulashish</button>' : '') + (t.status === 'reg' && t.startAt > Date.now() && !inn ? '<button type="button" class="shr bel" data-bell="' + esc(t.id) + '" data-x="' + ((function () { try { return localStorage.getItem('tBell_' + t.id) === '1'; } catch (x) { return false; } })() ? ' on" data-on="1">🔔✓' : '">🔔') + '</button>' : '') + (t.status !== 'finished' ? '<button type="button">👁 Kuzatish</button>' : '') +
       (t.status !== 'finished' ? '<button type="button" class="shr" data-spn="' + esc(t.id) + '" title="Homiy bo‘lish">💰 Homiylik</button>' : '') +
-      ((adminAllowed(St()) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">' + (t.status==='finished'?'🗑 Olib tashlash':'⋯') + '</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && joinOpen ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
+      (((category === 'admin' && adminAllowed(St())) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">' + (t.status==='finished'?'🗑 Olib tashlash':'⋯') + '</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && joinOpen ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
   }
   window.__tlRefresh=function(){sig='';render();};
   function render() {
