@@ -286,6 +286,7 @@ function handle(req, res, url) {
     if(!store.isReady()){send(res,503,{error:'database not ready'});return true;}
     res.setHeader('Cache-Control','no-store');
     const state=require('./campaign-preview').view(t.id);
+    if(isAdmin(t.id)){const S=require('./campaign-settlement');state.adminSummary={...S.summary(S.plan(store.users())),ended:Date.now()>=S.end,automaticPayout:false};}
     const bot=String(process.env.BOT_USERNAME||'DraughtsPRObot'),app=String(process.env.APP_NAME||'play');
     send(res,200,{...state,admin:isAdmin(t.id),link:'https://t.me/'+bot+'/'+app+'?startapp=promo_dec26_'+String(t.id)});return true;
   }
