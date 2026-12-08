@@ -11,7 +11,7 @@
   function findT(id) { var s = St(); if (!s || !s.tournaments) return null; for (var i = 0; i < s.tournaments.length; i++) if (String(s.tournaments[i].id) === String(id)) return s.tournaments[i]; return null; }
   function me() { var s = St(); return s && s.me ? String(s.me.uid) : ''; }
   function send(m) { var l = L(); if (l && l.send) l.send(m); }
-  function fmt(ms) { ms = Math.max(0, ms); var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+  function fmt(ms){ var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; var z = function(n){return (n < 10 ? '0' : '') + n;}; return d ? d + ' kun ' + z(h) + ':' + z(m) + ':' + z(x) : (h ? h + ':' + z(m) : m) + ':' + z(x); }
   function clk(ms) { if (ms == null) return ''; ms = Math.max(0, ms); var s = Math.ceil(ms / 1000), m = Math.floor(s / 60), x = s % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
   // 🏳️ viloyat belgisi (SRX…) yoki chet el bayrog'i
   function bdg(k, c, t) { return /^[A-Z]+$/.test(String(k)) ? '<span title="' + esc(t || '') + '" style="display:inline-block;min-width:30px;padding:1px 4px;margin-right:5px;border-radius:5px;background:' + c + ';color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.3px;text-align:center;vertical-align:1px">' + esc(k) + '</span>' : '<span title="' + esc(t || '') + '" style="margin-right:4px">' + esc(k) + '</span>'; }
