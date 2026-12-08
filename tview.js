@@ -22,7 +22,7 @@
   function myP(t){ var u = meUid(), ps = t.players || []; for (var i = 0; i < ps.length; i++) if (String(ps[i].uid) === u) return ps[i]; return null; }
   function joined(t){ var p = myP(t); return !!(p && !p.withdrawn); }
   function send(m){ var l = L(); if (l && l.send) l.send(m); }
-  function fmt(ms){ ms = Math.max(0, ms); var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+  function fmt(ms){ var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; var z = function(n){return (n < 10 ? '0' : '') + n;}; return d ? d + ' kun ' + z(h) + ':' + z(m) + ':' + z(x) : (h ? h + ':' + z(m) : m) + ':' + z(x); }
   function hm(ts){ var d = new Date(ts); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
 
   var CSS =
@@ -117,7 +117,7 @@
       t.status === 'reg' ? (t.startAt ? '⏳ Boshlanishiga ' + fmt(t.startAt - now) : '📝 Ro‘yxat ochiq') :
       t.status === 'running' ? (ar ? (t.ending ? '⌛ Yakunlanmoqda' : '🔥 Tugashiga ' + fmt(t.endAt - now)) : '♟ Tur ' + t.round + '/' + t.rounds + (t.nextAt ? ' · keyingisi ' + fmt(t.nextAt - now) : '')) :
       '🏁 Turnir tugagan';
-    var sig = JSON.stringify([t.status, t.players, t.boards, t.name, t.ending, meUid()]);
+    var sig = JSON.stringify([t.status, t.players, t.boards, t.name, t.ending, t.startAt, t.endAt, meUid()]);
     if (sig !== lastMain) { lastMain = sig; renderMain(t); }
     var cs = JSON.stringify(t.chat || []);
     if (cs !== lastChat) { lastChat = cs; renderChat(t); }
@@ -242,7 +242,7 @@
   function isIn(t){ var u = me(); return (t.players || []).some(function(p){ return String(p.uid) === u && !p.withdrawn; }); }
   function find(id){ var s = S(); if (!s || !s.tournaments) return null; for (var i = 0; i < s.tournaments.length; i++) if (String(s.tournaments[i].id) === String(id)) return s.tournaments[i]; return null; }
   function ls(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } }
-  function fmt(ms){ ms = Math.max(0, ms); var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+  function fmt(ms){ var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; var z = function(n){return (n < 10 ? '0' : '') + n;}; return d ? d + ' kun ' + z(h) + ':' + z(m) + ':' + z(x) : (h ? h + ':' + z(m) : m) + ':' + z(x); }
   function hm(ts){ var d = new Date(ts); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
 
   var css =
