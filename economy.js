@@ -296,6 +296,7 @@ function handle(req, res, url) {
   if (p === '/api/ref') { if (require('./ref.js').handle(req, res, p, { verifyInitData, send })) return true; }
   if (p === '/api/report' || p === '/api/mod') { if (require('./mod.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p === '/api/telegram-inline-games') return require('./telegraminlinegames').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
+  if (p === '/api/daily-quiz-admin') return require('./kanal.js').qadmin(req,res,url,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/quick-ad-groups') return require('./quickadgroups').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/dgw') { if (require('./dgwatch.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }   // 🐉 Dragon kuzatuvi kimga ochiq (admin)
   if (p.startsWith('/api/auth/')) { if (require('./weblogin.js').handle(req, res, p, { send, readBody })) return true; }

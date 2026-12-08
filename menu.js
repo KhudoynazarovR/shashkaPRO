@@ -68,6 +68,34 @@
     q('[data-all="off"]').onclick=function(){change('all',false);};q('[data-all="on"]').onclick=function(){change('all',true);};
     api('GET').then(function(d){items=d.items;draw();}).catch(function(e){list.textContent=e.message;});
   };
+
+  window.spDailyQuizAdmin=function(){
+    var old=document.getElementById('spDailyQuizOv');if(old)old.remove();
+    var ov=document.createElement('div');ov.id='spDailyQuizOv';ov.style.cssText='position:fixed;inset:0;z-index:2147482600;background:#0008;display:flex;align-items:flex-end;justify-content:center';
+    var b=document.createElement('div');b.style.cssText='width:100%;max-width:520px;max-height:90vh;overflow:auto;background:#141040;color:#fff;border-radius:20px 20px 0 0;padding:16px;box-sizing:border-box;font:14px system-ui,sans-serif;padding-bottom:calc(16px + env(safe-area-inset-bottom))';
+    var inputStyle='background:#0f1330;color:#fff;border:1px solid #43406c;border-radius:8px;padding:8px;box-sizing:border-box;max-width:100%';
+    b.innerHTML='<div style="display:flex;align-items:center;gap:12px"><button data-back style="border:0;background:none;color:inherit;font-size:24px">‹</button><b style="flex:1;font-size:18px">Kunlik viktorina</b><button data-close style="border:0;background:none;color:inherit;font-size:22px">✕</button></div><fieldset disabled style="border:0;padding:0;margin:10px 0"><label><input type="checkbox" data-enabled> Viktorina faol</label><hr style="opacity:.2"><b>Guruhlarni tanlash</b><div data-list style="max-height:210px;overflow:auto;margin:8px 0">Yuklanmoqda…</div><hr style="opacity:.2"><b>Yuborish vaqti (Toshkent)</b><div data-times></div><small style="opacity:.7">Boshlangan kun jadvali saqlanadi; yangi vaqt keyingi jadvalga qo‘llanadi.</small><hr style="opacity:.2"><b>Masalalarni tanlash</b><div data-puzzles></div><small style="opacity:.7">Tanlangan masala bir marta yuboriladi, keyin avtomatik.</small><hr style="opacity:.2"><label style="display:block;padding:7px 0"><input type="checkbox" data-reveal> Masala ostida to‘g‘ri javob</label><label style="display:block;padding:7px 0"><input type="checkbox" data-results> Kunlik natija (kim qancha yechgan)</label><p data-status role="status" style="min-height:18px"></p><button data-save style="width:100%;border:0;border-radius:10px;background:#7955d5;color:#fff;padding:12px;font-weight:700">Saqlash</button></fieldset>';
+    ov.append(b);document.body.append(ov);function q(s){return b.querySelector(s);}
+    q('[data-close]').onclick=function(){ov.remove();};q('[data-back]').onclick=function(){ov.remove();window.spAppSettings();};ov.onclick=function(ev){if(ev.target===ov)ov.remove();};
+    var tg=window.Telegram&&window.Telegram.WebApp,headers={'x-init-data':tg&&tg.initData||'','Content-Type':'application/json'},status=q('[data-status]'),list=q('[data-list]'),manual=['',''],times=[];
+    function api(method,body,query){return fetch('/api/daily-quiz-admin'+(query?'?q='+encodeURIComponent(query):''),{method:method,headers:headers,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw Error(j.error||'Server xatosi');return j;});});}
+    ['1-masala','2-masala','Kunlik natija'].forEach(function(name){var row=document.createElement('label');row.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:6px 0';row.textContent=name;var inp=document.createElement('input');inp.type='time';inp.style.cssText=inputStyle;row.append(inp);q('[data-times]').append(row);times.push(inp);});
+    var chosen=[];
+    [0,1].forEach(function(i){
+      var row=document.createElement('div');row.style.cssText='margin:8px 0';
+      var label=document.createElement('div');chosen[i]=label;label.style.cssText='font-size:13px;padding:4px 0';
+      var search=document.createElement('input');search.placeholder='Masala nomi yoki raqami';search.style.cssText=inputStyle+';width:100%';
+      var results=document.createElement('div');results.style.cssText='max-height:130px;overflow:auto';
+      var auto=document.createElement('button');auto.type='button';auto.textContent='Avtomatik';auto.style.cssText=inputStyle+';margin:5px 0';
+      function show(){label.textContent=(i+1)+'-masala: '+(manual[i]||'Avtomatik');}
+      auto.onclick=function(){manual[i]='';show();results.textContent='';};
+      var timer,seq=0;search.oninput=function(){clearTimeout(timer);var n=++seq,v=search.value.trim();results.textContent='';if(!v)return;timer=setTimeout(function(){api('GET',null,v).then(function(d){if(n!==seq)return;results.textContent='';d.items.forEach(function(p){var btn=document.createElement('button');btn.type='button';btn.style.cssText=inputStyle+';display:block;width:100%;margin:3px 0;text-align:left';btn.textContent=p.name;btn.onclick=function(){manual[i]=p.id;label.textContent=(i+1)+'-masala: '+p.name;results.textContent='';search.value='';};results.append(btn);});if(!d.items.length)results.textContent='Mos masala topilmadi';}).catch(function(e){if(n===seq)results.textContent=e.message;});},400);};
+      row.append(label,search,results,auto);q('[data-puzzles]').append(row);
+    });
+    api('GET').then(function(d){var c=d.config;list.textContent='';d.items.forEach(function(g){var row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff1a';var inp=document.createElement('input');inp.type='checkbox';inp.value=g.id;inp.checked=g.on;var name=document.createElement('span');name.textContent=g.name;row.append(inp,name);list.append(row);});if(!d.items.length)list.textContent='Guruhlar topilmadi';q('[data-enabled]').checked=c.enabled;q('[data-reveal]').checked=c.reveal;q('[data-results]').checked=c.results;times.forEach(function(x,i){x.value=c.times[i];});manual=c.manual.slice();chosen.forEach(function(x,i){x.textContent=(i+1)+'-masala: '+(manual[i]||'Avtomatik');});q('fieldset').disabled=false;}).catch(function(e){list.textContent=e.message;});
+    q('[data-save]').onclick=function(){var save=q('[data-save]');save.disabled=true;api('POST',{enabled:q('[data-enabled]').checked,reveal:q('[data-reveal]').checked,results:q('[data-results]').checked,ids:Array.from(list.querySelectorAll('input:checked'),function(x){return x.value;}),times:times.map(function(x){return x.value;}),manual:manual}).then(function(){status.textContent='Saqlandi';}).catch(function(e){status.textContent=e.message;}).finally(function(){save.disabled=false;});};
+  };
+
   window.spAppSettings = function () {
     var old = document.getElementById("spSetSheet"); if (old) old.remove();
     var ov = document.createElement("div"); ov.id = "spSetSheet";
@@ -82,6 +110,7 @@
     ];
     if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['👥','Telegram guruhlari','Admin: raqib qidirish va o‘yin e’lonlari',window.spQuickAdGroups]);
     if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['🎮','Telegram o‘yinlari','Admin: o‘yinlarni ochish yoki bloklash',window.spTelegramInlineGames]);
+    if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['🧩','Kunlik viktorina','Admin: guruhlar, masalalar va natija',window.spDailyQuizAdmin]);
     // 🎨 Admin: hamma uchun standart fon
     if (window.hzIsAdmin && window.hzIsAdmin()) R.push(["🎨", "Platforma foni", "Admin: hamma uchun standart mavzu", function () { if (window.spPlatformThemePicker) window.spPlatformThemePicker(); }]);
     if (window.hzIsAdmin && window.hzIsAdmin()) R.push(["🛠", "Bosh sahifani tahrirlash", "Admin: tugmalar tartibi va ko‘rinishi", function () { var b = document.querySelector('#nvBar button[data-k="pl"]'); if (b) b.click(); setTimeout(function () { if (window.hzEdit) window.hzEdit(); }, 300); }]);
