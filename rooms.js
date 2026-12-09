@@ -154,6 +154,15 @@ function createRooms({ send, clients, onFinish }) {
     }
     return out;
   }
+  function spectatorInfo(room) {
+    const ids = [...room.members].filter(id => !colorOf(room, clients.get(id) || {}));
+    return {
+      spectators: ids.length,
+      spectatorNames: ids.slice(0, 8).map(id => room.names.get(id) || "Mehmon"),
+      specList: _specList(room)
+    };
+  }
+
   // 🐉 Dragon bilan kuzatish: har to'liq yurishdan keyingi pozitsiyalar [{ b, turn, mv }] (urish zanjiri — bitta yurish)
   function evLine(room) {
     if (room._evL && room._evL.arr === room.moves && room._evL.n === room.moves.length) return room._evL.P;
@@ -242,9 +251,7 @@ function createRooms({ send, clients, onFinish }) {
       whiteOff: (room.white && room.white.offSince) || 0, blackOff: (room.black && room.black.offSince) || 0, srvNow: Date.now(), claimMs: room.arena ? 30000 : CLAIM_MS,
       firstDeadline: firstDeadline(room), quickFirst: !!room.quickFirst,
       arenaFirstDeadline: room.arena && room.plies < 2 && !room.finished ? room.arenaFirstDeadline || 0 : 0,
-      spectators: [...room.members].filter(id => !colorOf(room, clients.get(id) || {})).length,
-      spectatorNames: [...room.members].filter(id => !colorOf(room, clients.get(id) || {})).map(id => room.names.get(id) || "Mehmon").slice(0, 8),
-      specList: _specList(room),
+      ...spectatorInfo(room),
       moves: room.moves,
       position: roomPosition(room), seq: room.moves.length,
       turn: room.turn,
@@ -272,11 +279,16 @@ function createRooms({ send, clients, onFinish }) {
     };
   }
 
-  function broadcast(room, data) {
+  function broadcast(room, data, exceptId) {
     for (const id of room.members) {
+      if (id === exceptId) continue;
       const cl = clients.get(id);
       if (cl) send(cl.ws, data);
     }
+  }
+
+  function pushSpectators(room, exceptId) {
+    broadcast(room, { type: "roomSpectators", roomId: room.id, ...spectatorInfo(room) }, exceptId);
   }
 
   function pushState(room,exceptId) {
@@ -856,6 +868,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         send(c.ws, {type:"error",roomId,code:"matchSeat",message:"Bu sizga tayinlangan doska emas. Zalga qaytib qayta urinib ko‘ring."});
         return true;
       }
+      let previousColor = null;
       let previous=null;
       if(m.switchFrom){
         const from=String(m.switchFrom);
@@ -863,7 +876,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         if(!same||!room||!room.masterSimul||!c.roomUser||String(c.roomUser.id)!==String(user.id)){err(c,"Doska almashtirish mumkin emas");return true;}
         const old=rooms.get(from);
         if(old&&old.masterSimul&&old.members.has(c.id)){
-          previous=old;old.members.delete(c.id);old.names.delete(c.id);if(c.roomIds)c.roomIds.delete(from);
+          previous = old; previousColor = colorOf(old, c); old.members.delete(c.id);old.names.delete(c.id);if(c.roomIds)c.roomIds.delete(from);
           for(const col of ["white","black"])if(old[col]&&old[col].clientId===c.id){old[col].clientId=null;old[col].offSince=Date.now();}
         }else if(!room.members.has(c.id)){err(c,"Avvalgi doska ulanishi topilmadi");return true;}
       }
@@ -897,9 +910,19 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
 
       if (room.quickViewers instanceof Set && !room.finished && room.white && room.black &&
           String(user.id) !== String(room.white.uid) && String(user.id) !== String(room.black.uid) && room.quickViewers.size < 100000) room.quickViewers.add(String(user.id));
-      // Send the joining device its state first; defer other viewers and card work.
-      send(c.ws,snapshot(room,colorOf(room,c),c));
-      setImmediate(()=>{if(rooms.get(roomId)===room)pushState(room,c.id);if(previous&&rooms.get(previous.id)===previous)pushState(previous);});
+      // The joining device needs the board. Other devices only need the spectator list if seats are unchanged.
+      const color = colorOf(room, c);
+      send(c.ws, snapshot(room, color, c));
+      setImmediate(() => {
+        if (rooms.get(roomId) === room) {
+          if (color) pushState(room, c.id);
+          else pushSpectators(room, c.id);
+        }
+        if (previous && rooms.get(previous.id) === previous) {
+          if (previousColor) pushState(previous);
+          else pushSpectators(previous);
+        }
+      });
       return true;
     }
 
@@ -1168,11 +1191,14 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     if (!c.roomIds) return;
     for (const rid of c.roomIds) {
       const room = rooms.get(rid);
-      if (!room) continue;
-      room.members.delete(c.id);
-      // o'yinchi uzilsa, joyi saqlanadi (qayta kirsa davom etadi)
+      if (!room || !room.members.delete(c.id)) continue;
+      room.names.delete(c.id);
+      const color = colorOf(room, c);
+      // O'yinchi uzilsa, joyi saqlanadi.
       setTimeout(() => {
-        if (rooms.get(rid)) pushState(room);
+        if (rooms.get(rid) !== room) return;
+        if (color) pushState(room);
+        else pushSpectators(room);
       }, 0);
     }
   }
