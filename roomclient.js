@@ -887,14 +887,13 @@
     function spSpecUI() {
       var spec = st.color === "spectator" && st.joined;
       root.classList.toggle("rcSpec", spec);
-      var sh = document.getElementById("spSH"), dg = document.getElementById("spDG");
+      var sh = document.getElementById("spSH"), dg = document.getElementById("spDG"), pc = document.getElementById("spPC");
+      if (st.color === "spectator" && pc) pc.remove();
       if (!spec) { if (sh) sh.remove(); if (dg) dg.remove(); var a0 = document.getElementById("spDA"); if (a0) a0.remove();
       (function () {
-        var pc = document.getElementById("spPC");
-        if (st.color === "spectator") { if (pc) pc.remove(); return; }
+        if (!st.joined || st.color === "spectator") return;
         var L = spList(), n = st.spectators || L.length;
-        if (!n) { if (pc) pc.remove(); return; }
-        if (!document.getElementById("spPCcss")) { var cs = document.createElement("style"); cs.id = "spPCcss"; cs.textContent = "#spPC{width:min(94vw,520px);display:flex;justify-content:flex-end;margin:0 0 6px;box-sizing:border-box;position:relative}#spPC .sv{all:unset;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:99px;background:rgba(0,0,0,.28);cursor:pointer}#spPC .avs{display:flex}#spPC .avs span{width:26px;height:26px;border-radius:50%;border:2px solid #fff;margin-left:-9px;display:flex;align-items:center;justify-content:center;color:#fff;font:700 12px system-ui,sans-serif;box-sizing:border-box;overflow:hidden;background-size:cover;background-position:center}#spPC .sv b{display:flex;align-items:center;gap:4px;font:700 14px system-ui,sans-serif;color:#e8dccb}#spPC .sv b svg{width:17px;height:17px}#spPC #spSL{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;min-width:190px;max-height:260px;overflow:auto;background:#1f2a22;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.4)}#spPC #spSL h4{margin:0 0 8px;font:700 13px system-ui,sans-serif;color:#cfc5b5}#spPC #spSL div{display:flex;align-items:center;gap:8px;padding:4px 0;font:600 14px system-ui,sans-serif;color:#f3ebe0}#spPC #spSL div span{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font:700 12px system-ui,sans-serif;overflow:hidden;background-size:cover;background-position:center;flex:none}"; document.head.appendChild(cs); }
+        if (!document.getElementById("spPCcss")) { var cs = document.createElement("style"); cs.id = "spPCcss"; cs.textContent = "#spPC{width:min(94vw,520px);height:34px;flex:none;display:flex;align-items:center;justify-content:flex-end;margin:0 0 6px;box-sizing:border-box;position:relative}#spPC[data-empty]{visibility:hidden}#spPC .sv{all:unset;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:99px;background:rgba(0,0,0,.28);cursor:pointer}#spPC .avs{display:flex}#spPC .avs span{width:26px;height:26px;border-radius:50%;border:2px solid #fff;margin-left:-9px;display:flex;align-items:center;justify-content:center;color:#fff;font:700 12px system-ui,sans-serif;box-sizing:border-box;overflow:hidden;background-size:cover;background-position:center}#spPC .sv b{display:flex;align-items:center;gap:4px;font:700 14px system-ui,sans-serif;color:#e8dccb}#spPC .sv b svg{width:17px;height:17px}#spPC #spSL{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;min-width:190px;max-height:260px;overflow:auto;background:#1f2a22;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.4)}#spPC #spSL h4{margin:0 0 8px;font:700 13px system-ui,sans-serif;color:#cfc5b5}#spPC #spSL div{display:flex;align-items:center;gap:8px;padding:4px 0;font:600 14px system-ui,sans-serif;color:#f3ebe0}#spPC #spSL div span{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font:700 12px system-ui,sans-serif;overflow:hidden;background-size:cover;background-position:center;flex:none}"; document.head.appendChild(cs); }
         if (!pc) {
           pc = document.createElement("div"); pc.id = "spPC";
           pc.innerHTML = '<button class="sv"><div class="avs"></div><b>' + RC_ICO.eye + "<span></span></b></button>";
@@ -908,6 +907,9 @@
             setTimeout(function () { document.addEventListener("click", function cl() { var q = document.getElementById("spSL"); if (q) q.remove(); document.removeEventListener("click", cl); }); }, 0);
           };
         }
+        pc.toggleAttribute("data-empty", !n);
+        var list = pc.querySelector("#spSL");
+        if (!n && list) list.remove();
         var ah = L.slice(0, 3).map(spAv).join("");
         var avs = pc.querySelector(".avs"); if (avs._h !== ah) { avs._h = ah; avs.innerHTML = ah; }
         pc.querySelector(".sv b span").textContent = String(n);
@@ -1678,11 +1680,9 @@
       } else elDraw.style.display = "none";
       renderTc();
       renderChat();
-      elInfo.textContent = (st.color === "spectator" ? ""   // tomoshabinlar soni va rasmlari tepada
-        : "") +
-        (bothIn() && !st.finished && !st.masterSimul && !/^Sm/.test(roomId) && !st.clockRunning && !st.vsBot && st.timeMs && st.color !== "spectator"
-          ? (st.spectators ? "\n" : "") + "⏱ " + st.tc + " (daqiqa + soniya)\n⏳ Birinchi yurish " + (st.arena ? 30 : 15) + " soniya ichida qilinmasa, texnik mag‘lubiyat"
-          : "");
+      elInfo.textContent = bothIn() && !st.finished && !st.masterSimul && !/^Sm/.test(roomId) && !st.clockRunning && !st.vsBot && st.timeMs && st.color !== "spectator"
+        ? "⏱ " + st.tc + " (daqiqa + soniya)\n⏳ Birinchi yurish " + (st.arena ? 30 : 15) + " soniya ichida qilinmasa, texnik mag‘lubiyat"
+        : "";
       elInfo.style.whiteSpace = "pre-line"; document.body.classList.toggle("rcPlaying", st.color !== "spectator" && !st.finished && (st.moves || []).length > 0);
  if (st.stake && !st.finished) elInfo.textContent = "💰 Bank: " + (st.stake * 2) + " 🪙 · g‘olibga " + Math.floor(st.stake * 1.8) + (elInfo.textContent ? "\n" + elInfo.textContent : "");
       if (st.opening && !st.etude) elInfo.textContent = "📖 IDF " + st.opening.id + (elInfo.textContent ? "\n" + elInfo.textContent : "");
@@ -2255,6 +2255,11 @@
       }
       rcLeave(); return true;
     }
+    function updateSpectators(m) {
+      st.spectators = m.spectators || 0;
+      st.specNames = m.spectatorNames || [];
+      st.specList = m.specList || null;
+    }
     function onMessage(m) {
       if(!m||(m.roomId&&m.roomId!==roomId))return;
       if (m.type === "error" && m.code === "arenaGone") { rcExit(); return; }
@@ -2272,6 +2277,11 @@
       }
       if(m.type==="error"&&!st.joined){joinError=true;clearTimeout(joinTimer);showJoinStatus(m.message||"Xonaga kirib bo‘lmadi",true);return;}
       if(!st.joined&&m.type!=="roomState")return;
+      if (m.type === "roomSpectators" && m.roomId === roomId) {
+        updateSpectators(m);
+        spSpecUI();
+        return;
+      }
       if (m && m.type === "roomElo" && m.roomId === roomId) { st.eloD = m.eloD || null; try { rmPanel(); } catch (e) {} try { render(); } catch (e) {} }   // kartalarda yangi reyting
       if(m.type==='error'&&(st.pendingMove||m.resync)){requireRoomSync();if(m.resync){botGen++;botBusy=false;}render();}
       if (m.type === "roomState" && m.roomId === roomId && !m.finished) { try { window.__coinClear(); } catch (e) {} }
@@ -2285,8 +2295,8 @@
         st.white = m.white; st.black = m.black; st.wInfo = m.wInfo || null; st.bInfo = m.bInfo || null;
         st.whiteOnline = m.whiteOnline; st.blackOnline = m.blackOnline; st.stake = m.stake || 0;
         st.offAt = { white: m.whiteOff ? Date.now() - (m.srvNow - m.whiteOff) : 0, black: m.blackOff ? Date.now() - (m.srvNow - m.blackOff) : 0 }; st.claimMs = m.claimMs || 15000;
-        st.spectators = m.spectators || 0;
-        st.specNames = m.spectatorNames || []; st.specList = m.specList || null; st.dgOk = !!m.dgOk; st.dgAdm = !!m.dgAdm;
+        updateSpectators(m);
+        st.dgOk = !!m.dgOk; st.dgAdm = !!m.dgAdm;
         st.gamesTotal = m.gamesTotal || 1; st.played = m.played || 0; st.seriesScore = m.seriesScore || null;
         st.seriesDone = !!m.seriesDone; st.nextIn = !!m.nextIn; st.rematch = m.rematch || null; st.casual = !!m.casual; st.rmOk = !!m.rmOk; if (!m.finished) st.eloD = null; st.voice = !!m.voice; st.botUid = m.botUid || null; st.voiceSaid = m.voiceSaid || null; st.vsBot = !!m.vsBot; st.etude = m.etude || null; st.h2h = m.h2h || null; try { var _bk = "spBotRoom:" + roomId; if (st.vsBot) localStorage.setItem(_bk, "1"); else if (localStorage.getItem(_bk) === "1") { localStorage.removeItem(_bk); alert("Server qayta ishga tushdi, bot bilan o‘yin uzildi. Zalga qaytasiz."); rcLeave(); return; } } catch (e) {} try { renderChat(); } catch (e) {} st.botStarted = !!m.botStarted; st.srvBot = !!m.srvBot; st.masterTest=!!m.masterTest; st.botColor = m.botColor || null; st.botSecs = Number(m.botSecs) > 0 ? Number(m.botSecs) : 1.2; st.botBlunder = Number(m.botBlunder) || 0; st.botEng = String(m.botEng || "").slice(0, 12);
         var openNew = (m.opening ? m.opening.id : null) !== (st.opening ? st.opening.id : null);
