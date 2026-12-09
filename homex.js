@@ -346,6 +346,7 @@
   }
   function nav(rx) { var b = [].slice.call(document.querySelectorAll('#nvBar button')).find(function (x) { return rx.test(x.textContent || ''); }); if (b) b.click(); }
   function openDaily() {
+    if (window.SP_GUEST && window.spOpenLogin) { window.spOpenLogin(); return; }
     if (!window.spPuzzles) { nav(/Masalalar|Задачи|Puzzles/); return; }
     window.spPuzzles();
     var n = 0, t = setInterval(function () { var d = document.querySelector('[data-pzh="daily"]'); if (d) { clearInterval(t); d.click(); } else if (++n > 30) clearInterval(t); }, 200);
@@ -454,7 +455,7 @@
       if (tk.__h !== th) { tk.innerHTML = th; tk.__h = th; }
       if (tk.parentNode !== hero) hero.insertBefore(tk, hero.firstChild);
       hero.classList.add('hxTk');
-    } else if (window.hxTick !== false) { if (!tk) tk = mk('hxTick'); if (tk.__h !== 'pending') { tk.textContent = LD ? 'Reytinglar' : 'Reytinglar yuklanmoqda…'; tk.__h = 'pending'; } if (tk.parentNode !== hero) hero.insertBefore(tk, hero.firstChild); hero.classList.add('hxTk'); } else { if (tk) tk.remove(); hero.classList.remove('hxTk'); }
+    } else if (!LD && !window.SP_GUEST && window.hxTick !== false) { if (!tk) tk = mk('hxTick'); if (tk.__h !== 'pending') { tk.textContent = 'Reytinglar yuklanmoqda…'; tk.__h = 'pending'; } if (tk.parentNode !== hero) hero.insertBefore(tk, hero.firstChild); hero.classList.add('hxTk'); } else { if (tk) tk.remove(); hero.classList.remove('hxTk'); }
     // 🎯 jonli stollar — o‘z o‘ramimizda (#hxLvW), uchta tugmadan keyin
     var lw = mk('hxLvW');
     if (lw.parentNode !== hero) hero.appendChild(lw);
@@ -511,7 +512,7 @@
     // 🎯 tavsiya etilgan raqib: onlayn, band emas, reytingi eng yaqin odam
     var rec = $('hxRec');
     var my = (D && D.elo) || (sn && sn.me && sn.me.elo) || 1500, meU = sn && sn.me && sn.me.uid;
-    var RL = sn ? sn.players.filter(function (p) { return String(p.uid) !== String(meU) && !p.bot && !/^bot/.test(String(p.uid)) && !p.busy && !p.offline; })
+    var RL = sn && !window.SP_GUEST ? sn.players.filter(function (p) { return p.elo !== null && String(p.uid) !== String(meU) && !p.bot && !/^bot/.test(String(p.uid)) && !p.busy && !p.offline; })
       .sort(function (a, b) { return Math.abs((a.elo || 1500) - my) - Math.abs((b.elo || 1500) - my); }) : [];
     if (RL.length) {
       var rp = RL.find(function(p){return String(p.uid) === recUid;}) || RL[recI % RL.length]; recUid = String(rp.uid); var dl = (rp.elo || 1500) - my, sent = recSent[rp.uid] && Date.now() - recSent[rp.uid] < 30000;

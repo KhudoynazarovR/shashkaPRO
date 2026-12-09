@@ -4,7 +4,7 @@
   if (window.__dq) return; window.__dq = 1;
   var tg = window.Telegram && window.Telegram.WebApp;
   var initData = (tg && tg.initData) || '';
-  if (!initData) return;
+  if (!initData || window.SP_GUEST) return;
   var S = null, open = false, autoDone = false, busy = false, openSent = false;
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

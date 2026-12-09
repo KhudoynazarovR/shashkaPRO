@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 const WebSocket = require('ws');
 
 const root = path.resolve(__dirname, '..');
@@ -108,10 +109,11 @@ test('guest identity, unrated table, real game, archive and Telegram upgrade sur
   const left = await socket(t, first.origin), right = await socket(t, first.origin);
   left.send({ type: 'lbHello', initData: a.initData });
   right.send({ type: 'lbHello', initData: b.initData });
-  await Promise.all([
+  const [guestLobby] = await Promise.all([
     left.take(m => m.type === 'lbState' && m.me.uid === a.user.id),
     right.take(m => m.type === 'lbState' && m.me.uid === b.user.id)
   ]);
+  assert.equal(guestLobby.players.find(player => player.uid === a.user.id).elo, null);
   left.send({ type: 'lbFreeTblNew', tc: '3+2', rated: true, color: 'white' });
   const list = await right.take(m => m.type === 'lbState' && m.tables.some(row => row.host.uid === a.user.id));
   const table = list.tables.find(row => row.host.uid === a.user.id);
@@ -173,4 +175,12 @@ test('Google web and APK login link the original device guest through their resp
     assert.equal((await api('/api/profile', { auth: guest.initData })).status, 401);
   }
   await server.stop();
+});
+
+test('guest startup skips the account-only daily tasks overlay and requests', () => {
+  const window = { SP_GUEST: true, Telegram: { WebApp: { initData: 'guest-token' } } };
+  const fail = () => assert.fail('Guest startup must skip daily tasks');
+  const document = { createElement: fail };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'dailyq.js'), 'utf8'), { window, document, fetch: fail, setInterval: fail });
+  assert.equal(window.dqOpen, undefined);
 });
