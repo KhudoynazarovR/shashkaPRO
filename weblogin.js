@@ -5,6 +5,7 @@
 // barcha mavjud tekshiruvlar (auth.js, rooms.js) uni hech qanday o'zgarishsiz qabul qiladi.
 // initData 24 soat amal qiladi; uzoq muddatli «refresh» kalit bilan yangilanadi (180 kun).
 const crypto = require('crypto');
+const guests = require('./guests');
 
 const TTL = 10 * 60e3;                 // kirish kodi 10 daqiqa amal qiladi
 const REFRESH_DAYS = 180;
@@ -52,13 +53,13 @@ function session(u) { return { initData: mintInitData(u), user: pickUser(u), ref
 function botStart(code, from) { // /start login_CODE
   cleanup();
   const P = PEND.get(code);
-  if (!P || P.ok) return null;
+  if (!P || P.provider !== 'telegram' || P.ok) return null;
   P.user = pickUser(from);
   return P;
 }
 function botConfirm(code, from) { // «✅ Ha, kiraman» tugmasi
   const P = PEND.get(code);
-  if (!P || !P.user || String(P.user.id) !== String(from.id)) return false;
+  if (!P || P.provider !== 'telegram' || P.ok || Date.now() - P.at > TTL || !P.user || String(P.user.id) !== String(from.id)) return false;
   P.ok = true; P.user = pickUser(from);
   return true;
 }
@@ -83,8 +84,9 @@ function htmlPage(title, body) {
 function sendHtml(res, code, html) { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html); }
 async function gCallback(req, res, url) {
   const st = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '', P = PEND.get(st);
-  if (!P || Date.now() - P.at > TTL) return sendHtml(res, 400, htmlPage('ShashkaPRO', '<h1>⌛ Havola eskirgan</h1><p>Ilovaga qaytib, «Google orqali kirish» ni qaytadan bosing.</p>'));
+  if (!P || P.provider !== 'google' || P.ok || P.exchanging || Date.now() - P.at > TTL) return sendHtml(res, 400, htmlPage('ShashkaPRO', '<h1>⌛ Havola eskirgan</h1><p>Ilovaga qaytib, «Google orqali kirish» ni qaytadan bosing.</p>'));
   if (!code) return sendHtml(res, 400, htmlPage('ShashkaPRO', '<h1>❌ Kirish bekor qilindi</h1><p>Ilovaga qaytib, qaytadan urinib ko‘ring.</p>'));
+  P.exchanging = true;
   try {
     const g = gconf();
     const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -101,10 +103,12 @@ async function gCallback(req, res, url) {
     try { require('./store').getOrCreate(P.user); } catch (e) {}
     if (P.app) return sendHtml(res, 200, htmlPage('ShashkaPRO', '<h1>✅ Kirdingiz, ' + P.user.first_name.replace(/[<>&"]/g, '') + '!</h1><p>Endi <b>ShashkaPRO ilovasiga qayting</b> — o‘yin o‘zi ochiladi.</p><p style="font-size:14px;opacity:.75">Bu oynani yopsangiz bo‘ladi.</p>'));
     // brauzerda (sayt): sessiyani shu yerning o'zida saqlab, o'yinga qaytamiz
+    guests.link(P.guestId, P.user);
     const s = session(P.user); PEND.delete(st);
     const a = JSON.stringify({ initData: s.initData, user: s.user, refresh: s.refresh, at: Date.now() }).replace(/</g, '\\u003c');
     return sendHtml(res, 200, htmlPage('ShashkaPRO', '<h1>✅ Kirdingiz!</h1><p>O‘yin ochilmoqda…</p><script>try{localStorage.setItem("spAuth",' + JSON.stringify(a) + ')}catch(e){}location.replace("/")</script>'));
   } catch (e) {
+    PEND.delete(st);
     console.log('[gauth]', e.message);
     return sendHtml(res, 500, htmlPage('ShashkaPRO', '<h1>⚠️ Google bilan kirib bo‘lmadi</h1><p>Birozdan keyin qaytadan urinib ko‘ring.</p>'));
   }
@@ -113,16 +117,28 @@ async function gCallback(req, res, url) {
 // ---------- HTTP
 function handle(req, res, p, ctx) {
   const { send, readBody } = ctx;
+  const guestId = () => guests.verify(req.headers['x-sp-guest'])?.id;
+  if (p === '/api/auth/guest' && req.method === 'POST') {
+    if (!tok() || !require('./store').isReady()) { send(res, 503, { error: 'unavailable' }); return true; }
+    readBody(req, 180, body => {
+      let key;
+      try { key = JSON.parse(body).deviceKey; } catch (_) {}
+      if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key)) return send(res, 400, { error: 'device_key' });
+      const g = guests.create(key);
+      send(res, g ? 200 : 409, g || { error: 'linked' });
+    });
+    return true;
+  }
   if (p === '/api/auth/config' && req.method === 'GET') { send(res, 200, { google: !!(gconf().id && gconf().secret), telegram: !!tok() }); return true; }
   if (p === '/api/auth/gcb' && req.method === 'GET') { gCallback(req, res, new URL(req.url, 'http://x')); return true; }
   if (p === '/api/auth/gstart' && req.method === 'POST') {
-    const g = gconf(); if (!g.id || !g.secret) { send(res, 200, { error: 'Google kirish hali sozlanmagan' }); return true; }
+    const g = gconf(); if (!tok() || !g.id || !g.secret) { send(res, 200, { error: 'Google kirish hali sozlanmagan' }); return true; }
     readBody(req, 300, body => {
       let j = {}; try { j = JSON.parse(body); } catch (e) {}
       cleanup();
       if (PEND.size > 5000) return send(res, 429, { error: 'Keyinroq urinib ko‘ring' });
       const code = rcode();
-      PEND.set(code, { at: Date.now(), user: null, ok: false, app: !!j.app });
+      PEND.set(code, { at: Date.now(), user: null, ok: false, provider: 'google', app: !!j.app, guestId: guestId() });
       const q = new URLSearchParams({ client_id: g.id, redirect_uri: gRedirect(req), response_type: 'code', scope: 'openid email profile', state: code, prompt: 'select_account' });
       send(res, 200, { code, url: 'https://accounts.google.com/o/oauth2/v2/auth?' + q.toString(), ttl: TTL });
     });
@@ -133,7 +149,7 @@ function handle(req, res, p, ctx) {
     cleanup();
     if (PEND.size > 5000) { send(res, 429, { error: 'Keyinroq urinib ko‘ring' }); return true; }
     const code = rcode();
-    PEND.set(code, { at: Date.now(), user: null, ok: false });
+    PEND.set(code, { at: Date.now(), user: null, ok: false, provider: 'telegram', guestId: guestId() });
     send(res, 200, { code, link: 'https://t.me/' + botName() + '?start=login_' + code, tg: 'tg://resolve?domain=' + botName() + '&start=login_' + code, ttl: TTL });
     return true;
   }
@@ -142,7 +158,9 @@ function handle(req, res, p, ctx) {
       let j = {}; try { j = JSON.parse(body); } catch (e) {}
       const P = PEND.get(String(j.code || ''));
       if (!P || Date.now() - P.at > TTL) return send(res, 200, { error: 'expired' });
+      if (P.provider === 'google' && !P.app) return send(res, 200, { error: 'expired' });
       if (!P.ok) return send(res, 200, { wait: true, seen: !!P.user });
+      guests.link(P.guestId, P.user);
       PEND.delete(String(j.code));
       send(res, 200, session(P.user));
     });
@@ -154,6 +172,7 @@ function handle(req, res, p, ctx) {
       const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '').split(',')[0].trim();
       const r = require('./social.js').passLogin(ip, j.login, j.password);
       if (r.error) return send(res, 200, { error: r.error });
+      guests.link(guestId(), r.user);
       send(res, 200, session(r.user));
     });
     return true;

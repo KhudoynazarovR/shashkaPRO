@@ -126,4 +126,11 @@ function check(room, col, m) {
   } catch (e) { console.log('[vrules]', e.message); return { skip: true }; }
 }
 function commit(room, r) { if (r && r.ok) room._vs = { arr: room.moves, n: room.moves.length, st: r.st }; }
-module.exports = { check, commit, stateOf, _t: { step, startOf } };
+function winnerOf(st) {
+  if (!st || st.forced) return null;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    if (own(st.b[r][c], st.turn) && (simple(st.b, r, c).length || raw(st.b, r, c, []).length)) return null;
+  }
+  return st.turn === 'white' ? 'black' : 'white';
+}
+module.exports = { check, commit, stateOf, winnerOf, _t: { step, startOf } };

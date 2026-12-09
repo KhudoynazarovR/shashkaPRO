@@ -1,6 +1,7 @@
 // rooms.js — guruh o'yinlari uchun xonalar (Mini App orqali).
 // Birinchi kirgan = oq (white), ikkinchi = qora (black), qolganlar = tomoshabin.
 const crypto = require("crypto");
+const guests = require("./guests");
 const DRAW = require("./draw-rules"); // IDF durang qoidalari (8.2.3 - 8.2.25)
 
 const ROOM_RE = /^[A-Za-z0-9_-]{3,64}$/;
@@ -117,6 +118,7 @@ function createRooms({ send, clients, onFinish }) {
   function _pi(seat, tc) {
     try {
       if (!seat || !seat.uid) return null;
+      if (guests.isGuest(seat.uid)) return { uid: String(seat.uid), elo: null, av: false };
       const G = require("./glicko.js");
       if (isBotUid(seat.uid)) { let be = 0; try { be = G.botView(seat.uid).r; } catch (e) {} return { uid: seat.uid, elo: be || 0, av: !!((require("./store.js").db.botAv || {})[seat.uid]), bot: true }; }   // 🤖 bot rasmi (admin yuklagan) va reytingi
       var u = require("./store.js").users()[String(seat.uid)] || {};
@@ -127,6 +129,7 @@ function createRooms({ send, clients, onFinish }) {
   }
   // 🎯 Jonli stollar: botning haqiqiy reytingi (_pi botga 0 beradi → avval (1000) chiqardi)
   function _liveElo(seat) {
+    if (seat && guests.isGuest(seat.uid)) return null;
     try {
       if (seat && seat.uid && isBotUid(seat.uid)) {
         const m = require("./store").db.botElo, e = (m && m[seat.uid] && m[seat.uid].elo) || 0;
@@ -374,6 +377,9 @@ function createRooms({ send, clients, onFinish }) {
       return { white: W + e.d / 2, black: L + e.d / 2, n: e.w + e.d + e.l, last: e.last.split('').map(c => c === 'd' ? 'd' : (c === 'w') !== inv ? 'w' : 'b') };
     } catch (e) { return null; }
   }
+  function isGuestGame(room) {
+    return [room.white, room.black].some(seat => seat && guests.isGuest(seat.uid));
+  }
   function finish(room, winner, reason) {
     console.log('[finish]', room.id, winner, reason, 'yurish:', room.moves && room.moves.length, 'text:', room.drawText);
     if (room.finished) return;
@@ -382,6 +388,8 @@ function createRooms({ send, clients, onFinish }) {
     room.drawOffer = null;
     room.winner = winner;
     room.reason = reason || null;
+    const guestGame = isGuestGame(room);
+    if (guestGame) room.unrated = true;
     if(room.masterTest){room.unrated=true;broadcast(room,{type:'roomFinished',roomId:room.id,winner,reason:room.reason,clock:room.clock});if(typeof onFinish==='function')onFinish(room);return;}
     if (room.reason === "quick_noshow") {
       room.unrated = true;
@@ -397,15 +405,15 @@ function createRooms({ send, clients, onFinish }) {
       return;
     }
     if (room.etude) { try { require('./etudes.js').done(room, winner); } catch (e) { console.log('etude:', e.message); } }
-    else try { botReward(room, winner); } catch (e) { console.log('botReward:', e.message); }
-    try { h2hRecord(room, winner); } catch (e) { console.log('h2h:', e.message); }
+    else if (!guestGame) try { botReward(room, winner); } catch (e) { console.log('botReward:', e.message); }
+    if (!guestGame) try { h2hRecord(room, winner); } catch (e) { console.log('h2h:', e.message); }
     try { require('./kkbook.js').result(room, winner); } catch (e) {}   // 🦍 ustaxona statistikasi va mag'lubiyat xabari
     try { // bot yutqazsa — o'sha o'yindan saboq oladi (keyingi safar shu pozitsiyalarda chuqurroq o'ylaydi)
       const bc = botColorOf(room);
       if (room.vsBot && !room.etude && bc && winner && winner !== 'draw' && winner !== bc) require('./kestoai.js').learn(room.id);
     } catch (e) {}
     try { // kunlik vazifalar: o'yin / g'alaba / botni yutish
-      if (!room.etude && (room.moves || []).length >= 8 && room.reason !== 'noshow') {
+      if (!guestGame && !room.etude && (room.moves || []).length >= 8 && room.reason !== 'noshow') {
         const q = require('./quests.js'), seats = { white: room.white && room.white.uid, black: room.black && room.black.uid };
         for (const c of ['white', 'black']) {
           const id = seats[c]; if (!id || isBotUid(id)) continue;
@@ -440,7 +448,9 @@ function createRooms({ send, clients, onFinish }) {
         try { archived = archive.record(g); if (archived) {room.archiveKey=archive.entryOf(g).key;if(room.quickMeta)room.quickArchiveKey=room.archiveKey;} } catch (e) { console.error('[gamearchive] record:', e.message); }
         const ids = new Set([room.white && room.white.uid, room.black && room.black.uid].filter(Boolean).map(String));
         for (const uid of ids) {
-          const u = us[uid]; if (!u) continue;
+          const u = guests.isGuest(uid) && winner && !['noshow', 'quick_noshow'].includes(room.reason)
+            ? guests.record(uid, g, uid === g.wu ? 'white' : 'black') : us[uid];
+          if (!u) continue;
           u.arch = u.arch || []; u.arch.unshift(g); if (archived && archive.isMigrated() && u.arch.length > 30) u.arch.length = 30;
         }
         try { require('./posdb.js').onGame(g); } catch (e) {}
@@ -693,7 +703,8 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (col !== room.turn) return err(c, "Hozir navbat sizniki emas"), true;
       if (room.moves.length >= MAX_MOVES) return err(c, "Yurishlar limiti"), true;
       // 🛡 qadam qoida bo'yicha tekshiriladi (qoidaga zid yoki takroriy qadam — rad etiladi, ilova doskani serverdan qayta oladi)
-      const _vr = require("./vrules.js").check(room, col, m);
+      const rules = require("./vrules.js"), _vr = rules.check(room, col, m);
+      if (_vr.skip && isGuestGame(room)) return err(c, "Doska holati tasdiqlanmadi"), true;
       if (_vr.error) { if (c && c.ws) send(c.ws, { type: "error", message: _vr.error, resync: 1 }); return true; }
       if (_vr.ok) m.keepTurn = _vr.keep;
       const now = Date.now();
@@ -739,7 +750,9 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         drawInfo: dres ? (dres.info || null) : undefined,
         canDraw: DRAW.canOfferDraw(room.dr && room.dr.st)
       });
-      if (dres && dres.draw) {
+      const guestWinner = !m.keepTurn && isGuestGame(room) && rules.winnerOf(_vr.st);
+      if (guestWinner) finish(room, guestWinner, "finish");
+      else if (dres && dres.draw) {
         room.drawText = dres.reason;
         finish(room, "draw", "rule");
       }
@@ -800,7 +813,8 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     if (m.type === "roomJoin") {
       let user;
       if (m.initData) {
-        user = verifyInitData(String(m.initData));
+        const guest = guests.verify(m.initData);
+        user = guest ? { id: guest.id, name: guest.first_name } : verifyInitData(String(m.initData));
         if (!user) {
           err(c, "Telegram tasdiqlash xatosi");
           return true;
@@ -871,6 +885,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (room.white && String(room.white.uid) === String(user.id)) room.white = Object.assign({}, room.white, seat, {uid:String(user.id),name:String(user.name || "").trim() || seatName(room.white),offSince:0});
       else if (room.black && String(room.black.uid) === String(user.id)) room.black = Object.assign({}, room.black, seat, {uid:String(user.id),name:String(user.name || "").trim() || seatName(room.black),offSince:0});
       else if (_pb) { if (!room.finished && !(room.white && room.black)) err(c, _pb); }
+      else if (guests.isGuest(user.id) && (room.inline || room.arena || room.locked || room.masterSimul || room.stake)) { /* spectator */ }
       else if (room.inline) {
         const own = room.white || room.black;
         if (own && !(room.white && room.black) && !room.finished && own.uid !== user.id) {
@@ -900,7 +915,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     if (m.type === "roomSit") {   // guruh doskasi: tomoshabin raqib bo'lib o'tiradi
       const u = c.roomUser;
       if (require('./chatrate').isChat(roomId) && !require('./telegraminlinegames').allowed('mini')) return err(c,require('./telegraminlinegames').MESSAGE),true;
-      if (!room.inline || room.finished || !u || (!!room.white === !!room.black)) return true;
+      if (!room.inline || room.finished || !u || guests.isGuest(u.id) || (!!room.white === !!room.black)) return true;
       const own = room.white || room.black; if (own.uid === u.id) return true;
       { const _pb = require("./mod.js").playText(u.id); if (_pb) return err(c, _pb), true; }
       const s = { uid: u.id, name: u.name, clientId: c.id };
@@ -978,6 +993,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     }
     if (m.type === "roomFinish" || m.type === "roomResign") {
       if (!col) return err(c, "Siz tomoshabinsiz"), true;
+      if (m.type === "roomFinish" && isGuestGame(room)) return true;
       let winner = m.type === "roomFinish" ? m.winner : null;
       if (winner !== "white" && winner !== "black" && winner !== "draw") winner = other(col);
       finish(room, winner, m.type === "roomResign" ? "resign" : "finish");

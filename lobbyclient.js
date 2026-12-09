@@ -217,7 +217,7 @@
       renderTables();
     };
     // Ordinary open tables; independent of the legacy table UI.
-    var FT={form:false,custom:false,tc:"3+2",pos:"std",rated:true,color:"random"};
+    var FT={form:false,custom:false,tc:"3+2",pos:"std",rated:!window.SP_GUEST,color:"random"};
     try { var savedFT=JSON.parse(localStorage.getItem("freeTableForm")||"{}");
       if (/^\d{1,2}\+\d{1,2}$/.test(savedFT.tc||"")) FT.tc=savedFT.tc;
       FT.pos=savedFT.pos==="idf"?"idf":"std"; FT.rated=savedFT.rated!==false;
@@ -232,6 +232,7 @@
     var ftMessage = "";
     function freeTableMessage(message){ftMessage=String(message||""); renderFreeTables(true);}
     function renderFreeTables(force){
+      if (window.SP_GUEST) FT.rated = false;
       var ov=$("freeTblOv");if(!ov)return;
       var list=((S&&S.tables)||[]).filter(function(t){return t.simple&&!t.playing&&!t.guest;});
       var uid=S&&S.me?String(S.me.uid):"",mine=list.find(function(t){return String(t.host.uid)===uid;});
@@ -244,13 +245,13 @@
         var p=FT.tc.split("+");
         h+="<div class='ftCard'><span class='ftLabel'>Shashka turi</span><div class='ftRow'>"+chip("pos","std","Standart")+chip("pos","idf","IDF 780")+"</div><span class='ftLabel'>O‘yin vaqti</span><div class='ftGrid'>"+["1+0","2+1","3+0","3+2","5+0","5+3"].map(function(t){return chip("tc",t,t);}).join("")+"</div><button id='ftCustom' style='width:100%;margin-top:8px'>Maxsus vaqt · "+esc(FT.tc)+"</button>";
         if(FT.custom)h+="<span class='ftLabel'>Boshlang‘ich vaqt: <b id='ftMinV'>"+(+p[0])+"</b> daq</span><input aria-label='Boshlang‘ich vaqt' type='range' min='0' max='60' value='"+(+p[0])+"' id='ftMin'><span class='ftLabel'>Har yurishga qo‘shimcha: <b id='ftIncV'>"+(+p[1])+"</b> soniya</span><input aria-label='Qo‘shimcha soniya' type='range' min='0' max='30' value='"+(+p[1])+"' id='ftInc'><button id='ftTimeOk' style='width:100%;margin-top:8px'>Tanlash</button>";
-        h+="<span class='ftLabel'>O‘yin turi</span><div class='ftRow'>"+chip("rated","true","Reytingli")+chip("rated","false","Reytingsiz")+"</div><span class='ftLabel'>Dona rangi</span><div class='ftGrid'>"+[["white","Oq"],["random","Tasodifiy"],["black","Qora"]].map(function(c){return chip("color",c[0],"<i class='ftPiece "+c[0]+"'></i>"+c[1],(FT.rated||FT.pos==="idf")&&c[0]!=="random");}).join("")+"</div><button id='ftCreate' class='ftGo'>Stol yaratish</button></div>";
+        h+="<span class='ftLabel'>O‘yin turi</span><div class='ftRow'>"+chip("rated","true","Reytingli",window.SP_GUEST)+chip("rated","false","Reytingsiz")+"</div><span class='ftLabel'>Dona rangi</span><div class='ftGrid'>"+[["white","Oq"],["random","Tasodifiy"],["black","Qora"]].map(function(c){return chip("color",c[0],"<i class='ftPiece "+c[0]+"'></i>"+c[1],(FT.rated||FT.pos==="idf")&&c[0]!=="random");}).join("")+"</div><button id='ftCreate' class='ftGo'>Stol yaratish</button></div>";
       } else if(mine){
         h+="<div class='ftCard'><b>Raqib kutilmoqda…</b><small>"+esc(mine.tc)+" · "+(mine.pos==="idf"?"IDF 780":"Standart")+" · "+(mine.rated?"Reytingli":"Reytingsiz")+"</small><button id='ftLeave' style='width:100%;margin-top:8px'>Stolni yopish</button></div>";
       }else h+="<button id='ftNew' class='ftGo' style='margin:0 0 8px'>+ Stol yaratish</button>";
       if(!FT.form){
         h+="<span class='ftLabel'>Ochiq stollar · "+list.length+"</span>";
-        list.filter(function(t){return t!==mine;}).forEach(function(t){h+="<div class='ftCard ftRow'><div style='flex:1;min-width:0;overflow-wrap:anywhere'><b>"+esc(t.host.name)+"</b><small>"+esc(String(t.host.elo))+" · "+(t.pos==="idf"?"IDF 780":"Standart")+" · "+(t.rated?"Reytingli":"Reytingsiz")+"</small></div><b>"+esc(t.tc)+"</b><button data-ftjoin='"+esc(t.id)+"' style='background:#385d3d;flex:none'"+(mine?" disabled":"")+">▶</button></div>";});
+        list.filter(function(t){return t!==mine;}).forEach(function(t){h+="<div class='ftCard ftRow'><div style='flex:1;min-width:0;overflow-wrap:anywhere'><b>"+esc(t.host.name)+"</b><small>"+esc(String(t.host.elo == null ? "—" : t.host.elo))+" · "+(t.pos==="idf"?"IDF 780":"Standart")+" · "+(t.rated?"Reytingli":"Reytingsiz")+"</small></div><b>"+esc(t.tc)+"</b><button data-ftjoin='"+esc(t.id)+"' style='background:#385d3d;flex:none'"+(mine||window.SP_GUEST&&t.rated?" disabled":"")+">▶</button></div>";});
         if(!list.length)h+="<div class='ftCard'><small>Hozir ochiq stol yo‘q.</small></div>";
       }
       if(ftMessage)h+="<div role='status' class='ftCard' style='color:#ffda94'>"+esc(ftMessage)+"</div>";
@@ -344,6 +345,7 @@
     }
 
     function onMsg(m) {
+      if (m.type === "spGuestExpired" && window.spGuestExpired) { window.spGuestExpired(); return; }
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; refreshPresence(); }
       } else if (m.type === "lbState") {
@@ -983,9 +985,10 @@
       });
       if (!list.length) h += hasLobbyState ? "<div class=\"card muted\">Hozircha boshqa o‘yinchi yo‘q. “Tasodifiy o‘yin” ▶ ni bosib raqib kutishingiz mumkin.</div>" : "<div class=\"card muted\">Ulanmoqda…</div>";
       list.forEach(function (p) {
+        var rating = p.elo === null ? "Reytingsiz" : "ELO " + (p.elo || 1000) + " · 🪙 " + (p.gems || 0);
         if (p.reconnecting) { h += '<div class="lbp">' + avh(p.uid,p.hasAv,p.name,p.prem) + '<div class="lbinf"><b>' + esc(p.name) + '</b><small>Aloqa tekshirilmoqda…</small></div></div>'; return; }
         h += "<div class=\"lbp\">" + avh(p.uid, p.hasAv, p.name, p.prem) +
-          "<div class=\"lbinf\"><b>" + (p.bot ? esc(p.name).replace(/BOT\s*$/, "<span style=\"color:#ff2b2b;text-shadow:0 0 8px #ff0000\">BOT</span>") : esc(p.name)) + (p.prem || (p.bot && /^bot_(champ|monster|terminator|kingkong)$/.test(p.uid)) ? " <span style=\"color:#f5b82e\">👑</span>" : "") + (p.busy ? " " + ({ game: "🎮", arena: "🏆", room: "🟡" }[p.act] || "🟡") : "") + "</b><small>ELO " + (p.elo || 1000) + " · 🪙 " + (p.gems || 0) + (p.busy ? " · " + (p.act === "room" ? "xonada" : p.act === "arena" ? "arenada" : "o‘ynayapti") + (p.opp ? " · " + esc(p.opp) : "") + (p.sec >= 60 ? " · " + Math.floor(p.sec / 60) + " daq" : "") : (p.act === "wait" ? " · arena kutmoqda" : "")) + (p.offline ? "<br>" + (outB[p.uid] ? "bot orqali taklif yuborildi · kutilmoqda" : "oflayn" + (p.ls ? " · " + agoTxt(p.ls) : "")) : "") + "</small></div>" +
+          "<div class=\"lbinf\"><b>" + (p.bot ? esc(p.name).replace(/BOT\s*$/, "<span style=\"color:#ff2b2b;text-shadow:0 0 8px #ff0000\">BOT</span>") : esc(p.name)) + (p.prem || (p.bot && /^bot_(champ|monster|terminator|kingkong)$/.test(p.uid)) ? " <span style=\"color:#f5b82e\">👑</span>" : "") + (p.busy ? " " + ({ game: "🎮", arena: "🏆", room: "🟡" }[p.act] || "🟡") : "") + "</b><small>" + rating + (p.busy ? " · " + (p.act === "room" ? "xonada" : p.act === "arena" ? "arenada" : "o‘ynayapti") + (p.opp ? " · " + esc(p.opp) : "") + (p.sec >= 60 ? " · " + Math.floor(p.sec / 60) + " daq" : "") : (p.act === "wait" ? " · arena kutmoqda" : "")) + (p.offline ? "<br>" + (outB[p.uid] ? "bot orqali taklif yuborildi · kutilmoqda" : "oflayn" + (p.ls ? " · " + agoTxt(p.ls) : "")) : "") + "</small></div>" +
           (p.uid === me ? "<i class='muted'>Bu siz</i>" : p.offline ? (out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>") : (fset[p.uid] || /^bot(_|$)/.test(String(p.uid))) ? "" : "") + (p.uid === me || p.offline ? "" : out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : (p.busy ? (p.room ? '<a class="lbinv" style="background:#3b3f8f;text-decoration:none;color:#fff" href="?room=' + p.room + '">👁 Tomosha</a>' : "") : (/^bot(_|$)/.test(String(p.uid)) || !/^\d+$/.test(String(p.uid)) ? "" : "<button class=\"lbinv\" style=\"background:linear-gradient(90deg,#f59e0b,#ea580c);margin-right:6px;padding-left:10px;padding-right:10px\" data-a=\"stk\" data-id=\"" + esc(p.uid) + "\">💰</button>") + "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>")) + "</div>";
       });
       if (presenceTimer) clearTimeout(presenceTimer);

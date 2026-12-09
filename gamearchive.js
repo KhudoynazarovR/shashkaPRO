@@ -49,8 +49,9 @@ function cursorRead(v) {
 function compare(a, b) { return b.game.at - a.game.at || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0); }
 function pageOf(entries, scope, uid, before) {
   const c = cursorRead(before);
+  const ids = new Set([uid].flat());
   const list = entries.filter(e => (!c || e.game.at < c.at || (e.game.at === c.at && e.key < c.key)) &&
-    (scope !== 'mine' || e.game.wu === uid || e.game.bu === uid) && (scope !== 'beautiful' || !!e.game.highlight)).sort(compare).slice(0, PAGE + 1);
+    (scope !== 'mine' || ids.has(e.game.wu) || ids.has(e.game.bu)) && (scope !== 'beautiful' || !!e.game.highlight)).sort(compare).slice(0, PAGE + 1);
   return response(list, scope);
 }
 function response(entries, scope) {
@@ -172,7 +173,7 @@ function createArchive(store, dir, options = {}) {
     try { for(const e of diskEntries())add(e); } catch(e){log(e);}
     // Only the recent per-player cache is used if the authoritative store is unavailable.
     const users=store.users();
-    const pool=scope==='mine'?[users[uid]]:Object.values(users);
+    const pool=scope==='mine'?[uid].flat().map(id=>users[id]):Object.values(users);
     for(const u of pool)for(const g of (u&&Array.isArray(u.arch)?u.arch:[])) {
       const e=entryOf(g);if(e)add(e);
     }
@@ -180,7 +181,7 @@ function createArchive(store, dir, options = {}) {
   }
   async function list(scope, uid, before) {
     scope = ['all', 'beautiful', 'mine'].includes(scope) ? scope : 'mine';
-    uid = String(uid);
+    uid = [uid].flat().map(String);
     if (before && !cursorRead(before)) throw new Error('Invalid archive cursor');
     let syncError=false;
     try { await sync(); } catch(e){syncError=true;log(e);}
@@ -190,7 +191,7 @@ function createArchive(store, dir, options = {}) {
     }
     const c = cursorRead(before);
     try {
-      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 <> 'mine' OR wu = $2 OR bu = $2) AND ($1 <> 'beautiful' OR beautiful) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
+      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 <> 'mine' OR wu = ANY($2::text[]) OR bu = ANY($2::text[])) AND ($1 <> 'beautiful' OR beautiful) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
       const rows=r.rows.map(e=>({key:e.game_key,game:e.game}));
       if(!syncError)return response(rows,scope);
       const combined=new Map(cachedGames(scope,uid).map(e=>[e.key,e]));

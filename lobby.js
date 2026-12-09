@@ -6,10 +6,12 @@ const fs = require('fs');
 const path = require('path');
 const { verifyInitData } = require('./rooms');
 const economy = require('./economy');
+const guests = require('./guests');
 const clubsApi = require('./clubs');
 const friends = new Map();
 const MIN_REWARD_PLIES = Number(process.env.REWARD_MIN_PLIES || 8);
 function payWin(room, whiteUid, blackUid, tid) {
+  if (guests.isGuest(whiteUid) || guests.isGuest(blackUid)) return;
   if (!room.noshowBoth && room.reason !== 'noshow' && (room.plies || 0) >= MIN_REWARD_PLIES) { if (!room.unrated) { const _d = require('./stats').record(whiteUid, blackUid, room.winner, room.tc); if (_d) room.eloD = _d; } try { require('./cheat.js').onFinish(room); } catch (e) {} }
   if (room.noshowBoth || room.reason === 'noshow' || (room.plies || 0) < MIN_REWARD_PLIES) return;
   if((process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1')) { try { require('./campaign-preview').game(room,whiteUid,blackUid); } catch(e) { console.log('[campaign-preview]',e.message); } }
@@ -17,6 +19,11 @@ function payWin(room, whiteUid, blackUid, tid) {
   else if (room.winner === 'black') economy.rewardWin(blackUid, whiteUid, tid);
 }
 
+const GUEST_LOBBY_ACTIONS = new Set([
+  'lbHello', 'lbInRoom', 'lbQuick', 'lbQuickCancel', 'lbQuickRetry', 'lbChallenge', 'lbRespond',
+  'lbCancelTo', 'lbFriendNew', 'lbFriendJoin', 'lbFreeTblNew', 'lbFreeTblJoin', 'lbTblLeave',
+  'lbGroupsList', 'lbTArchivePage'
+]);
 const TCS = ['1+1', '2+2', '3+2', '5+3'];
 const DEFAULT_TC = '5+3';
 const tcOk = s => { const m = /^(\d{1,2}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(s || '')); if (!m) return false; const a = +m[1], b = +m[2]; return (a === 0 && b > 0 && b <= 30) || ([0.25, 0.5, 0.75, 1.5].includes(a) || (Number.isInteger(a) && a >= 1 && a <= 60)) && b <= 30 && (a >= 1 || b <= 30); };
@@ -218,6 +225,7 @@ function createLobby({ send, clients, roomsApi }) {
   const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
   function quickAvailable(uid) {
     const id = String(uid);
+    if (guests.linked(id)) return false;
     const cs = connsOf(uid);
     if (!cs.some(c => c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return false;
     if (roomsApi.rooms) for (const r of roomsApi.rooms.values()) {
@@ -584,7 +592,7 @@ function createLobby({ send, clients, roomsApi }) {
     const seen = new Map();
     for (const c of lbClients()) {
       const p = seen.get(c.lb.uid);
-      if (!p) { let su = null; try { su = require('./store').users()[String(c.lb.uid)]; } catch (e) {} const _bd = c.isBot ? botAny(c.lb.uid) : null; seen.set(c.lb.uid, { uid: c.lb.uid, name: c.lb.name, busy: !!c.lb.inRoom, elo: (c.isBot ? botElo(c.lb.uid) : 0) || (su && su.elo) || 1000, gems: (su && su.diamonds) || 0, wins: (su && su.wins) || 0, hasAv: !!(su && require('./store').avOf(su)) || (!!c.isBot && !!botX(c.lb.uid).a), bot: !!c.isBot, prem: !!(su && require('./store').isPremium(su)), ...((_bd && _bd.adm && !dragOpen()) ? { adm: 1 } : {}) }); }   // adm: 1 — ro'yxatda faqat adminga ko'rinadi
+      if (!p) { let su = null; try { su = require('./store').users()[String(c.lb.uid)]; } catch (e) {} const _bd = c.isBot ? botAny(c.lb.uid) : null; seen.set(c.lb.uid, { uid: c.lb.uid, name: c.lb.name, busy: !!c.lb.inRoom, elo: guests.isGuest(c.lb.uid) ? null : (c.isBot ? botElo(c.lb.uid) : 0) || (su && su.elo) || 1000, gems: (su && su.diamonds) || 0, wins: (su && su.wins) || 0, hasAv: !!(su && require('./store').avOf(su)) || (!!c.isBot && !!botX(c.lb.uid).a), bot: !!c.isBot, prem: !!(su && require('./store').isPremium(su)), ...((_bd && _bd.adm && !dragOpen()) ? { adm: 1 } : {}) }); }   // adm: 1 — ro'yxatda faqat adminga ko'rinadi
       else { p.busy = p.busy && !!c.lb.inRoom; if (c.isBot) { p.elo = botElo(c.lb.uid) || p.elo; const x = botX(c.lb.uid); p.hasAv = !!x.a; if (x.n) p.name = x.n; } }
     }
     const _out = [...seen.values()];
@@ -816,12 +824,15 @@ function createLobby({ send, clients, roomsApi }) {
   // Seriya: 1 o'yin, yoki match = bir pozitsiya, ranglar almashgan 2 o'yin
   function makeMatch(a, b, tc, reason, o) {
     o = o || { pos: 'std', games: 1 };
+    const guestGame = guests.isGuest(a.uid) || guests.isGuest(b.uid);
+    if (guests.linked(a.uid) || guests.linked(b.uid)) return false;
+    if (guestGame && o.stake) { toast(a.uid, 'Mehmon bilan tikib o‘ynab bo‘lmaydi'); toast(b.uid, 'Mehmon bilan tikib o‘ynab bo‘lmaydi'); return false; }
     const first = o.color === 'white' ? a : o.color === 'black' ? b : Math.random() < 0.5 ? a : b;
     for (const u of [a.uid,b.uid]) { const t = tblOf(u); if (t && t.simple) tables.delete(t.id); }
     if (o.stake) {   // 💰 ikkala tomon tangasi muzlatiladi
       if (!require('./wager.js').lock(a.uid, b.uid, o.stake)) { toast(a.uid, '💰 Tikib o‘ynash boshlanmadi: tanga yetmadi'); toast(b.uid, '💰 Tikib o‘ynash boshlanmadi: tanga yetmadi'); push(); return false; }
     }
-    const s = { id: hex(4), p: [first, first === a ? b : a], tc, pos: o.pos, total: o.games, voice: !!o.voice, played: 0, pts: {}, opening: null, reason, stake: o.stake || 0, tbl: o.tbl || null, groupAds: o.groupAds || [], unrated: o.unrated === true };
+    const s = { id: hex(4), p: [first, first === a ? b : a], tc, pos: o.pos, total: o.games, voice: !!o.voice, played: 0, pts: {}, opening: null, reason, stake: o.stake || 0, tbl: o.tbl || null, groupAds: o.groupAds || [], unrated: guestGame || o.unrated === true };
     s.pts[a.uid] = 0; s.pts[b.uid] = 0;
     startSeriesGame(s);
     push();
@@ -2034,9 +2045,14 @@ function createLobby({ send, clients, roomsApi }) {
   function hello(c, m) {
     let uid, name, tg = false, campaignStart;
     if (m.initData) {
-      const u = verifyInitData(String(m.initData));
-      if (!u) return err(c, 'Telegram tasdiqlash xatosi');
-      uid = u.id; name = u.name; tg = true; campaignStart=u._campaignStart;
+      const guest = guests.verify(m.initData);
+      const u = guest || verifyInitData(String(m.initData));
+      if (!u) {
+        if (String(m.initData).startsWith('spg.') && require('./store').isReady()) return send(c.ws, { type: 'spGuestExpired' });
+        return err(c, 'Hisob tasdiqlanmadi');
+      }
+      uid = u.id; name = guest ? u.first_name : u.name; tg = !guest;
+      if (tg) campaignStart = u._campaignStart;
     } else {
       if (process.env.REQUIRE_TG === '1') return err(c, 'Faqat Telegram ichidan kirish mumkin');
       if (!/^[A-Za-z0-9]{8,32}$/.test(String(m.guestId || ''))) return err(c, 'Noto‘g‘ri id');
@@ -2136,6 +2152,10 @@ function createLobby({ send, clients, roomsApi }) {
   function handle(c, m) {
     if (!m || typeof m.type !== 'string' || !c.lb) return handleInner(c, m);
     const uid = c.lb.uid;
+    if (m.type.startsWith('lb') && guests.isGuest(uid) && m.type !== 'lbHello') {
+      if (guests.linked(uid)) return send(c.ws, { type: 'spGuestExpired' }), true;
+      if (!GUEST_LOBBY_ACTIONS.has(m.type)) return err(c, 'Bu amal uchun Google yoki Telegram orqali kiring'), true;
+    }
     if(m.type==='lbGroupsList'){
       if(Date.now()-(c.lb.groupsListAt||0)<1000)return true;c.lb.groupsListAt=Date.now();
       const admin=!!c.lb.tg&&economy.isAdmin(uid);
@@ -2482,12 +2502,13 @@ function createLobby({ send, clients, roomsApi }) {
       case 'lbQuick': {
         const tc = tcOf(m.tc);
         const o = cleanOpts(m);
+        if (o.stake && guests.isGuest(me.uid)) return err(c, 'Mehmon rejimida tikish mavjud emas'), true;
         if (o.stake) { const e = require('./wager.js').can(me.uid, o.stake); if (e) return err(c, e), true; }
         if (!quickAvailable(me.uid)) return err(c, 'Avval davom etayotgan o‘yinni tugating'), true;
         const ownFree = tblOf(me.uid); if (ownFree && ownFree.simple) tables.delete(ownFree.id);
         for(const ad of groupQuick.values())if(ad.uid===me.uid&&ad.pending)closeCommandAd(ad);
         dropQuick(me.uid);
-        const other = [...queue.values()].find(x => x.uid !== me.uid && x.tc === tc && x.pos === o.pos && x.games === o.games && !!x.voice === o.voice && (x.stake || 0) === o.stake && quickAvailable(x.uid) && !quickBlocked(me.uid, x.uid));
+        const other = [...queue.values()].find(x => x.uid !== me.uid && guests.isGuest(x.uid) === guests.isGuest(me.uid) && x.tc === tc && x.pos === o.pos && x.games === o.games && !!x.voice === o.voice && (x.stake || 0) === o.stake && quickAvailable(x.uid) && !quickBlocked(me.uid, x.uid));
         if (other) {
           const ads = takeQuickAds(other.uid, me.uid);
           makeMatch({ uid: other.uid, name: connsOf(other.uid)[0].lb.name }, { uid: me.uid, name: me.name }, tc, 'quick', {...o, groupAds:ads});
@@ -2562,6 +2583,7 @@ function createLobby({ send, clients, roomsApi }) {
         const _bAny = botAny(ch.toUid);
         if (_bAny && !botSeen(_bAny, me.uid)) return err(c, _bAny.name + ' hozircha yopiq'), true;   // 🐉 adm bot: ochilmaguncha faqat admin
         if (_bAny) ch.stake = 0;   // botga tikib bo'lmaydi
+        if (ch.stake && (guests.isGuest(ch.fromUid) || guests.isGuest(ch.toUid))) return err(c, 'Mehmon bilan tikib o‘ynab bo‘lmaydi'), true;
         if (ch.stake) { const e = require('./wager.js').can(me.uid, ch.stake); if (e) return err(c, e), true; }
         if (_bAny) {   // bot taklifni darhol qabul qiladi
           if (PREM_BOTS.has(ch.toUid)) { const st = require('./store'); if (!st.isPremium(st.users()[String(me.uid)] || {})) { send(c.ws, { type: 'lbNeedPrem', bot: _bAny.name }); return err(c, '👑 ' + _bAny.name + ' bilan faqat Premium foydalanuvchilar o‘ynay oladi'), true; } }
@@ -2585,9 +2607,9 @@ function createLobby({ send, clients, roomsApi }) {
         if (tblOf(me.uid)) return tr('Avval mavjud stolingizni yoping');
         if (tables.size >= 150) return tr('Stollar juda ko‘p, keyinroq urinib ko‘ring');
         if (!tcOk(m.tc)) return tr('O‘yin vaqti noto‘g‘ri');
-        const rated = m.rated !== false, pos = m.pos === 'idf' ? 'idf' : 'std';
+        const rated = !guests.isGuest(me.uid) && m.rated !== false, pos = m.pos === 'idf' ? 'idf' : 'std';
         const color = !rated && pos === 'std' && ['white','black'].includes(m.color) ? m.color : 'random';
-        const t = {id:'t'+hex(4), no:++tblNo, host:{uid:me.uid,name:me.name,elo:eloOf(me.uid)}, guest:null,
+        const t = {id:'t'+hex(4), no:++tblNo, host:{uid:me.uid,name:me.name,elo:guests.isGuest(me.uid) ? null : eloOf(me.uid)}, guest:null,
           tc:String(m.tc), pos, rated, color, simple:true, stake:0, minElo:0, ready:{}, playing:false, roomId:null, games:0, at:Date.now()};
         dropQuick(me.uid); tables.set(t.id,t); push(); break;
       }
@@ -2595,6 +2617,7 @@ function createLobby({ send, clients, roomsApi }) {
         const tr = text => (toast(me.uid, text), true);
         const t = tables.get(String(m.id));
         if (!t || !t.simple || t.playing || t.guest) return tr('Stol yopilgan yoki band');
+        if (t.rated && guests.isGuest(me.uid)) return tr('Mehmon faqat reytingsiz stolga qo‘shila oladi');
         if (String(t.host.uid) === String(me.uid)) return tr('Bu sizning stolingiz');
         if (tblOf(me.uid)) return tr('Avval o‘z stolingizni yoping');
         if (!quickAvailable(me.uid) || !quickAvailable(t.host.uid)) return tr('O‘yinchi hozir band yoki oflayn');
@@ -2683,6 +2706,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (mine && m.accept && ch.grp && (!queue.has(ch.fromUid) || !quickAvailable(ch.fromUid) || !quickAvailable(me.uid) || quickBlocked(ch.fromUid, me.uid))) { challenges.delete(ch.id); toast(me.uid, 'Qidiruv tugagan yoki o‘yinchi band'); push(); break; }
         challenges.delete(ch.id);
         if (mine && m.accept && ch.grp) { for (const [oid, ox] of challenges) if (ox.grp === ch.grp) challenges.delete(oid); }
+        if (mine && m.accept && ch.stake && (guests.isGuest(ch.fromUid) || guests.isGuest(me.uid))) return err(c, 'Mehmon bilan tikib o‘ynab bo‘lmaydi'), true;
         if (mine && m.accept && ch.stake) { const e = require('./wager.js').can(me.uid, ch.stake); if (e) { toast(me.uid, e); toast(ch.fromUid, '💰 ' + me.name + ' tikishni qabul qila olmadi'); push(); break; } }
         if (mine && m.accept) {
           const ads = ch.grp ? takeQuickAds(ch.fromUid,ch.toUid) : [];
@@ -2969,13 +2993,16 @@ function createLobby({ send, clients, roomsApi }) {
       }
       case 'lbFriendNew': {
         for (const [k, f] of friends) if ((f.fromUid === me.uid && !f.toUid) || Date.now() - f.at > 1800000) friends.delete(k);
-        const fr = { id: 'f' + hex(4), fromUid: me.uid, fromName: me.name, tc: tcOf(m.tc), opts: cleanOpts(m), at: Date.now() };
+        const fr = { id: 'f' + hex(4), fromUid: me.uid, fromName: me.name, tc: tcOf(m.tc), opts: cleanOpts(guests.isGuest(me.uid) ? {...m, stake: 0} : m), at: Date.now() };
         friends.set(fr.id, fr);
         send(c.ws, { type: 'lbFriendLink', id: fr.id });
         break;
       }
       case 'lbFriendJoin': {
-        if (/^q[0-9a-f]{24}$/.test(String(m.id || ''))) return joinGroupQuick(c, String(m.id));
+        if (/^q[0-9a-f]{24}$/.test(String(m.id || ''))) {
+          if (guests.isGuest(me.uid)) return err(c, 'Guruh e’lonidan o‘ynash uchun hisobingizga kiring'), true;
+          return joinGroupQuick(c, String(m.id));
+        }
         const fr = friends.get(String(m.id || ''));
         if (!fr || Date.now() - fr.at > 1800000) return err(c, 'Havola eskirgan. Do‘stingizdan yangisini so‘rang'), true;
         if (fr.fromUid === me.uid) return err(c, 'Bu sizning havolangiz'), true;
