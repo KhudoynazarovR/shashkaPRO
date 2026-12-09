@@ -486,7 +486,7 @@ function createLobby({ send, clients, roomsApi }) {
   setInterval(() => { const n = Date.now(); for (const [k, v] of rejCd) if (v < n) rejCd.delete(k); }, 10 * 60000).unref();
   const eloOf = uid => { try { return Number((require('./store').users()[String(uid)] || {}).elo) || 1000; } catch (e) { return 1000; } };
   const tblOf = uid => [...tables.values()].find(t => t.host.uid === uid || (t.guest && t.guest.uid === uid));
-  const pubTbl = t => ({ id: t.id, no: t.no, host: t.host, guest: t.guest, tc: t.tc, stake: t.stake, pos: t.pos, minElo: t.minElo, ready: Object.keys(t.ready), playing: !!t.playing, roomId: t.roomId || null, games: t.games });
+  const pubTbl = t => ({ id: t.id, no: t.no, host: t.host, guest: t.guest, tc: t.tc, stake: t.stake, pos: t.pos, minElo: t.minElo, ready: Object.keys(t.ready), playing: !!t.playing, roomId: t.roomId || null, games: t.games, simple: !!t.simple, rated: t.rated !== false, color: t.color || 'random' });
   const tournaments = new Map(); // tid -> t
   const callAt = new Map();      // 📣 klub chaqirig'i: cid -> oxirgi vaqt (10 daqiqada bir marta)
   global.__tRunning = () => { for (const t of tournaments.values()) if (t.status === 'running') return true; return false; };   // 🌐 lidraughts: turnir paytida yangi chaqiruv yo'q
@@ -815,11 +815,12 @@ function createLobby({ send, clients, roomsApi }) {
   // Seriya: 1 o'yin, yoki match = bir pozitsiya, ranglar almashgan 2 o'yin
   function makeMatch(a, b, tc, reason, o) {
     o = o || { pos: 'std', games: 1 };
-    const first = Math.random() < 0.5 ? a : b;
+    const first = o.color === 'white' ? a : o.color === 'black' ? b : Math.random() < 0.5 ? a : b;
+    for (const u of [a.uid,b.uid]) { const t = tblOf(u); if (t && t.simple) tables.delete(t.id); }
     if (o.stake) {   // 💰 ikkala tomon tangasi muzlatiladi
       if (!require('./wager.js').lock(a.uid, b.uid, o.stake)) { toast(a.uid, '💰 Tikib o‘ynash boshlanmadi: tanga yetmadi'); toast(b.uid, '💰 Tikib o‘ynash boshlanmadi: tanga yetmadi'); push(); return false; }
     }
-    const s = { id: hex(4), p: [first, first === a ? b : a], tc, pos: o.pos, total: o.games, voice: !!o.voice, played: 0, pts: {}, opening: null, reason, stake: o.stake || 0, tbl: o.tbl || null, groupAds: o.groupAds || [] };
+    const s = { id: hex(4), p: [first, first === a ? b : a], tc, pos: o.pos, total: o.games, voice: !!o.voice, played: 0, pts: {}, opening: null, reason, stake: o.stake || 0, tbl: o.tbl || null, groupAds: o.groupAds || [], unrated: o.unrated === true };
     s.pts[a.uid] = 0; s.pts[b.uid] = 0;
     startSeriesGame(s);
     push();
@@ -830,7 +831,7 @@ function createLobby({ send, clients, roomsApi }) {
   global.__lbRematch = function (room) {
     try {
       const a = { uid: String(room.black.uid), name: room.black.name }, b = { uid: String(room.white.uid), name: room.white.name };
-      const s = { id: hex(4), p: [a, b], tc: room.tc || '3+2', pos: room.opening ? 'idf' : 'std', total: 1, voice: false, played: 0, pts: {}, opening: null, reason: 'rematch', stake: 0, tbl: null };
+      const s = { id: hex(4), p: [a, b], tc: room.tc || '3+2', pos: room.opening ? 'idf' : 'std', total: 1, voice: false, played: 0, pts: {}, opening: null, reason: 'rematch', stake: 0, tbl: null, unrated: !!room.unrated };
       s.pts[a.uid] = 0; s.pts[b.uid] = 0;
       startSeriesGame(s); push();
     } catch (e) { console.log('[revansh]', e.message); }
@@ -844,6 +845,7 @@ function createLobby({ send, clients, roomsApi }) {
     openRoom(roomId, s.tc, w, k, false, s.opening, false, s.voice);
     if (s.stake) { const _r = roomsApi.get(roomId); if (_r) _r.stake = s.stake; }
     const quickRoom = roomsApi.get(roomId);
+    if (quickRoom && s.unrated) quickRoom.unrated = true;
     if (quickRoom && s.reason === 'quick' && s.total === 1 && !s.stake && !s.voice) {
       quickRoom.quickFirst = true; quickRoom.quickDeadline = Date.now() + 15000;
       quickRoom.quickOptions = { tc: s.tc, pos: s.pos, games: 1, voice: false, stake: 0 };
@@ -2397,7 +2399,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (m.type === 'lbInRoom') { const v = !!m.v; if (c.lb.inRoom !== v) { c.lb.inRoom = v; push(); } if (!v) resumeDraughtsArena(c); return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
     const me = c.lb;
     {   // ⛔ o'yin taqiqi: odamlar bilan o'yin, turnir, simul yopiq (botlar va masalalar ochiq)
-      const PB = ['lbQuick', 'lbChallenge', 'lbTblNew', 'lbTblSit', 'lbTblReady', 'lbFriendNew', 'lbFriendJoin', 'lbTJoin', 'lbTCreate', 'lbSJoin', 'lbSCreate'];
+      const PB = ['lbQuick', 'lbChallenge', 'lbTblNew', 'lbTblSit', 'lbTblReady', 'lbFreeTblNew', 'lbFreeTblJoin', 'lbFriendNew', 'lbFriendJoin', 'lbTJoin', 'lbTCreate', 'lbSJoin', 'lbSCreate'];
       if ((PB.includes(m.type) || (m.type === 'lbRespond' && m.accept)) && !(m.type === 'lbChallenge' && /^bot(_|$)/.test(String(m.toUid)))) { const _pb = require('./mod.js').playText(me.uid); if (_pb) return err(c, _pb), true; }
     }
 
@@ -2481,6 +2483,7 @@ function createLobby({ send, clients, roomsApi }) {
         const o = cleanOpts(m);
         if (o.stake) { const e = require('./wager.js').can(me.uid, o.stake); if (e) return err(c, e), true; }
         if (!quickAvailable(me.uid)) return err(c, 'Avval davom etayotgan o‘yinni tugating'), true;
+        const ownFree = tblOf(me.uid); if (ownFree && ownFree.simple) tables.delete(ownFree.id);
         for(const ad of groupQuick.values())if(ad.uid===me.uid&&ad.pending)closeCommandAd(ad);
         dropQuick(me.uid);
         const other = [...queue.values()].find(x => x.uid !== me.uid && x.tc === tc && x.pos === o.pos && x.games === o.games && !!x.voice === o.voice && (x.stake || 0) === o.stake && quickAvailable(x.uid) && !quickBlocked(me.uid, x.uid));
@@ -2574,6 +2577,34 @@ function createLobby({ send, clients, roomsApi }) {
         push();
         break;
       }
+      // Oddiy ochiq stollar: tikishsiz, bir bosishda o'yin boshlanadi.
+      case 'lbFreeTblNew': {
+        const tr = text => (toast(me.uid, text), true);
+        if (!quickAvailable(me.uid)) return tr('Avval davom etayotgan o‘yinni tugating');
+        if (tblOf(me.uid)) return tr('Avval mavjud stolingizni yoping');
+        if (tables.size >= 150) return tr('Stollar juda ko‘p, keyinroq urinib ko‘ring');
+        if (!tcOk(m.tc)) return tr('O‘yin vaqti noto‘g‘ri');
+        const rated = m.rated !== false, pos = m.pos === 'idf' ? 'idf' : 'std';
+        const color = !rated && pos === 'std' && ['white','black'].includes(m.color) ? m.color : 'random';
+        const t = {id:'t'+hex(4), no:++tblNo, host:{uid:me.uid,name:me.name,elo:eloOf(me.uid)}, guest:null,
+          tc:String(m.tc), pos, rated, color, simple:true, stake:0, minElo:0, ready:{}, playing:false, roomId:null, games:0, at:Date.now()};
+        dropQuick(me.uid); tables.set(t.id,t); push(); break;
+      }
+      case 'lbFreeTblJoin': {
+        const tr = text => (toast(me.uid, text), true);
+        const t = tables.get(String(m.id));
+        if (!t || !t.simple || t.playing || t.guest) return tr('Stol yopilgan yoki band');
+        if (String(t.host.uid) === String(me.uid)) return tr('Bu sizning stolingiz');
+        if (tblOf(me.uid)) return tr('Avval o‘z stolingizni yoping');
+        if (!quickAvailable(me.uid) || !quickAvailable(t.host.uid)) return tr('O‘yinchi hozir band yoki oflayn');
+        if (quickBlocked(t.host.uid, me.uid)) return tr('Bu stolga qo‘shila olmaysiz');
+        if (require('./mod.js').playText(t.host.uid)) return tr('Bu o‘yinchi bilan hozir o‘ynab bo‘lmaydi');
+        // Synchronous claim: two simultaneous join requests cannot create two games.
+        tables.delete(t.id); dropQuick(t.host.uid); dropQuick(me.uid);
+        makeMatch({uid:t.host.uid,name:t.host.name},{uid:me.uid,name:me.name},t.tc,'freeTable',
+          {pos:t.pos,games:1,voice:false,stake:0,color:t.color,unrated:!t.rated});
+        break;
+      }
       case 'lbTblNew': {   // stol ochish
         const tr = text => (toast(me.uid, text), true);
         if (tblOf(me.uid)) return tr('Siz allaqachon stoldasiz');
@@ -2587,7 +2618,7 @@ function createLobby({ send, clients, roomsApi }) {
       }
       case 'lbTblSit': {
         const tr = text => (toast(me.uid, text), true);
-        const t = tables.get(String(m.id)); if (!t) return tr('Stol yopilgan');
+        const t = tables.get(String(m.id)); if (!t || t.simple) return tr('Stol yopilgan');
         if (t.host.uid === me.uid) return true;
         if (t.guest) return tr('Bu stolda joy band');
         if (tblOf(me.uid)) return tr('Avval o‘z stolingizdan turing');
