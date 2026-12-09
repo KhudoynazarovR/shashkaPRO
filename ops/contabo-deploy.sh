@@ -29,8 +29,11 @@ if ! git merge-base --is-ancestor "$previous" "$target"; then
   git log --oneline --left-right --cherry-pick HEAD...origin/main
   exit 1
 fi
-if [[ -n $(git status --porcelain --untracked-files=no) ]]; then
-  echo 'Contabo has tracked local changes. Review these files before deploying:' >&2
+# These tracked files also receive live writes. A fast-forward leaves their
+# local contents in place, or stops if the target would overwrite them.
+if ! git diff --cached --quiet ||
+   ! git diff --quiet -- . ':(exclude)feedback.txt' ':(exclude)tournaments.json'; then
+  echo 'Contabo has local source edits or staged changes. Review the checkout:' >&2
   git status --short --untracked-files=no >&2
   exit 1
 fi
