@@ -229,6 +229,8 @@
       s.textContent="#freeTblOv{position:fixed;inset:0;z-index:100040;background:#11153c;color:#fff;overflow:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 14px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;font:15px system-ui,sans-serif}#freeTblOv *{box-sizing:border-box}#freeTblOv .ftWrap{max-width:540px;margin:auto}#freeTblOv .ftHead,#freeTblOv .ftRow{display:flex;align-items:center;gap:8px}#freeTblOv .ftHead{justify-content:space-between;margin-bottom:14px;font-size:20px;font-weight:800}#freeTblOv button{border:0;border-radius:10px;background:#2b305b;color:#fff;padding:11px;font:700 15px system-ui;cursor:pointer}#freeTblOv button.on{background:#7443bc}#freeTblOv button:disabled{opacity:.45;cursor:default}#freeTblOv .ftGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#freeTblOv .ftRow button{flex:1}#freeTblOv .ftLabel{display:block;color:#bec2df;margin:12px 0 6px;font-size:13px}#freeTblOv .ftGo{background:#79a63d;width:100%;margin-top:14px;font-size:18px}#freeTblOv .ftCard{background:#191d46;border:1px solid #363b68;border-radius:14px;padding:12px;margin:8px 0}#freeTblOv small{color:#b6bcda;display:block}#freeTblOv input[type=range]{width:100%;accent-color:#7fb847}#freeTblOv .ftPiece{display:block;width:30px;height:30px;border:2px solid #a2a6bf;border-radius:50%;margin:0 auto 4px}#freeTblOv .ftPiece.random{background:linear-gradient(90deg,#f4e8ce 50%,#202127 50%)}#freeTblOv .ftPiece.white{background:#f4e8ce}#freeTblOv .ftPiece.black{background:#202127}";
       document.head.appendChild(s);
     }
+    var ftMessage = "";
+    function freeTableMessage(message){ftMessage=String(message||""); renderFreeTables(true);}
     function renderFreeTables(force){
       var ov=$("freeTblOv");if(!ov)return;
       var list=((S&&S.tables)||[]).filter(function(t){return t.simple&&!t.playing&&!t.guest;});
@@ -251,9 +253,10 @@
         list.filter(function(t){return t!==mine;}).forEach(function(t){h+="<div class='ftCard ftRow'><div style='flex:1;min-width:0;overflow-wrap:anywhere'><b>"+esc(t.host.name)+"</b><small>"+esc(String(t.host.elo))+" · "+(t.pos==="idf"?"IDF 780":"Standart")+" · "+(t.rated?"Reytingli":"Reytingsiz")+"</small></div><b>"+esc(t.tc)+"</b><button data-ftjoin='"+esc(t.id)+"' style='background:#385d3d;flex:none'"+(mine?" disabled":"")+">▶</button></div>";});
         if(!list.length)h+="<div class='ftCard'><small>Hozir ochiq stol yo‘q.</small></div>";
       }
+      if(ftMessage)h+="<div role='status' class='ftCard' style='color:#ffda94'>"+esc(ftMessage)+"</div>";
       ov.innerHTML=h+"</div>";
       $("ftX").onclick=function(){FT.form=false;FT.custom=false;ov.remove();};
-      if($("ftNew"))$("ftNew").onclick=function(){FT.form=true;renderFreeTables(true);};
+      if($("ftNew"))$("ftNew").onclick=function(){ftMessage="";FT.form=true;renderFreeTables(true);};
       if($("ftLeave"))$("ftLeave").onclick=function(){sendMsg({type:"lbTblLeave",id:mine.id});};
       if($("ftCustom"))$("ftCustom").onclick=function(){FT.custom=!FT.custom;renderFreeTables(true);};
       if($("ftMin")){
@@ -262,10 +265,10 @@
         A.oninput=B.oninput=sync;sync();$("ftTimeOk").onclick=function(){sync();FT.custom=false;renderFreeTables(true);};
       }
       [].forEach.call(ov.querySelectorAll("[data-ft]"),function(b){b.onclick=function(){var q=b.getAttribute("data-ft").split(":");FT[q[0]]=q[0]==="rated"?q[1]==="true":q[1];if(q[0]==="tc")FT.custom=false;if(FT.rated||FT.pos==="idf")FT.color="random";renderFreeTables(true);};});
-      if($("ftCreate"))$("ftCreate").onclick=function(){if(!uid)return; if(!ready||!ws||ws.readyState!==1){$("ftCreate").textContent="Ulanish kutilmoqda";return;}try{localStorage.setItem("freeTableForm",JSON.stringify(FT));}catch(e){} FT.form=false;FT.custom=false;sendMsg({type:"lbFreeTblNew",tc:FT.tc,pos:FT.pos,rated:FT.rated,color:FT.color});renderFreeTables(true);};
+      if($("ftCreate"))$("ftCreate").onclick=function(){if(!uid||!ready||!ws||ws.readyState!==1){freeTableMessage("Serverga ulanish kutilmoqda");return;}ftMessage="";try{localStorage.setItem("freeTableForm",JSON.stringify(FT));}catch(e){} FT.form=false;FT.custom=false;sendMsg({type:"lbFreeTblNew",tc:FT.tc,pos:FT.pos,rated:FT.rated,color:FT.color});renderFreeTables(true);};
       [].forEach.call(ov.querySelectorAll("[data-ftjoin]"),function(b){b.onclick=function(){if(!ready||!ws||ws.readyState!==1)return;b.disabled=true;sendMsg({type:"lbFreeTblJoin",id:b.getAttribute("data-ftjoin")});};});
     }
-    window.lbFreeTables=function(){freeCss();var ov=$("freeTblOv");if(!ov){ov=document.createElement("div");ov.id="freeTblOv";document.body.appendChild(ov);}renderFreeTables(true);};
+    window.lbFreeTables=function(){ftMessage="";freeCss();var ov=$("freeTblOv");if(!ov){ov=document.createElement("div");ov.id="freeTblOv";document.body.appendChild(ov);}renderFreeTables(true);};
     // 💰 aniq o'yinchiga taklif: vaqt + tikish bitta oynada (profil va onlayn ro'yxatdan)
     window.lbStakeInvite = function (uid, name, stake0) {
       uid = String(uid); var old = $("lbSiOv"); if (old) old.remove();
@@ -405,8 +408,10 @@
           if (!_mgQ.loading) { _mgQ.loading = 1; var _mgs = document.createElement("script"); _mgs.src = "/mghub.js?v=1"; _mgs.onload = function () { var q = window.__mgQ || []; window.__mgQ = []; q.forEach(function (x) { try { window.spMgMsg(x); } catch (e) {} }); }; document.head.appendChild(_mgs); }
         }
       } else if (m.type === "lbToast") {
+        if ($("freeTblOv")) freeTableMessage(m.text);
         toast(esc(m.text), null, 7000);
-      } else if (m.type === "error" && (panelOpen || Date.now() - (window.__siAt || 0) < 5000)) {
+      } else if (m.type === "error" && (panelOpen || $("freeTblOv") || Date.now() - (window.__siAt || 0) < 5000)) {
+        if ($("freeTblOv")) freeTableMessage(m.message);
         toast("⚠️ " + esc(m.message), null, 5000);
       }
     }
@@ -469,7 +474,7 @@
       if (regionalTarget) regionalGo(regionalTarget.id, regionalTarget.tid);
     }
     function onGo(m) {
-      if (m.reason === "quick" && /^L[0-9a-f]{10}$/.test(String(m.roomId))) {
+      if ((m.reason === "quick" || m.reason === "freeTable") && /^L[0-9a-f]{10}$/.test(String(m.roomId))) {
         if (EMB) return; // the parent receives the same assignment
         if (m.roomId === curRoom) return;
         if (inRoom && window.__rcLive && window.__rcLive()) return;

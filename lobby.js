@@ -2399,7 +2399,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (m.type === 'lbInRoom') { const v = !!m.v; if (c.lb.inRoom !== v) { c.lb.inRoom = v; push(); } if (!v) resumeDraughtsArena(c); return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
     const me = c.lb;
     {   // ⛔ o'yin taqiqi: odamlar bilan o'yin, turnir, simul yopiq (botlar va masalalar ochiq)
-      const PB = ['lbQuick', 'lbChallenge', 'lbTblNew', 'lbTblSit', 'lbTblReady', 'lbFriendNew', 'lbFriendJoin', 'lbTJoin', 'lbTCreate', 'lbSJoin', 'lbSCreate'];
+      const PB = ['lbQuick', 'lbChallenge', 'lbTblNew', 'lbTblSit', 'lbTblReady', 'lbFreeTblNew', 'lbFreeTblJoin', 'lbFriendNew', 'lbFriendJoin', 'lbTJoin', 'lbTCreate', 'lbSJoin', 'lbSCreate'];
       if ((PB.includes(m.type) || (m.type === 'lbRespond' && m.accept)) && !(m.type === 'lbChallenge' && /^bot(_|$)/.test(String(m.toUid)))) { const _pb = require('./mod.js').playText(me.uid); if (_pb) return err(c, _pb), true; }
     }
 
@@ -2598,6 +2598,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (tblOf(me.uid)) return tr('Avval o‘z stolingizni yoping');
         if (!quickAvailable(me.uid) || !quickAvailable(t.host.uid)) return tr('O‘yinchi hozir band yoki oflayn');
         if (quickBlocked(t.host.uid, me.uid)) return tr('Bu stolga qo‘shila olmaysiz');
+        if (require('./mod.js').playText(t.host.uid)) return tr('Bu o‘yinchi bilan hozir o‘ynab bo‘lmaydi');
         // Synchronous claim: two simultaneous join requests cannot create two games.
         tables.delete(t.id); dropQuick(t.host.uid); dropQuick(me.uid);
         makeMatch({uid:t.host.uid,name:t.host.name},{uid:me.uid,name:me.name},t.tc,'freeTable',
