@@ -125,9 +125,33 @@ test('guest identity, unrated table, real game, archive and Telegram upgrade sur
   const roomId = leftGame.roomId;
   left.send({ type: 'roomJoin', roomId, initData: a.initData, assigned: true });
   right.send({ type: 'roomJoin', roomId, initData: b.initData, assigned: true });
-  await Promise.all([left.take(m => m.type === 'roomState'), right.take(m => m.type === 'roomState')]);
+  await Promise.all([
+    left.take(m => m.type === 'roomState' && m.whiteOnline && m.blackOnline),
+    right.take(m => m.type === 'roomState' && m.whiteOnline && m.blackOnline)
+  ]);
+  const roomUpdate = m => m.roomId === roomId && ['roomSpectators', 'roomState'].includes(m.type)
+    && (m.type === 'roomSpectators' || (m.whiteOnline && m.blackOnline));
+  const { data: viewer } = await create('e');
+  const spectator = await socket(t, first.origin);
+  spectator.send({ type: 'roomJoin', roomId, initData: viewer.initData });
+  const watchState = await spectator.take(m => m.type === 'roomState');
+  assert.equal(watchState.color, 'spectator');
+  assert.equal(watchState.spectators, 1);
+  for (const player of [left, right]) {
+    const update = await player.take(roomUpdate);
+    assert.equal(update.type, 'roomSpectators');
+    assert.deepEqual(update.spectatorNames, [viewer.user.first_name]);
+    assert.equal(update.position, undefined);
+    assert.equal(update.clock, undefined);
+  }
   left.send({ type: 'roomMove', roomId, move: { from: { r: 5, c: 0 }, to: { r: 4, c: 1 }, captures: [] } });
-  await right.take(m => m.type === 'roomMove');
+  await Promise.all([right.take(m => m.type === 'roomMove'), spectator.take(m => m.type === 'roomMove')]);
+  spectator.close();
+  for (const player of [left, right]) {
+    const update = await player.take(roomUpdate);
+    assert.equal(update.type, 'roomSpectators');
+    assert.equal(update.spectators, 0);
+  }
   right.send({ type: 'roomResign', roomId });
   await left.take(m => m.type === 'roomFinished');
   assert.deepEqual((await api('/api/profile', { auth: a.initData })).data,
