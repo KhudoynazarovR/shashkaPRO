@@ -19,6 +19,8 @@ function apply(u, s, opp) {
 
 // Faqat ikkala o'yinchi ham ro'yxatdan o'tgan bo'lsa (mehmonlar hisoblanmaydi)
 function record(whiteId, blackId, winner, tc) {
+  const { isGuest } = require('./guests');
+  if (isGuest(whiteId) || isGuest(blackId)) return;
   const w = user(whiteId), b = user(blackId);
   if (!w || !b || w === b) return;
   const sw = winner === 'white' ? 1 : winner === 'black' ? 0 : 0.5;

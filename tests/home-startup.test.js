@@ -27,7 +27,7 @@ function authHarness(hours, answer) {
  assert(start>=0&&end>start);
  const now=1e9, initial={initData:'old',refresh:'refresh',at:now-hours*3600000};
  let saved=initial,applied=null,reloaded=0,calls=0;
- const ctx={Date:{now:()=>now},load:()=>saved,save:a=>saved=a,sess:j=>j,apply:a=>applied=a,tg:{initData:''},W:{location:{reload:()=>reloaded++}},localStorage:{removeItem:()=>saved=null},KEY:'spAuth',document:{getElementById:()=>null},fetch:()=>{calls++;return Promise.resolve({json:()=>Promise.resolve(answer)})},setTimeout:()=>1,clearTimeout:()=>{},AbortController};
+ const ctx={Date:{now:()=>now},load:()=>saved,save:a=>saved=a,sess:j=>j,apply:a=>applied=a,tg:{initData:''},W:{location:{reload:()=>reloaded++}},remove:()=>saved=null,startGuest:()=>{},KEY:'spAuth',document:{getElementById:()=>null},fetch:()=>{calls++;return Promise.resolve({json:()=>Promise.resolve(answer)})},setTimeout:()=>1,clearTimeout:()=>{},AbortController};
  vm.runInNewContext('(function(){'+raw.slice(start,end)+'})()',ctx);
  return {applied:()=>applied,reloaded:()=>reloaded,calls:()=>calls,saved:()=>saved};
 }

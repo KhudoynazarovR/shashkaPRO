@@ -93,9 +93,11 @@
   function drawMe() {
     var c = document.getElementById('pfCard'); if (!c) return;
     var id = myId(), d = me || {}, nm0 = d.name || myName() || 'Mehmon';
-    var av = id ? '<img src="/api/av/' + encodeURIComponent(id) + '" alt="" onerror="this.parentNode.textContent=\'' + esc(nm0.charAt(0).toUpperCase()).replace(/'/g, '') + '\'">' : esc(nm0.charAt(0).toUpperCase());
+    var guest = window.SP_GUEST || d.guest;
+    var av = id && !guest ? '<img src="/api/av/' + encodeURIComponent(id) + '" alt="" onerror="this.parentNode.textContent=\'' + esc(nm0.charAt(0).toUpperCase()).replace(/'/g, '') + '\'">' : esc(nm0.charAt(0).toUpperCase());
     var coins = (d.diamonds == null ? '—' : String(d.diamonds)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');   // 17200 → 17 200
     var html = '<div class="pfA">' + av + '</div><div class="pfB"><div class="pfN">' + esc(nm0) + '</div><div class="pfC"><i class="pfCo"></i>' + coins + '</div><div class="pfE">⚡ ' + (d.elo == null ? '—' : d.elo) + ' <small>reyting</small></div></div><div class="pfG">›</div>';
+    if (guest) html = '<div class="pfA">' + av + '</div><div class="pfB"><div class="pfN">' + esc(nm0) + '</div><div class="pfE">Reytingsiz</div></div><div class="pfG">›</div>';
     if (c.__h !== html) { c.__h = html; c.innerHTML = html; }
   }
   function openProfile() {

@@ -345,9 +345,30 @@
     };
   };
 
+  function guestStats(d) {
+    return '<div class="pf-grid">' +
+      card('🎮', '#22a489', d.games, 'Jami o‘yinlar') +
+      card('🏆', '#d49a35', d.wins, 'G‘alaba') +
+      card('🤝', '#ca7338', d.draws, 'Durang') +
+      card('✖️', '#c64462', d.losses, 'Mag‘lubiyat') + '</div>';
+  }
+
   window.nvProfile = function (pg) {
     var u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
     var name = ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || 'Mehmon';
+    if (window.SP_WEB && (window.SP_GUEST || !initData)) {
+      pg.innerHTML = '<div class="pf-hero"><div class="pf-nm">' + esc(name) + '</div><div class="pf-on">Reytingsiz</div></div>' +
+        '<div id="pfGuestStats" class="pf-box" role="status">' + (initData ? 'Yuklanmoqda…' : 'Mehmon hisobi tayyorlanmoqda…') + '</div>' +
+        '<button class="pf-bt" id="pfGuestArchive">O‘yinlarim</button><button class="pf-bt" id="pfGuestLink">Hisobga kirish va natijalarni saqlash</button>';
+      pg.querySelector('#pfGuestLink').onclick = function () { if (window.spOpenLogin) window.spOpenLogin(); };
+      pg.querySelector('#pfGuestArchive').onclick = function () { if (window.mnArchOpen) window.mnArchOpen('mine'); };
+      var stats = pg.querySelector('#pfGuestStats');
+      if (initData) api('/api/profile').then(function (d) {
+        if (d.error) throw new Error(d.error);
+        stats.innerHTML = guestStats(d);
+      }).catch(function () { stats.textContent = 'Statistikani yuklab bo‘lmadi.'; });
+      return;
+    }
     var av = u.id
       ? '<img class="pf-av" src="/api/av/' + u.id + '?t=' + Date.now() + '" onerror="this.outerHTML=&quot;<div class=pf-av>👤</div>&quot;">'
       : '<div class="pf-av">👤</div>';
@@ -505,6 +526,7 @@
         card('📊', 'linear-gradient(135deg,#8e3bf0,#c05cf0)', pct + '%', 'G‘alaba foizi') +
         card('🔥', 'linear-gradient(135deg,#ff7a18,#ffb347)', d.streak, 'Joriy seriya') +
         '</div><div id="pfSoc"></div>';
+      if (d.guestStats && d.guestStats.games) h += '<div class="pf-box"><h3>Mehmon rejimidagi natijalar</h3>' + guestStats(d.guestStats) + '</div>';
       h += '<div class="pf-box"><h3>Oxirgi o‘yinlar</h3>';
       if (!d.hist.length) h += '<div class="pf-l">Hali o‘yin yo‘q</div>';
       d.hist.forEach(function (x) {

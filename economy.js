@@ -4,6 +4,7 @@ try { require('./lidraughts.js'); } catch (e) { console.log('[lidraughts] yuklan
 'use strict';
 const store = require('./store');
 const { verifyInitData } = require('./auth');
+const guests = require('./guests');
 setTimeout(() => { try { require('./pztour.js').init(store); } catch (e) { console.log('[pzt init]', e.message); } }, 3000);
 setTimeout(() => { try { require('./quests.js').init(store); } catch (e) { console.log('[quests init]', e.message); } }, 4000);
 setTimeout(() => { try { require('./leagues.js').init(store); } catch (e) { console.log('[leagues init]', e.message); } }, 4500);
@@ -475,7 +476,7 @@ function handle(req, res, url) {
     return true;
   }
   if (p === '/api/archive/replay' && req.method === 'GET') {
-    const u = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    const u = guests.verify(req.headers['x-init-data']) || verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!u) { send(res,401,{error:'auth'}); return true; }
     const key = url.searchParams.get('key') || '';
     if (!/^[a-f0-9]{64}$/.test(key)) { send(res,400,{error:'key'}); return true; }
@@ -487,11 +488,11 @@ function handle(req, res, url) {
     return true;
   }
   if (p === '/api/archive' && req.method === 'GET') {
-    const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    const _tg = guests.verify(req.headers['x-init-data']) || verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const scope = url.searchParams.get('scope') || 'mine';
     const before = url.searchParams.get('before') || '';
-    require('./gamearchive').list(scope, String(_tg.id), before).then(async d => { try { Object.assign(d,await require('./weeklysrv').listStats(d.list,String(_tg.id),isAdmin(_tg.id))); } catch(e) {} send(res,200,d); }).catch(e => {
+    require('./gamearchive').list(scope, guests.identities(_tg.id), before).then(async d => { try { if (!guests.isGuest(_tg.id)) Object.assign(d,await require('./weeklysrv').listStats(d.list,String(_tg.id),isAdmin(_tg.id))); } catch(e) {} send(res,200,d); }).catch(e => {
       console.error('[gamearchive] list:', e.message);
       send(res, e.message === 'Invalid archive cursor' ? 400 : 503, { error: 'archive_unavailable' });
     });
@@ -499,13 +500,20 @@ function handle(req, res, url) {
   }
   // 🏠 bosh sahifa: oxirgi o'yinlar, masalalar, reyting (yengil — bitta so'rov)
   if (p === '/api/home' && req.method === 'GET') {
-    const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    const _tg = guests.verify(req.headers['x-init-data']) || verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const _id = String(_tg.id), _u = store.users()[_id] || {}, _dk = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10), _pd = store.db.pzDay;
-    const arch = (_u.arch || []).slice(0, 5).map(g => {
-      const me = g.wu === _id ? 'white' : g.bu === _id ? 'black' : (g.w && g.w === _u.name ? 'white' : g.b && g.b === _u.name ? 'black' : null);
+    const ids = guests.identities(_id);
+    const recent = new Map();
+    for (const id of ids) for (const g of (store.users()[id]?.arch || []).slice(0, 5)) recent.set(JSON.stringify([g.id, g.at, g.wu, g.bu]), g);
+    const arch = [...recent.values()].sort((a, b) => b.at - a.at).slice(0, 5).map(g => {
+      const me = ids.includes(g.wu) ? 'white' : ids.includes(g.bu) ? 'black' : (g.w && g.w === _u.name ? 'white' : g.b && g.b === _u.name ? 'black' : null);
       return { id: g.id, at: g.at, w: g.w, b: g.b, win: g.win, tc: g.tc, me, oe: me === 'white' ? g.be : me === 'black' ? g.we : null, m: g.m, o: g.o, f: g.f };
     });
+    if (guests.isGuest(_id)) {
+      send(res, 200, { name: _tg.first_name, guest: true, diamonds: null, elo: null, arch, fx: store.db.hxFx !== false, tick: store.db.hxTick !== false });
+      return true;
+    }
     let _rt = null; try { _rt = require('./glicko.js').view(_u); } catch (e) {}
     send(res, 200, { name: _u.name || '', diamonds: _u.diamonds == null ? null : _u.diamonds, elo: _u.elo || 1500, rt: _rt, solved: (_u.solved || []).length, day: _pd && _pd.d === _dk ? (_pd.c[_id] || 0) : 0, arch, fx: store.db.hxFx !== false, tick: store.db.hxTick !== false,
       pzs: (_u.pzLastDay === _dk || _u.pzLastDay === new Date(Date.now() + 5 * 3600e3 - 864e5).toISOString().slice(0, 10)) ? (_u.pzStreak || 0) : 0 });
@@ -542,7 +550,8 @@ function handle(req, res, url) {
   }
   // ⭐ Reyting jadvali (faqat odamlar): ?cat=bullet|blits|rapid|corr & f=all|friends|region|week ; ?cat=bots — botlar
   if (p === '/api/rating' && req.method === 'GET') {
-    const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN) ||
+      (url.searchParams.get('cat') === 'bots' ? guests.verify(req.headers['x-init-data']) : null);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const G = require('./glicko.js'); G.ensure();
     const _q = new URL(req.url, 'http://x').searchParams, cat = G.CATS.includes(_q.get('cat')) ? _q.get('cat') : (_q.get('cat') === 'bots' ? 'bots' : 'blits'), f = _q.get('f') || 'all';
@@ -1171,6 +1180,11 @@ function handle(req, res, url) {
     return true;
   }
   if (p === '/api/profile' && req.method === 'GET') {
+    const guest = guests.verify(req.headers['x-init-data']);
+    if (guest) {
+      send(res, 200, { guest: true, name: guest.first_name, ...guests.stats(guest.id) });
+      return true;
+    }
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!tg) { send(res, 401, { error: 'auth' }); return true; }
     const u = store.getOrCreate(tg, false);
@@ -1179,6 +1193,7 @@ function handle(req, res, url) {
       ach: require('./ach.js').list(tg.id, true), achNew: _fresh.map(x => x.ic + ' ' + x.name + ' +' + x.coins),
       name: u.name, elo: u.elo || 1000, diamonds: u.diamonds || 0,
       wins: u.wins || 0, losses: u.losses || 0, draws: u.draws || 0, games: u.games || 0,
+      guestStats: guests.stats(tg.id),
       streak: u.streak || 0, bestStreak: u.bestStreak || 0, hist: u.hist || [],
       created: u.created || 0, avatar: store.avOf(u), bio: (typeof u.about === 'string' ? u.about : (typeof u.bio === 'string' ? u.bio : '')), log: (u.log || []).slice(-10).reverse(), premium: store.isPremium(u), adm: isAdmin(String(tg.id))
     });

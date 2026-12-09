@@ -114,7 +114,9 @@
     // 🎨 Admin: hamma uchun standart fon
     if (window.hzIsAdmin && window.hzIsAdmin()) R.push(["🎨", "Platforma foni", "Admin: hamma uchun standart mavzu", function () { if (window.spPlatformThemePicker) window.spPlatformThemePicker(); }]);
     if (window.hzIsAdmin && window.hzIsAdmin()) R.push(["🛠", "Bosh sahifani tahrirlash", "Admin: tugmalar tartibi va ko‘rinishi", function () { var b = document.querySelector('#nvBar button[data-k="pl"]'); if (b) b.click(); setTimeout(function () { if (window.hzEdit) window.hzEdit(); }, 300); }]);
-    if (window.SP_WEB && window.spLogout) R.push(["🚪", "Hisobdan chiqish", "Bu qurilmada hisobdan chiqish", function () { if (confirm("Hisobdan chiqasizmi?")) window.spLogout(); }]);
+    if (window.SP_WEB && window.spOpenLogin && (window.SP_GUEST || !(window.Telegram && Telegram.WebApp && Telegram.WebApp.initData))) {
+      R.push(["🔐", "Hisobga kirish", "Google yoki Telegram orqali", window.spOpenLogin]);
+    } else if (window.SP_WEB && window.spLogout) R.push(["🚪", "Hisobdan chiqish", "Bu qurilmada hisobdan chiqish", function () { if (confirm("Hisobdan chiqasizmi?")) window.spLogout(); }]);
     var h = '<div style="width:100%;background:#141040;color:#fff;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;font-family:system-ui,sans-serif">' +
       '<div style="display:flex;align-items:center;margin-bottom:10px"><b style="font-size:20px">⚙️ Sozlamalar</b><span id="spSetX" style="margin-left:auto;font-size:24px;padding:4px 8px">✕</span></div>';
     R.forEach(function (r, i) {
@@ -421,14 +423,14 @@
       if (m && m.type === "roomLive") draw(m.list || []);
     };
   }
-  function archOpen() {
+  function archOpen(initialScope) {
     var old = document.getElementById('mnArch'); if (old) old.remove();
     var ov = document.createElement('div'); ov.id = 'mnArch';
     ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;background:#0b0e1a;color:#fff;overflow-y:auto;padding:14px;box-sizing:border-box;font-family:inherit';
     document.body.appendChild(ov);
     var head = '<div style="display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700;margin-bottom:12px"><span>📁 Arxiv</span><button id="mnArX" style="border:0;border-radius:12px;padding:8px 14px;background:#262b66;color:#fff">⬅️</button></div>';
     var tabs = [['all','Barcha o‘yinlar'],['beautiful','✨ Chiroyli'],['mine','O‘yinlarim']];
-    var scope = 'all', list = [], next = null, loading = false, error = '', seq = 0, admin = false, partial = false;
+    var scope = initialScope === 'mine' || window.SP_GUEST ? 'mine' : 'all', list = [], next = null, loading = false, error = '', seq = 0, admin = false, partial = false;
     function render() {
       var h = '<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">';
       tabs.forEach(function(t) { h += '<button data-arch-scope="'+t[0]+'" style="flex:1;min-width:80px;border:0;border-radius:10px;padding:10px 5px;color:#fff;background:'+(scope===t[0]?'#236c52':'#262b66')+';font:inherit;font-size:13px">'+t[1]+'</button>'; });
