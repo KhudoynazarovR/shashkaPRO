@@ -250,14 +250,15 @@
     d.innerHTML = '<div><div style="display:flex;align-items:center"><b style="font-size:20px">👥 Do‘st bilan o‘ynash</b><span data-x="1" style="margin-left:auto;font-size:24px;padding:4px 8px">✕</span></div>' +
       '<div style="margin-top:6px;color:#a9acd6;font-size:14px">⏱ Vaqt: ' + tcLabel(TC) + '</div>' +
       '<button class="it" data-f="link"><span>🔗</span><div>Havola yuborish<small>Telegram’da do‘stingizga yuboring — bosishi bilan o‘yin boshlanadi</small></div></button>' +
-      '<button class="it" data-f="list"><span>🟢</span><div>Onlayn do‘stlar' + (s.friendsOnline ? ' (' + s.friendsOnline + ')' : '') + '<small>Ro‘yxatdan tanlab, o‘yinga chaqiring</small></div></button></div>';
+      '<button class="it" data-f="list"><span>🟢</span><div>Onlayn do‘stlar' + (s.friendsOnline ? ' (' + s.friendsOnline + ')' : '') + '<small>Ro‘yxatdan tanlab, o‘yinga chaqiring</small></div></button>' + '<button class="it" data-f="tables"><span>▦</span><div>O‘yinchilar zali<small>Ochiq stollar · yangi stol yaratish</small></div></button></div>';
     document.body.appendChild(d);
     d.onclick = function (e) {
       var b = e.target.closest('[data-f],[data-x]');
       if (e.target === d || (b && b.getAttribute('data-x'))) return d.remove();
       if (!b) return;
       var f = b.getAttribute('data-f'); d.remove(); po.style.display = 'none';
-      if (f === 'link') { if (window.lbPlay) window.lbPlay.friend(TC); else if (window.lbFriend) window.lbFriend(); }
+      if (f === 'tables') { if (window.lbFreeTables) window.lbFreeTables(); }
+      else if (f === 'link') { if (window.lbPlay) window.lbPlay.friend(TC); else if (window.lbFriend) window.lbFriend(); }
       else { if (window.lbNav) window.lbNav.open('pl'); setTimeout(function () { var c = $('hzCf'); if (c) c.click(); }, 300); }
     };
   }
