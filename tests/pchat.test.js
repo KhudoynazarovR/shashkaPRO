@@ -122,6 +122,21 @@ test('a’zolar: adminlar, moderatorlar, keyin onlaynlar; mehmon yozolmaydi; o�
   assert(!r.members.some(x => x.u === 'g123'), 'mehmon ro‘yxatda yo‘q');
 
   const all = pc._test.get(), first = all[0].id;
-  assert.equal(pc.unreadSince(0), 0, 'hali ochilmagan — raqam chiqmaydi');
-  assert.equal(pc.unreadSince(first), all.filter(m => m.id > first && !m.s && !m.del).length);
+  const live = all.filter(m => !m.s && !m.del);
+  assert.equal(pc.unreadSince(0), live.length, 'hali ochmagan odamga oxirgi 24 soat sanaladi');
+  assert.equal(pc.unreadSince(0, '2'), live.filter(m => m.u !== '2').length, 'o‘zi yozgani sanalmaydi');
+  assert.equal(pc.unreadSince(0, '', Date.now() + 2 * 86400e3), 0, '24 soatdan eski xabar sanalmaydi');
+  assert.equal(pc.unreadSince(first), live.filter(m => m.id > first).length);
+});
+
+test('chat yopiq turganlarga «pcNew» belgisi boradi, ochiq turganlarga to‘liq xabar', async () => {
+  clients.clear();
+  const open = client('3'), shut = client('4'); clients.set(1, open); clients.set(2, shut);
+  await go(open, { type: 'pcOpen' });
+  shut.pc = false;
+  await new Promise(r => setTimeout(r, 5100));
+  await go(open, { type: 'pcSend', x: 'Yangi xabar' });
+  assert.equal(last(open, 'pcMsg').m.x, 'Yangi xabar');
+  assert.equal(last(shut, 'pcNew').u, '3');
+  assert.equal(shut.got.filter(x => x.type === 'pcMsg').length, 0);
 });

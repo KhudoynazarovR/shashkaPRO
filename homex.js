@@ -362,12 +362,21 @@
     return e;
   }
   window.pcBadge = function () { supUnread(); };
+  // 💬 chat yopiq turganda yangi xabar kelsa — ko'k belgidagi raqam darhol bittaga oshadi (o'zingiz yozgan xabar sanalmaydi)
+  window.pcNew = function (m) {
+    try {
+      var t = window.Telegram && window.Telegram.WebApp, me = t && t.initDataUnsafe && t.initDataUnsafe.user;
+      if ((me && m.u && String(me.id) === String(m.u)) || localStorage.getItem('pcQuiet') === '1' || document.getElementById('spPcOv')) return;
+      var b = $('hxMsg'), i = b && b.querySelector('i'); if (!i) return;
+      var n = (parseInt(i.textContent, 10) || 0) + 1; i.textContent = n > 9 ? '9+' : String(n);
+    } catch (e) {}
+  };
   function supUnread() {
     try {
       var t = window.Telegram && window.Telegram.WebApp; if (!t || !t.initData || document.hidden) return;
       var get = function (u, o) { return fetch(u, o).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
       var seenPc = 0, quiet = false; try { seenPc = Number(localStorage.getItem('pcSeen')) || 0; quiet = localStorage.getItem('pcQuiet') === '1'; } catch (e) {}
-      Promise.all([get('/api/sup/unread', { headers: { 'x-init-data': t.initData } }), quiet ? null : get('/api/pchat/last?since=' + seenPc)]).then(function (a) {
+      Promise.all([get('/api/sup/unread', { headers: { 'x-init-data': t.initData } }), quiet ? null : get('/api/pchat/last?since=' + seenPc, { headers: { 'x-init-data': t.initData } })]).then(function (a) {
         var b = $('hxMsg'), i = b && b.querySelector('i'); if (!i || document.getElementById('spPcOv')) return;
         window.pcSupN = (a[0] && a[0].n) || 0;
         var n = window.pcSupN + ((a[1] && a[1].n) || 0), v = n ? String(n > 9 ? '9+' : n) : ''; if (i.textContent !== v) i.textContent = v;
