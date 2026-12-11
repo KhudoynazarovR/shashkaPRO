@@ -301,7 +301,7 @@ function handle(req, res, url) {
   if (p === '/api/telegram-inline-games') return require('./telegraminlinegames').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/daily-quiz-admin') return require('./kanal.js').qadmin(req,res,url,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/quick-ad-groups') return require('./quickadgroups').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
-  if (p === '/api/pchat/last') return require('./pchat').http(req,res,url,{send});   // 💬 umumiy chat: o'qilmaganlar
+  if (p === '/api/pchat/last') return require('./pchat').http(req,res,url,{send,verifyInitData});   // 💬 umumiy chat: o'qilmaganlar
   if (p.startsWith('/api/sup/')) return require('./support').handle(req,res,url,{verifyInitData,send,readBody,isAdmin});   // 💬 yordam yozishmasi
   if (p === '/api/dgw') { if (require('./dgwatch.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }   // 🐉 Dragon kuzatuvi kimga ochiq (admin)
   if (p.startsWith('/api/auth/')) { if (require('./weblogin.js').handle(req, res, p, { send, readBody })) return true; }

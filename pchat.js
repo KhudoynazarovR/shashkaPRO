@@ -143,6 +143,8 @@ function meInfo(c) {
 // ---------- tarqatish
 let CL = null, SEND = null;
 function each(fn) { if (!CL) return; for (const c of CL.values()) if (c.pc && c.ws && c.ws.readyState === 1) fn(c); }
+// chat oynasi yopiq turganlarga faqat «yangi xabar bor» belgisi (bosh ekrandagi ko'k belgidagi raqam uchun)
+function nudge(m) { if (!CL) return; const d = JSON.stringify({ type: 'pcNew', id: m.id, u: hidden(m.u) ? '' : m.u }); for (const c of CL.values()) if (c.lb && !c.pc && c.ws && c.ws.readyState === 1) c.ws.send(d); }
 function bc(data, exceptC) { let p; each(c => { if (c === exceptC) return; if (p === undefined) p = JSON.stringify(data); c.ws.send(p); }); }
 function online() { const s = new Set(); if (CL) for (const c of CL.values()) if (c.lb && c.lb.uid && c.ws && c.ws.readyState === 1) s.add(String(c.lb.uid)); return s; }
 function logAct(by, act, target, x) {
@@ -200,7 +202,7 @@ function handle(c, m, clients, send) {
           used: used(uid), limit: s.limit, lastAt: lastSend.get(uid), now, text: m.x, words: s.words });
         if (r.err) return err(r.err, { slow: r.slow, limit: r.limit, me });
         lastSend.set(uid, now);
-        if (u && !u.pcJoined) {
+        if (u && !u.pcJoined && !hidden(uid)) {
           u.pcJoined = now;
           const j = { id: nextId(now), t: now, s: 1, x: (u.name || 'Yangi a’zo') + ' chatga qo‘shildi' };
           msgs.push(j); persist(j); bc({ type: 'pcMsg', m: pub(j) });
@@ -209,7 +211,7 @@ function handle(c, m, clients, send) {
         if (m.rp) { const p = await findMsg(m.rp); if (p && !p.s) msg.rp = { id: p.id, n: hidden(p.u) ? 'Admin' : p.n, x: p.del ? 'o‘chirilgan xabar' : String(p.x || '').slice(0, 80) }; }
         msgs.push(msg); if (msgs.length > MEM) msgs = msgs.slice(-MEM); persist(msg);
         if (!me.role && !me.pr) { day.n[uid] = used(uid) + 1; saveDay(); }
-        bc({ type: 'pcMsg', m: pub(msg) });
+        bc({ type: 'pcMsg', m: pub(msg) }); nudge(msg);
         out({ type: 'pcSent', me: meInfo(c) });
         mentions(msg);
         return;
@@ -311,10 +313,15 @@ function members(q, off) {
 
 // HTTP: belgi uchun oxirgi xabar raqami (o'qilmaganlarni telefon o'zi sanaydi)
 function lastId() { return msgs.length ? msgs[msgs.length - 1].id : 0; }
-function unreadSince(since) { since = Number(since) || 0; if (!since) return 0; return msgs.filter(m => m.id > since && !m.s && !m.del).length; }
+// chatni hali ochmagan odamga oxirgi 24 soatdagi xabarlar sanaladi; o'zi yozganlari sanalmaydi
+function unreadSince(since, uid, now = Date.now()) {
+  since = Number(since) || 0; const from = since || (now - 24 * 3600e3) * 1000;
+  return msgs.filter(m => m.id > from && !m.s && !m.del && (!uid || m.u !== String(uid))).length;
+}
 function http(req, res, url, h) {
   if (url.pathname !== '/api/pchat/last') return false;
-  const done = () => h.send(res, 200, { last: lastId(), n: Math.min(99, unreadSince(url.searchParams.get('since'))) });
+  let uid = ''; try { const t = h.verifyInitData && h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN); if (t) uid = String(t.id); } catch (e) {}
+  const done = () => h.send(res, 200, { last: lastId(), n: Math.min(99, unreadSince(url.searchParams.get('since'), uid)) });
   ensure().then(done, done);
   return true;
 }
