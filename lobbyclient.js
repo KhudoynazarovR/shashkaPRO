@@ -332,6 +332,7 @@
           socket.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 1 }));
           ready = true;
           while (outbox.length) { socket.send(outbox[0]); outbox.shift(); }
+          if (typeof window !== "undefined" && window.pcReopen) window.pcReopen();   // 💬 qayta ulanganda ochiq chatni tiklash
         } catch (e) { disconnect(); }
       };
       socket.onmessage = function (ev) {
@@ -345,6 +346,7 @@
     }
 
     function onMsg(m) {
+      if (m.type && m.type.charAt(0) === "p" && m.type.charAt(1) === "c") { if (window.pcOnMsg) window.pcOnMsg(m); return; }   // 💬 umumiy chat (pchatui.js)
       if (m.type === "spGuestExpired" && window.spGuestExpired) { window.spGuestExpired(); return; }
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; refreshPresence(); }

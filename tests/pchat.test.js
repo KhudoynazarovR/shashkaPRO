@@ -1,0 +1,127 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict'), path = require('path');
+
+process.env.ADMIN_IDS = '1';
+// soxta modullar: pchat.js haqiqiy bazaga, Telegramga tegmasin
+const users = {
+  '1': { name: 'Ramazon', elo: 2006 }, '2': { name: 'Akrom', elo: 1886 }, '3': { name: 'Usmon', elo: 1701, premiumUntil: Date.now() + 1e9 },
+  '4': { name: 'Dilshad', elo: 1441 }
+};
+const saved = { kv: {}, saves: 0 }, punished = [], reports = [];
+const fake = (f, exp) => { const p = path.join(__dirname, '..', f); require.cache[p] = { id: p, filename: p, loaded: true, exports: exp }; };
+fake('store.js', { db: {}, users: () => users, isPremium: u => u.premiumUntil > Date.now(), avOf: () => '', archiveQuery: null, isReady: () => true,
+  save: () => saved.saves++, kvGet: async k => saved.kv[k] || null, kvSet: async (k, v) => { saved.kv[k] = v; return true; } });
+fake('economy.js', { isAdmin: id => String(id) === '1', isHidden: () => false });
+fake('guests.js', { isGuest: id => /^g/.test(String(id)) });
+fake('mod.js', { censor: t => t.replace(/ahmoq/gi, '*****'), isMuted: id => punished.includes(String(id)), punish: (u) => { punished.push(String(u)); return { days: 1 }; }, report: (...a) => reports.push(a) });
+fake('gcard.js', { tg: () => Promise.resolve(null) });
+const pc = require('../pchat.js');
+
+function client(uid, tg = true) {
+  const got = [];
+  return { got, lb: { uid, name: users[uid] ? users[uid].name : 'Mehmon', tg }, ws: { readyState: 1, send: s => got.push(JSON.parse(s)) } };
+}
+const clients = new Map();
+const sendFn = (ws, d) => ws.send(JSON.stringify(d));
+const tick = () => new Promise(r => setTimeout(r, 5));
+async function go(c, m) { pc.handle(c, m, clients, sendFn); await tick(); }
+const last = (c, type) => c.got.filter(x => x.type === type).pop();
+
+test('qoidalar: mehmon, havola, so‘kinish, sekin rejim, kunlik limit, Premium va xodimlar', () => {
+  const base = { tg: true, now: 100000, lastAt: 0, used: 0, limit: 10, text: 'Salom' };
+  assert.match(pc.check({ ...base, guest: true }).err, /Telegram/);
+  assert.match(pc.check({ ...base, text: 'kanalim t.me/xyz' }).err, /Havola/);
+  assert.equal(pc.check({ ...base, admin: true, text: 'kanal t.me/xyz' }).x, 'kanal t.me/xyz');
+  assert.match(pc.check({ ...base, text: 'sen ahmoq' }).err, /qo‘pol/);
+  assert.match(pc.check({ ...base, text: 'yomon so‘z bor', words: ['yomon'] }).err, /qo‘pol/);
+  assert.match(pc.check({ ...base, lastAt: 98000 }).err, /Sekin rejim: 3/);
+  assert.equal(pc.check({ ...base, lastAt: 98000, mod: true }).x, 'Salom');
+  assert.match(pc.check({ ...base, used: 10 }).err, /10 ta xabar tugadi/);
+  assert.equal(pc.check({ ...base, used: 10, premium: true }).x, 'Salom');
+  assert.equal(pc.check({ ...base, used: 99, mod: true }).x, 'Salom');
+  assert.match(pc.check({ ...base, muted: true }).err, /taqiqlangan/);
+  assert.match(pc.check({ ...base, text: 'x'.repeat(1001) }).err, /uzun/);
+});
+
+test('xabar hammaga boradi, limit sanaladi, javob va reaksiya ishlaydi', async () => {
+  const a = client('1'), u = client('2'), p = client('3');
+  [a, u, p].forEach((c, i) => clients.set(i, c));
+  for (const c of [a, u, p]) await go(c, { type: 'pcOpen' });
+  assert.equal(last(u, 'pcInit').me.left, 10);
+  assert.equal(last(p, 'pcInit').me.left, null, 'Premium cheksiz');
+  assert.equal(last(a, 'pcInit').me.role, 'admin');
+
+  await go(u, { type: 'pcSend', x: 'Bugun arena bo‘ladimi?' });
+  const join = a.got.find(x => x.type === 'pcMsg' && x.m.s);
+  assert.match(join.m.x, /Akrom chatga qo‘shildi/);
+  const msg = a.got.filter(x => x.type === 'pcMsg' && !x.m.s).pop().m;
+  assert.equal(msg.n, 'Akrom'); assert.equal(msg.x, 'Bugun arena bo‘ladimi?');
+  assert.equal(last(u, 'pcSent').me.left, 9);
+
+  await go(p, { type: 'pcSend', x: 'Ha, 20:00 da', rp: msg.id });
+  const rep = u.got.filter(x => x.type === 'pcMsg').pop().m;
+  assert.equal(rep.rp.n, 'Akrom'); assert.equal(rep.pr, true);
+
+  await go(u, { type: 'pcSend', x: 'yana' });
+  assert.match(last(u, 'pcErr').error, /Sekin rejim/);
+
+  await go(a, { type: 'pcReact', id: msg.id, k: 't' });
+  assert.deepEqual(last(u, 'pcRx').r, { t: 1 });
+  await go(a, { type: 'pcReact', id: msg.id, k: 't' });
+  assert.deepEqual(last(u, 'pcRx').r, {}, 'ikkinchi bosish olib tashlaydi');
+});
+
+test('moderatsiya: oddiy foydalanuvchi o‘chira olmaydi, admin o‘chiradi, moderator tayinlaydi va taqiqlaydi', async () => {
+  const a = client('1'), u = client('2'), m4 = client('4');
+  clients.clear(); [a, u, m4].forEach((c, i) => clients.set(i, c));
+  for (const c of [a, u, m4]) await go(c, { type: 'pcOpen' });
+  const target = pc._test.get().filter(x => !x.s).pop();
+
+  await go(u, { type: 'pcDel', id: target.id });
+  assert.match(last(u, 'pcErr').error, /admin va moderator/);
+  await go(u, { type: 'pcModSet', u: '2', on: true });
+  assert.match(last(u, 'pcErr').error, /admin va moderator/);
+
+  await go(a, { type: 'pcModSet', u: '4', on: true });
+  assert.match(last(a, 'pcOk').text, /Dilshad moderator qilindi/);
+  await go(m4, { type: 'pcOpen' });
+  assert.equal(last(m4, 'pcInit').me.role, 'mod');
+
+  await go(m4, { type: 'pcDel', id: target.id });
+  assert.equal(last(u, 'pcDel').id, target.id);
+  assert.equal(pc._test.get().find(x => x.id === target.id).del, 1);
+
+  await go(m4, { type: 'pcBan', u: '1' });
+  assert.match(last(m4, 'pcErr').error, /taqiqlab bo‘lmaydi/, 'adminni taqiqlab bo‘lmaydi');
+  await go(m4, { type: 'pcBan', u: '2' });
+  assert.deepEqual(punished, ['2']);
+  await go(u, { type: 'pcSend', x: 'salom' });
+  assert.match(last(u, 'pcErr').error, /taqiqlangan/);
+
+  await go(m4, { type: 'pcLog' });
+  assert.deepEqual(last(m4, 'pcLog').log.map(l => l.a), ['ban1', 'del', 'mod+']);
+  await go(m4, { type: 'pcCfg', limit: 50 });
+  assert.match(last(m4, 'pcErr').error, /faqat admin/);
+  await go(a, { type: 'pcCfg', limit: 20, words: ['reklama', ''] });
+  assert.deepEqual(last(a, 'pcCfg'), { type: 'pcCfg', limit: 20, words: ['reklama'] });
+});
+
+test('a’zolar: adminlar, moderatorlar, keyin onlaynlar; mehmon yozolmaydi; o‘qilmaganlar soni', async () => {
+  const g = client('g123', false); clients.set(9, g);
+  await go(g, { type: 'pcOpen' });
+  assert.equal(last(g, 'pcInit').me.guest, true);
+  await go(g, { type: 'pcSend', x: 'salom' });
+  assert.match(last(g, 'pcErr').error, /Telegram/);
+
+  const a = [...clients.values()][0];
+  await go(a, { type: 'pcMembers', q: '' });
+  const r = last(a, 'pcMembers');
+  assert.deepEqual(r.admins.map(x => x.n), ['Ramazon']);
+  assert.deepEqual(r.mods.map(x => x.n), ['Dilshad']);
+  assert(r.members.some(x => x.n === 'Akrom' && x.on));
+  assert(!r.members.some(x => x.u === 'g123'), 'mehmon ro‘yxatda yo‘q');
+
+  const all = pc._test.get(), first = all[0].id;
+  assert.equal(pc.unreadSince(0), 0, 'hali ochilmagan — raqam chiqmaydi');
+  assert.equal(pc.unreadSince(first), all.filter(m => m.id > first && !m.s && !m.del).length);
+});
