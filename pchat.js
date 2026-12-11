@@ -5,6 +5,11 @@
 // Kunlik hisob (oddiy foydalanuvchi 10 ta) kvSet bilan alohida saqlanadi — store.save() har xabarda chaqirilmaydi.
 // Sozlamalar, moderatorlar, qadalganlar va jurnal: store.db.pchat (kam o'zgaradi).
 const store = require('./store');
+const fs = require('fs');
+const path = require('path');
+// Asosiy saqlash — diskdagi kunlik fayllar (data/pchat/YYYY-MM-DD.jsonl, har qator bitta xabar holati,
+// keyingi qator oldingisini almashtiradi). Postgres bo'lsa, unga ham nusxa yoziladi.
+const DIR = process.env.PCHAT_DIR || path.join(__dirname, 'data', 'pchat');
 
 const MEM = 200, PAGE = 50, MAX_TEXT = 1000, SLOW_MS = 5000, TYPING_MS = 2000;
 const DEF_LIMIT = 10, MAX_PINS = 5, LOG_KEEP = 300, MENTION_GAP = 10 * 60e3;
@@ -67,8 +72,7 @@ async function ensure() {
   if (loading) return loading;
   loading = (async () => {
     const q = Q();
-    if (q && !store.isReady()) { loading = null; return; }   // baza hali yuklanmoqda — keyingi chaqiruvda qayta urinamiz
-    if (q) {
+    if (q && store.isReady()) {
       try {
         await q('create table if not exists pchat (id bigint primary key, t bigint not null, v jsonb not null)');
         const r = await q('select v from pchat order by id desc limit $1', [MEM]);
@@ -76,21 +80,57 @@ async function ensure() {
         const have = new Set(msgs.map(m => m.id));
         msgs = old.filter(m => !have.has(m.id)).concat(msgs).sort((a, b) => a.id - b.id).slice(-MEM);
         if (msgs.length) lastNum = Math.max(lastNum, msgs[msgs.length - 1].id);
-        const d = await store.kvGet('pchatDay'); if (d && d.d === today()) day = d;
-      } catch (e) { console.log('[pchat] yuklash xatosi:', e.message); loading = null; return; }
+      } catch (e) { console.log('[pchat] baza xatosi:', e.message); }
     }
+    try {
+      const fromFile = await fileTail(MEM);
+      const have = new Map(msgs.map(m => [m.id, m]));
+      fromFile.forEach(m => have.set(m.id, Object.assign(have.get(m.id) || {}, m)));
+      msgs = [...have.values()].sort((a, b) => a.id - b.id).slice(-MEM);
+      if (msgs.length) lastNum = Math.max(lastNum, msgs[msgs.length - 1].id);
+      const d = readJson(path.join(DIR, 'day.json')) || await store.kvGet('pchatDay'); if (d && d.d === today()) day = d;
+    } catch (e) { console.log('[pchat] fayl o‘qish xatosi:', e.message); }
     loaded = true;
   })();
   return loading;
 }
+// ---------- disk
+const dayOf = id => today(Math.floor(id / 1000));
+function readJson(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } }
+function parseFile(f) {
+  const map = new Map();
+  let txt = ''; try { txt = fs.readFileSync(f, 'utf8'); } catch (e) { return map; }
+  txt.split('\n').forEach(l => { if (!l) return; try { const m = JSON.parse(l); if (m && m.id) map.set(m.id, m); } catch (e) {} });
+  return map;
+}
+function dayFiles() { try { return fs.readdirSync(DIR).filter(f => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort(); } catch (e) { return []; } }
+async function fileTail(n, before = Infinity) {
+  const out = [];
+  for (const f of dayFiles().reverse()) {
+    if (before !== Infinity && f.slice(0, 10) > dayOf(before)) continue;
+    const l = [...parseFile(path.join(DIR, f)).values()].filter(m => m.id < before).sort((a, b) => a.id - b.id);
+    out.unshift(...l);
+    if (out.length >= n) break;
+  }
+  return out.slice(-n);
+}
+let writeQ = Promise.resolve();
+function fileWrite(m) {
+  const line = JSON.stringify(m) + '\n', f = path.join(DIR, dayOf(m.id) + '.jsonl');
+  writeQ = writeQ.then(() => fs.promises.mkdir(DIR, { recursive: true }).then(() => fs.promises.appendFile(f, line)))
+    .catch(e => console.log('[pchat] faylga yozish xatosi:', e.message));
+}
 function persist(m) {
+  fileWrite(m);
   const q = Q(); if (!q) return;
   q('insert into pchat(id, t, v) values($1, $2, $3::jsonb) on conflict (id) do update set v = excluded.v', [m.id, m.t, JSON.stringify(m)])
     .catch(e => console.log('[pchat] yozish xatosi:', e.message));
 }
 async function older(before, n = PAGE) {
   const inMem = msgs.filter(m => m.id < before);
-  if (inMem.length >= n || !Q()) return inMem.slice(-n);
+  if (inMem.length >= n) return inMem.slice(-n);
+  try { const f = await fileTail(n, before); if (f.length) return f; } catch (e) {}
+  if (!Q()) return inMem.slice(-n);
   try {
     const r = await Q()('select v from pchat where id < $1 order by id desc limit $2', [before, n]);
     return r.rows.map(x => x.v).reverse();
@@ -99,12 +139,17 @@ async function older(before, n = PAGE) {
 async function findMsg(id) {
   id = Number(id);
   const m = msgs.find(x => x.id === id); if (m) return m;
+  const fm = parseFile(path.join(DIR, dayOf(id) + '.jsonl')).get(id); if (fm) return fm;
   if (!Q()) return null;
   try { const r = await Q()('select v from pchat where id = $1', [id]); return r.rows[0] ? r.rows[0].v : null; } catch (e) { return null; }
 }
 function saveDay() {
   if (dayTimer) return;
-  dayTimer = setTimeout(() => { dayTimer = null; store.kvSet('pchatDay', day).catch(() => {}); }, 5000);
+  dayTimer = setTimeout(() => {
+    dayTimer = null;
+    fs.promises.mkdir(DIR, { recursive: true }).then(() => fs.promises.writeFile(path.join(DIR, 'day.json'), JSON.stringify(day))).catch(() => {});
+    store.kvSet('pchatDay', day).catch(() => {});
+  }, 5000);
   if (dayTimer.unref) dayTimer.unref();
 }
 function used(uid) { if (day.d !== today()) day = { d: today(), n: {} }; return day.n[String(uid)] || 0; }
@@ -326,4 +371,4 @@ function http(req, res, url, h) {
   return true;
 }
 
-module.exports = { handle, http, check, unreadSince, members, pub, root, badWords, lastId, _test: { set(l) { msgs = l; loaded = true; }, get: () => msgs } };
+module.exports = { handle, http, check, unreadSince, fileTail, DIR, members, pub, root, badWords, lastId, _test: { set(l) { msgs = l; loaded = true; }, get: () => msgs } };
