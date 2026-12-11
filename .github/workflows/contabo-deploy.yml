@@ -1,0 +1,56 @@
+name: Deploy ShashkaPRO to Contabo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shashkapro-contabo-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
+      - run: |
+          node --check server.js
+          node --test tests/*.test.js
+          bash -n ops/contabo-deploy.sh
+          bash -n ops/configure-contabo-deploy.sh
+          bash -n ops/configure-contabo-pull.sh
+
+  deploy:
+    if: vars.CONTABO_HOST != ''
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Deploy tested commit
+        env:
+          CONTABO_HOST: ${{ vars.CONTABO_HOST }}
+          CONTABO_SSH_KEY: ${{ secrets.CONTABO_SSH_KEY }}
+          CONTABO_KNOWN_HOSTS: ${{ secrets.CONTABO_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${CONTABO_SSH_KEY:?Missing CONTABO_SSH_KEY}"
+          : "${CONTABO_KNOWN_HOSTS:?Missing CONTABO_KNOWN_HOSTS}"
+          umask 077
+          key_dir=$(mktemp -d)
+          trap 'rm -rf "$key_dir"' EXIT
+          printf '%s\n' "$CONTABO_SSH_KEY" > "$key_dir/key"
+          printf '%s\n' "$CONTABO_KNOWN_HOSTS" > "$key_dir/known_hosts"
+          ssh -i "$key_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$key_dir/known_hosts" \
+            "root@$CONTABO_HOST" "deploy $GITHUB_SHA"
