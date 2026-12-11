@@ -102,6 +102,7 @@ async function onMessage(msg) {
       if (_m) {
         let ok = false;
         try { const r = await api("sendMessage", { chat_id: _m[1], text: "📩 Dasturchidan javob:\n\n" + msg.text.slice(0, 3500) + "\n\n💬 Yana yozish: Menyu → Taklif va shikoyatlar" }); ok = !!(r && r.ok !== false); } catch (e) {}
+        if (ok) try { require("./support.js").recordAdminReply(_m[1], msg.text.slice(0, 1500)); } catch (e) {}   // yozishmaga ham yoziladi
         await api("sendMessage", { chat_id: msg.chat.id, text: ok ? "✅ Javob yuborildi" : "⚠️ Yuborilmadi (foydalanuvchi botni bloklagan bo‘lishi mumkin)", reply_to_message_id: msg.message_id });
         return;
       }

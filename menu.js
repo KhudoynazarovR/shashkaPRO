@@ -23,6 +23,8 @@
   };
   // 🛠 Ilova sozlamalari (til, ovoz, mavzu, AI). Profil sozlamasi — boshqa oyna (profile.js).
   // Nomlar ajratildi: ikkalasi `spSettings` deb atalganda biri ikkinchisini bosib ketardi.
+  // 💬 yordam yozishmasi — supchat.js kerak bo'lganda yuklanadi
+  window.spLoadSup = function (cb) { if (window.spSupport) return cb(); var s = document.createElement('script'); s.src = '/supchat.js?v=' + (window.__spD || '1'); s.onload = cb; s.onerror = function () { alert('Server bilan aloqa yo‘q'); }; document.head.appendChild(s); };
   window.spQuickAdGroups = function () {
     var old=document.getElementById('spQuickAdGroupsOv');if(old)old.remove();
     var ov=document.createElement('div');ov.id='spQuickAdGroupsOv';
@@ -108,6 +110,7 @@
       ["🔔", "Bot xabarlari", "Qaysi xabarlar kelishini tanlang", function () { window.spNotify(); }],
       ["🤖", "AI o‘yin sozlamalari", "Doska, vaqt va AI bilan o‘yin sozlamalari", function () { if (window.aiShow) window.aiShow("set"); }]
     ];
+    if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['💬','Yordam xabarlari','Admin: foydalanuvchilar yozishmalari',function(){window.spLoadSup(function(){window.spSupportAdmin();});}]);
     if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['👥','Telegram guruhlari','Admin: raqib qidirish va o‘yin e’lonlari',window.spQuickAdGroups]);
     if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['🎮','Telegram o‘yinlari','Admin: o‘yinlarni ochish yoki bloklash',window.spTelegramInlineGames]);
     if (window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin())) R.push(['🧩','Kunlik viktorina','Admin: guruhlar, masalalar va natija',window.spDailyQuizAdmin]);
@@ -190,7 +193,7 @@
   ];
   var LIST = [
     ["⚙️", "Sozlamalar", "Til, ovoz, mavzu, AI o‘yin va boshqalar", "@set", "#6b7bff,#8fa0ff"],
-    ["💬", "Taklif va shikoyatlar", "Dasturchiga yozing — javob shu botga keladi", "@fb", "#f5873b,#f7c02d"]];
+    ["💬", "Taklif va shikoyatlar", "Dasturchiga yozing, skrinshot yuboring — javob shu yerda keladi", "@fb", "#f5873b,#f7c02d"]];
   function rowHtml(r) {
     var a = r[3], right = "›";
     if (a === "@lite") right = "<span class=\"mnsw" + (isLite() ? " on" : "") + "\"><i></i></span>";
@@ -367,7 +370,7 @@
     if (a === "@daily") { daily(); return; }
     if (a === "@lite") { var on = !isLite(); try { localStorage.setItem("mnLite", on ? "1" : "0"); } catch (e) {} lite(on); render(); return; }
     if (a === "@help") { open = open === "help" ? null : "help"; render(); return; }
-    if (a === "@fb") { open = open === "fb" ? null : "fb"; render(); return; }
+    if (a === "@fb") { close(); window.spLoadSup(function () { window.spSupport(); }); return; }
     close();
     if (a === "btnAI") { var b = document.getElementById("btnAI"); if (b) b.click(); return; }
     if (window.openScreen) window.openScreen(a);
