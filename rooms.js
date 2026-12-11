@@ -84,15 +84,21 @@ function createRooms({ send, clients, onFinish }) {
       if (ch) pushState(room);
     }
     // 🤖 bot bilan o'yin: o'yin boshlangandan keyin odam 60 soniya qaytmasa — mag'lubiyat (lidraughts kabi; chiqib ketib reytingni saqlab bo'lmaydi)
-    for (const room of rooms.values()) {
-      if (!room.vsBot || room.finished || room.arena || room.masterTest || !room.white || !room.black || (room.plies || 0) < 2) continue;
-      const hc = isBotUid(String(room.white.uid)) ? "black" : "white", h = room[hc];
-      if (!h || isBotUid(String(h.uid))) continue;
-      if (isOnline(h)) { h.offSince = 0; continue; }
-      if (!h.offSince) { h.offSince = now; continue; }
-      if (now - h.offSince >= 60000) { h.offSince = 0; finish(room, hc === "white" ? "black" : "white", "abandon"); }
-    }
+    // Odam xonadan chiqib zalga qaytsa ham "o'ynayapti" bo'lib qolmasin: ulanish bor, lekin xonada yo'q = chiqib ketgan.
+    // Birinchi yurishlargacha (plies < 2) — reytingsiz bekor qilinadi, keyin — mag'lubiyat.
+    for (const room of rooms.values()) botAwayCheck(room, now);
   }, 1000).unref();
+  function botAwayCheck(room, now) {
+    if (!room.vsBot || room.finished || room.arena || room.masterTest || !room.white || !room.black) return;
+    const hc = isBotUid(String(room.white.uid)) ? "black" : "white", h = room[hc];
+    if (!h || isBotUid(String(h.uid))) return;
+    if (isOnline(h) && room.members && room.members.has(h.clientId)) { h.offSince = 0; return; }
+    if (!h.offSince) { h.offSince = now; return; }
+    if (now - h.offSince < 60000) return;
+    h.offSince = 0;
+    if ((room.plies || 0) < 2) finish(room, "draw", "abort");
+    else finish(room, hc === "white" ? "black" : "white", "abandon");
+  }
 
   // Soat: har ikki tomonning birinchi yurishi bepul, undan keyin navbatdagi o'yinchi vaqti ketadi.
   function firstDeadline(room) {
