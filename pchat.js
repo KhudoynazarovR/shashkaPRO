@@ -1,0 +1,322 @@
+'use strict';
+// pchat.js — 💬 Umumiy chat (Telegram guruhdek): hamma bir joyda yozadi, admin va moderatorlar tartibni saqlaydi.
+// Xabarlar Postgres'dagi alohida `pchat` jadvalida abadiy saqlanadi (asosiy bazani og'irlashtirmaydi),
+// xotirada faqat oxirgi 200 tasi turadi. Telefon 50 tadan yuklaydi.
+// Kunlik hisob (oddiy foydalanuvchi 10 ta) kvSet bilan alohida saqlanadi — store.save() har xabarda chaqirilmaydi.
+// Sozlamalar, moderatorlar, qadalganlar va jurnal: store.db.pchat (kam o'zgaradi).
+const store = require('./store');
+
+const MEM = 200, PAGE = 50, MAX_TEXT = 1000, SLOW_MS = 5000, TYPING_MS = 2000;
+const DEF_LIMIT = 10, MAX_PINS = 5, LOG_KEEP = 300, MENTION_GAP = 10 * 60e3;
+const RX_KEYS = ['t', 'f', 'h'];
+const LINK = /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|\b[\w-]+\.(com|ru|uz|net|org|me|io|xyz|info|site|online)\b)/i;
+
+let msgs = [], loaded = false, loading = null, lastNum = 0;
+let day = { d: '', n: {} }, dayTimer = null;
+const lastSend = new Map(), lastTyping = new Map(), lastMention = new Map();
+
+const econ = () => require('./economy');
+const today = (t = Date.now()) => new Date(t + 5 * 3600e3).toISOString().slice(0, 10);   // Toshkent kuni
+const clean = s => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+const Q = () => store.archiveQuery;
+
+function root() {
+  const db = store.db;
+  if (!db.pchat || typeof db.pchat !== 'object') db.pchat = {};
+  const s = db.pchat;
+  if (!s.mods || typeof s.mods !== 'object') s.mods = {};
+  if (!Array.isArray(s.pins)) s.pins = [];
+  if (!Array.isArray(s.log)) s.log = [];
+  if (!Array.isArray(s.words)) s.words = [];
+  if (!(s.limit >= 0)) s.limit = DEF_LIMIT;
+  return s;
+}
+function nextId(now = Date.now()) { const n = Math.max(now * 1000, lastNum + 1); lastNum = n; return n; }
+
+// ---------- rollar
+function isAdm(uid) { try { return econ().isAdmin(String(uid)); } catch (e) { return false; } }
+function isGuestUid(uid) { try { return require('./guests').isGuest(uid); } catch (e) { return /^g/.test(String(uid)); } }
+function user(uid) { return store.users()[String(uid)] || null; }
+function roleOf(uid) {
+  if (!uid) return '';
+  if (isAdm(uid)) return 'admin';
+  if (root().mods[String(uid)]) return 'mod';
+  return '';
+}
+function canModerate(c) { return !!(c && c.lb && c.lb.tg && (isAdm(c.lb.uid) || root().mods[String(c.lb.uid)])); }
+function hidden(uid) { try { return econ().isHidden(String(uid)); } catch (e) { return false; } }
+
+// mijozga ketadigan ko'rinish: rol, Premium, rasm — faqat serverdan (soxta «Admin» ismi belgi bera olmaydi)
+function pub(m) {
+  if (m.s) return { id: m.id, t: m.t, s: 1, x: m.x };
+  const u = user(m.u), hid = hidden(m.u);
+  const o = { id: m.id, t: m.t, u: hid ? '' : m.u, n: hid ? 'Admin' : (m.n || (u && u.name) || '?'), role: roleOf(m.u),
+    pr: !!(u && store.isPremium(u)), av: !hid && !!(u && store.avOf(u)) };
+  if (m.del) { o.del = 1; return o; }
+  o.x = m.x;
+  if (m.rp) o.rp = m.rp;
+  const r = {}; RX_KEYS.forEach(k => { const a = m.r && m.r[k]; if (a && a.length) r[k] = a.length; });
+  o.r = r;
+  return o;
+}
+function myRx(m, uid) { if (!m.r) return ''; for (const k of RX_KEYS) if ((m.r[k] || []).includes(String(uid))) return k; return ''; }
+
+// ---------- saqlash
+async function ensure() {
+  if (loaded) return;
+  if (loading) return loading;
+  loading = (async () => {
+    const q = Q();
+    if (q && !store.isReady()) { loading = null; return; }   // baza hali yuklanmoqda — keyingi chaqiruvda qayta urinamiz
+    if (q) {
+      try {
+        await q('create table if not exists pchat (id bigint primary key, t bigint not null, v jsonb not null)');
+        const r = await q('select v from pchat order by id desc limit $1', [MEM]);
+        const old = r.rows.map(x => x.v).reverse();
+        const have = new Set(msgs.map(m => m.id));
+        msgs = old.filter(m => !have.has(m.id)).concat(msgs).sort((a, b) => a.id - b.id).slice(-MEM);
+        if (msgs.length) lastNum = Math.max(lastNum, msgs[msgs.length - 1].id);
+        const d = await store.kvGet('pchatDay'); if (d && d.d === today()) day = d;
+      } catch (e) { console.log('[pchat] yuklash xatosi:', e.message); loading = null; return; }
+    }
+    loaded = true;
+  })();
+  return loading;
+}
+function persist(m) {
+  const q = Q(); if (!q) return;
+  q('insert into pchat(id, t, v) values($1, $2, $3::jsonb) on conflict (id) do update set v = excluded.v', [m.id, m.t, JSON.stringify(m)])
+    .catch(e => console.log('[pchat] yozish xatosi:', e.message));
+}
+async function older(before, n = PAGE) {
+  const inMem = msgs.filter(m => m.id < before);
+  if (inMem.length >= n || !Q()) return inMem.slice(-n);
+  try {
+    const r = await Q()('select v from pchat where id < $1 order by id desc limit $2', [before, n]);
+    return r.rows.map(x => x.v).reverse();
+  } catch (e) { return inMem.slice(-n); }
+}
+async function findMsg(id) {
+  id = Number(id);
+  const m = msgs.find(x => x.id === id); if (m) return m;
+  if (!Q()) return null;
+  try { const r = await Q()('select v from pchat where id = $1', [id]); return r.rows[0] ? r.rows[0].v : null; } catch (e) { return null; }
+}
+function saveDay() {
+  if (dayTimer) return;
+  dayTimer = setTimeout(() => { dayTimer = null; store.kvSet('pchatDay', day).catch(() => {}); }, 5000);
+  if (dayTimer.unref) dayTimer.unref();
+}
+function used(uid) { if (day.d !== today()) day = { d: today(), n: {} }; return day.n[String(uid)] || 0; }
+
+// ---------- qoidalar (test qilinadigan sof funksiya)
+function badWords(x, extra) {
+  let censored = x;
+  try { censored = require('./mod').censor(x); } catch (e) {}
+  if (censored !== x) return true;
+  const low = x.toLowerCase();
+  return (extra || []).some(w => w && low.includes(String(w).toLowerCase()));
+}
+// can: { uid, tg, guest, admin, mod, premium, muted, used, limit, lastAt, now, text, words }
+function check(o) {
+  const x = clean(o.text).slice(0, MAX_TEXT + 1);
+  if (o.guest || !o.tg) return { err: 'Yozish uchun Telegram orqali kiring' };
+  if (o.muted) return { err: 'Sizga chatda yozish vaqtincha taqiqlangan' };
+  if (!x) return { err: 'Avval xabar yozing' };
+  if (x.length > MAX_TEXT) return { err: 'Xabar juda uzun (ko‘pi bilan ' + MAX_TEXT + ' belgi)' };
+  const staff = o.admin || o.mod;
+  if (!o.admin && LINK.test(x)) return { err: 'Havola va reklama yuborish mumkin emas' };
+  if (!o.admin && badWords(x, o.words)) return { err: 'Xabarda qo‘pol so‘z bor, yuborilmadi' };
+  if (!staff && o.now - (o.lastAt || 0) < SLOW_MS) return { err: 'Sekin rejim: ' + Math.ceil((SLOW_MS - (o.now - o.lastAt)) / 1000) + ' soniyadan keyin yozing', slow: 1 };
+  if (!staff && !o.premium && o.used >= o.limit) return { err: 'Bugungi ' + o.limit + ' ta xabar tugadi. Premium bilan cheksiz yozing', limit: 1 };
+  return { x };
+}
+function meInfo(c) {
+  const uid = c.lb.uid, u = user(uid), s = root();
+  const admin = !!c.lb.tg && isAdm(uid), mod = !!c.lb.tg && !!s.mods[String(uid)], pr = !!(u && store.isPremium(u));
+  let muted = false; try { muted = require('./mod').isMuted(uid); } catch (e) {}
+  const guest = !c.lb.tg || isGuestUid(uid);
+  return { uid: String(uid), role: admin ? 'admin' : mod ? 'mod' : '', pr, guest, muted, limit: s.limit,
+    left: guest || admin || mod || pr ? null : Math.max(0, s.limit - used(uid)), quiet: !!(u && u.pcMute) };
+}
+
+// ---------- tarqatish
+let CL = null, SEND = null;
+function each(fn) { if (!CL) return; for (const c of CL.values()) if (c.pc && c.ws && c.ws.readyState === 1) fn(c); }
+function bc(data, exceptC) { let p; each(c => { if (c === exceptC) return; if (p === undefined) p = JSON.stringify(data); c.ws.send(p); }); }
+function online() { const s = new Set(); if (CL) for (const c of CL.values()) if (c.lb && c.lb.uid && c.ws && c.ws.readyState === 1) s.add(String(c.lb.uid)); return s; }
+function logAct(by, act, target, x) {
+  const s = root(); s.log.push({ t: Date.now(), by: String(by), a: act, u: String(target || ''), x: String(x || '').slice(0, 120) });
+  if (s.log.length > LOG_KEEP) s.log = s.log.slice(-LOG_KEEP);
+}
+function pinsPub() { return root().pins.map(p => ({ id: p.id, x: p.x, n: p.n })); }
+
+// @eslatish: oxirgi yozganlar va onlayn odamlar ichidan ism bo'yicha, 10 daqiqada bir marta
+function mentions(m) {
+  const names = (m.x.match(/@([\p{L}\p{N}_.]{2,32})/gu) || []).map(s => s.slice(1).toLowerCase());
+  if (!names.length) return;
+  const cand = new Set(msgs.slice(-MEM).map(x => x.u).filter(Boolean)); online().forEach(u => cand.add(u));
+  const us = store.users();
+  cand.forEach(uid => {
+    if (uid === m.u) return; const u = us[uid]; if (!u || u.pcMute) return;
+    const nm = String(u.name || '').toLowerCase().replace(/\s+/g, '');
+    if (!nm || !names.some(n => nm === n || nm.startsWith(n))) return;
+    const k = uid + ':' + m.u; if (Date.now() - (lastMention.get(k) || 0) < MENTION_GAP) return; lastMention.set(k, Date.now());
+    try {
+      require('./gcard.js').tg('sendMessage', { chat_id: uid, text: '💬 ' + (m.n || 'Kimdir') + ' sizni umumiy chatda eslatdi:\n\n' + m.x.slice(0, 300),
+        reply_markup: process.env.TG_APP_LINK ? { inline_keyboard: [[{ text: 'Chatni ochish', url: process.env.TG_APP_LINK + '?startapp=pchat' }]] } : undefined });
+    } catch (e) {}
+  });
+}
+
+// ---------- WebSocket: pc... xabarlari
+function handle(c, m, clients, send) {
+  if (!m || typeof m.type !== 'string' || m.type.slice(0, 2) !== 'pc') return false;
+  CL = clients; SEND = send;
+  if (!c.lb) return true;
+  const uid = String(c.lb.uid), out = d => send(c.ws, d), err = (e, extra) => out(Object.assign({ type: 'pcErr', error: e }, extra || {}));
+  const s = root();
+  ensure().then(() => run()).catch(e => err(e.message || 'Xato'));
+  return true;
+
+  async function run() {
+    switch (m.type) {
+      case 'pcOpen': {
+        c.pc = true;
+        const list = msgs.slice(-PAGE);
+        out({ type: 'pcInit', msgs: list.map(pub), my: Object.fromEntries(list.map(x => [x.id, myRx(x, uid)]).filter(x => x[1])),
+          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0 });
+        return;
+      }
+      case 'pcClose': c.pc = false; return;
+      case 'pcMore': {
+        const l = await older(Number(m.before) || Number.MAX_SAFE_INTEGER);
+        out({ type: 'pcMore', msgs: l.map(pub), my: Object.fromEntries(l.map(x => [x.id, myRx(x, uid)]).filter(x => x[1])), end: l.length < PAGE });
+        return;
+      }
+      case 'pcSend': {
+        const me = meInfo(c), now = Date.now(), u = user(uid);
+        const r = check({ tg: c.lb.tg, guest: me.guest, admin: me.role === 'admin', mod: me.role === 'mod', premium: me.pr, muted: me.muted,
+          used: used(uid), limit: s.limit, lastAt: lastSend.get(uid), now, text: m.x, words: s.words });
+        if (r.err) return err(r.err, { slow: r.slow, limit: r.limit, me });
+        lastSend.set(uid, now);
+        if (u && !u.pcJoined) {
+          u.pcJoined = now;
+          const j = { id: nextId(now), t: now, s: 1, x: (u.name || 'Yangi a’zo') + ' chatga qo‘shildi' };
+          msgs.push(j); persist(j); bc({ type: 'pcMsg', m: pub(j) });
+        }
+        const msg = { id: nextId(now), t: now, u: uid, n: String((u && u.name) || c.lb.name || '?').slice(0, 40), x: r.x, r: {} };
+        if (m.rp) { const p = await findMsg(m.rp); if (p && !p.s) msg.rp = { id: p.id, n: hidden(p.u) ? 'Admin' : p.n, x: p.del ? 'o‘chirilgan xabar' : String(p.x || '').slice(0, 80) }; }
+        msgs.push(msg); if (msgs.length > MEM) msgs = msgs.slice(-MEM); persist(msg);
+        if (!me.role && !me.pr) { day.n[uid] = used(uid) + 1; saveDay(); }
+        bc({ type: 'pcMsg', m: pub(msg) });
+        out({ type: 'pcSent', me: meInfo(c) });
+        mentions(msg);
+        return;
+      }
+      case 'pcReact': {
+        if (!c.lb.tg || isGuestUid(uid)) return err('Reaksiya uchun Telegram orqali kiring');
+        if (!RX_KEYS.includes(m.k)) return;
+        const t = await findMsg(m.id); if (!t || t.s || t.del) return;
+        t.r = t.r || {}; const had = myRx(t, uid);
+        RX_KEYS.forEach(k => { t.r[k] = (t.r[k] || []).filter(x => x !== uid); });
+        if (had !== m.k) t.r[m.k].push(uid);
+        persist(t);
+        bc({ type: 'pcRx', id: t.id, r: pub(t).r });
+        out({ type: 'pcMyRx', id: t.id, k: had === m.k ? '' : m.k });
+        return;
+      }
+      case 'pcTyping': {
+        if (!c.lb.tg || Date.now() - (lastTyping.get(uid) || 0) < TYPING_MS) return;
+        lastTyping.set(uid, Date.now());
+        bc({ type: 'pcTyping', n: hidden(uid) ? 'Admin' : String(c.lb.name || '').slice(0, 30) }, c);
+        return;
+      }
+      case 'pcMute': { const u = user(uid); if (!u) return; if (m.on) u.pcMute = 1; else delete u.pcMute; store.save(); out({ type: 'pcMe', me: meInfo(c) }); return; }
+      case 'pcReport': {
+        const t = await findMsg(m.id); if (!t || t.s || !t.u || t.u === uid) return;
+        try { require('./mod').report(uid, t.u, 'insult', 'Umumiy chat: ' + String(t.x || '').slice(0, 200)); } catch (e) {}
+        out({ type: 'pcOk', text: 'Shikoyat adminlarga yuborildi' });
+        return;
+      }
+      case 'pcMembers': { out(Object.assign({ type: 'pcMembers' }, members(String(m.q || ''), Number(m.off) || 0))); return; }
+    }
+    // ---- moderatsiya
+    if (!canModerate(c)) return err('Bu amal faqat admin va moderatorlar uchun');
+    const admin = isAdm(uid);
+    switch (m.type) {
+      case 'pcDel': {
+        const t = await findMsg(m.id); if (!t || t.del) return;
+        if (t.u && isAdm(t.u) && !admin) return err('Admin xabarini o‘chirib bo‘lmaydi');
+        t.del = 1; persist(t);
+        s.pins = s.pins.filter(p => p.id !== t.id);
+        logAct(uid, 'del', t.u, t.x); store.save();
+        bc({ type: 'pcDel', id: t.id }); bc({ type: 'pcPins', pins: pinsPub() });
+        return;
+      }
+      case 'pcPin': {
+        const t = await findMsg(m.id); if (!t || t.del || t.s) return;
+        s.pins = s.pins.filter(p => p.id !== t.id);
+        if (m.on !== false) { s.pins.unshift({ id: t.id, x: String(t.x).slice(0, 160), n: hidden(t.u) ? 'Admin' : t.n }); s.pins = s.pins.slice(0, MAX_PINS); }
+        logAct(uid, m.on === false ? 'unpin' : 'pin', t.u, t.x); store.save();
+        bc({ type: 'pcPins', pins: pinsPub() });
+        return;
+      }
+      case 'pcBan': {
+        const target = String(m.u || ''); if (!target || target === uid) return;
+        if (isAdm(target) || (s.mods[target] && !admin)) return err('Bu foydalanuvchini taqiqlab bo‘lmaydi');
+        let r = null; try { r = require('./mod').punish(target, 'chat', 'Umumiy chatda qoidabuzarlik', uid); } catch (e) {}
+        if (!r) return err('Foydalanuvchi topilmadi');
+        logAct(uid, 'ban' + r.days, target, ''); store.save();
+        out({ type: 'pcOk', text: (user(target) || {}).name + ' ' + r.days + ' kun yoza olmaydi' });
+        return;
+      }
+      case 'pcLog': out({ type: 'pcLog', log: s.log.slice(-100).reverse().map(l => Object.assign({}, l, { byN: (user(l.by) || {}).name || l.by, uN: (user(l.u) || {}).name || l.u })) }); return;
+    }
+    if (!admin || !c.lb.tg) return err('Bu amal faqat admin uchun');
+    switch (m.type) {
+      case 'pcModSet': {
+        const target = String(m.u || ''); if (!user(target)) return err('Foydalanuvchi topilmadi');
+        if (m.on) s.mods[target] = Date.now(); else delete s.mods[target];
+        logAct(uid, m.on ? 'mod+' : 'mod-', target, ''); store.save();
+        out({ type: 'pcOk', text: (user(target).name || target) + (m.on ? ' moderator qilindi' : ' endi moderator emas') });
+        return;
+      }
+      case 'pcCfg': {
+        if (m.limit != null) { const n = Math.round(Number(m.limit)); if (!(n >= 0 && n <= 1000)) return err('Limit 0–1000 oralig‘ida bo‘lsin'); s.limit = n; }
+        if (Array.isArray(m.words)) s.words = m.words.map(w => clean(w).toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 300);
+        store.save();
+        out({ type: 'pcCfg', limit: s.limit, words: s.words });
+        return;
+      }
+      case 'pcCfgGet': out({ type: 'pcCfg', limit: s.limit, words: s.words }); return;
+    }
+  }
+}
+
+// a'zolar: adminlar, moderatorlar, keyin chatga yozganlar va onlayn odamlar (onlaynlar birinchi)
+function members(q, off) {
+  const us = store.users(), on = online(), s = root(), ql = q.trim().toLowerCase();
+  const card = uid => { const u = us[uid] || {}; return { u: uid, n: u.name || '?', elo: Math.round(u.elo || 0), pr: !!store.isPremium(u), av: !!store.avOf(u), on: on.has(uid), ls: u.lastSeen || 0 }; };
+  const ok = uid => us[uid] && !hidden(uid) && !isGuestUid(uid) && (!ql || String(us[uid].name || '').toLowerCase().includes(ql));
+  const sort = (a, b) => (b.on - a.on) || (b.ls - a.ls);
+  const adm = (process.env.ADMIN_IDS || '').split(',').map(x => x.trim()).filter(ok).map(card).sort(sort);
+  const mods = Object.keys(s.mods).filter(x => !isAdm(x) && ok(x)).map(card).sort(sort);
+  const skip = new Set(adm.map(x => x.u).concat(mods.map(x => x.u)));
+  const pool = new Set(); on.forEach(u => pool.add(u));
+  Object.keys(us).forEach(u => { if (us[u] && us[u].pcJoined) pool.add(u); });
+  const rest = [...pool].filter(u => !skip.has(u) && ok(u)).map(card).sort(sort);
+  return { admins: off ? [] : adm, mods: off ? [] : mods, members: rest.slice(off, off + PAGE), total: rest.length + adm.length + mods.length, online: on.size, more: off + PAGE < rest.length };
+}
+
+// HTTP: belgi uchun oxirgi xabar raqami (o'qilmaganlarni telefon o'zi sanaydi)
+function lastId() { return msgs.length ? msgs[msgs.length - 1].id : 0; }
+function unreadSince(since) { since = Number(since) || 0; if (!since) return 0; return msgs.filter(m => m.id > since && !m.s && !m.del).length; }
+function http(req, res, url, h) {
+  if (url.pathname !== '/api/pchat/last') return false;
+  const done = () => h.send(res, 200, { last: lastId(), n: Math.min(99, unreadSince(url.searchParams.get('since'))) });
+  ensure().then(done, done);
+  return true;
+}
+
+module.exports = { handle, http, check, unreadSince, members, pub, root, badWords, lastId, _test: { set(l) { msgs = l; loaded = true; }, get: () => msgs } };

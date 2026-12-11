@@ -177,7 +177,7 @@ function leaveClient(c) {
 }
 
 const BLOCKED = new Set([
-  "support.js", "support.test.js", "quests.js", "leagues.js", "weblogin.js", "guests.js", "guest-session.test.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js", "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "dbserialize.js", "dbserialize.test.js", "dbserialize-bench.js", "db-real-compare.js", "read-save.test.js", "transport-regression.test.js", "perfcontrol.test.js", "home-startup.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json", "campaign-preview.js", "campaign-preview.test.js", "campaign-ui.test.js", "campaign-settlement.js", "campaign-settlement-cli.js", "campaign-settlement.test.js", "campaign-postgres.test.js", "campaign-live.js", "campaign-live.test.js"
+  "pchat.js", "pchat.test.js", "support.js", "support.test.js", "quests.js", "leagues.js", "weblogin.js", "guests.js", "guest-session.test.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js", "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "dbserialize.js", "dbserialize.test.js", "dbserialize-bench.js", "db-real-compare.js", "read-save.test.js", "transport-regression.test.js", "perfcontrol.test.js", "home-startup.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json", "campaign-preview.js", "campaign-preview.test.js", "campaign-ui.test.js", "campaign-settlement.js", "campaign-settlement-cli.js", "campaign-settlement.test.js", "campaign-postgres.test.js", "campaign-live.js", "campaign-live.test.js"
 ]);
 
 const VER = String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8);
@@ -570,6 +570,9 @@ wss.on("connection", (ws, req) => {
     if (require("./duoroom.js").handle(c, m)) return;
     if (require("./rpsroom.js").handle(c, m)) return;
     if (require("./mgplay.js").handle(c, m)) return;   // 🎮 mini o'yinlar markazi: navbat, chaqiruv, reyting
+
+    // 💬 Umumiy chat (pc...) xabarlari
+    if (require("./pchat.js").handle(c, m, clients, send)) return;
 
     // Zal va turnir (lb...) xabarlari
     if (lobbyApi.handle(c, m)) return;
