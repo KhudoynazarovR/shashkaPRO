@@ -2,6 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), path = require('path');
 
 process.env.ADMIN_IDS = '1';
+process.env.PCHAT_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'pchat-'));
 // soxta modullar: pchat.js haqiqiy bazaga, Telegramga tegmasin
 const users = {
   '1': { name: 'Ramazon', elo: 2006 }, '2': { name: 'Akrom', elo: 1886 }, '3': { name: 'Usmon', elo: 1701, premiumUntil: Date.now() + 1e9 },
@@ -139,4 +140,20 @@ test('chat yopiq turganlarga «pcNew» belgisi boradi, ochiq turganlarga to‘li
   assert.equal(last(open, 'pcMsg').m.x, 'Yangi xabar');
   assert.equal(last(shut, 'pcNew').u, '3');
   assert.equal(shut.got.filter(x => x.type === 'pcMsg').length, 0);
+});
+
+test('server qayta ishga tushsa ham xabarlar diskdan qaytadi', async () => {
+  await new Promise(r => setTimeout(r, 50));
+  const before = pc._test.get().map(m => m.id);
+  const onDisk = await pc.fileTail(500);
+  assert.deepEqual(onDisk.map(m => m.id), before, 'hamma xabar diskda');
+  assert.equal(onDisk.find(m => m.del).del, 1, 'o‘chirilgan holat ham saqlanadi');
+  // qayta yuklash: modul yangidan
+  delete require.cache[require.resolve('../pchat.js')];
+  const pc2 = require('../pchat.js');
+  const c = client('2'); const cl = new Map([[1, c]]);
+  pc2.handle(c, { type: 'pcOpen' }, cl, sendFn); await new Promise(r => setTimeout(r, 30));
+  const init = c.got.find(x => x.type === 'pcInit');
+  assert.deepEqual(init.msgs.map(m => m.id), before.slice(-50));
+  assert(init.msgs.some(m => m.x === 'Yangi xabar'));
 });
