@@ -149,6 +149,8 @@ function hostShare(creatorId, byTicket) {
 function refund(id, n, why) { return add(id, n, why || 'refund'); }
 
 function isAdmin(id) { return (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean).includes(String(id)); }
+// Yashirin admin: reyting va o'yinchilar ro'yxatida boshqalarga ko'rinmaydi
+function isHidden(id, u) { if (u === undefined) { try { u = store.users()[String(id)]; } catch (e) { u = null; } } return !!(u && u.hiddenAdm && isAdmin(id)); }
 function hostBonus(n) {
   for (const [min, amt] of CFG.HOST_TIERS) if (n > min) return amt;
   return 0;
@@ -452,8 +454,24 @@ function handle(req, res, url) {
     });
     return true;
   }
+  if (p === '/api/hideme') {
+    const _t = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    if (!_t) { send(res, 401, { error: 'auth' }); return true; }
+    const _id = String(_t.id), _adm = isAdmin(_id), _u = store.users()[_id];
+    if (req.method === 'GET') { send(res, 200, { admin: _adm, on: !!(_adm && _u && _u.hiddenAdm) }); return true; }
+    if (req.method === 'POST') {
+      if (!_adm || !_u) { send(res, 403, { error: 'admin emassiz' }); return true; }
+      readBody(req, 200, body => {
+        let j = {}; try { j = JSON.parse(body); } catch (e) {}
+        if (j.on) _u.hiddenAdm = true; else delete _u.hiddenAdm;
+        _ldC = null; store.save();
+        send(res, 200, { ok: true, on: !!_u.hiddenAdm });
+      });
+      return true;
+    }
+  }
   if (p === '/api/leaderboard' && req.method === 'GET') {
-    const all = Object.entries(store.users()).map(([id, u]) => {
+    const all = Object.entries(store.users()).filter(([id, u]) => !isHidden(id, u)).map(([id, u]) => {
       const g = u.games || 0, w = u.wins || 0;
       return {
         id, name: u.name || 'Oyinchi', elo: u.elo || 1000, diamonds: u.diamonds || 0,
@@ -541,7 +559,7 @@ function handle(req, res, url) {
       const K = { elo: u => (u.games || 0) >= 10 ? (u.elo || 0) : 0, wins: u => u.wins || 0, games: u => u.games || 0, best: u => u.bestStreak || 0, diamonds: u => u.diamonds || 0, tw: u => u.tournWins || 0 };
       const top = {};
       for (const [id, u] of Object.entries(store.users())) {
-        if (!u || /^bot/i.test(id)) continue;
+        if (!u || /^bot/i.test(id) || isHidden(id, u)) continue;
         for (const k in K) { const v = K[k](u); if (v > 0 && (!top[k] || v > top[k].v)) top[k] = { name: u.name || 'O‘yinchi', v }; }
       }
       _ldC = { t: Date.now(), d: top };
@@ -579,7 +597,7 @@ function handle(req, res, url) {
     const now = Date.now(), ACT = 14 * 864e5, fr = new Set((me.friends || []).map(String).concat([_id]));
     let rows = [];
     for (const [id, u] of Object.entries(us)) {
-      if (!u || G.isBot(id) || u.banned) continue;
+      if (!u || G.isBot(id) || u.banned || (id !== _id && isHidden(id, u))) continue;
       if (f === 'friends' && !fr.has(id)) continue;
       if (f === 'region' && (!me.region || u.region !== me.region)) continue;
       const p = u.rt && u.rt[cat]; if (!p || !p.n) continue;
@@ -601,7 +619,7 @@ function handle(req, res, url) {
     const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const _dk = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10), _pd = store.db.pzDay, _us = store.users();
-    const _rows = (_pd && _pd.d === _dk) ? Object.entries(_pd.c || {}).filter(([k, n]) => n > 0 && _us[k]).map(([k, n]) => ({ uid: k, name: _us[k].name || 'Foydalanuvchi', n })).sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name))) : [];
+    const _rows = (_pd && _pd.d === _dk) ? Object.entries(_pd.c || {}).filter(([k, n]) => n > 0 && _us[k] && !isHidden(k, _us[k])).map(([k, n]) => ({ uid: k, name: _us[k].name || 'Foydalanuvchi', n })).sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name))) : [];
     send(res, 200, { day: _dk, top: _rows.slice(0, 3), me: _pd && _pd.d === _dk ? (_pd.c[String(_tg.id)] || 0) : 0 });
     return true;
   }
@@ -640,7 +658,7 @@ function handle(req, res, url) {
     const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const u = store.users()[String(_tg.id)] || {};
-    const top = Object.values(store.users()).filter(v => v && v.mem && v.mem.best && v.mem.best[8]).map(v => ({ name: v.name || 'O‘yinchi', mv: v.mem.best[8].mv, ms: v.mem.best[8].ms }))
+    const top = Object.entries(store.users()).filter(([k, v]) => !isHidden(k, v)).map(([, v]) => v).filter(v => v && v.mem && v.mem.best && v.mem.best[8]).map(v => ({ name: v.name || 'O‘yinchi', mv: v.mem.best[8].mv, ms: v.mem.best[8].ms }))
       .sort((a, b) => a.mv - b.mv || a.ms - b.ms).slice(0, 10);
     send(res, 200, { best: (u.mem && u.mem.best) || {}, top });
     return true;
@@ -785,7 +803,7 @@ function handle(req, res, url) {
     const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const _ids = new Set((store.db.puzzles || []).map(x => x.id));
-    const _rows = Object.entries(store.users()).map(([k, v]) => ({ k, name: v.name || 'Foydalanuvchi', n: (v.solved || []).filter(i => _ids.has(i)).length })).filter(x => x.n > 0).sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name)));
+    const _rows = Object.entries(store.users()).filter(([k, v]) => k === String(_tg.id) || !isHidden(k, v)).map(([k, v]) => ({ k, name: v.name || 'Foydalanuvchi', n: (v.solved || []).filter(i => _ids.has(i)).length })).filter(x => x.n > 0).sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name)));
     const _i = _rows.findIndex(x => x.k === String(_tg.id));
     send(res, 200, { top: _rows.slice(0, 100).map(x => ({ id: x.k, name: x.name, n: x.n, me: x.k === String(_tg.id) })), rank: _i < 0 ? 0 : _i + 1, n: _i < 0 ? 0 : _rows[_i].n });
     return true;
@@ -1226,4 +1244,4 @@ function handle(req, res, url) {
   return false;
 }
 
-module.exports = { pzRenum, CFG, balance, penalty, bookOrder, add, spend, claimDaily, rewardWin, chargeCreate, chargeJoin, joinFee, refund, finishTournament, hostBonus, isAdmin, handle, TKT, ticketPrice, ticketLeft, buyTicket, hostShare };
+module.exports = { pzRenum, CFG, balance, penalty, bookOrder, add, spend, claimDaily, rewardWin, chargeCreate, chargeJoin, joinFee, refund, finishTournament, hostBonus, isAdmin, isHidden, handle, TKT, ticketPrice, ticketLeft, buyTicket, hostShare };
