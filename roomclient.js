@@ -720,6 +720,29 @@
       '<button data-bb="draw"><i>' + RC_ICO.hand + '</i>Durang</button>' +
       '<button data-bb="menu"><i>' + RC_ICO.menu + '</i>Menu</button>';
     root.appendChild(elBar);
+    // 📐 Doska ekranga sig'sin: balandlik yetmasa (durang hisoblagichi, kichik ekran, Telegram paneli)
+    // doska kichrayadi, pastki karta va tugmalar ostida qolmaydi.
+    var rcFitQ = 0;
+    function rcFit() {
+      rcFitQ = 0;
+      try {
+        if (root.classList.contains("rcMasterActive")) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); } return; }
+        var vh = root.clientHeight, used = parseFloat(getComputedStyle(root).paddingTop) || 0;
+        ["rcStatus", "rcDrawInfo", "rcTc", "rcTop", "rcBottom"].forEach(function (id) {
+          var el = root.querySelector("#" + id); if (!el || !el.getClientRects().length) return;
+          var cs = getComputedStyle(el); used += el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+        });
+        var bar = elBar.getClientRects().length ? elBar.offsetHeight : 0;   // fixed elementda offsetParent doim null
+        var full = Math.min(root.clientWidth, 560), size = Math.max(220, Math.floor(Math.min(full, vh - used - bar - 8)));
+        if (size >= full) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); elBoard.style.setProperty("margin-left", "calc(50% - min(50vw, 280px))", "important"); } }
+        else { root._fitSm = 1; root.style.setProperty("--mdBoardSize", size + "px"); elBoard.style.setProperty("margin-left", "0", "important"); }
+      } catch (e) {}
+    }
+    function rcFitSoon() { if (!rcFitQ) rcFitQ = requestAnimationFrame(rcFit); }
+    window.addEventListener("resize", rcFitSoon);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", rcFitSoon);
+    if (window.ResizeObserver) { var rcRO = new ResizeObserver(rcFitSoon); [root, elBar].concat(["rcStatus", "rcDrawInfo", "rcTc", "rcTop", "rcBottom"].map(function (id) { return root.querySelector("#" + id); })).forEach(function (el) { if (el) rcRO.observe(el); }); }
+    rcFitSoon();
     function rcBarPlay() { return st.color !== "spectator" && !st.finished && bothIn(); }
     elBar.onclick = function (e) {
       var b = e.target && e.target.closest ? e.target.closest("[data-bb]") : null; if (!b) return;
