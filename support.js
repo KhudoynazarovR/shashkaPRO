@@ -32,6 +32,8 @@ function root(db) {
   if (!s.th || typeof s.th !== 'object') s.th = {};
   if (!Array.isArray(s.quick)) s.quick = DEFAULT_QUICK.slice();
   if (!s.seq) s.seq = 1;
+  if (!Array.isArray(s.bc)) s.bc = [];                     // admin → hammaga xabarlar
+  if (!s.bcSeen || typeof s.bcSeen !== 'object') s.bcSeen = {};
   if (!s.imported) importOld(db, s);
   return s;
 }
@@ -52,6 +54,16 @@ function thread(s, uid, name) {
   if (name) th.name = String(name).slice(0, 40);
   return th;
 }
+const MAX_BC = 20;
+// Hammaga xabar: har bir foydalanuvchi yozishmasining tepasida ko'rinadi
+function broadcast(s, text, now = Date.now()) {
+  const x = clean(text).slice(0, MAX_TEXT);
+  if (!x) throw Error('Xabar bo‘sh');
+  const b = { id: s.seq++, t: now, x };
+  s.bc.push(b); if (s.bc.length > MAX_BC) s.bc = s.bc.slice(-MAX_BC);
+  return b;
+}
+function bcUnread(s, uid) { const seen = s.bcSeen[String(uid)] || 0; return s.bc.filter(b => b.t > seen).length; }
 function lastFrom(th) { const m = th.m[th.m.length - 1]; return m ? m.f : ''; }
 
 function safeCtx(c) {
@@ -201,14 +213,17 @@ function handle(req, res, url, h) {
   }
   if (op === 'unread' && req.method === 'GET') {
     const th = s.th[me.id];
-    const o = { n: th ? th.uu || 0 : 0 };
+    const o = { n: (th ? th.uu || 0 : 0) + bcUnread(s, me.id) };
     if (adm) o.adm = Object.values(s.th).reduce((a, t) => a + (t.ua ? 1 : 0), 0);
     h.send(res, 200, o); return true;
   }
   if (op === 'my' && req.method === 'GET') {
     const th = s.th[me.id];
-    if (th && th.uu) { th.uu = 0; store.save(); }
-    h.send(res, 200, { msgs: th ? th.m.map(pub) : [], st: th ? th.st : '', topics: TOPICS.map(k => ({ k, n: TOPIC_NAME[k] })) });
+    let ch = false;
+    if (th && th.uu) { th.uu = 0; ch = true; }
+    if (bcUnread(s, me.id)) { s.bcSeen[String(me.id)] = Date.now(); ch = true; }
+    if (ch) store.save();
+    h.send(res, 200, { bc: s.bc.map(b => ({ id: b.id, t: b.t, x: b.x })), msgs: th ? th.m.map(pub) : [], st: th ? th.st : '', topics: TOPICS.map(k => ({ k, n: TOPIC_NAME[k] })) });
     return true;
   }
   if (op === 'send' && req.method === 'POST') {
@@ -236,6 +251,19 @@ function handle(req, res, url, h) {
     const u = store.users()[th.uid] || {};
     h.send(res, 200, { ...summary(th), notes: th.notes || [], msgs: th.m.map(m => ({ ...pub(m), ctx: m.ctx || null })),
       user: { elo: Math.round(u.elo || 0), games: u.games || 0, premium: !!(u.premiumUntil > Date.now()), created: u.created || 0, region: u.region || '' } });
+    return true;
+  }
+  if (op === 'bcast') {
+    if (req.method === 'GET') { h.send(res, 200, { list: s.bc }); return true; }
+    h.readBody(req, 8000, b => {
+      try {
+        const j = JSON.parse(b || '{}');
+        if (j.del != null) s.bc = s.bc.filter(x => x.id !== +j.del);
+        else broadcast(s, j.text);
+        store.save();
+        h.send(res, 200, { ok: true, list: s.bc });
+      } catch (e) { fail(e); }
+    });
     return true;
   }
   if (op === 'quick') {
@@ -276,4 +304,4 @@ function handle(req, res, url, h) {
   return true;
 }
 
-module.exports = { handle, root, thread, userSend, adminSend, list, sweep, saveImg, imgPath, recordAdminReply, TOPICS, DIR };
+module.exports = { handle, root, thread, broadcast, bcUnread, userSend, adminSend, list, sweep, saveImg, imgPath, recordAdminReply, TOPICS, DIR };

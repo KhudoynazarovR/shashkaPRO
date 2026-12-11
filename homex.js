@@ -108,6 +108,11 @@
     H + '.hxTk #hxBell{grid-row:2!important}' + H + ' #pfCard .pfB{padding-right:38px}' +
     H + ' #hxBell i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#e11d48;color:#fff;font:800 11px/18px system-ui,sans-serif;text-align:center;padding:0 4px;font-style:normal;box-shadow:0 0 0 2px var(--spFade,#0e1650)}' +
     H + ' #hxBell i:empty{display:none}' +
+    // ── 💬 adminga yozish tugmasi (qo‘ng‘iroqcha ostida)
+    H + ' #hxMsg{grid-row:1;grid-column:1;justify-self:end;align-self:start;margin:52px 10px 0 0!important;width:36px;height:36px;border:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;z-index:3;cursor:pointer;color:#fff;background:linear-gradient(145deg,#60a5fa,#2563eb);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 8px rgba(0,0,0,.3)}' +
+    H + '.hxTk #hxMsg{grid-row:2!important}' +
+    H + ' #hxMsg i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#e11d48;color:#fff;font:800 11px/18px system-ui,sans-serif;text-align:center;padding:0 4px;font-style:normal;box-shadow:0 0 0 2px var(--spFade,#0e1650)}' +
+    H + ' #hxMsg i:empty{display:none}' +
     '#hxNtf{position:fixed;inset:0;z-index:100500;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}' +
     '#hxNtf .sh{width:100%;max-height:78%;overflow-y:auto;box-sizing:border-box;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;color:#fff;background:var(--spFade,#141a3f);border-top:1px solid var(--spLine,rgba(232,196,106,.28))}' +
     '#hxNtf .hd{display:flex;align-items:center;margin-bottom:12px}#hxNtf .hd b{font-size:18px}#hxNtf .hd span{margin-left:auto;font-size:22px;padding:2px 8px;cursor:pointer}' +
@@ -356,6 +361,15 @@
     if (e.__h !== html) { e.innerHTML = html; e.__h = html; }
     return e;
   }
+  function supUnread() {
+    try {
+      var t = window.Telegram && window.Telegram.WebApp; if (!t || !t.initData || document.hidden) return;
+      fetch('/api/sup/unread', { headers: { 'x-init-data': t.initData } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        var b = $('hxMsg'), i = b && b.querySelector('i'); if (!i || !j) return;
+        var n = j.n || 0, v = n ? String(n > 9 ? '9+' : n) : ''; if (i.textContent !== v) i.textContent = v;
+      }).catch(function () {});
+    } catch (e) {}
+  }
   function mk(id, tag) { var e = $(id); if (!e) { e = document.createElement(tag || 'div'); e.id = id; } return e; }
   function pickHomeMaster(sn){
     if(!sn)return [];
@@ -506,6 +520,15 @@
     var bell = $('hxBell');
     if (!bell) { bell = mk('hxBell'); bell.setAttribute('role', 'button'); bell.innerHTML = '🔔<i></i>'; bell.onclick = ntfOpen; }
     if (bell.parentNode !== hero) hero.appendChild(bell);
+    // 💬 adminga yozish: «Taklif va shikoyatlar» yozishmasini ochadi, o'qilmagan javoblar soni qizil raqamda
+    var msgB = $('hxMsg');
+    if (!msgB && !window.SP_GUEST) {
+      msgB = mk('hxMsg', 'button'); msgB.type = 'button'; msgB.setAttribute('aria-label', 'Adminga yozish');
+      msgB.innerHTML = '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg><i></i>';
+      msgB.onclick = function () { var bi2 = msgB.querySelector('i'); if (bi2) bi2.textContent = ''; if (window.spLoadSup) window.spLoadSup(function () { window.spSupport(); }); };
+      supUnread(); setInterval(supUnread, 60000);
+    }
+    if (msgB && msgB.parentNode !== hero) hero.appendChild(msgB);
     var nn = ntfList().length, bi = bell.querySelector('i'), bt0 = nn ? String(nn > 9 ? '9+' : nn) : '';
     if (bi && bi.textContent !== bt0) bi.textContent = bt0;
     var sn = snap();
