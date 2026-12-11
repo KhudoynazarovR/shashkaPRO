@@ -43,7 +43,7 @@ test('prepared Telegram tournament and master cards require admin; personal simu
 });
 test('UI hides mass-invite and tournament share controls for ordinary users',()=>{
  const t=src('tlist.js'),a=src('tarena.js'),l=src('lobbyclient.js');
- assert(t.includes("(reg && St()?.me?.adm ? '<button data-a=\"invite\""));
+ assert(t.includes("&& St()?.me?.adm ? '<button data-a=\"invite\""));
  assert(t.includes("St()?.me?.adm ? '<button type=\"button\" class=\"shr\" data-share="));
  assert(a.includes("t.status === 'reg' && St()?.me?.adm) adm += '<button class=\"taJ p\" data-a=\"invite\""));
  assert(l.includes('["lbTAnnList","lbTAnnSend","lbTInvite","lbSMAnnounce"].includes(m.type)'));

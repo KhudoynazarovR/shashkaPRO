@@ -328,7 +328,7 @@
     var reg = t.status === 'reg';
     var ov = sheet('⋯ Amallar',
       (reg && !t.startAt ? '<button data-a="start" class="aB">▶ Boshlash</button>' : '') +
-      (reg && St()?.me?.adm ? '<button data-a="invite" class="aB">📣 Chaqirish</button>' : '') +
+      ((reg || (t.status === 'running' && t.type === 'arena' && !t.ending)) && St()?.me?.adm ? '<button data-a="invite" class="aB">📣 Bot a‘zolariga yuborish</button>' : '') +
       (St()?.me?.adm ? '<button data-a="ann" class="aB">📨 Guruhga yuborish</button>' : '') +
       '<div class="aT">⏱ Vaqtni siljitish</div>' +
       '<div style="display:flex;gap:8px;margin-bottom:10px">' + [['+15', 15], ['+1 soat', 60], ['+1 kun', 1440], ['−15', -15]].map(function (p) {
@@ -347,7 +347,7 @@
       b.onclick = function () {
         var a = b.getAttribute('data-a');
         if (a === 'start') window.lbSend({ type: 'lbTStart', tid: tid });
-        else if (a === 'invite' && St()?.me?.adm) window.lbSend({ type: 'lbTInvite', tid: tid });
+        else if (a === 'invite' && St()?.me?.adm) { if (!confirm('Turnir taklifi botdagi barcha a‘zolarga yuborilsinmi?')) return; window.lbSend({ type: 'lbTInvite', tid: tid }); }
         else if (a === 'ann' && St()?.me?.adm) window.lbSend({ type: 'lbTAnnList', tid: tid });
         else if (a === 'cancel') { if (!confirm('Turnir o‘chirilsinmi?')) return; window.lbSend({ type: 'lbTCancel', tid: tid }); }
         else if (a === 'when') {
