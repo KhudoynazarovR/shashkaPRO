@@ -130,7 +130,7 @@ test('guest identity, unrated table, real game, archive and Telegram upgrade sur
     right.take(m => m.type === 'roomState' && m.whiteOnline && m.blackOnline)
   ]);
   const roomUpdate = m => m.roomId === roomId && ['roomSpectators', 'roomState'].includes(m.type)
-    && (m.type === 'roomSpectators' || (m.whiteOnline && m.blackOnline));
+    && (m.type === 'roomSpectators' || (m.whiteOnline && m.blackOnline && m.spectators > 0));
   const { data: viewer } = await create('e');
   const spectator = await socket(t, first.origin);
   spectator.send({ type: 'roomJoin', roomId, initData: viewer.initData });
