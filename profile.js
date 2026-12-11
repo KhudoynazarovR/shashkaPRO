@@ -267,6 +267,17 @@
     ov.querySelector('#pfSetX').onclick = function () { ov.remove(); };
     var lockOff = false;
     function tag(k, v) { var el = ov.querySelector('#pfSet_' + k); if (el) el.textContent = v; }
+    // Yashirin admin: faqat adminga ko'rinadi
+    var hidOn = false;
+    fetch('/api/hideme', { headers: H }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.admin || !ov.isConnected) return;
+      hidOn = !!j.on;
+      var box = ov.querySelector('[data-a="rul"]'); if (!box) return;
+      var b = document.createElement('button'); b.setAttribute('data-a', 'hid');
+      b.style.cssText = 'width:100%;display:flex;align-items:center;gap:12px;border:0;border-radius:14px;padding:13px 12px;margin-bottom:8px;background:#1c2145;color:#fff;font-size:15.5px;text-align:left';
+      b.innerHTML = '<span style="width:24px;flex:none"></span><span style="flex:1">Akkauntni yashirish</span><span id="pfSet_hid" style="font-size:13px;opacity:.65">' + (hidOn ? 'yoqilgan' : 'o‘chiq') + '</span>';
+      box.parentNode.insertBefore(b, box);
+    }).catch(function () {});
 
     function blocked() {
       var ids = [];
@@ -278,6 +289,12 @@
       if (e.target === ov) { ov.remove(); return; }
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
+      if (a === 'hid') {
+        fetch('/api/hideme', { method: 'POST', headers: H, body: JSON.stringify({ on: !hidOn }) }).then(function (r) { return r.json(); }).then(function (j) {
+          if (j && j.ok) { hidOn = !!j.on; tag('hid', hidOn ? 'yoqilgan' : 'o‘chiq'); }
+        }).catch(function () {});
+        return;
+      }
       if (a === 'ph') { ov.remove(); var u = document.getElementById('pfUp'); if (u) u.click(); return; }
       if (a === 'bio') { ov.remove(); var eb = document.getElementById('pfBioEd'); if (eb) eb.click(); return; }
       if (a === 'lk') { ov.remove(); if (window.spLikers) window.spLikers(''); return; }
