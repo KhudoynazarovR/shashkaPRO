@@ -301,6 +301,7 @@ function handle(req, res, url) {
   if (p === '/api/telegram-inline-games') return require('./telegraminlinegames').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/daily-quiz-admin') return require('./kanal.js').qadmin(req,res,url,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/quick-ad-groups') return require('./quickadgroups').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
+  if (p.startsWith('/api/sup/')) return require('./support').handle(req,res,url,{verifyInitData,send,readBody,isAdmin});   // 💬 yordam yozishmasi
   if (p === '/api/dgw') { if (require('./dgwatch.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }   // 🐉 Dragon kuzatuvi kimga ochiq (admin)
   if (p.startsWith('/api/auth/')) { if (require('./weblogin.js').handle(req, res, p, { send, readBody })) return true; }
   if (p.startsWith('/api/pzt/')) { if (require('./pztour.js').handle(req, res, p, { store, verifyInitData, send, readBody })) return true; }
@@ -448,6 +449,8 @@ function handle(req, res, url) {
           const r = require('https').request({ hostname: 'api.telegram.org', path: '/bot' + process.env.BOT_TOKEN + '/sendMessage', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } });
           r.on('error', () => {}); r.end(body);
         });
+        // eski ilova versiyasidan kelgan xabar ham yangi yozishmaga tushadi
+        try { if (tg && store.isReady()) { const sp = require('./support'), sr = sp.root(store.db), th = sp.thread(sr, tg.id, tg.first_name || tg.username || ''); th.m.push({ id: sr.seq++, f: 'u', t: Date.now(), x: text }); th.ua = (th.ua || 0) + 1; th.st = 'open'; th.last = Date.now(); } } catch (e) {}
         try { const d = store.db; if (d) { d.feedback = (d.feedback || []).concat([{ t: Date.now(), uid: tg ? String(tg.id) : null, name: who, text }]).slice(-300); if (store.save) store.save(); } } catch (e) {}
       } catch (e) {}
       send(res, 200, { ok: true });
