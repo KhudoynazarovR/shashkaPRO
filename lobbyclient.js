@@ -749,7 +749,7 @@
         "<div id=\"lbSs\"></div></div>" +
         "<div id=\"lbT\" style=\"display:none\">" +
         "<div class=\"card\"><div class=\"row\"><input id=\"lbTn\" maxlength=\"30\" placeholder=\"Turnir nomi\" style=\"flex:1\"><button id=\"lbTCreate\">➕ Ochish</button><button class=\"sec\" onclick=\"lbTPlus()\" title=\"Yopish\">✕</button></div>" +
-        "<div class=\"row\"><select id=\"lbTk\"><option value=\"arena\">⚔️ Arena</option><option value=\"swiss\">Shveytsar</option><option value=\"olympic\">🏆 Olimpiya</option></select>" +
+        "<div class=\"row\"><select id=\"lbTk\"><option value=\"arena\">⚔️ Arena</option><option value=\"swiss\">Shveytsar</option></select>" +
         "<select id=\"lbTdur\">" + [10, 20, 25, 30, 40, 45, 50, 60, 70, 80, 90, 100, 120].map(function (x) { return "<option value=\"" + x + "\"" + (x === 30 ? " selected" : "") + ">" + x + " daq</option>"; }).join("") + "</select>" +
         "<select id=\"lbTin\" style=\"display:none\"><option value=\"0\">hozir</option><option value=\"2\">2 daq</option><option value=\"5\" selected>5 daq</option><option value=\"10\">10 daq</option><option value=\"30\">30 daq</option></select>" +
         "<select id=\"lbTp\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option></select></div>" +
@@ -793,7 +793,7 @@
         $("lbTdur").style.display = a ? "" : "none";
         $("lbTin").style.display = "none";
         $("lbSw").style.display = this.value === "swiss" ? "" : "none";
-        var K = this.value, I = $("lbTinfo"); if (I) I.textContent = K === "swiss" ? "Shveytsar: kamida 3 o‘yinchi. 2/1/0 ochko. Ixtiyoriy Berserk: vaqt yarmi, qo‘shimcha vaqt yo‘q, kamida 7 yurishdan keyingi g‘alabaga +1." : K === "olympic" ? "Olimpiya: yutgan keyingi bosqichga o‘tadi, yutqazgan o‘yindan chiqadi." : "Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1).";
+        var K = this.value, I = $("lbTinfo"); if (I) I.textContent = K === "swiss" ? "Shveytsar: kamida 3 o‘yinchi. 2/1/0 ochko. Ixtiyoriy Berserk: vaqt yarmi, qo‘shimcha vaqt yo‘q, kamida 7 yurishdan keyingi g‘alabaga +1." : "Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1).";
         { var br = $("lbTbzr"), bz = $("lbTbz"); if (br) br.style.display = (K === "arena" || K === "swiss") ? "" : "none"; if (bz && bz.dataset.kind !== K) { bz.checked = K === "arena"; bz.dataset.kind = K; } } { var bo = $("lbTbotr"); if (bo) bo.style.display = K === "arena" ? "" : "none"; } { var mr = $("lbTmgr"); if (mr) mr.style.display = K === "arena" ? "" : "none"; }
       };
       $("lbTk").onchange();
@@ -4606,7 +4606,7 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=group-directory2";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tlist.js?v=all-tournaments";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
 ;(function(){var s=document.createElement("script");s.src="/tform.js?v=swiss-custom-time1";document.head.appendChild(s)})();
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */

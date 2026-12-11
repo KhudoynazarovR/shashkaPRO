@@ -750,7 +750,14 @@ function createLobby({ send, clients, roomsApi }) {
     return { clubs: cl };
   }
   function visibleSimuls(test) { const list=[...simuls.values()].filter(x=>!x.hiddenAt&&!!x.test===test); return list.filter(x=>['reg','running'].includes(x.status)).concat(list.filter(x=>!['reg','running'].includes(x.status)).sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0)).slice(0,test?10:50)).map(pubSimul); }
-  function archivedTours(kind){return [...tournaments.values()].filter(t=>t.status==='finished'&&!t.hiddenAt&&(kind==='admin'||(t.type||'swiss')===kind)).sort((a,b)=>(b.finishedAt||b.created||0)-(a.finishedAt||a.created||0)||String(a.id).localeCompare(String(b.id)));}
+  function archivedTours(kind) {
+    return [...tournaments.values()].filter(t => {
+      if (t.status !== 'finished' || t.hiddenAt) return false;
+      const type = t.type || 'swiss';
+      if (kind === 'all') return type === 'swiss' || type === 'arena';
+      return kind === 'admin' || type === kind;
+    }).sort((a,b)=>(b.finishedAt||b.created||0)-(a.finishedAt||a.created||0)||String(a.id).localeCompare(String(b.id)));
+  }
   function sharedJson() {
     const sh = {
       players: playersList(), archiveEpoch, groupDirectoryRevision:groupDirectory.revision(),
@@ -1327,7 +1334,6 @@ function createLobby({ send, clients, roomsApi }) {
       startAt: sys ? Number(m.startAt) : (validStart(m.startAt) || (SWISS_STARTS.includes(Number(m.startIn)) ? Date.now() + Number(m.startIn) * 60000 : 0))
     }, extra);
     if (!sys) t.players.set(me.uid, newPlayer(me));
-    if (m.kind === 'olympic') { t.type = 'olympic'; t.roundsWanted = 0; }
     if (m.kind === 'mix') {   // 🔀 Miks: shveytsar, har tur — boshqa o'yin
       if (!adm) return 'Miks turnirni faqat admin ochadi';
       const L = (Array.isArray(m.mix) ? m.mix : []).map(String).filter(g => MIX_G[g]).slice(0, 9);
@@ -1356,7 +1362,7 @@ function createLobby({ send, clients, roomsApi }) {
     const L = recList(); if (!L.length) return;
     const now = Date.now(); let ch = false;
     for (const r of L) {
-      if (r.pause) continue;
+      if (r.pause || r.tpl.kind === 'olympic' || r.tpl.kind === 'ko') continue;
       for (let k = 0; k <= 7; k++) {   // bugundan 7 kungacha
         const day = new Date(now + 5 * 3600e3 + k * 86400e3), dk = day.toISOString().slice(0, 10);
         if (!r.days.includes(day.getUTCDay())) continue;
@@ -2173,7 +2179,7 @@ function createLobby({ send, clients, roomsApi }) {
       t0.hiddenAt=Date.now();archiveEpoch++;saveTournaments();send(c.ws,{type:'lbTHidden',tid:String(t0.id||m.tid),epoch:archiveEpoch});push();return true;
     }
     if(m.type==='lbTArchivePage'){
-      const kind=String(m.kind);if(!['swiss','arena','olympic','admin'].includes(kind)||kind==='admin'&&(!c.lb.tg||!economy.isAdmin(uid)))return true;
+      const kind=String(m.kind);if(!['all','swiss','arena','admin'].includes(kind)||kind==='admin'&&(!c.lb.tg||!economy.isAdmin(uid)))return true;
       const all=archivedTours(kind),page=Math.max(0,Math.min(Math.max(0,Math.ceil(all.length/10)-1),Math.floor(Number(m.page)||0)));
       send(c.ws,{type:'lbTArchivePage',kind,page,epoch:archiveEpoch,total:all.length,items:all.slice(page*10,page*10+10).map(pubT)});return true;
     }
@@ -2363,7 +2369,8 @@ function createLobby({ send, clients, roomsApi }) {
       return true;
     }
     if (m.type === 'lbTCreate') {
-    { const cl0 = clubsApi.check(uid, m.clubIds); if (cl0.error) { err(c, cl0.error); return true; } }
+      if (m.kind === 'olympic' || m.kind === 'ko') return err(c, 'Olimpiya turnirini yaratish yopilgan'), true;
+      { const cl0 = clubsApi.check(uid, m.clubIds); if (cl0.error) { err(c, cl0.error); return true; } }
       const before = tournaments.size;
       const adm = economy.isAdmin(uid);
       let pz = Math.floor(Number(m.prize) || 0);
