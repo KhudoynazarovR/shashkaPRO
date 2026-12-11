@@ -12,7 +12,7 @@ test('unchanged read-only authentication does not schedule whole database save',
 });
 test('balance read and lobby registration opt out only of unchanged saves',()=>{
  assert(src('economy.js').includes("store.getOrCreate(tg, p !== '/api/balance')"));
- assert(src('lobby.js').includes("getOrCreate({ id: uid, first_name: name }, false)"));
+ assert(/getOrCreate\(\{ id: uid, first_name: name(, _campaignStart:campaignStart)? \}, false\)/.test(src('lobby.js')));
 });
 
 test('premium and ticket reads skip unchanged registration writes; profile keeps achievement changes',()=>{

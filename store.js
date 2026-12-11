@@ -115,9 +115,9 @@ async function writeDb(force, sections) {
   let success = false;
   try {
     if (force) lastHash.clear();
-    const campaign=require('./campaign-live');
-    if(campaign.isLive()&&campaignSafe&&!campaignFinalDurable&&!db.campaignDec26Final&&Date.now()>=require('./campaign-settlement').end)campaign.prepare(db,Date.now());
-    const settling=campaign.isLive()&&campaignSafe&&!campaignFinalDurable&&!!db.campaignDec26Final;
+    let campaign=null; try{campaign=require('./campaign-live');}catch(e){}   // testlar require'siz ishlatadi
+    if(campaign&&campaign.isLive()&&campaignSafe&&!campaignFinalDurable&&!db.campaignDec26Final&&Date.now()>=require('./campaign-settlement').end)campaign.prepare(db,Date.now());
+    const settling=!!campaign&&campaign.isLive()&&campaignSafe&&!campaignFinalDurable&&!!db.campaignDec26Final;
     const partial = !settling&&canSaveSections(sections, force), startedAt = Date.now();
     const source = partial ? Object.assign({users:{}},Object.fromEntries(sections.map(k=>[k,db[k]]))) : db;
     const packed = await dbSerialize.run('rows', source, {ub: UB, hashes: [...lastHash], blobs: [...savedBlobs]});
@@ -456,7 +456,7 @@ function getOrCreate(tg, saveUnchanged = true) {
       id, name, elo: 1500, diamonds: 500, premiumUntil: 0,
       wins: 0, losses: 0, games: 0, lastDaily: '', created: Date.now()
     };
-    if((process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1')&&tg._campaignStart) { try { require('./campaign-preview').capture(u,tg._campaignStart); } catch(e) { console.log('[campaign-preview]',e.message); } }
+    if(tg._campaignStart) { try { if(process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1') require('./campaign-preview').capture(u,tg._campaignStart); } catch(e) { if(typeof console!=='undefined') console.log('[campaign-preview]',e.message); } }
     try { require('./premium.js').giveTrial(u); } catch (e) {}
     try { require('./quiz.js').claim(u); } catch (e) {}   // 🧠 viktorinada yutgan tangasi   // 🎁 yangi o'yinchiga 7 kunlik Premium
   } else {
