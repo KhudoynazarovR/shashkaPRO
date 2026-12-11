@@ -35,6 +35,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Debyutlar / tuzoqlar | `debyut.js`, `tuzoq.js`, `idf780.js` |
 | DragonBOT e'loni («TEZ KUNDA» qatori, `spDragonRow`) | `dragon.js` |
 | King Kong admin paneli / repertuar | `kkpanel.js`, `kkrep.js` |
+| Yordam yozishmasi (Taklif va shikoyatlar, admin: «Yordam xabarlari») | `supchat.js` (server: `support.js`, `/api/sup/*`) |
 
 ### Server
 | Vazifa | Fayl |
