@@ -2351,17 +2351,22 @@ function createLobby({ send, clients, roomsApi }) {
     }
     if (m.type === 'lbTInvite') {   // 📣 faqat admin: barcha foydalanuvchilarga botdan chaqiriq
       if (!c.lb.tg || !economy.isAdmin(uid)) { err(c, 'Turnir e’lonini faqat admin yuborishi mumkin'); return true; }
-      if (!t0 || t0.status !== 'reg') { err(c, 'Turnir topilmadi yoki ro‘yxat yopilgan'); return true; }
+      const live = !!t0 && t0.status === 'running' && t0.type === 'arena' && !t0.ending;
+      if (!t0 || (t0.status !== 'reg' && !live)) { err(c, 'Turnir topilmadi yoki ro‘yxat yopilgan'); return true; }
+      if (t0.invitedAt && Date.now() - t0.invitedAt < 10 * 60e3) { err(c, 'Taklif yaqinda yuborilgan, 10 daqiqadan keyin qayta urinib ko‘ring'); return true; }
+      t0.invitedAt = Date.now();
       const link = (process.env.TG_APP_LINK || process.env.APP_LINK || '').replace(/\/$/, '');
       const ids = Object.keys(require('./store').users()).filter(x => /^\d+$/.test(x));
       // Telegram taklif xabari: turnir ma'lumotlari dinamik, HTML xavfsiz.
       const escInvite = v => String(v == null ? '' : v).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
       const title = String(t0.name || 'Shashka turniri').replace(/^(?:\s*(?:🏆|⚔️?|🏁|⚡|🌙|🎯|👑|🌱))+\s*/, '').trim() || 'Shashka turniri';
       const when = Number(t0.startAt) > 0 ? new Date(Number(t0.startAt) + 5 * 3600e3).toISOString().slice(11, 16) : '';
-      const rows = ['🏆 <b>' + escInvite(title) + '</b>', '', '📣 <b>Turnirga taklif!</b>', ''];
-      if (when) rows.push('🕒 Boshlanish: <b>' + when + '</b> (Toshkent vaqti)');
+      const rows = ['🏆 <b>' + escInvite(title) + '</b>', '', live ? '🔥 <b>Turnir boshlandi — hali qo‘shilish mumkin!</b>' : '📣 <b>Turnirga taklif!</b>', ''];
+      const leftMin = live && Number(t0.endAt) > 0 ? Math.max(1, Math.round((Number(t0.endAt) - Date.now()) / 60e3)) : 0;
+      if (leftMin) rows.push('⌛ Tugashiga: <b>' + leftMin + ' daqiqa</b>');
+      else if (when) rows.push('🕒 Boshlanish: <b>' + when + '</b> (Toshkent vaqti)');
       if (t0.tc) rows.push('⏱ Vaqt nazorati: <b>' + escInvite(t0.tc) + '</b>');
-      if (t0.type === 'arena' && Number(t0.durationMin) > 0) rows.push('⌛ Davomiyligi: <b>' + Number(t0.durationMin) + ' daqiqa</b>');
+      if (!live && t0.type === 'arena' && Number(t0.durationMin) > 0) rows.push('⌛ Davomiyligi: <b>' + Number(t0.durationMin) + ' daqiqa</b>');
       if (Number(t0.prize) > 0) rows.push('💰 Sovrin fondi: <b>' + escInvite(t0.prize) + ' tanga</b>');
       rows.push('', 'O‘z mahoratingizni sinab ko‘ring!', 'ShashkaPRO · @DraughtsPRObot');
       const text = rows.join('\n');
