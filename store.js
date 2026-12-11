@@ -67,6 +67,7 @@ const bucketOf = id => { let h = 0; const s = String(id); for (let i = 0; i < s.
 const lastHash = new Map();   // qator -> oxirgi yozilgan sha1
 let v2 = false, v2Since = 0;
 let persistedSections = new Set(), lastFullAt = 0;
+let campaignSafe=false,campaignFinalDurable=false;
 const CHECKPOINT_SECTIONS = new Set(['rSave','tSave']);
 function packVal(val, blobs) {
   return JSON.stringify(val, (k, v) => {
@@ -114,7 +115,10 @@ async function writeDb(force, sections) {
   let success = false;
   try {
     if (force) lastHash.clear();
-    const partial = canSaveSections(sections, force), startedAt = Date.now();
+    let campaign=null; try{campaign=require('./campaign-live');}catch(e){}   // testlar require'siz ishlatadi
+    if(campaign&&campaign.isLive()&&campaignSafe&&!campaignFinalDurable&&!db.campaignDec26Final&&Date.now()>=require('./campaign-settlement').end)campaign.prepare(db,Date.now());
+    const settling=!!campaign&&campaign.isLive()&&campaignSafe&&!campaignFinalDurable&&!!db.campaignDec26Final;
+    const partial = !settling&&canSaveSections(sections, force), startedAt = Date.now();
     const source = partial ? Object.assign({users:{}},Object.fromEntries(sections.map(k=>[k,db[k]]))) : db;
     const packed = await dbSerialize.run('rows', source, {ub: UB, hashes: [...lastHash], blobs: [...savedBlobs]});
     if (partial) {
@@ -130,13 +134,25 @@ async function writeDb(force, sections) {
       savedBlobs.add(h);
     }
     let n = 0;
-    for (const [k, str, h] of rows) if (await putRow(k, str, h)) n++;
-    if (!partial && (n || !v2 || keys.length !== persistedSections.size || keys.some(k=>!persistedSections.has(k)))) {
-      if (!v2Since) v2Since = Date.now();
-      await putRow('meta', JSON.stringify({ v: 2, since: v2Since, keys, ub: UB, users: packed.nUsers, puzzles: packed.puzzles }));
-      persistedSections = new Set(keys);
-      v2 = true; writes++;
-      if (packed.nUsers > loadedUsers) loadedUsers = packed.nUsers;
+    if(settling){
+      if(!v2Since)v2Since=Date.now();
+      const meta=JSON.stringify({v:2,since:v2Since,keys,ub:UB,users:packed.nUsers,puzzles:packed.puzzles});
+      const client=await pool.connect();
+      try{await campaign.atomicRows(client,rows,meta,db.campaignDec26Final);}
+      finally{client.release();}
+      for(const [k,str,h] of rows)lastHash.set(k,h);
+      lastHash.set('meta',crypto.createHash('sha1').update(meta).digest('hex'));
+      n=rows.length;campaignFinalDurable=true;persistedSections=new Set(keys);v2=true;writes++;
+      if(packed.nUsers>loadedUsers)loadedUsers=packed.nUsers;
+    }else{
+      for (const [k, str, h] of rows) if (await putRow(k, str, h)) n++;
+      if (!partial && (n || !v2 || keys.length !== persistedSections.size || keys.some(k=>!persistedSections.has(k)))) {
+        if (!v2Since) v2Since = Date.now();
+        await putRow('meta', JSON.stringify({ v: 2, since: v2Since, keys, ub: UB, users: packed.nUsers, puzzles: packed.puzzles }));
+        persistedSections = new Set(keys);
+        v2 = true; writes++;
+        if (packed.nUsers > loadedUsers) loadedUsers = packed.nUsers;
+      }
     }
     // kunlik zaxira nusxa bazaning o'zida (oxirgi 7 kun, to'liq)
     if (Date.now() - lastBk > 24 * 3600e3) {
@@ -289,6 +305,15 @@ if (URL_) {
       if (v2 && mr.rows.length && mr.rows[0].v) persistedSections = new Set(mr.rows[0].v.keys || []);
       loadedUsers = Object.keys(db.users).length;
       try { const bk = await pool.query("select k from kv where k like 'backup:2%' order by k desc limit 1"); if (bk.rows.length && bk.rows[0].k.slice(7) === new Date().toISOString().slice(0, 10)) lastBk = Date.now(); } catch (e) {}
+      if(process.env.CAMPAIGN_DEC26_LIVE==='1'){
+        const remoteReceipt=await q("select v from kv where k='x:campaignDec26Settlement'");
+        // The authoritative database, not a stale local JSON file, decides finality.
+        const final=src&&src.campaignDec26Final;
+        if(!final)delete db.campaignDec26Final;
+        campaignSafe=how==='v2'&&!!src&&!remoteReceipt.rows.length&&!final&&mr.rows[0].v.ub===UB&&Object.keys(src.users||{}).length>=Number(mr.rows[0].v.users||0);
+        campaignFinalDurable=!!(final&&remoteReceipt.rows.length&&remoteReceipt.rows[0].v.settledAt===final.settledAt&&remoteReceipt.rows[0].v.coins===final.coins);
+        if(!campaignSafe&&!campaignFinalDurable)console.log('[campaign] automatic payout blocked: database/receipt reconciliation required');
+      }
       ready = true;
       if (tries) alertAdmin('ok2', '✅ baza qayta ulandi (' + loadedUsers + ' foydalanuvchi).');
       await writeDb();
@@ -320,6 +345,8 @@ function saveMasterCheckpoint(value){
   return masterQueue;
 }
 function isReady(){return ready||!pool;}
+function campaignStatus(){return {safe:!!(pool&&ready&&campaignSafe&&!campaignFinalDurable),paid:campaignFinalDurable};}
+setInterval(()=>{if(process.env.CAMPAIGN_DEC26_LIVE==='1'&&pool&&ready&&campaignSafe&&!campaignFinalDurable&&Date.now()>=require('./campaign-settlement').end)save();},30000).unref();
 function onShutdown(fn){if(typeof fn==='function')shutdownHooks.push(fn);}
 async function shutdown(){
   if(masterClosing)return;masterClosing=true;
@@ -429,6 +456,7 @@ function getOrCreate(tg, saveUnchanged = true) {
       id, name, elo: 1500, diamonds: 500, premiumUntil: 0,
       wins: 0, losses: 0, games: 0, lastDaily: '', created: Date.now()
     };
+    if(tg._campaignStart) { try { if(process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1') require('./campaign-preview').capture(u,tg._campaignStart); } catch(e) { if(typeof console!=='undefined') console.log('[campaign-preview]',e.message); } }
     try { require('./premium.js').giveTrial(u); } catch (e) {}
     try { require('./quiz.js').claim(u); } catch (e) {}   // 🧠 viktorinada yutgan tangasi   // 🎁 yangi o'yinchiga 7 kunlik Premium
   } else {
@@ -472,4 +500,4 @@ async function kvSet(k, v) {
   catch (e) { console.log('kv yozish xatosi:', e.message); return false; }
 }
 
-module.exports = { archiveQuery: pool ? (sql, params) => q(sql, params) : null, isReady, saveMasterCheckpoint, saveBotProfile, onShutdown, kvGet, kvSet, backups, restoreDay, tgBackup, restore, db, getOrCreate, save, saveSection, isPremium, avOf, users: () => db.users };
+module.exports = { campaignStatus, archiveQuery: pool ? (sql, params) => q(sql, params) : null, isReady, saveMasterCheckpoint, saveBotProfile, onShutdown, kvGet, kvSet, backups, restoreDay, tgBackup, restore, db, getOrCreate, save, saveSection, isPremium, avOf, users: () => db.users };

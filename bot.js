@@ -144,6 +144,43 @@ async function onMessage(msg) {
     }
   }
   const text = (msg.text || "").trim();
+  if(msg.chat&&msg.chat.type==='private'&&msg.from&&require('./campaign-live').enabled()){
+    const admin=(process.env.ADMIN_IDS||'').split(',').map(x=>x.trim()).filter(Boolean).includes(String(msg.from.id));
+    if(admin&&msg.photo&&/^\/aksiyabanner(?:@\w+)?(?:\s|$)/i.test(msg.caption||'')){
+      const st=require('./store');if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
+      st.db.campaignDec26Banner=msg.photo[msg.photo.length-1].file_id;st.save();
+      await api('sendMessage',{chat_id:msg.chat.id,text:'Banner saqlandi. /aksiyasinov — faqat o‘zingizga sinov xabari.'});return;
+    }
+    if(admin&&/^\/aksiyaelon(?:@\w+)?$/i.test(text)){
+      const C=require('./campaign-live'),st=require('./store');
+      const photo=st.db.campaignDec26Banner||process.env.CAMPAIGN_DEC26_BANNER_FILE_ID;
+      C.broadcast({store:st,api,admin:String(msg.from.id),bot:BOT,app:APP,photo}).then(r=>api('sendMessage',{chat_id:msg.chat.id,text:'Aksiya e’loni: yuborildi '+r.sent+', o‘tkazildi '+r.skipped+', yetmadi '+r.failed})).catch(e=>api('sendMessage',{chat_id:msg.chat.id,text:'Aksiya e’loni: '+e.message})).catch(()=>{});
+      return;
+    }
+    const postCmd=/^\/aksiyapost(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text);
+    if(postCmd){
+      if(!admin){await api('sendMessage',{chat_id:msg.chat.id,text:'Faqat admin uchun.'});return;}
+      const C=require('./campaign-live'),st=require('./store');
+      if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
+      const body=(postCmd[1]||'').trim();
+      try{
+        if(!body){const current=await C.getPost(st);await api('sendMessage',{chat_id:msg.chat.id,text:'Postni o‘zgartirish uchun /aksiyapost va yangi matnni bitta xabarda yuboring. **qalin** shakli ishlaydi. 800 belgigacha. /aksiyapost reset — standart matn.\n\nHozirgi matn:\n'+current});return;}
+        await C.savePost(st,body==='reset'?null:body);
+        await api('sendMessage',{chat_id:msg.chat.id,text:'✅ Post saqlandi. /aksiyasinov orqali ko‘ring.'});
+      }catch(e){await api('sendMessage',{chat_id:msg.chat.id,text:'Post saqlanmadi: '+e.message});}
+      return;
+    }
+    if(admin&&/^\/aksiyasinov(?:@\w+)?$/i.test(text)){
+      const C=require('./campaign-live'),st=require('./store');if(!st.isReady()){await api('sendMessage',{chat_id:msg.chat.id,text:'Baza tayyor emas.'});return;}
+      try{
+        const post=await C.getPost(st),photo=st.db.campaignDec26Banner||process.env.CAMPAIGN_DEC26_BANNER_FILE_ID;
+        const m=C.message(String(msg.from.id),BOT,APP,photo,true,post);
+        const r=await api(m.method,m.body);
+        if(!r||!r.ok)await api('sendMessage',{chat_id:msg.chat.id,text:'Namuna yuborilmadi: '+String(r?.description||'Telegram xatosi').slice(0,200)});
+      }catch(e){await api('sendMessage',{chat_id:msg.chat.id,text:'Namuna yuborilmadi: '+e.message});}
+      return;
+    }
+  }
   // Telegramdan tashqarida (sayt / Play Market ilovasi) kirishni tasdiqlash
   const _lg = /^\/start(?:@\w+)?\s+login_([A-Za-z0-9]{10,40})$/.exec(text);
   if (_lg && msg.chat && msg.chat.type === "private" && msg.from) {

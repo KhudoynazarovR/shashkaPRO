@@ -23,7 +23,7 @@ function verifyInitData(initData, botToken, maxAgeSec = 86400) {
   const age = Math.floor(Date.now() / 1000) - Number(params.get('auth_date') || 0);
   if (age > maxAgeSec || age < -300) return null;
 
-  try { return JSON.parse(params.get('user')); } catch { return null; }
+  try { const u=JSON.parse(params.get('user')); if(u&&(process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1')) u._campaignStart=params.get('start_param')||''; return u; } catch { return null; }
 }
 
 module.exports = { verifyInitData };

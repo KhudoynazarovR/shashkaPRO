@@ -14,6 +14,7 @@ function payWin(room, whiteUid, blackUid, tid) {
   if (guests.isGuest(whiteUid) || guests.isGuest(blackUid)) return;
   if (!room.noshowBoth && room.reason !== 'noshow' && (room.plies || 0) >= MIN_REWARD_PLIES) { if (!room.unrated) { const _d = require('./stats').record(whiteUid, blackUid, room.winner, room.tc); if (_d) room.eloD = _d; } try { require('./cheat.js').onFinish(room); } catch (e) {} }
   if (room.noshowBoth || room.reason === 'noshow' || (room.plies || 0) < MIN_REWARD_PLIES) return;
+  if((process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1')) { try { require('./campaign-preview').game(room,whiteUid,blackUid); } catch(e) { console.log('[campaign-preview]',e.message); } }
   if (room.winner === 'white') economy.rewardWin(whiteUid, blackUid, tid);
   else if (room.winner === 'black') economy.rewardWin(blackUid, whiteUid, tid);
 }
@@ -2048,7 +2049,7 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   function hello(c, m) {
-    let uid, name, tg = false;
+    let uid, name, tg = false, campaignStart;
     if (m.initData) {
       const guest = guests.verify(m.initData);
       const u = guest || verifyInitData(String(m.initData));
@@ -2057,6 +2058,7 @@ function createLobby({ send, clients, roomsApi }) {
         return err(c, 'Hisob tasdiqlanmadi');
       }
       uid = u.id; name = guest ? u.first_name : u.name; tg = !guest;
+      if (tg) campaignStart = u._campaignStart;
     } else {
       if (process.env.REQUIRE_TG === '1') return err(c, 'Faqat Telegram ichidan kirish mumkin');
       if (!/^[A-Za-z0-9]{8,32}$/.test(String(m.guestId || ''))) return err(c, 'Noto‘g‘ri id');
@@ -2064,7 +2066,7 @@ function createLobby({ send, clients, roomsApi }) {
       name = cleanName(m.name) || 'Mehmon-' + String(m.guestId).slice(0, 3).toUpperCase();
     }
     c.lb = { uid, name, tg, inRoom: !!m.inRoom };
-    if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name }, false); } catch (e) {} }
+    if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name, _campaignStart:campaignStart }, false); } catch (e) {} }
     if (m.presenceV === 1 && !c.lb.inRoom) { try { send(c.ws, initialPresence(c)); } catch (e) {} }
     for (const t of tournaments.values()) { const p = t.players.get(uid); if (p) p.name = name; }
     push();

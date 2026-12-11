@@ -1,0 +1,40 @@
+name: Campaign preview regression
+on:
+  push:
+    branches: ['feature/aksiya-dec-2026-preview']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: campaign_ci
+          POSTGRES_PASSWORD: campaign_ci
+          POSTGRES_DB: campaign_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U campaign_ci -d campaign_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CAMPAIGN_PG_TEST_URL: postgresql://campaign_ci:campaign_ci@127.0.0.1:5432/campaign_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated PostgreSQL test dependency
+        run: npm install --prefix "$RUNNER_TEMP/campaign-deps" --ignore-scripts --no-audit --no-fund pg@8
+      - name: Syntax and campaign unit tests
+        run: |
+          for f in campaign-preview.js campaign-ui.js campaign-settlement.js campaign-settlement-cli.js campaign-postgres.test.js campaign-live.js auth.js bot.js economy.js lobby.js rooms.js server.js store.js; do node --check "$f" || exit 1; done
+          node --test campaign-preview.test.js campaign-ui.test.js campaign-settlement.test.js campaign-live.test.js
+      - name: Real database transaction tests
+        run: NODE_PATH="$RUNNER_TEMP/campaign-deps/node_modules" node --test campaign-postgres.test.js
