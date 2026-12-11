@@ -28,6 +28,7 @@ jobs:
           node --test tests/*.test.js
           bash -n ops/contabo-deploy.sh
           bash -n ops/configure-contabo-deploy.sh
+          bash -n ops/configure-contabo-pull.sh
 
   deploy:
     if: vars.CONTABO_HOST != ''
