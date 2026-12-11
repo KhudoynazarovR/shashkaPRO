@@ -96,8 +96,9 @@
     row.append(att, ta, go); wrap.append(prev, row, msg, file); box.appendChild(wrap);
     return { ta: ta, wrap: wrap };
   }
-  function bubble(m, mine, extra) {
+  function bubble(m, mine, extra, label) {
     var w = el('div', 'display:flex;flex-direction:column;align-items:' + (mine ? 'flex-end' : 'flex-start'));
+    if (label) w.appendChild(el('div', 'font-size:11px;color:' + C.mut + ';margin:0 4px 2px', label));
     var b = el('div', 'max-width:80%;background:' + (mine ? C.me : C.them) + ';padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere');
     if (m.x) b.appendChild(el('div', '', m.x));
     if (m.img) b.appendChild(imgEl(m.img)); else if (m.gone) b.appendChild(el('div', 'font-size:12px;opacity:.7', '[rasm muddati tugab o‘chirilgan]'));
@@ -127,9 +128,11 @@
       });
     }
     function draw(d) {
-      if (!d.msgs.length) { list.textContent = ''; var e = el('div', 'margin:auto;text-align:center;color:' + C.mut + ';font-size:14px;line-height:1.6;padding:20px'); e.appendChild(el('b', 'display:block;color:#fff;font-size:16px;margin-bottom:6px', 'Dasturchiga yozing')); e.appendChild(el('span', '', 'Mavzuni tanlang, xabar yozing va kerak bo‘lsa skrinshot biriktiring.')); list.appendChild(e); return; }
-      if (d.msgs.length === last) return; last = d.msgs.length;
+      if (!d.msgs.length && !(d.bc || []).length) { last = -1; list.textContent = ''; var e = el('div', 'margin:auto;text-align:center;color:' + C.mut + ';font-size:14px;line-height:1.6;padding:20px'); e.appendChild(el('b', 'display:block;color:#fff;font-size:16px;margin-bottom:6px', 'Dasturchiga yozing')); e.appendChild(el('span', '', 'Mavzuni tanlang, xabar yozing va kerak bo‘lsa skrinshot biriktiring.')); list.appendChild(e); return; }
+      var bc = d.bc || [];
+      if (d.msgs.length + bc.length * 1000 === last) return; last = d.msgs.length + bc.length * 1000;
       list.textContent = '';
+      bc.forEach(function (m) { list.appendChild(bubble(m, false, null, 'Admin · hammaga')); });
       d.msgs.forEach(function (m) { list.appendChild(bubble(m, m.f === 'u')); });
       list.scrollTop = list.scrollHeight;
     }
@@ -145,7 +148,32 @@
     var bar = el('div', 'padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:none');
     var search = el('input', 'border:1px solid ' + C.line + ';background:#0003;color:#fff;border-radius:12px;padding:10px;font:inherit;font-size:14px'); search.placeholder = 'Ism, ID yoki matn bo‘yicha qidirish';
     var chips = el('div', 'display:flex;gap:6px;overflow-x:auto');
-    bar.append(search, chips);
+    var bcBtn = el('button', BTN + 'padding:10px 12px;font-size:14px;background:' + C.me + ';color:#fff', 'Hammaga yozish');
+    var bcBox = el('div', 'display:none;flex-direction:column;gap:8px');
+    var bcT = el('textarea', 'border:1px solid ' + C.line + ';background:#0003;color:#fff;border-radius:12px;padding:10px;font:inherit;font-size:14px;min-height:70px;resize:vertical'); bcT.maxLength = 1500; bcT.placeholder = 'Barcha foydalanuvchilarga xabar';
+    var bcSend = el('button', BTN + 'padding:10px 12px;font-size:14px;background:' + C.acc + ';color:#06210f;font-weight:700', 'Yuborish');
+    var bcErr = el('div', 'font-size:12px;color:#ff8a8a');
+    var bcList = el('div', 'display:flex;flex-direction:column;gap:6px');
+    bcBox.append(bcT, bcSend, bcErr, bcList);
+    function bcDraw(l) {
+      bcList.textContent = '';
+      (l || []).slice().reverse().forEach(function (b) {
+        var r = el('div', 'display:flex;gap:8px;align-items:flex-start;font-size:13px;background:' + C.them + ';border-radius:10px;padding:8px 10px');
+        var tx = el('div', 'flex:1;white-space:pre-wrap;overflow-wrap:anywhere', b.x); tx.appendChild(el('div', 'font-size:11px;color:' + C.mut + ';margin-top:2px', tm(b.t)));
+        var del = el('button', BTN + 'padding:4px 8px;font-size:12px;background:#0003;color:#fff', 'O‘chirish');
+        del.onclick = function () { if (!confirm('Bu xabar hammadan o‘chirilsinmi?')) return; api('bcast', { del: b.id }).then(function (d) { bcDraw(d.list); }).catch(function (e) { bcErr.textContent = e.message; }); };
+        r.append(tx, del); bcList.appendChild(r);
+      });
+    }
+    bcBtn.onclick = function () { var on = bcBox.style.display === 'none'; bcBox.style.display = on ? 'flex' : 'none'; if (on) api('bcast').then(function (d) { bcDraw(d.list); }).catch(function () {}); };
+    bcT.oninput = function () { bcErr.textContent = ''; };
+    bcSend.onclick = function () {
+      var v = bcT.value.trim(); if (!v) { bcErr.textContent = 'Avval xabar yozing'; return; }
+      if (!confirm('Xabar barcha foydalanuvchilarga ko‘rinadi. Yuborilsinmi?')) return;
+      bcSend.disabled = true;
+      api('bcast', { text: v }).then(function (d) { bcT.value = ''; bcDraw(d.list); }).catch(function (e) { bcErr.textContent = e.message; }).then(function () { bcSend.disabled = false; });
+    };
+    bar.append(bcBtn, bcBox, search, chips);
     var list = el('div', 'flex:1;overflow-y:auto');
     box.append(bar, list);
     var st; search.oninput = function () { clearTimeout(st); st = setTimeout(function () { q = search.value.trim(); load(); }, 300); };

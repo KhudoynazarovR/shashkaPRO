@@ -66,3 +66,24 @@ test('API: oddiy foydalanuvchi admin ro‘yxatini ololmaydi', () => {
   } finally { store.isReady = ready; }
   assert.equal(code, 403);
 });
+
+test('hammaga xabar: har kimda o‘qilmagan bo‘lib chiqadi, ko‘rilgach nolga tushadi', () => {
+  const s = sp.root({});
+  assert.throws(() => sp.broadcast(s, '   '), /bo‘sh/);
+  sp.broadcast(s, 'Yangi turnir bugun 20:00 da', 5000);
+  assert.equal(sp.bcUnread(s, '11'), 1);
+  assert.equal(sp.bcUnread(s, '22'), 1);
+  s.bcSeen['11'] = 6000;
+  assert.equal(sp.bcUnread(s, '11'), 0);
+  sp.broadcast(s, 'Ikkinchi xabar', 7000);
+  assert.equal(sp.bcUnread(s, '11'), 1);
+  assert.equal(sp.bcUnread(s, '22'), 2);
+  for (let i = 0; i < 30; i++) sp.broadcast(s, 'x' + i, 8000 + i);
+  assert.equal(s.bc.length, 20, 'oxirgi 20 tasi saqlanadi');
+});
+test('hammaga yozish faqat admin uchun', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'support.js'), 'utf8');
+  const guard = src.indexOf("if (!adm) { h.send(res, 403"), op = src.indexOf("if (op === 'bcast')");
+  assert(guard > 0 && op > guard);
+  assert(src.includes("const o = { n: (th ? th.uu || 0 : 0) + bcUnread(s, me.id) };"));
+});
