@@ -1,1 +1,0 @@
-/* Contabo deployment synchronization. */
