@@ -37,6 +37,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | King Kong admin paneli / repertuar | `kkpanel.js`, `kkrep.js` |
 | Yordam yozishmasi (Taklif va shikoyatlar, admin: «Yordam xabarlari») | `supchat.js` (server: `support.js`, `/api/sup/*`) |
 | Umumiy chat (Telegram guruhdek: moderatorlar, Premium limiti, a'zolar) — bosh ekrandagi ko'k belgi | `pchatui.js` (server: `pchat.js`, WebSocket `pc*`, Postgres `pchat` jadvali) |
+| «Tizim yangilanmoqda» oynasi (server qayta ishga tushganda; `/health` tayyor bo'lsa sahifa yangilanadi) | `maint.js` (server.js `<head>` ga ulaydi), yangi ochilishda: `sw.js` |
 
 ### Server
 | Vazifa | Fayl |
