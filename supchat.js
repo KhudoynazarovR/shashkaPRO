@@ -42,10 +42,15 @@
     return box;
   }
   function zoom(u) { var o = el('div', 'position:fixed;inset:0;z-index:2147483000;background:#000e;display:flex;align-items:center;justify-content:center'); var i = el('img', 'max-width:100%;max-height:100%'); i.src = u; o.appendChild(i); o.onclick = function () { o.remove(); }; document.body.appendChild(o); }
+  // manzil: Telegram kirish ma'lumoti (#tgWebAppData=…) yuborilmaydi
+  function page() {
+    var h = (location.hash || '').replace(/^#/, '').split('&').filter(function (x) { return x && !/^tgWebApp/i.test(x); }).join('&');
+    return (location.pathname + (h ? '#' + h : '')).slice(0, 60);
+  }
   function ctx() {
     var c = navigator.connection || {};
     return { ua: navigator.userAgent, ver: window.__spD || '',
-      page: (location.hash || location.pathname).slice(0, 60), scr: screen.width + '×' + screen.height, lang: (window.spLang && window.spLang()) || navigator.language, tz: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '', net: c.effectiveType || '' };
+      page: page(), scr: screen.width + '×' + screen.height, lang: (window.spLang && window.spLang()) || navigator.language, tz: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '', net: c.effectiveType || '' };
   }
   function sheet(id) {
     var old = document.getElementById(id); if (old) old.remove();

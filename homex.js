@@ -378,7 +378,7 @@
       var seenPc = 0, quiet = false; try { seenPc = Number(localStorage.getItem('pcSeen')) || 0; quiet = localStorage.getItem('pcQuiet') === '1'; } catch (e) {}
       Promise.all([get('/api/sup/unread', { headers: { 'x-init-data': t.initData } }), quiet ? null : get('/api/pchat/last?since=' + seenPc, { headers: { 'x-init-data': t.initData } })]).then(function (a) {
         var b = $('hxMsg'), i = b && b.querySelector('i'); if (!i || document.getElementById('spPcOv')) return;
-        window.pcSupN = (a[0] && a[0].n) || 0;
+        window.pcSupN = (a[0] && a[0].n) || 0; window.pcSupAdm = a[0] && a[0].adm != null ? a[0].adm : null;   // adm — faqat adminga keladi
         var n = window.pcSupN + ((a[1] && a[1].n) || 0), v = n ? String(n > 9 ? '9+' : n) : ''; if (i.textContent !== v) i.textContent = v;
       });
     } catch (e) {}

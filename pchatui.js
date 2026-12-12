@@ -60,8 +60,11 @@
     // tablar
     var tabs = el('div', 'display:flex;gap:6px;padding:0 12px 8px;flex:none');
     tabs.appendChild(el('button', BTN + 'padding:7px 14px;font-size:13px;background:' + C.me, 'Umumiy chat'));
-    var t2 = el('button', BTN + 'padding:7px 14px;font-size:13px;background:' + C.them, 'Adminga yozish' + (window.pcSupN ? ' (' + window.pcSupN + ')' : ''));
-    t2.onclick = function () { close(); if (window.spLoadSup) window.spLoadSup(function () { window.spSupport(); }); };
+    // admin: «Yordam xabarlari» — foydalanuvchilarning alohida yozishmalari; oddiy foydalanuvchi: «Adminga yozish»
+    var supAdm = !!(window.__isAdmin || (window.hzIsAdmin && window.hzIsAdmin()) || window.pcSupAdm != null);
+    var t2 = el('button', BTN + 'padding:7px 14px;font-size:13px;background:' + C.them,
+      supAdm ? 'Yordam xabarlari' + (window.pcSupAdm ? ' (' + window.pcSupAdm + ')' : '') : 'Adminga yozish' + (window.pcSupN ? ' (' + window.pcSupN + ')' : ''));
+    t2.onclick = function () { close(); if (window.spLoadSup) window.spLoadSup(function () { if (supAdm && window.spSupportAdmin) window.spSupportAdmin(); else window.spSupport(); }); };
     tabs.appendChild(t2); box.appendChild(tabs);
 
     S.pin = el('button', 'display:none;margin:0 12px 6px;border:0;border-radius:10px;padding:7px 10px;background:' + C.them + ';color:#fff;font:inherit;font-size:12px;text-align:left;cursor:pointer;flex:none');

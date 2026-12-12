@@ -35,6 +35,10 @@ function root(db) {
   if (!Array.isArray(s.bc)) s.bc = [];                     // admin → hammaga xabarlar
   if (!s.bcSeen || typeof s.bcSeen !== 'object') s.bcSeen = {};
   if (!s.imported) importOld(db, s);
+  if (!s.ctxClean) {   // avval saqlangan xabarlardagi Telegram kirish ma'lumotini bir marta tozalash
+    Object.values(s.th).forEach(th => (th.m || []).forEach(m => { if (m.ctx && m.ctx.page && /tgWebApp/i.test(m.ctx.page)) m.ctx.page = safePage(m.ctx.page); }));
+    s.ctxClean = 1;
+  }
   return s;
 }
 // eski «Taklif va shikoyatlar» xabarlari (db.feedback) yozishmalarga ko'chadi
@@ -66,10 +70,18 @@ function broadcast(s, text, now = Date.now()) {
 function bcUnread(s, uid) { const seen = s.bcSeen[String(uid)] || 0; return s.bc.filter(b => b.t > seen).length; }
 function lastFrom(th) { const m = th.m[th.m.length - 1]; return m ? m.f : ''; }
 
+// sahifa manzilidan Telegram kirish ma'lumoti (#tgWebAppData=…, tgWebAppVersion …) olib tashlanadi — u adminga ham yuborilmasin
+function safePage(v) {
+  const t = String(v || '');
+  const i = t.indexOf('#'), base = i < 0 ? t : t.slice(0, i), h = i < 0 ? '' : t.slice(i + 1);
+  const b = /tgWebApp/.test(base) && !base.startsWith('/') ? '' : base;
+  const rest = h.split('&').filter(x => x && !/^tgWebApp/i.test(x)).join('&');
+  return (b + (rest ? '#' + rest : '')) || '/';
+}
 function safeCtx(c) {
   if (!c || typeof c !== 'object') return null;
   const o = {};
-  ['ua', 'ver', 'page', 'scr', 'lang', 'tz', 'game', 'net'].forEach(k => { if (c[k] != null && c[k] !== '') o[k] = String(c[k]).slice(0, k === 'ua' ? 200 : 60); });
+  ['ua', 'ver', 'page', 'scr', 'lang', 'tz', 'game', 'net'].forEach(k => { if (c[k] != null && c[k] !== '') o[k] = String(k === 'page' ? safePage(c[k]) : c[k]).slice(0, k === 'ua' ? 200 : 60); });
   return Object.keys(o).length ? o : null;
 }
 
@@ -304,4 +316,4 @@ function handle(req, res, url, h) {
   return true;
 }
 
-module.exports = { handle, root, thread, broadcast, bcUnread, userSend, adminSend, list, sweep, saveImg, imgPath, recordAdminReply, TOPICS, DIR };
+module.exports = { safePage, handle, root, thread, broadcast, bcUnread, userSend, adminSend, list, sweep, saveImg, imgPath, recordAdminReply, TOPICS, DIR };
