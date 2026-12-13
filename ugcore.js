@@ -3,6 +3,7 @@
    Yurish: 1 katak yonga/oldinga/orqaga yoki yonma-yon dona ustidan bo'sh katakka sakrash (ketma-ket bir necha marta). Diagonal yo'q, urish yo'q.
    G'alaba: hamma 12 donani raqib burchagiga birinchi olib kirish. Oq to'ldirsa, qoraga bitta yurish beriladi — u ham to'ldirsa durang.
    40-yurishdan keyin (har biri 40 tadan) o'z uyida dona qolgan o'yinchi yutqazadi (ikkalasi ham bo'lsa — durang).
+   40-yurishdan keyin uyga qaytish mumkin emas: donasini uyiga qaytargan o'yinchi shu yurishda yutqazadi.
    80 yurishdan keyin (har biri) — manzilga ko'proq dona kiritgan yutadi. */
 (function (root) {
   var W = 1, B = 2, HOME = 40, MAXM = 80;
@@ -66,12 +67,13 @@
       if (hw) return finish(st, B, 'home');
       if (hb) return finish(st, W, 'home');
     }
+    if (st.ply > HOME * 2 && count(st.b, s, home) > 0) return finish(st, o, 'back');   // 40-yurishdan keyin uyga qaytdi — mag'lubiyat
     if (s === B && st.ply >= MAXM * 2) {
       var gw = count(st.b, W, goal), gb = count(st.b, B, goal);
       return finish(st, gw > gb ? W : gb > gw ? B : 0, 'limit');
     }
     st.turn = o;
-    if (!moves(st, o).length) { if (!moves(st, s).length) return finish(st, 0, 'block'); st.turn = o; }
+    if (!moves(st, o).length) { if (!moves(st, s).length) return finish(st, 0, 'block'); st.turn = s; }   // raqibda yurish yo'q — navbat yurganda qoladi
   }
   // 🤖 bot: masofa (manzil burchagiga) + uyda qolganlarga jarima
   function dist(s, i) {   // manzil zonasigacha masofa (asosiy) + zona ichida chuqurroq burchakka (kichik)

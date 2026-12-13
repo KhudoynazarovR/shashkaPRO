@@ -106,7 +106,7 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
     stopNet(); G = null; GCHAT.show(false);
     var lv = LS.get('lv', 2), side = LS.get('side', 1), tc = tcSaved();
     A.innerHTML = '<div class="top"><b>🏁 Ugolki</b><span style="margin-left:auto"></span>' + GSND.btn() + '</div>' +
-      '<div class="cd" style="font-size:13px;line-height:1.55;color:#d6d3f5">🎯 12 donani raqib burchagiga <b>birinchi</b> bo‘lib olib kiring.<br>↔ 1 katak yoki ⤴ dona ustidan sakrash (ketma-ket bir necha marta) · diagonal yo‘q · urish yo‘q<br>⚠️ 40-yurishdan keyin o‘z uyingizda dona qolsa — mag‘lubiyat</div>' +
+      '<div class="cd" style="font-size:13px;line-height:1.55;color:#d6d3f5">🎯 12 donani raqib burchagiga <b>birinchi</b> bo‘lib olib kiring.<br>↔ 1 katak yoki ⤴ dona ustidan sakrash (ketma-ket bir necha marta) · diagonal yo‘q · urish yo‘q<br>⚠️ 40-yurishdan keyin o‘z uyingizda dona qolsa yoki uyga qaytsa — mag‘lubiyat</div>' +
       '<div class="sec">🤖 BOT BILAN</div><div class="cd"><div class="chips" id="lv">' + LV.map(function (l) { return '<button data-v="' + l[0] + '"' + (l[0] === lv ? ' class="on"' : '') + '>' + l[1] + '</button>'; }).join('') + '</div>' +
       '<div class="muted" id="lvd" style="margin:8px 2px 10px"></div>' +
       '<div class="chips" id="sd"><button data-v="1"' + (side === 1 ? ' class="on"' : '') + '>⚪ Oq (birinchi)</button><button data-v="2"' + (side === 2 ? ' class="on"' : '') + '>⚫ Qora</button></div>' +
@@ -255,10 +255,12 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
   }
   // 🏠 40-yurish sanog'i: har kim 40 yurishgacha hamma donasini uyidan chiqarishi kerak
   function homeBar(st, me) {
-    if (st.over || st.ply >= UG.HOME * 2) return '';
-    var my = me === W ? Math.ceil(st.ply / 2) : Math.floor(st.ply / 2), left = UG.HOME - my, hm = UG.atHome(st.b, me), oh = UG.atHome(st.b, 3 - me);
+    if (st.over) return '';
+    if (st.ply >= UG.HOME * 2) return '<div class="hb" style="background:#2a2470">40-yurish o‘tdi · uyga qaytsangiz — mag‘lubiyat</div>';
+    var made = function (s) { return s === W ? Math.ceil(st.ply / 2) : Math.floor(st.ply / 2); };
+    var left = UG.HOME - made(me), oleft = UG.HOME - made(3 - me), hm = UG.atHome(st.b, me), oh = UG.atHome(st.b, 3 - me);
     var col = !hm ? '#3fa34d' : left <= 3 ? '#e11d48' : left <= 10 ? '#d97706' : '#2a2470';
-    return '<div class="hb" style="background:' + col + '">' + (hm ? '🏠 Uydan chiqish: <b>' + left + '</b> yurish · uyda <b>' + hm + '</b> dona' : '✅ Hamma donalar uydan chiqdi') + '<small>raqib: ' + (oh ? oh + ' dona' : '✅') + '</small></div>';
+    return '<div class="hb" style="background:' + col + '">' + (hm ? '🏠 Uydan chiqish: <b>' + left + '</b> yurish · uyda <b>' + hm + '</b> dona' : '✅ Hamma donalar uydan chiqdi · 40-yurishgacha <b>' + left + '</b> yurish') + '<small>raqib: ' + (oh ? oh + ' dona uyda · <b>' + oleft + '</b> yurish qoldi' : '✅ uydan chiqdi · ' + oleft + ' yurish') + '</small></div>';
   }
   // 🔊 yurish ovozi (yangi yurishda bir marta), o'yin oxiri — fin() da
   function sound(st) {
@@ -280,7 +282,7 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
     }
     G.sel = -1; draw();
   }
-  var WHY = { goal: 'hamma donalar manzilda', both: 'ikkalasi ham manzilni to‘ldirdi', home: '40-yurish qoidasi (uyda dona qoldi)', limit: '80 yurish tugadi — manzildagi donalar soni', block: 'yurish qolmadi', resign: 'taslim', time: 'vaqt tugadi', left: 'raqib chiqib ketdi', agree: 'kelishuv bo‘yicha' };
+  var WHY = { goal: 'hamma donalar manzilda', both: 'ikkalasi ham manzilni to‘ldirdi', home: '40-yurish qoidasi (uyda dona qoldi)', back: '40-yurishdan keyin uyga qaytdi', limit: '80 yurish tugadi — manzildagi donalar soni', block: 'yurish qolmadi', resign: 'taslim', time: 'vaqt tugadi', left: 'raqib chiqib ketdi', agree: 'kelishuv bo‘yicha' };
   function res() { var r = G.st.res; return (r === 0 ? '🤝 Durang' : r === G.me ? '🏆 Siz yutdingiz!' : G.watch ? (r === W ? '⚪ Oq yutdi' : '⚫ Qora yutdi') : '😔 Siz yutqazdingiz') + ' — ' + (WHY[G.st.why] || ''); }
   function fin() {
     var r = G.st.res; hap(r === G.me ? 'success' : r === 0 ? 'warning' : 'error'); setTimeout(function () { GSND.play(r === 0 ? 'draw' : r === G.me && !G.watch ? 'win' : 'lose'); }, 250);
