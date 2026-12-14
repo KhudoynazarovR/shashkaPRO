@@ -253,4 +253,4 @@ function pingFriend(r) {
   if (!/^\d+$/.test(String(f.uid))) return;
   try { TG('sendMessage', { chat_id: f.uid, parse_mode: 'HTML', text: '🏁 Ugolki' + ': <b>' + esc(r.p[0].name) + '</b> o‘yinga kirdi va sizni kutyapti!', reply_markup: { inline_keyboard: [[{ text: '▶ O‘yinga kirish', url: r.link || ('https://t.me/DraughtsPRObot/play?startapp=' + 'ug_' + r.code) }]] } }); } catch (e) {}
 }
-module.exports = { handle, onClose, rooms, createPair, remember, GN };
+module.exports = { handle, onClose, rooms, createPair, remember, forget, GN };

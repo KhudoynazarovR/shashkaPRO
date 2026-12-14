@@ -187,6 +187,71 @@ async function onCallback(q) {
   return true;
 }
 
+
+// ---------------- 📣 guruhga e'lon (shashkadagi kabi): navbatda GAD_DELAY ichida raqib topilmasa —
+// admin «Telegram guruhlari» oynasida shu o'yin uchun belgilagan guruhlarga karta. Karta guruh xonasini ochadi
+// (ugroom / duoroom / memroom — guruh kartalari bilan bir xil): kimdir kirsa, egasiga gmJoinIn boradi va o'yin o'zi ochiladi.
+const GAD_DELAY = 5000, GAD_CHAT_CD = 60e3, GAD_USER_CD = 60e3;
+const GAD = new Map();          // uid -> { uid, name, g, tc, sz, q, code, link, msgs: [{ chat, mid }], at }
+const gadChatCd = new Map(), gadUserCd = new Map();
+const INL_KEY = { mm: 'memory', ug: 'ug', go: 'go', gomoku: 'gomoku' };
+function gadMod(g) { return require(g === 'mm' ? './memroom.js' : g === 'ug' ? './ugroom.js' : './duoroom.js'); }
+function gadRoom(ad) { try { return gadMod(ad.g).rooms.get(ad.code) || null; } catch (e) { return null; } }
+function gadTaken(ad) { const r = gadRoom(ad); return !!(r && r.p && r.p.length >= 2); }
+function gadText(ad, line) { const G = GAMES[ad.g]; return G.ic + ' <b>' + esc(G.t.toUpperCase()) + ' — RAQIB QIDIRILMOQDA</b>\n\n👤 ' + esc(ad.name) + '\n⭐ Reyting: ' + pub(ad.g, ad.uid).r + '\n⏱ ' + esc(lbl(ad.g, ad.tc, ad.sz)) + '\n\n' + line; }
+function gadImg(ad) {
+  const b = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, ''); if (!b) return '';
+  if (ad.g === 'mm') { try { return require('./gcard.js').mmUrl(ad.code, 0, ad.name) || ''; } catch (e) { return ''; } }
+  return b + '/img/gc/' + ad.g + '.jpg';
+}
+async function gadPublish(q) {
+  if (!q || Q.get(q.uid) !== q || GAD.has(q.uid)) return null;
+  let groups = []; try { groups = require('./quickadgroups.js').miniGroups(store.db, q.g); } catch (e) {}
+  if (!groups.length) return null;
+  try { if (!require('./telegraminlinegames').allowed(INL_KEY[q.g])) return null; } catch (e) {}
+  const now = Date.now(); if ((gadUserCd.get(q.uid) || 0) > now) return null;
+  gadUserCd.set(q.uid, now + GAD_USER_CD);
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', bb = crypto.randomBytes(6); let code = ''; for (let i = 0; i < 6; i++) code += a[bb[i] % a.length];
+  const ad = { uid: q.uid, name: q.name, g: q.g, tc: q.tc, sz: q.sz, q, code, link: appLink(startParam(q.g, code)), msgs: [], at: now };
+  ad.img = gadImg(ad);
+  try {
+    if (q.g === 'mm') gadMod('mm').remember(code, { uid: q.uid, name: q.name, size: q.sz || '4x6', tc: q.tc === '30' ? 30 : q.tc, theme: 'animals', link: ad.link });
+    else gadMod(q.g).remember(code, { uid: q.uid, name: q.name, g: q.g === 'ug' ? undefined : q.g, tc: q.tc, link: ad.link, img: ad.img });
+  } catch (e) { console.log('[mg guruh]', e.message); return null; }
+  GAD.set(q.uid, ad);
+  for (const chat of groups) {
+    if (GAD.get(q.uid) !== ad || Q.get(q.uid) !== q) break;
+    if ((gadChatCd.get(chat) || 0) > Date.now()) continue;
+    gadChatCd.set(chat, Date.now() + GAD_CHAT_CD);
+    const msg = { chat_id: chat, parse_mode: 'HTML', disable_notification: true, text: gadText(ad, '🟢 Bosing va o‘ynang!'), reply_markup: { inline_keyboard: [[{ text: '▶ O‘yinga kirish', url: ad.link }]] } };
+    if (ad.img) msg.link_preview_options = { url: ad.img, prefer_large_media: true, show_above_text: true };
+    try {
+      const r = await TG('sendMessage', msg);
+      const mid = r && r.ok && r.result && r.result.message_id;
+      if (mid) { if (GAD.get(q.uid) === ad) ad.msgs.push({ chat, mid }); else TG('deleteMessage', { chat_id: chat, message_id: mid }); }
+      if (r && r.error_code === 429) await new Promise(res => setTimeout(res, Math.max(1, Number((r.parameters || {}).retry_after) || 1) * 1000));
+    } catch (e) { console.log('[mg guruh]', e.message); }
+  }
+  return ad;
+}
+function gadForget(ad) { try { const m = gadMod(ad.g); if (m.forget) m.forget(ad.code); } catch (e) {} }
+// found: guruhdan raqib kirdi — karta «topildi» bo'ladi; aks holda (ilovada topildi, bekor, vaqt) — karta o'chiriladi
+function gadClose(ad, found) {
+  if (GAD.get(ad.uid) !== ad) return; GAD.delete(ad.uid);
+  for (const x of ad.msgs) {
+    if (found) TG('editMessageText', { chat_id: x.chat, message_id: x.mid, parse_mode: 'HTML', text: gadText(ad, '✅ Raqib topildi — o‘yin boshlandi'), reply_markup: { inline_keyboard: [] } });
+    else TG('deleteMessage', { chat_id: x.chat, message_id: x.mid });
+  }
+  if (!found) gadForget(ad);
+}
+function gadTick() {
+  for (const ad of [...GAD.values()]) {
+    if (gadTaken(ad)) { if (Q.get(ad.uid) === ad.q) { Q.delete(ad.uid); send(ad.q.c, { type: 'mgQueueEnd', why: 'group' }); } gadClose(ad, true); }
+    else if (Q.get(ad.uid) !== ad.q) gadClose(ad, false);
+  }
+}
+setInterval(() => { if (GAD.size) gadTick(); }, 3000).unref();
+
 // ---------------- ⏳ navbat
 function queue(c, m) {
   const me = String(c.lb.uid), g = String(m.g || '');
@@ -194,15 +259,19 @@ function queue(c, m) {
   const tc = tcOf(g, m.tc), sz = szOf(g, m.sz);
   Q.delete(me);
   const name = String(c.lb.name || nameOf(me)).slice(0, 20);
-  const opp = [...Q.values()].filter(x => x.g === g && x.tc === tc && x.sz === sz && x.uid !== me).sort((a, b) => a.at - b.at)[0];
-  if (opp) { Q.delete(opp.uid); if (start(g, tc, opp, { uid: me, name }, sz)) return; }
-  Q.set(me, { uid: me, name, g, tc, sz, at: Date.now(), c });
+  const opp = [...Q.values()].filter(x => x.g === g && x.tc === tc && x.sz === sz && x.uid !== me && !(GAD.has(x.uid) && gadTaken(GAD.get(x.uid)))).sort((a, b) => a.at - b.at)[0];
+  if (opp) { Q.delete(opp.uid); if (start(g, tc, opp, { uid: me, name }, sz)) { if (GAD.has(opp.uid)) gadClose(GAD.get(opp.uid), false); return; } }
+  const q = { uid: me, name, g, tc, sz, at: Date.now(), c };
+  Q.set(me, q);
   send(c, { type: 'mgQueued', g, tc, sz });
+  setTimeout(() => { if (Q.get(me) === q) gadPublish(q).catch(e => console.log('[mg guruh]', e.message)); }, GAD_DELAY).unref();
 }
 function joinQ(c, m) {
   const me = String(c.lb.uid), q = Q.get(String(m.uid || ''));
-  if (!q || q.uid === me) return send(c, { type: 'mgErr', msg: 'Bu o‘yinchi endi kutmayapti' });
+  if (!q || q.uid === me || (GAD.has(q.uid) && gadTaken(GAD.get(q.uid)))) return send(c, { type: 'mgErr', msg: 'Bu o‘yinchi endi kutmayapti' });
   Q.delete(q.uid); Q.delete(me);
+  if (GAD.has(q.uid)) gadClose(GAD.get(q.uid), false);
+  if (GAD.has(me)) gadClose(GAD.get(me), false);
   if (!start(q.g, q.tc, q, { uid: me, name: String(c.lb.name || nameOf(me)).slice(0, 20) }, q.sz)) send(c, { type: 'mgErr', msg: 'O‘yinni ochib bo‘lmadi' });
 }
 setInterval(() => {
@@ -218,7 +287,7 @@ function handle(c, m) {
   if (m.type === 'mgTop') { full(c, String(m.g || '')); return true; }
   if (m.type === 'mgQueue') { queue(c, m); return true; }
   if (m.type === 'mgJoinQ') { joinQ(c, m); return true; }
-  if (m.type === 'mgCancel') { Q.delete(me); send(c, { type: 'mgQueueEnd', why: 'cancel' }); return true; }
+  if (m.type === 'mgCancel') { Q.delete(me); if (GAD.has(me)) gadClose(GAD.get(me), false); send(c, { type: 'mgQueueEnd', why: 'cancel' }); return true; }
   if (m.type === 'mgInvite') { invite(c, m); return true; }
   const v = INV.get(String(m.id || ''));
   if (m.type === 'mgInvCancel') { if (v && v.from.uid === me) invClose(v, 'cancel'); return true; }
@@ -228,4 +297,4 @@ function handle(c, m) {
 }
 function onClose(c) { for (const [uid, q] of Q) if (q.c === c) Q.delete(uid); }
 
-module.exports = { GAMES, handle, onClose, onCallback, rated, rtView, pub, board };
+module.exports = { GAMES, handle, onClose, onCallback, rated, rtView, pub, board, _gad: { GAD, Q, gadPublish, gadTick, gadClose } };
