@@ -478,8 +478,14 @@ function handleReq(req, res) {
       "Content-Type": "application/json; charset=utf-8"
     });
 
+    // live — hozir ketayotgan o'yinlar soni; deploy skripti shu 0 bo'lguncha qayta ishga tushirmaydi
+    let live = matches.size;
+    for (const m of ["./ugroom.js", "./memroom.js"]) {
+      try { for (const r of require(m).rooms.values()) if (r.status === "play") live++; } catch (e) {}
+    }
     return res.end(JSON.stringify({
       ok: true,
+      live,
       players: clients.size,
       matches: matches.size,
       waiting: waiting.size,
