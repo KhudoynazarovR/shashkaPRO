@@ -203,3 +203,31 @@ test('klaviatura emojisi bilan reaksiya: bitta emoji o‘tadi, matn o‘tmaydi, 
   await go(d, { type: 'pcReact', id: 202, k: '🤩' }); assert.match(last(d, 'pcErr').error, /10 xil/);
   await go(d, { type: 'pcReact', id: 202, k: '😎' }); assert.equal(last(o, 'pcRx').r['😎'], 2, 'mavjudiga qo‘shilsa bo‘ladi');
 });
+
+test('so‘rovnoma, ovoz, qidiruv, rasm, bot e’loni', async () => {
+  pc._test.set([{ id: 301, t: Date.now(), u: '2', n: 'Akrom', x: 'Bugun turnir bo‘ladi', r: {} }]);
+  const a = client('1'), d = client('3'); clients.clear(); clients.set(1, a); clients.set(2, d);
+  await go(a, { type: 'pcOpen' }); await go(d, { type: 'pcOpen' });
+  await go(d, { type: 'pcPoll', q: 'Kim?', o: ['A', 'B'] }); assert.match(last(d, 'pcErr').error, /admin va moderator/);
+  await go(a, { type: 'pcPoll', q: 'Kim yutadi?', o: ['Akrom', 'Durdona', ''] });
+  const poll = d.got.filter(x => x.type === 'pcMsg').pop().m; assert.deepEqual(poll.poll.o.map(x => x.t), ['Akrom', 'Durdona']);
+  await go(d, { type: 'pcVote', id: poll.id, i: 1 }); assert.equal(last(d, 'pcVoted').i, 1);
+  assert.deepEqual(d.got.filter(x => x.type === 'pcMsg').pop().m.poll.o.map(x => x.n), [0, 1]);
+  await go(d, { type: 'pcVote', id: poll.id, i: 1 }); assert.equal(last(d, 'pcVoted').i, -1, 'qayta bosish ovozni oladi');
+  await go(d, { type: 'pcSearch', q: 'turnir' }); assert.equal(last(d, 'pcFound').list[0].id, 301);
+  const m4 = client('4'); clients.set(3, m4); await go(m4, { type: 'pcOpen' });
+  // rasm: soxta fayl o'tmaydi, haqiqiy PNG saqlanadi va beriladi
+  await go(m4, { type: 'pcSend', x: '', img: 'data:image/png;base64,' + Buffer.from('salom').toString('base64') }); assert.match(last(m4, 'pcErr').error, /Faqat rasm/);
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await go(m4, { type: 'pcSend', x: 'Mana', img: png });
+  const im = d.got.filter(x => x.type === 'pcMsg' && x.m.img).pop().m; assert.match(im.img, /^4_[0-9a-f]{18}\.png$/);
+  let code = 0; const res = { writeHead: c => { code = c; }, end: () => {} };
+  pc.http({ headers: {} }, res, new URL('http://x/api/pchat/img?id=' + im.img), { send: (r, c) => { code = c; } }); await new Promise(r => setTimeout(r, 30));
+  assert.equal(code, 200);
+  pc.http({ headers: {} }, res, new URL('http://x/api/pchat/img?id=../../etc/passwd'), { send: (r, c) => { code = c; } }); assert.equal(code, 404);
+  // bot e'loni: bir kalit bir marta
+  assert.equal(pc.announce('t:abc', 'Arena boshlandi', 'https://t.me/DraughtsPRObot/play?startapp=lbt_abc'), true);
+  await tick();
+  const ann = d.got.filter(x => x.type === 'pcMsg').pop().m; assert.equal(ann.role, 'bot'); assert.match(ann.x, /lbt_abc/);
+  assert.equal(pc.announce('t:abc', 'yana', ''), false);
+});
