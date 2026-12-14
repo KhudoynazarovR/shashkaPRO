@@ -15,6 +15,8 @@ const MEM = 200, PAGE = 50, MAX_TEXT = 1000, SLOW_MS = 5000, TYPING_MS = 2000;
 const DEF_LIMIT = 10, MAX_PINS = 5, LOG_KEEP = 300, MENTION_GAP = 10 * 60e3;
 const RX_KEYS = ['t', 'f', 'h'];
 const LINK = /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|\b[\w-]+\.(com|ru|uz|net|org|me|io|xyz|info|site|online)\b)/i;
+// o'zimizning havolalar (turnir, partiya, bot, kanal) — hamma yubora oladi; mijozda karta bo'lib chiqadi
+const OWN = /(?:https?:\/\/)?(?:www\.)?(?:shashkapro\.uz(?![\w-]|\.\w)|t\.me\/(?:DraughtsPRObot|Draughts_uz)(?![\w-]))(?:[\/?#][^\s]*)?/gi;
 
 let msgs = [], loaded = false, loading = null, lastNum = 0;
 let day = { d: '', n: {} }, dayTimer = null;
@@ -170,7 +172,7 @@ function check(o) {
   if (!x) return { err: 'Avval xabar yozing' };
   if (x.length > MAX_TEXT) return { err: 'Xabar juda uzun (ko‘pi bilan ' + MAX_TEXT + ' belgi)' };
   const staff = o.admin || o.mod;
-  if (!o.admin && LINK.test(x)) return { err: 'Havola va reklama yuborish mumkin emas' };
+  if (!o.admin && LINK.test(x.replace(OWN, ' '))) return { err: 'Havola va reklama yuborish mumkin emas' };
   if (!o.admin && badWords(x, o.words)) return { err: 'Xabarda qo‘pol so‘z bor, yuborilmadi' };
   if (!staff && o.now - (o.lastAt || 0) < SLOW_MS) return { err: 'Sekin rejim: ' + Math.ceil((SLOW_MS - (o.now - o.lastAt)) / 1000) + ' soniyadan keyin yozing', slow: 1 };
   if (!staff && !o.premium && o.used >= o.limit) return { err: 'Bugungi ' + o.limit + ' ta xabar tugadi. Premium bilan cheksiz yozing', limit: 1 };
@@ -366,7 +368,11 @@ function unreadSince(since, uid, now = Date.now()) {
 function http(req, res, url, h) {
   if (url.pathname !== '/api/pchat/last') return false;
   let uid = ''; try { const t = h.verifyInitData && h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN); if (t) uid = String(t.id); } catch (e) {}
-  const done = () => h.send(res, 200, { last: lastId(), n: Math.min(99, unreadSince(url.searchParams.get('since'), uid)) });
+  const done = () => {
+    let p = null;   // bosh ekrandagi chat kartasi uchun: oxirgi xabar
+    for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; if (!m.s && !m.del) { const q = pub(m); p = { n: q.n, x: String(q.x || '').slice(0, 90), t: m.t }; break; } }
+    h.send(res, 200, { last: lastId(), n: Math.min(99, unreadSince(url.searchParams.get('since'), uid)), p, on: online().size });
+  };
   ensure().then(done, done);
   return true;
 }

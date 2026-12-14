@@ -157,3 +157,19 @@ test('server qayta ishga tushsa ham xabarlar diskdan qaytadi', async () => {
   assert.deepEqual(init.msgs.map(m => m.id), before.slice(-50));
   assert(init.msgs.some(m => m.x === 'Yangi xabar'));
 });
+
+test('o‘zimizning havolalar o‘tadi, begonalari va niqoblanganlari bloklanadi', () => {
+  const base = { uid: '2', tg: true, used: 0, limit: 10, now: 1e13, lastAt: 0 };
+  for (const t of ['Turnir: https://t.me/DraughtsPRObot/play?startapp=lbt_abc', 'shashkapro.uz/?room=x7k2', 'https://t.me/Draughts_uz', 'salom shashkapro.uz.'])
+    assert.equal(pc.check({ ...base, text: t }).err, undefined, t);
+  for (const t of ['kanal t.me/spam', 't.me/DraughtsPRObotx', 'shashkapro.uz.evil.com', 'https://shashkapro.uz/x va https://evil.com', 'www.example.com'])
+    assert.match(pc.check({ ...base, text: t }).err || '', /Havola/, t);
+});
+
+test('/api/pchat/last: bosh ekran kartasi uchun oxirgi xabar va onlayn soni', async () => {
+  pc._test.set([{ id: 1, t: 1, u: '2', n: 'Akrom', x: 'Birinchi' }, { id: 2, t: 2, u: '3', n: 'Usmon', x: 'Oxirgi xabar' }, { id: 3, t: 3, s: 1, x: 'Dilshad chatga qo‘shildi' }]);
+  let out = null;
+  pc.http({ headers: {} }, {}, new URL('http://x/api/pchat/last?since=0'), { send: (res, code, d) => { out = d; } });
+  await tick();
+  assert.equal(out.p.n, 'Usmon'); assert.equal(out.p.x, 'Oxirgi xabar'); assert.equal(typeof out.on, 'number'); assert.equal(out.last, 3);
+});
