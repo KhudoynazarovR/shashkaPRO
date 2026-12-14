@@ -104,7 +104,7 @@ test('moderatsiya: oddiy foydalanuvchi o‘chira olmaydi, admin o‘chiradi, mod
   await go(m4, { type: 'pcCfg', limit: 50 });
   assert.match(last(m4, 'pcErr').error, /faqat admin/);
   await go(a, { type: 'pcCfg', limit: 20, words: ['reklama', ''] });
-  assert.deepEqual(last(a, 'pcCfg'), { type: 'pcCfg', limit: 20, words: ['reklama'] });
+  assert.deepEqual(last(a, 'pcCfg'), { type: 'pcCfg', limit: 20, words: ['reklama'], slow: 5 });
 });
 
 test('a’zolar: adminlar, moderatorlar, keyin onlaynlar; mehmon yozolmaydi; o‘qilmaganlar soni', async () => {
@@ -238,4 +238,29 @@ test('a’zolar: botning barcha foydalanuvchilari sanaladi, botlar sanalmaydi', 
   for (const u of ['1', '2', '3', '4']) assert.ok(all.includes(u), u);
   assert.ok(!all.includes('bot7')); assert.equal(r.total, 4);
   delete users.bot7;
+});
+
+test('unvon, sekin rejim sozlamasi, yangi a’zo havola yubora olmaydi, o‘qildi belgisi, havola orqali xabar', async () => {
+  const now = Date.now();
+  pc._test.set([{ id: 401, t: now - 1000, u: '2', n: 'Akrom', x: 'Salom', r: {} }]);
+  const a = client('1'), m4 = client('4'), d = client('3'); clients.clear(); [a, m4, d].forEach((c, i) => clients.set(i, c));
+  for (const c of [a, m4, d]) await go(c, { type: 'pcOpen' });
+  await go(d, { type: 'pcTitle', u: '4', tl: 'Bosh hakam' }); assert.match(last(d, 'pcErr').error, /admin va moderator|faqat admin/);
+  await go(a, { type: 'pcTitle', u: '4', tl: 'Bosh hakam' }); assert.match(last(a, 'pcOk').text, /Bosh hakam/);
+  await go(m4, { type: 'pcSend', x: 'Bugun turnir' });
+  assert.equal(d.got.filter(x => x.type === 'pcMsg').pop().m.tl, 'Bosh hakam');
+  await go(a, { type: 'pcCfg', slow: 61 }); assert.match(last(a, 'pcErr').error, /0–60/);
+  await go(a, { type: 'pcCfg', slow: 0 }); assert.equal(last(a, 'pcCfg').slow, 0);
+  // yangi a'zo: birinchi 24 soatda begona emas, o'z havolasini ham, rasmni ham yubora olmaydi
+  users['3'].pcJoined = now - 3600e3; delete users['3'].premiumUntil;
+  await go(d, { type: 'pcSend', x: 'shashkapro.uz/?t=1' }); assert.match(last(d, 'pcErr').error, /Yangi a’zolar/);
+  users['3'].pcJoined = now - 2 * 864e5;
+  await go(d, { type: 'pcSend', x: 'shashkapro.uz/?t=1' }); assert.ok(last(d, 'pcSent'));
+  users['3'].premiumUntil = Date.now() + 1e9;
+  // o'qildi: d ko'rgan oxirgi xabar muallifga boradi
+  const last2 = pc._test.get().slice(-1)[0].id;
+  await go(m4, { type: 'pcSeen', id: last2 }); await new Promise(r => setTimeout(r, 2100));
+  assert.ok(last(d, 'pcRead').rd >= last2);
+  // havola orqali: at
+  await go(d, { type: 'pcOpen', at: 401 }); const ini = last(d, 'pcInit'); assert.equal(ini.at, 401); assert.ok(ini.msgs.some(x => x.id === 401));
 });

@@ -3,7 +3,10 @@
 (function () {
   if (window.spPChat) return;
   // och mavzu (Telegramdagidek): oq pufaklar, o'z xabarlari och yashil, aksent yashil
-  var C = { bg: '#e7efd9', card: '#ffffff', me: '#3aa46a', mine: '#e3f8d2', them: '#ffffff', soft: '#f1f4ec', line: '#0000001a', mut: '#00000080', acc: '#2f8f5b', red: '#e5484d', gold: '#f5b841', tx: '#111b21', on: '#ffffff', err: '#c0392b' };
+  var CL = { bg: '#e7efd9', card: '#ffffff', me: '#3aa46a', mine: '#e3f8d2', them: '#ffffff', soft: '#f1f4ec', line: '#0000001a', mut: '#00000080', acc: '#2f8f5b', red: '#e5484d', gold: '#f5b841', tx: '#111b21', on: '#ffffff', err: '#c0392b', grad: 'linear-gradient(160deg,#c9e3a6 0%,#e8e7a0 45%,#9fd4b3 100%)', glass: 'rgba(255,255,255,.78)', pat: '#3d6b2a', patO: '.22', mineT: '#2f8f5bb3', link: '#1f6fb2' };
+  var CD = { bg: '#141040', card: '#1f1a5c', me: '#6d3df2', mine: '#5b45e0', them: '#2c2672', soft: '#2a2470', line: '#ffffff1a', mut: '#ffffffa6', acc: '#8ee6ad', red: '#e5484d', gold: '#f5b841', tx: '#ffffff', on: '#ffffff', err: '#ffb4b4', grad: 'linear-gradient(160deg,#3b2fa8 0%,#221d78 45%,#163f8f 100%)', glass: 'rgba(30,24,96,.6)', pat: '#ffffff', patO: '.12', mineT: '#ffffffb3', link: '#cfe3ff' };
+  function dark() { try { return localStorage.getItem('pcTheme') === 'dark'; } catch (e) { return false; } }
+  var C = {}; function applyTheme() { var t = dark() ? CD : CL; for (var k in t) C[k] = t[k]; } applyTheme();
   var BTN = 'border:0;border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer;color:' + C.tx + ';';
   var RX = [['t', '👍'], ['f', '🔥'], ['h', '😂']];
   var RXL = { t: '👍', f: '🔥', h: '😂' }, RXDEF = ['👍', '🔥', '😂', '❤️', '👏'];
@@ -24,7 +27,7 @@
   var AVC = ['#c2410c', '#0e7490', '#7c3aed', '#be185d', '#0f766e', '#4d7c0f', '#b45309', '#1d4ed8'];
   var NC = ['#2f8f5b', '#1f6fb2', '#c2571a', '#b0386f', '#6d4fc2', '#a87a00', '#0f8394', '#c0392b'];   // ism ranglari (har odamga o'zi)
   // fon naqshi: shashka toshlari, doskachalar, toj — juda xira
-  var WP = 'url("data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140"><g fill="none" stroke="#3d6b2a" stroke-opacity=".22" stroke-width="2"><circle cx="22" cy="24" r="10"/><circle cx="22" cy="24" r="4.5"/><rect x="80" y="12" width="26" height="26"/><path d="M80 25h26M93 12v26"/><path d="M28 92l7-11 7 11 7-11 7 11v9H28z"/><circle cx="110" cy="100" r="10"/><path d="M66 62l9 5-9 5z"/></g><circle cx="110" cy="100" r="5" fill="#3d6b2a" fill-opacity=".12"/></svg>') + '")';
+  function WP() { return 'url("data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140"><g fill="none" stroke="' + C.pat + '" stroke-opacity="' + C.patO + '" stroke-width="2"><circle cx="22" cy="24" r="10"/><circle cx="22" cy="24" r="4.5"/><rect x="80" y="12" width="26" height="26"/><path d="M80 25h26M93 12v26"/><path d="M28 92l7-11 7 11 7-11 7 11v9H28z"/><circle cx="110" cy="100" r="10"/><path d="M66 62l9 5-9 5z"/></g><circle cx="110" cy="100" r="5" fill="' + C.pat + '" fill-opacity=".12"/></svg>') + '")'; }
   var OWNRE = /(?:https?:\/\/)?(?:www\.)?(?:shashkapro\.uz(?![\w-]|\.\w)|t\.me\/(?:DraughtsPRObot|Draughts_uz)(?![\w-]))(?:[\/?#][^\s]*)?/gi;
   var CK = 'pcCache2';   // oxirgi xabarlar telefonda: chat darhol ochiladi
   var S = null;   // ochiq oyna holati
@@ -45,7 +48,8 @@
     return a;
   }
   function nameColor(k) { var h = 0; k = String(k || ''); for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return NC[Math.abs(h) % NC.length]; }
-  function badge(role, pr) {
+  function badge(role, pr, tl) {
+    if (tl && (role === 'admin' || role === 'mod')) return el('span', 'flex:none;margin-left:auto;padding-left:10px;font-size:12px;font-weight:400;white-space:nowrap;color:' + C.acc, tl);
     if (role === 'bot') return el('span', 'flex:none;margin-left:auto;padding-left:10px;font-size:12px;font-weight:400;color:' + C.acc, 'bot');
     if (role === 'admin') return el('span', 'flex:none;margin-left:auto;padding-left:10px;font-size:12px;font-weight:400;color:' + C.acc, 'admin');
     if (role === 'mod') return el('span', 'flex:none;margin-left:auto;padding-left:10px;font-size:12px;font-weight:400;color:' + C.acc, 'moderator');
@@ -56,7 +60,7 @@
     var d = el('div', 'white-space:pre-wrap;overflow-wrap:anywhere');
     String(x || '').split(OWNRE).forEach(function (seg, i, arr) {
       seg.split(/(@[\p{L}\p{N}_.]{2,32})/u).forEach(function (p) { d.appendChild(p.charAt(0) === '@' ? el('span', 'color:' + C.acc + ';font-weight:600', p) : document.createTextNode(p)); });
-      var lk = links(x)[i]; if (lk && i < arr.length - 1) { var a = el('span', 'color:#1f6fb2;text-decoration:underline;cursor:pointer', lk); a.onclick = function (e) { e.stopPropagation(); openOwn(lk); }; d.appendChild(a); }
+      var lk = links(x)[i]; if (lk && i < arr.length - 1) { var a = el('span', 'color:' + C.link + ';text-decoration:underline;cursor:pointer', lk); a.onclick = function (e) { e.stopPropagation(); openOwn(lk); }; d.appendChild(a); }
     });
     return d;
   }
@@ -99,17 +103,18 @@
   }
 
   // ===== asosiy oyna
-  window.spPChat = function () {
+  window.spPChat = function (opt) {
+    opt = opt || {}; applyTheme();
     var old = document.getElementById('spPcOv'); if (old) old.remove();
     var ov = el('div', 'position:fixed;inset:0;z-index:2147482600;background:' + C.bg + ';display:flex;align-items:stretch;justify-content:center'); ov.id = 'spPcOv';
-    var box = el('div', 'position:relative;width:100%;max-width:560px;height:100%;display:flex;flex-direction:column;overflow:hidden;background:' + WP + ' repeat,linear-gradient(160deg,#c9e3a6 0%,#e8e7a0 45%,#9fd4b3 100%);color:' + C.tx + ';box-sizing:border-box;font-family:system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom,0px)');
+    var box = el('div', 'position:relative;width:100%;max-width:560px;height:100%;display:flex;flex-direction:column;overflow:hidden;background:' + WP() + ' repeat,' + C.grad + ';color:' + C.tx + ';box-sizing:border-box;font-family:system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom,0px)');
     ov.appendChild(box); document.body.appendChild(ov);
     ov.onclick = function (e) { if (e.target === ov) close(); };
     S = { ov: ov, box: box, msgs: [], my: {}, me: null, reply: null, end: false, more: false, typingT: 0, lastTyping: 0, newBelow: 0, live: false, tap: null, pv: {}, img: null, prevSeen: window.pcSeenId ? window.pcSeenId() : 0, unreadDone: false };
 
     // sarlavha
     var IB = 'flex:none;width:34px;height:34px;border:0;border-radius:50%;background:none;color:' + C.tx + ';font-size:17px;cursor:pointer;padding:0';
-    var GL = 'background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)';
+    var GL = 'background:' + C.glass + ';-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)';
     S.top = el('div', 'position:absolute;left:0;right:0;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;padding:8px;pointer-events:none'); box.appendChild(S.top);
     var CAP = GL + ';border-radius:22px;box-shadow:0 1px 4px #0000001f;pointer-events:auto';
     var hd = el('div', 'display:flex;align-items:center;gap:6px;flex:none');
@@ -181,19 +186,20 @@
     foot.append(S.left, S.err); box.appendChild(foot);
 
     var cc = loadCache();
-    if (cc) { S.msgs = cc.msgs || []; S.my = cc.my || {}; S.me = cc.me || null; S.pins = cc.pins || []; S.online = cc.online; drawMe(); drawPins(); subDefault(); render(); }
+    if (cc && !opt.at) { S.msgs = cc.msgs || []; S.my = cc.my || {}; S.me = cc.me || null; S.pins = cc.pins || []; S.online = cc.online; drawMe(); drawPins(); subDefault(); render(); }
     S.slowT = setTimeout(function () { if (S && !S.live) drawSub('Ulanmoqda…'); }, 2000);   // faqat uzoq kutilganda
-    send({ type: 'pcOpen' });
+    S.at = Number(opt.at) || 0; send(S.at ? { type: 'pcOpen', at: S.at } : { type: 'pcOpen' });
   };
   function loadCache() { try { var c = JSON.parse(localStorage.getItem(CK) || 'null'); return c && Array.isArray(c.msgs) && c.msgs.length ? c : null; } catch (e) { return null; } }
   function saveCache() {
-    if (!S || !S.live) return; clearTimeout(S.cacheT);
+    if (!S || !S.live || S.notTail) return; clearTimeout(S.cacheT);
     S.cacheT = setTimeout(function () {
       if (!S) return; var l = S.msgs.slice(-50), my = {}; l.forEach(function (m) { if (S.my[m.id]) my[m.id] = S.my[m.id]; });
       try { localStorage.setItem(CK, JSON.stringify({ msgs: l, my: my, me: S.me, pins: S.pins, online: S.online })); } catch (e) {}
     }, 800);
   }
-  function close() { if (!S) return; send({ type: 'pcClose' }); clearTimeout(S.slowT); if (S.msgs.length) seen(S.msgs[S.msgs.length - 1].id); S.ov.remove(); S = null; if (window.pcBadge) window.pcBadge(); }
+  function seenSrv(id) { if (!S || (S.me && S.me.guest)) return; S.seenId = id; if (S.seenT) return; S.seenT = setTimeout(function () { if (S) { S.seenT = 0; send({ type: 'pcSeen', id: S.seenId }); } }, 1500); }
+  function close() { if (!S) return; clearInterval(S.slowI); send({ type: 'pcClose' }); clearTimeout(S.slowT); if (S.msgs.length) seen(S.msgs[S.msgs.length - 1].id); S.ov.remove(); S = null; if (window.pcBadge) window.pcBadge(); }
   window.pcReopen = function () { if (S && document.getElementById('spPcOv')) send({ type: 'pcOpen' }); };
 
   function atBottom() { return S.list.scrollHeight - S.list.scrollTop - S.list.clientHeight < 80; }
@@ -242,6 +248,11 @@
       S.mnt.appendChild(r);
     });
   }
+  function slowDown(sec) {
+    S.slowEnd = Date.now() + sec * 1000; clearInterval(S.slowI);
+    var me0 = S, tick = function () { if (!S || S !== me0) return clearInterval(me0.slowI); var l = Math.ceil((S.slowEnd - Date.now()) / 1000); if (l <= 0) { clearInterval(S.slowI); S.sendB.disabled = false; drawMe(); return; } S.sendB.disabled = true; S.inp.placeholder = 'Sekin rejim: ' + l + ' s'; };
+    tick(); S.slowI = setInterval(tick, 500);
+  }
   function drawMe() {
     var me = S.me; if (!me) return;
     S.muteB.textContent = me.quiet ? '🔕' : '🔔';
@@ -250,7 +261,7 @@
     S.wall.style.display = over ? 'flex' : 'none'; S.row.style.display = over || me.guest || me.muted ? 'none' : 'flex';
     S.wallT.textContent = 'Bugungi ' + me.limit + ' ta xabar tugadi. Premium bilan cheksiz yozing.';
     S.left.textContent = me.guest ? 'Yozish uchun Telegram orqali kiring' : me.muted ? 'Sizga chatda yozish vaqtincha taqiqlangan' : '';
-    S.inp.placeholder = 'Xabar yozing' + (me.role || me.pr ? ' · cheklovsiz' : over ? '' : ' · bugun ' + me.left + ' ta qoldi');
+    if (!(S.slowEnd > Date.now())) S.inp.placeholder = 'Xabar yozing' + (me.role || me.pr ? ' · cheklovsiz' : over ? '' : ' · bugun ' + me.left + ' ta qoldi');
   }
   function drawSub(text) { if (S) S.sub.textContent = text; }
   function subDefault() { if (!S) return; drawSub(S.online ? S.online + ' kishi onlayn' : 'A’zolarni ko‘rish'); }
@@ -297,9 +308,9 @@
     if (!mine && first) {
       var h = el('div', 'display:flex;align-items:center;gap:5px;margin-bottom:1px;min-width:0');
       var nm = el('span', 'font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:' + nameColor(m.u || m.n), m.n); nm.onclick = function (e) { e.stopPropagation(); if (m.u) openProfile(m.u); };
-      h.appendChild(nm); var bd = badge(m.role, m.pr); if (bd) h.appendChild(bd); b.appendChild(h);
+      h.appendChild(nm); var bd = badge(m.role, m.pr, m.tl); if (bd) h.appendChild(bd); if (m.tl && m.pr) h.insertBefore(badge('', true), bd); b.appendChild(h);
     }
-    var tmE = el('span', 'float:right;margin:5px 0 -3px 10px;font-size:11px;font-weight:400;color:' + (mine ? '#2f8f5bb3' : C.mut), (m.ed && !m.del ? 'tahrirlandi ' : '') + tm(m.t).slice(-5));
+    var tmE = el('span', 'float:right;margin:5px 0 -3px 10px;font-size:11px;font-weight:400;color:' + (mine ? C.mineT : C.mut), (m.ed && !m.del ? 'tahrirlandi ' : '') + tm(m.t).slice(-5) + (mine && !m.del ? (m.id <= (S.rd || 0) ? ' ✓✓' : ' ✓') : ''));
     if (m.del) { var dl = el('div', 'font-style:italic;color:' + C.mut, 'Xabar o‘chirildi'); dl.appendChild(tmE); b.appendChild(dl); }
     else {
       if (m.rp) { var q = el('div', 'font-size:12px;border-left:2px solid ' + C.acc + ';padding-left:7px;margin:2px 0 4px;color:' + C.mut + ';cursor:pointer;overflow:hidden;max-height:34px'); q.appendChild(el('b', 'display:block;font-size:11px', m.rp.n)); q.appendChild(document.createTextNode(m.rp.x)); q.onclick = function (e) { e.stopPropagation(); jump(m.rp.id); }; b.appendChild(q); }
@@ -472,6 +483,7 @@
       me.guest || me.muted ? null : { t: 'Javob berish', f: function () { setReply(m); } },
       canEdit ? { t: 'Tahrirlash', f: function () { setEdit(m); } } : null,
       { t: 'Nusxalash', f: function () { try { navigator.clipboard.writeText(m.x || ''); } catch (e) {} } },
+      { t: 'Havolani nusxalash', f: function () { var l = (window.TG_APP_LINK || 'https://t.me/DraughtsPRObot/play') + '?startapp=pc_' + m.id; try { navigator.clipboard.writeText(l); window.pcOnMsg({ type: 'pcOk', text: 'Havola nusxalandi' }); } catch (e) { prompt('Havola', l); } } },
       !mine && m.u && !me.guest ? { t: 'Shikoyat qilish', f: function () { send({ type: 'pcReport', id: m.id }); } } : null,
       staff ? { t: 'Tepaga qadash', f: function () { send({ type: 'pcPin', id: m.id, on: true }); } } : null,
       staff && (S.pins || []).some(function (p) { return p.id === m.id; }) ? { t: 'Qadashni olib tashlash', f: function () { send({ type: 'pcPin', id: m.id, on: false }); } } : null,
@@ -537,7 +549,7 @@
     bx.appendChild(g);
     if (me.role === 'admin' && x.u !== me.uid) {
       var mo = el('button', BTN + 'background:' + C.them, 'Moderator qilish / olib tashlash');
-      mo.onclick = function () { o.remove(); sheetMenu(x.n, [{ t: 'Moderator qilish', f: function () { send({ type: 'pcModSet', u: x.u, on: true }); } }, { t: 'Moderatorlikdan olish', red: 1, f: function () { send({ type: 'pcModSet', u: x.u, on: false }); } }]); };
+      mo.onclick = function () { o.remove(); sheetMenu(x.n, [{ t: 'Moderator qilish', f: function () { var t = prompt('Unvon (ixtiyoriy, 16 belgigacha): masalan «Bosh hakam»', ''); send({ type: 'pcModSet', u: x.u, on: true, tl: t == null ? undefined : t }); } }, { t: 'Unvon berish yoki o‘zgartirish', f: function () { var t = prompt('Unvon (16 belgigacha). Bo‘sh qoldirsangiz olib tashlanadi', ''); if (t != null) send({ type: 'pcTitle', u: x.u, tl: t }); } }, { t: 'Moderatorlikdan olish', red: 1, f: function () { send({ type: 'pcModSet', u: x.u, on: false }); } }]); };
       bx.appendChild(mo);
     }
     if (me.role && x.u !== me.uid) { var bn = el('button', BTN + 'background:' + C.them + ';color:' + C.err + '', 'Yozishni taqiqlash (1 → 7 → 30 kun)'); bn.onclick = function () { o.remove(); if (confirm('Chatda yozishdan taqiqlansinmi?')) send({ type: 'pcBan', u: x.u }); }; bx.appendChild(bn); }
@@ -561,6 +573,7 @@
     if (d.rules) { b.appendChild(el('div', 'font-size:12px;color:' + C.acc, 'Qoidalar')); b.appendChild(el('div', 'font-size:13px;line-height:1.45;white-space:pre-wrap;background:' + C.them + ';border-radius:12px;padding:10px 12px', d.rules)); }
     b.appendChild(infoBtn('A’zolar · ' + d.total, function () { openMembers(); }));
     b.appendChild(infoBtn('Qidiruv', function () { openSearch(); }));
+    b.appendChild(infoBtn(dark() ? 'Kunduzgi rejim (och fon)' : 'Tungi rejim (to‘q fon)', function () { try { localStorage.setItem('pcTheme', dark() ? 'light' : 'dark'); } catch (e) {} close(); window.spPChat(); }));
     if (S.supOpen) b.appendChild(infoBtn(S.supAdm ? 'Yordam xabarlari' : 'Adminga yozish', S.supOpen));
     var pins = S.pins || [];
     if (pins.length) { b.appendChild(el('div', 'font-size:12px;color:' + C.acc + ';margin-top:4px', 'Qadalgan xabarlar')); pins.forEach(function (p) { b.appendChild(infoBtn(p.n + ': ' + p.x, function () { I.P.p.remove(); jump(p.id); })); }); }
@@ -599,9 +612,11 @@
       body.appendChild(lim);
       body.appendChild(el('div', 'font-size:13px;color:' + C.mut, 'Qo‘shimcha taqiqlangan so‘zlar (har qatorga bittadan):'));
       var wd = el('textarea', 'min-height:90px;border:1px solid ' + C.line + ';background:#0000000d;color:' + C.tx + ';border-radius:12px;padding:10px;font:inherit;font-size:14px'); body.appendChild(wd);
+      body.appendChild(el('div', 'font-size:13px;color:' + C.mut, 'Sekin rejim: xabarlar orasidagi soniya (0–60, xodimlarga ta’sir qilmaydi):'));
+      var sl = el('input', 'border:1px solid ' + C.line + ';background:#0000000d;color:' + C.tx + ';border-radius:12px;padding:10px;font:inherit;font-size:14px'); sl.type = 'number'; sl.min = 0; sl.max = 60; body.appendChild(sl);
       var sv = el('button', BTN + 'background:' + C.acc + ';color:' + C.on + ';font-weight:700', 'Saqlash'); body.appendChild(sv);
-      S.cfgUi = { lim: lim, wd: wd };
-      sv.onclick = function () { send({ type: 'pcCfg', limit: Number(lim.value), words: wd.value.split('\n') }); };
+      S.cfgUi = { lim: lim, wd: wd, sl: sl };
+      sv.onclick = function () { send({ type: 'pcCfg', limit: Number(lim.value), words: wd.value.split('\n'), slow: Number(sl.value) }); };
       send({ type: 'pcCfgGet' });
     }
     body.appendChild(el('div', 'font-size:13px;color:' + C.acc + ';margin-top:6px', 'So‘rovnoma yaratish'));
@@ -630,14 +645,16 @@
     switch (m.type) {
       case 'pcInit':
         S.live = true; clearTimeout(S.slowT); S.msgs = m.msgs || []; S.my = m.my || {}; S.me = m.me; S.pins = m.pins || []; S.online = m.online; S.end = S.msgs.length < 50;
-        S.pv = m.pv || {}; S.unreadEl = null; drawMe(); drawPins(); subDefault(); render(S.unreadDone ? undefined : 'unread'); S.unreadDone = true; if (m.last) seen(m.last); try { localStorage.setItem('pcQuiet', m.me && m.me.quiet ? '1' : ''); } catch (e) {} break;
+        S.pv = m.pv || {}; S.rd = m.rd || 0; S.notTail = m.tail === false; S.unreadEl = null; drawMe(); drawPins(); subDefault();
+        if (m.at) { S.unreadDone = true; render(); jump(m.at); } else { render(S.unreadDone ? undefined : 'unread'); S.unreadDone = true; } if (m.last) seen(m.last); try { localStorage.setItem('pcQuiet', m.me && m.me.quiet ? '1' : ''); } catch (e) {} break;
       case 'pcMore':
         S.more = false; S.end = !!m.end; S.msgs = (m.msgs || []).concat(S.msgs); for (var k in m.my) S.my[k] = m.my[k]; for (var k2 in (m.pv || {})) S.pv[k2] = m.pv[k2]; render('top'); break;
       case 'pcMsg':
         if (!replaceMsg(m.m)) { var b = atBottom(); S.msgs.push(m.m); render('stay'); if (!b && !(S.me && m.m.u === S.me.uid)) { S.newBelow++; drawDown(); } else S.list.scrollTop = S.list.scrollHeight; }
-        seen(m.m.id); break;
+        seen(m.m.id); if (!document.hidden && atBottom()) seenSrv(m.m.id); break;
       case 'pcSent':
-        S.sendB.disabled = false; S.inp.value = ''; setImg(null); S.inp.style.height = '40px'; setReply(null); S.me = m.me; drawMe(); S.list.scrollTop = S.list.scrollHeight; break;
+        S.sendB.disabled = false; S.inp.value = ''; setImg(null); S.inp.style.height = '40px'; setReply(null); S.me = m.me; drawMe(); if (m.me && m.me.slow) slowDown(m.me.slow); S.list.scrollTop = S.list.scrollHeight; break;
+      case 'pcRead': if ((m.rd || 0) !== (S.rd || 0)) { S.rd = m.rd; render('stay'); } break;
       case 'pcVoted': if (m.i < 0) delete S.pv[m.id]; else S.pv[m.id] = m.i; render('stay'); break;
       case 'pcFound': drawFound(m); break;
       case 'pcInfo': if (S.aboutUi && !S.aboutUi.done) { S.aboutUi.ds.value = m.desc || ''; S.aboutUi.rl.value = m.rules || ''; S.aboutUi.done = 1; } drawInfo(m); break;
@@ -654,7 +671,7 @@
       case 'pcTyping':
         drawSub(m.n + ' yozmoqda…'); clearTimeout(S.typingT); S.typingT = setTimeout(subDefault, 3000); break;
       case 'pcMembers': drawMembers(m); break;
-      case 'pcCfg': if (S.cfgUi) { S.cfgUi.lim.value = m.limit; S.cfgUi.wd.value = (m.words || []).join('\n'); } if (S.me) { S.me.limit = m.limit; } break;
+      case 'pcCfg': if (S.cfgUi) { S.cfgUi.lim.value = m.limit; S.cfgUi.wd.value = (m.words || []).join('\n'); if (S.cfgUi.sl && m.slow != null) S.cfgUi.sl.value = m.slow; } if (S.me) { S.me.limit = m.limit; } break;
       case 'pcLog':
         if (!S.logEl) break; S.logEl.textContent = '';
         if (!(m.log || []).length) S.logEl.appendChild(el('div', 'font-size:13px;color:' + C.mut, 'Hozircha amal yo‘q'));
