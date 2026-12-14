@@ -63,3 +63,22 @@ test('guruh tanlanmagan o‘yin e’lon qilinmaydi', async () => {
   assert.equal(calls.length, 0);
   M.handle(c, { type: 'mgCancel' });
 });
+
+test('guruhda /ugolki: shu guruh va boshqa tanlangan guruhlar, zalda ko‘rinadi, egasi bekor qiladi', async () => {
+  calls.length = 0;
+  const msg = (chat, uid) => ({ chat: { id: Number(chat), type: 'supergroup' }, from: { id: uid, first_name: 'Ali' } });
+  assert.match(await M.groupCommand(msg('-1001', 11), 'ug', ''), /yoqilmagan/);   // shashka guruhi, Ugolki tanlanmagan
+  M._gad.GCMD.clear();
+  assert.equal(await M.groupCommand(msg('-1003', 44), 'ug', '5+3'), '');
+  const ad = M._gad.GCMD.get('44');
+  assert.equal(ad.tc, '5+3');
+  assert.equal(calls.filter(x => x[0] === 'sendMessage')[0][1].chat_id, '-1003');   // avval buyruq yozilgan guruh
+  const c = conn('22', 'Vali'); M.handle(c, { type: 'mgInfo', g: 'ug' });
+  const info = c.out.find(m => m.type === 'mgInfo');
+  assert.ok(info.wait.some(w => w.uid === '44' && w.ga === 'mx:ug:' + ad.code));
+  await M.onCallback({ id: 'q1', data: 'mgX:' + ad.code, from: { id: 22 } });
+  assert.ok(M._gad.GCMD.has('44'));   // begona bekor qila olmaydi
+  await M.onCallback({ id: 'q2', data: 'mgX:' + ad.code, from: { id: 44 } });
+  assert.equal(M._gad.GCMD.has('44'), false);
+  assert.ok(calls.some(x => x[0] === 'deleteMessage'));
+});

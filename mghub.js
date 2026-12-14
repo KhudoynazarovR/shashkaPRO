@@ -98,7 +98,7 @@
     '.mgM.mg-sh{align-items:flex-end;padding:0}.mgM .mg-shc{width:100%;max-height:82%;overflow-y:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));background:var(--spFade,#1f160f);border-top:1px solid var(--spLine,rgba(232,196,106,.3));text-align:left}' +
     '.mgM .mg-shh{display:flex;align-items:center;margin-bottom:12px}.mgM .mg-shh b{font-size:18px;flex:1}.mgM .mg-shh span{font-size:22px;padding:2px 8px;cursor:pointer}' +
     '.mgM .mg-ol{margin:0;padding:0 0 0 20px;font-size:14.5px;line-height:1.5}.mgM .mg-ol li{margin-bottom:8px}.mgM .mg-rn{margin-top:10px;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.45;color:var(--spMute,#cdbfae);background:rgba(255,255,255,.05)}' +
-    '.mgM .mg-li{display:flex;align-items:center;gap:10px;padding:9px 4px;border-top:1px solid rgba(255,255,255,.07);font-size:14.5px}.mgM .mg-li:first-child{border-top:0}.mgM .mg-li em{font-style:normal;min-width:28px;text-align:center;font-weight:800;opacity:.75}.mgM .mg-li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.mgM .mg-li b i{font-style:normal;opacity:.5;font-size:.72em}.mgM .mg-li.me{background:rgba(63,163,77,.16);border-radius:10px}' +
+    '.mgM .mg-li{display:flex;align-items:center;gap:10px;padding:9px 4px;border-top:1px solid rgba(255,255,255,.07);font-size:14.5px}.mgM .mg-li:first-child{border-top:0}.mgM .mg-li em{font-style:normal;min-width:28px;text-align:center;font-weight:800;opacity:.75}.mgM .mg-li .mg-nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.mgM .mg-li b i{font-style:normal;opacity:.5;font-size:.72em}.mgM .mg-li.me{background:rgba(63,163,77,.16);border-radius:10px}' +
     '.mgTo{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147482800;max-width:92%;padding:11px 16px;border-radius:14px;background:rgba(20,14,8,.95);border:1px solid rgba(232,196,106,.4);color:#fff;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5)}';
   document.head.appendChild(css);
 
@@ -113,71 +113,115 @@
   }
   function memori(opts) { var go = function () { window.spMemori(opts); }; if (window.spMemori) go(); else { var s = document.createElement('script'); s.src = '/memori.js?v=9'; s.onload = go; document.head.appendChild(s); } }
 
-  // ---------------- 🎮 markaz
-  function hub() {
-    var o = overlay('mgHub'), I = INFO || {}, me = I.me || {}, act = I.act || {}, pg = G[ls('mgPod')] ? ls('mgPod') : 'ug';
-    var h = '<div class="mg-hd"><div class="mg-bk" data-x="1">‹</div><b>🎮 Mini o‘yinlar</b></div><div class="mg-gr">';
-    ORD.forEach(function (k) { var g = G[k]; h += '<div class="mg-t" data-g="' + k + '" style="background:linear-gradient(160deg,' + g.bg + ')"><span class="mg-ar">›</span><div><div class="mg-ic" style="background:linear-gradient(145deg,' + g.ib + ')">' + g.ic + '</div><b>' + g.n + '</b><small>' + g.s + '</small></div><div class="mg-cp"><span>⭐ ' + rt(me[k]) + '</span><span>🟢 ' + (act[k] || 0) + '</span></div></div>'; });
-    h += '</div><div class="mg-h"><span>🏆 Shohsupa</span><a data-all="1">Hammasi ›</a></div><div class="mg-tb">' + ORD.map(function (k) { return '<span data-pg="' + k + '"' + (k === pg ? ' class="on"' : '') + '>' + G[k].n.replace(' 9×9', '') + '</span>'; }).join('') + '</div>';
-    var T = (I.top && I.top[pg]) || [], P = [[1, 'mg-p2', '🥈'], [0, 'mg-p1', '🥇'], [2, 'mg-p3', '🥉']];
-    h += '<div class="mg-pod">' + P.map(function (x) { var p = T[x[0]]; return '<div class="mg-pl ' + x[1] + (p ? '' : ' mg-e') + '"><div class="mg-pa">' + (x[0] === 0 && p ? '<span class="mg-cr">👑</span>' : '') + (p ? av(p.uid, p.name, x[0] === 0 ? 54 : 46, p.av) : av('', '?', x[0] === 0 ? 54 : 46)) + '</div><b>' + (p ? esc(p.name) : '—') + '</b><small>' + (p ? rt(p) : '&nbsp;') + '</small><div class="mg-st"><span>' + x[2] + '</span><em>' + (x[0] + 1) + '</em></div></div>'; }).join('') + '</div>';
-    var m = me[pg] || {};
-    h += '<div class="mg-me"><em>' + (m.rank || '—') + '</em><span>Siz' + (m.n ? '' : ' · hali o‘ynamagansiz') + '</span><b>' + rt(m) + '</b></div>';
-    if (!T.length) h += '<div class="mg-nt">' + G[pg].ic + ' ' + G[pg].n + ' bo‘yicha hali reyting yo‘q — birinchi bo‘ling!</div>';
-    h += '<div class="mg-nt">' + RNOTE + '</div>';
-    o.innerHTML = h;
-    o.querySelector('[data-x]').onclick = closeAll;
-    [].forEach.call(o.querySelectorAll('[data-g]'), function (e) { e.onclick = function () { hap(); game(e.getAttribute('data-g')); }; });
-    [].forEach.call(o.querySelectorAll('[data-pg]'), function (e) { e.onclick = function () { ls('mgPod', e.getAttribute('data-pg')); hub(); }; });
-    o.querySelector('[data-all]').onclick = function () { topSheet(pg); };
-  }
-  function closeAll() { ['mgGame', 'mgHub'].forEach(function (id) { var e = el(id); if (e) e.remove(); }); cur = null; clearInterval(pollT); }
-
-  // ---------------- 🎲 o'yin sahifasi
-  function game(g) { cur = g; render(); send({ type: 'mgInfo', g: g }); clearInterval(pollT); pollT = setInterval(function () { if (!el('mgGame') && !el('mgHub')) return clearInterval(pollT); if (document.hidden) return; send({ type: 'mgInfo', g: cur || '' }); }, 4000); }
-  function render() {
-    if (!cur) return;
-    var g = cur, M = G[g], I = INFO || {}, me = (I.me && I.me[g]) || {}, o = overlay('mgGame'), tc = tcOf(g), q = qSt && qSt.g === g;
-    var h = '<div class="mg-hd"><div class="mg-bk" data-x="1">‹</div><b>' + M.ic + ' ' + M.n + '</b><span class="mg-ru" data-ru="1">📖 Qoidalar</span></div>';
-    h += '<div class="mg-hero" style="background:linear-gradient(160deg,' + M.bg + ')"><div class="mg-ic" style="background:linear-gradient(145deg,' + M.ib + ')">' + M.ic + '</div><div><small>Sizning reytingingiz</small><b>' + rt(me) + '</b><em>' + (me.n ? (me.rank ? me.rank + '-o‘rin · ' : '') + me.n + ' ta o‘yin · ' + (me.w || 0) + ' g‘alaba' : 'Hali o‘ynamagansiz — 1500 dan boshlaysiz') + '</em></div></div>';
-    var sz = g === 'mm' ? szOf() : '';
-    if (g === 'mm') {   // 🧠 doska, vaqt, rasmlar
-      var th = thOf();
-      h += '<div class="mg-lb">📐 DOSKA</div><div class="mg-ts mm">' + SZ.map(function (z) { return '<span data-sz="' + z.k + '"' + (z.k === sz ? ' class="on"' : '') + '>' + z.t + '<small>' + z.p + ' juftlik</small></span>'; }).join('') + '</div>';
-      h += '<div class="mg-lb">⏱ VAQT</div><div class="mg-ts mm">' + tcs(g).map(function (t) { return '<span data-tc="' + t + '"' + (t === tc ? ' class="on"' : '') + '>' + (t === '30' ? '30 s' : t) + '<small>' + (MMSUB[t] || '') + '</small></span>'; }).join('') + '</div>';
-      h += '<div class="mg-lb">🎨 RASMLAR</div><div class="mg-th">' + TH.map(function (x) { return '<span data-th="' + x[0] + '"' + (x[0] === th ? ' class="on"' : '') + '><b>' + x[1] + '</b>' + x[2] + '</span>'; }).join('') + '</div>';
-    } else h += '<div class="mg-lb">⏱ VAQT</div><div class="mg-ts">' + tcs(g).map(function (t) { return '<span data-tc="' + t + '"' + (t === tc ? ' class="on"' : '') + '>' + t + '</span>'; }).join('') + '</div>';
-    h += q ? '<div class="mg-go q" data-go="1">⏳ Raqib qidirilmoqda… <span data-qt="1">0:00</span><small>' + setTxt(g, qSt.tc, qSt.sz) + ' · bekor qilish uchun bosing</small></div>'
-      : '<div class="mg-go" data-go="1">▶ O‘ynash<small>' + setTxt(g, tc, sz) + ' · raqib avtomatik topiladi</small></div>';
-    h += '<div class="mg-fr" data-fr="1">👥 Do‘stni chaqirish · Telegram havola</div>';
-    var W = I.g === g ? (I.wait || []) : [], O = I.g === g ? (I.online || []) : [];
-    h += '<div class="mg-h"><span>Kutayotganlar' + (W.length ? ' <i class="mg-cnt">' + W.length + '</i>' : '') + '</span></div>';
-    h += W.length ? W.map(function (p) { return '<div class="mg-rw">' + av(p.uid, p.name, 38, p.av) + '<div class="mg-tx"><b>' + esc(p.name) + '</b><small>⭐ ' + rt(p) + ' · ' + setTxt(g, p.tc, p.sz) + '</small></div><span class="mg-jb" data-jq="' + esc(p.uid) + '">Qo‘shilish</span></div>'; }).join('')
-      : '<div class="mg-em">Hozir hech kim kutmayapti. «O‘ynash»ni bosing — boshqalar sizni shu yerda ko‘radi.</div>';
-    h += '<div class="mg-h" style="margin-top:12px"><span>Onlayn' + (O.length ? ' <i class="mg-cnt">' + O.length + '</i>' : '') + '</span></div>';
-    h += O.length ? '<div class="mg-onl">' + O.map(function (p) { return '<div class="mg-pc"><div class="mg-aw">' + av(p.uid, p.name, 42, p.av) + '<span class="mg-dot"></span></div><b>' + esc(p.name) + '</b><small>⭐ ' + rt(p) + '</small>' + (p.busy ? '<div class="mg-bz">' + esc(p.busy) + '</div>' : '<span class="mg-ch" data-inv="' + esc(p.uid) + '" data-nm="' + esc(p.name) + '">⚔ Chaqirish</span>') + '</div>'; }).join('') + '</div>'
-      : '<div class="mg-em">Hozir onlayn o‘yinchi yo‘q. Do‘stingizni Telegram havola bilan chaqiring.</div>';
-    o.innerHTML = h;
-    o.querySelector('[data-x]').onclick = function () { o.remove(); cur = null; refresh(); };
-    o.querySelector('[data-ru]').onclick = function () { rules(g); };
-    var requeue = function () { if (qSt && qSt.g === g) { qSt.tc = tcOf(g); qSt.sz = g === 'mm' ? szOf() : ''; send({ type: 'mgQueue', g: g, tc: qSt.tc, sz: qSt.sz }); } };
-    [].forEach.call(o.querySelectorAll('[data-tc]'), function (e) { e.onclick = function () { ls('mgTc_' + g, e.getAttribute('data-tc')); hap(); requeue(); render(); }; });
-    [].forEach.call(o.querySelectorAll('[data-sz]'), function (e) { e.onclick = function () { memCfg({ size: e.getAttribute('data-sz') }); hap(); requeue(); render(); }; });
-    [].forEach.call(o.querySelectorAll('[data-th]'), function (e) { e.onclick = function () { memCfg({ theme: e.getAttribute('data-th') }); hap(); render(); }; });
-    o.querySelector('[data-go]').onclick = function () {
-      hap('medium');
-      if (qSt && qSt.g === g) { send({ type: 'mgCancel' }); qSt = null; render(); return; }
-      qSt = { g: g, tc: tcOf(g), sz: g === 'mm' ? szOf() : '', at: Date.now() }; send({ type: 'mgQueue', g: g, tc: qSt.tc, sz: qSt.sz }); render();
+  // ---------------- 🎨 kartalar rasmi (hajmli doskalar)
+  var ART = (function () {
+    function bd(n, cell, pcs, lines, bg) {
+      var h = '<div class="mz-bd" style="grid-template-columns:repeat(' + n + ',1fr);background:' + (bg || 'transparent') + '">';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) h += '<b style="background:' + cell(r, c) + '"></b>';
+      if (lines) { var l = ''; for (var i = 0; i < n; i++) { var q = (i + .5) / n * 100; l += '<line x1="' + q + '" y1="' + (50 / n) + '" x2="' + q + '" y2="' + (100 - 50 / n) + '"/><line y1="' + q + '" x1="' + (50 / n) + '" y2="' + q + '" x2="' + (100 - 50 / n) + '"/>'; } h += '<svg viewBox="0 0 100 100" stroke="#7a4b14" stroke-width="1.6">' + l + '</svg>'; }
+      pcs.forEach(function (x) { h += '<span class="mz-pc ' + x[2] + '" style="width:' + (84 / n) + '%;left:' + ((x[1] + .08) / n * 100) + '%;top:' + ((x[0] + .08) / n * 100) + '%"></span>'; });
+      return h + '</div>';
+    }
+    var Y = 'linear-gradient(135deg,#ffd84a,#f39c12)', cd = function (l, t, rot, red) { return '<span class="mz-cd" style="left:' + l + '%;top:' + t + '%;transform:rotate(' + rot + 'deg);background:' + (red ? '#fff' : Y) + '">' + (red ? '<span class="mz-pc rp"></span>' : '') + '</span>'; };
+    var none = function () { return 'transparent'; };
+    return {
+      mm: '<div class="mz-cds">' + cd(4, 8, -12, 1) + cd(35, 2, 3) + cd(66, 10, 14, 1) + cd(20, 52, -5) + cd(52, 50, 8) + '</div>',
+      ug: bd(6, function (r, c) { return (r + c) % 2 ? '#a8693d' : '#f3dcb3'; }, [[0, 0, 'wp'], [0, 1, 'wp'], [1, 0, 'wp'], [1, 1, 'wp'], [0, 2, 'wp'], [4, 4, 'bp'], [4, 5, 'bp'], [5, 4, 'bp'], [5, 5, 'bp'], [5, 3, 'bp']]),
+      gomoku: bd(6, none, [[1, 1, 'bp'], [2, 2, 'bp'], [3, 3, 'bp'], [4, 4, 'bp'], [1, 3, 'wp'], [2, 4, 'wp'], [3, 1, 'wp']], 1, '#f1d79b'),
+      go: bd(6, none, [[1, 2, 'bp'], [2, 1, 'bp'], [2, 3, 'bp'], [3, 2, 'wp'], [3, 3, 'wp'], [4, 2, 'wp'], [1, 4, 'bp']], 1, '#e3b062')
     };
-    o.querySelector('[data-fr]').onclick = function () { friend(g); };
-    [].forEach.call(o.querySelectorAll('[data-jq]'), function (e) { e.onclick = function () { hap('medium'); e.textContent = '⏳'; send({ type: 'mgJoinQ', uid: e.getAttribute('data-jq') }); }; });
-    [].forEach.call(o.querySelectorAll('[data-inv]'), function (e) { e.onclick = function () { hap('medium'); invite(g, e.getAttribute('data-inv'), e.getAttribute('data-nm')); }; });
+  })();
+  var TB = { mm: '150deg,#6aa8ff,#2d5fd6 55%,#1b3a9a', ug: '150deg,#ff7a6b,#d42f2f 55%,#8e1414', gomoku: '150deg,#4fe0c0,#14a085 55%,#0b5e50', go: '150deg,#ffc25a,#e8890f 55%,#9a5205' };
+  var TD = { mm: '#1b3a9a', ug: '#8e1414', gomoku: '#0b5e50', go: '#9a5205' };
+  var zcss = document.createElement('style'); zcss.id = 'mzCss';
+  zcss.textContent =
+    '#mgHub{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}' +
+    '.mz-gs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:2px 0 6px}' +
+    '.mz-gt{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;opacity:.62;transform:scale(.92);transition:transform .2s,opacity .2s;-webkit-tap-highlight-color:transparent}.mz-gt.on{opacity:1;transform:scale(1)}' +
+    '.mz-ic{position:relative;width:100%;aspect-ratio:1;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.45)}' +
+    '.mz-ic:after{content:"";position:absolute;left:0;right:0;top:0;height:45%;background:linear-gradient(rgba(255,255,255,.33),rgba(255,255,255,0));border-radius:20px 20px 50% 50%/20px 20px 18px 18px;pointer-events:none}' +
+    '.mz-gt.on .mz-ic{outline:3px solid #ffd84a;outline-offset:2px}.mz-gt b{font-size:12.5px;font-weight:800}.mz-gt small{font-size:10.5px;font-weight:700;background:rgba(0,0,0,.35);border-radius:999px;padding:1px 7px}' +
+    '.mz-lv{position:absolute;top:6px;right:6px;z-index:2;font-size:9.5px;font-weight:800;background:#ff3b3b;border-radius:999px;padding:1px 6px}' +
+    '.mz-bd{position:relative;width:62%;aspect-ratio:1;border-radius:6px;display:grid;transform:perspective(120px) rotateX(18deg);box-shadow:0 4px 0 rgba(0,0,0,.35)}.mz-bd b{display:block}.mz-bd svg{position:absolute;inset:0;width:100%;height:100%}' +
+    '.mz-pc{position:absolute;border-radius:50%;aspect-ratio:1}.wp{background:radial-gradient(circle at 35% 30%,#fff 0 30%,#d9d9d9 60%,#9a9a9a 100%)}.bp{background:radial-gradient(circle at 35% 30%,#777 0 20%,#2a2a2a 60%,#000 100%)}.rp{background:radial-gradient(circle at 35% 30%,#ff9a9a 0 20%,#e2262b 60%,#8a0f12 100%)}' +
+    '.mz-cds{position:relative;width:70%;height:70%}.mz-cd{position:absolute;width:30%;aspect-ratio:.72;border-radius:4px;box-shadow:0 2px 0 rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}.mz-cd .mz-pc{position:static;width:55%}' +
+    '.mz-inf{display:flex;align-items:center;gap:8px;border-radius:16px;padding:11px 12px;margin:12px 0 4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}.mz-inf div{flex:1;min-width:0}.mz-inf b{display:block;font-size:15px}.mz-inf small{font-size:12px;opacity:.85}' +
+    '.mz-pl{font-size:12.5px;font-weight:800;padding:7px 12px;border-radius:999px;background:rgba(0,0,0,.3);cursor:pointer;flex:none}.mz-pl.y{background:#ffc94a;color:#3a2a05}' +
+    '.mz-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 8px;font-weight:800;font-size:15px}.mz-h small{font-size:12px;font-weight:600;color:var(--spMute,#cdbfae)}' +
+    '.mz-lr{display:flex;gap:8px;overflow-x:auto;margin:0 -14px;padding:0 14px 4px;scrollbar-width:none}.mz-lr::-webkit-scrollbar{display:none}' +
+    '.mz-lg{flex:0 0 124px;border-radius:14px;padding:8px;cursor:pointer;' + GLs + '}.mz-lg .mz-mb{position:relative;aspect-ratio:1.6;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:6px}.mz-lg .mz-mb>*{transform:scale(.62)}' +
+    '.mz-lg b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mz-lg small{font-size:11px;color:var(--spMute,#cdbfae)}' +
+    '.mz-rw{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;margin-bottom:6px;' + GLs + '}.mz-rw.w{background:rgba(34,120,70,.3);border-color:rgba(95,224,138,.45)}.mz-rw.me{background:#3a2a05;border-color:#f59e0b}' +
+    '.mz-rw .mz-tx{flex:1;min-width:0}.mz-rw .mz-tx b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mz-rw .mz-tx small{font-size:12px;color:var(--spMute,#cdbfae)}.mz-rw .mz-tx small.g{color:#5fe08a;font-weight:700}' +
+    '.mz-aw{position:relative;flex:none}.mz-dt{position:absolute;right:-1px;bottom:0;width:11px;height:11px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px #1a1540}.mz-dt.b{background:#f0a020}' +
+    '.mz-bt{flex:none;min-width:84px;text-align:center;font-size:13px;font-weight:800;padding:8px 10px;border-radius:11px;cursor:pointer}.mz-bt.g{background:#3fa34d}.mz-bt.y{background:#ffc94a;color:#3a2a05}.mz-bt.s{background:#3a2a05;color:#ffc94a}.mz-bt.n{background:rgba(255,255,255,.1)}.mz-bt.d{background:none;color:var(--spMute,#cdbfae);font-weight:600;min-width:0}' +
+    '.mz-rk{display:flex;align-items:center;gap:10px;margin-top:16px;padding:11px 12px;border-radius:16px;cursor:pointer;background:linear-gradient(120deg,#3a2a05,#5a3f08);border:1px solid #ffc94a}.mz-rk div{flex:1;min-width:0}.mz-rk b{display:block;font-size:15px}.mz-rk small{font-size:12px;color:#f3dca0}' +
+    '.mz-stk{display:flex}.mz-stk .mg-av{margin-left:-8px;box-shadow:0 0 0 2px #3a2a05}' +
+    '.mz-opt{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}.mz-opt::-webkit-scrollbar{display:none}.mz-opt span{flex:none;font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:999px;cursor:pointer;' + GLs + '}.mz-opt span.on{background:#3a2a05;border-color:#f59e0b;color:#ffd54a}' +
+    '#mzDock{position:fixed;left:16px;right:16px;bottom:calc(68px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;z-index:3}' +
+    '#mzDock .mz-go{flex:1;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font:800 22px system-ui,sans-serif;background:linear-gradient(#7fb847,#5f9a2f);box-shadow:0 5px 0 #3f6f1c;cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden}' +
+    '#mzDock .mz-go.q{background:linear-gradient(#e0a43a,#c4730e);box-shadow:0 5px 0 #7a4705;font-size:16px}#mzDock .mz-go:active{transform:translateY(2px)}' +
+    '#mzDock .mz-ch{height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font:800 16px system-ui,sans-serif;background:#1f2147;box-shadow:0 5px 0 #0e0f2a;cursor:pointer;flex:none}' +
+    '.mgM .mz-pod{display:flex;align-items:flex-end;gap:8px;margin:26px 0 12px}.mgM .mz-pod>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}.mgM .mz-pod b{font-size:13px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}.mgM .mz-pod small{font-size:12.5px;font-weight:800;color:#ffd54a}' +
+    '.mgM .mz-ps{width:100%;border-radius:12px 12px 4px 4px;margin-top:6px;display:flex;justify-content:center;padding-top:6px;font-size:20px;font-weight:900}';
+  document.head.appendChild(zcss);
+
+  // ---------------- 🎮 zal: kartalar, jonli o'yinlar, onlayn o'yinchilar, reyting, pastda «O‘ynash»
+  var sel = G[ls('mgSel')] ? ls('mgSel') : 'ug', invSent = {};
+  function hub() {
+    var o = overlay('mgHub'), I = INFO || {}, me = I.me || {}, g = sel, M = G[g], m = me[g] || {}, tc = tcOf(g), q = qSt && qSt.g === g, live = I.liveN || {};
+    var h = '<div class="mg-hd"><div class="mg-bk" data-x="1">‹</div><b>Mini o‘yinlar</b></div><div class="mz-gs">';
+    ORD.forEach(function (k) { h += '<div class="mz-gt' + (k === g ? ' on' : '') + '" data-g="' + k + '"><div class="mz-ic" style="background:linear-gradient(' + TB[k] + ')">' + (live[k] ? '<span class="mz-lv">' + live[k] + ' jonli</span>' : '') + ART[k] + '</div><b>' + G[k].n.replace(' 9×9', '') + '</b><small>' + rt(me[k]) + '</small></div>'; });
+    h += '</div><div class="mz-inf" style="background:' + TD[g] + '"><div><b>' + M.n + '</b><small>' + M.s + '</small></div><span class="mz-pl y" data-rk="1">Reyting</span><span class="mz-pl" data-ru="1">Qoida</span></div>';
+    if (g === 'mm') {
+      var sz = szOf(), th = thOf();
+      h += '<div class="mz-opt">' + SZ.map(function (z) { return '<span data-sz="' + z.k + '"' + (z.k === sz ? ' class="on"' : '') + '>' + z.t + '</span>'; }).join('') + TH.map(function (x) { return '<span data-th="' + x[0] + '"' + (x[0] === th ? ' class="on"' : '') + '>' + x[1] + ' ' + x[2] + '</span>'; }).join('') + '</div>';
+    }
+    var L = I.g === g ? (I.live || []) : [];
+    if (L.length) h += '<div class="mz-h"><span>Jonli o‘yinlar</span><small>' + L.length + ' ta</small></div><div class="mz-lr">' + L.map(function (x) { return '<div class="mz-lg" data-w="' + esc(x.id) + '"><div class="mz-mb" style="background:linear-gradient(' + TB[g] + ')">' + ART[g] + '</div><b>' + esc(x.a) + ' — ' + esc(x.b) + '</b><small>Tomosha qilish</small></div>'; }).join('') + '</div>';
+    var W = I.g === g ? (I.wait || []) : [], O = I.g === g ? (I.online || []) : [], wu = {};
+    W.forEach(function (p) { wu[p.uid] = 1; });
+    h += '<div class="mz-h"><span>Onlayn o‘yinchilar</span><small>' + (W.length + O.filter(function (p) { return !wu[p.uid]; }).length) + ' kishi</small></div>';
+    if (q) h += '<div class="mz-rw me">' + av('', 'Siz', 38) + '<div class="mz-tx"><b>Siz</b><small>' + setTxt(g, qSt.tc, qSt.sz) + ' · raqib kutyapsiz, hamma ko‘radi</small></div></div>';
+    h += W.map(function (p) { return '<div class="mz-rw w"><span class="mz-aw">' + av(p.uid, p.name, 38, p.av) + '<span class="mz-dt"></span></span><div class="mz-tx"><b>' + esc(p.name) + ' <i>' + rt(p) + '</i></b><small class="g">' + setTxt(g, p.tc, p.sz) + ' kutyapti' + (p.ga ? ' · guruhdan' : '') + '</small></div><span class="mz-bt g" ' + (p.ga ? 'data-w="' + esc(p.ga) + '"' : 'data-jq="' + esc(p.uid) + '"') + '>O‘ynash</span></div>'; }).join('');
+    h += O.filter(function (p) { return !wu[p.uid]; }).map(function (p) {
+      var b = p.busy ? (p.w ? '<span class="mz-bt n" data-w="' + esc(p.w) + '">Tomosha</span>' : '<span class="mz-bt d">band</span>') : invSent[p.uid] ? '<span class="mz-bt s">Yuborildi</span>' : '<span class="mz-bt y" data-inv="' + esc(p.uid) + '" data-nm="' + esc(p.name) + '">Taklif</span>';
+      return '<div class="mz-rw"><span class="mz-aw">' + av(p.uid, p.name, 38, p.av) + '<span class="mz-dt' + (p.busy ? ' b' : '') + '"></span></span><div class="mz-tx"><b>' + esc(p.name) + ' <i>' + rt(p) + '</i></b><small>' + (p.busy ? esc(p.busy) : 'bo‘sh') + '</small></div>' + b + '</div>';
+    }).join('');
+    if (!W.length && !O.length && !q) h += '<div class="mg-em">Hozir onlayn o‘yinchi yo‘q. «O‘ynash»ni bosing — e’loningiz Telegram guruhlariga ham boradi.</div>';
+    var T = (I.top && I.top[g]) || [];
+    h += '<div class="mz-rk" data-rk="1"><div><b>' + M.n + ' reytingi</b><small>' + (m.rank ? 'Siz ' + m.rank + '-o‘rindasiz · ' + rt(m) : 'Hali o‘ynamagansiz · 1500 dan boshlaysiz') + '</small></div><span class="mz-stk">' + T.slice(0, 3).map(function (p) { return av(p.uid, p.name, 28, p.av); }).join('') + '</span><span style="font-size:20px;color:#ffc94a">›</span></div>';
+    h += '<div id="mzDock"><div class="mz-go' + (q ? ' q' : '') + '" data-go="1">' + (q ? '<span>Kutilmoqda <span data-qt="1">0:00</span> · bekor</span>' : 'O‘ynash') + '</div><div class="mz-ch" data-fr="1" style="width:46px" aria-label="Do‘stni chaqirish">…</div><div class="mz-ch" data-tc="1" style="width:84px">' + (g === 'mm' && tc === '30' ? '30 s' : tc) + '</div></div>';
+    o.innerHTML = h;
+    var $$ = function (s, f) { [].forEach.call(o.querySelectorAll(s), function (e) { e.onclick = function (ev) { ev.stopPropagation(); f(e); }; }); };
+    o.querySelector('[data-x]').onclick = closeAll;
+    $$('[data-g]', function (e) { var k = e.getAttribute('data-g'); if (k === sel) return; hap(); select(k); });
+    $$('[data-rk]', function () { topSheet(g); });
+    $$('[data-ru]', function () { rules(g); });
+    var requeue = function () { if (qSt && qSt.g === g) { qSt.tc = tcOf(g); qSt.sz = g === 'mm' ? szOf() : ''; send({ type: 'mgQueue', g: g, tc: qSt.tc, sz: qSt.sz }); } };
+    $$('[data-sz]', function (e) { memCfg({ size: e.getAttribute('data-sz') }); hap(); requeue(); hub(); });
+    $$('[data-th]', function (e) { memCfg({ theme: e.getAttribute('data-th') }); hap(); hub(); });
+    $$('[data-tc]', function () { var Lt = tcs(g), i = Lt.indexOf(tcOf(g)); ls('mgTc_' + g, Lt[(i + 1) % Lt.length]); hap(); requeue(); hub(); });
+    $$('[data-go]', function () {
+      hap('medium');
+      if (qSt && qSt.g === g) { send({ type: 'mgCancel' }); qSt = null; hub(); return; }
+      if (qSt) send({ type: 'mgCancel' });
+      qSt = { g: g, tc: tcOf(g), sz: g === 'mm' ? szOf() : '', at: Date.now() }; send({ type: 'mgQueue', g: g, tc: qSt.tc, sz: qSt.sz }); hub();
+    });
+    $$('[data-fr]', function () { friend(g); });
+    $$('[data-jq]', function (e) { hap('medium'); e.textContent = '⏳'; send({ type: 'mgJoinQ', uid: e.getAttribute('data-jq') }); });
+    $$('[data-inv]', function (e) { hap('medium'); invSent[e.getAttribute('data-inv')] = Date.now(); invite(g, e.getAttribute('data-inv'), e.getAttribute('data-nm')); });
+    $$('[data-w]', function (e) { hap(); if (e.classList.contains('g') && qSt) { send({ type: 'mgCancel' }); qSt = null; } if (window.mxOpen) window.mxOpen(e.getAttribute('data-w')); });
     qTick();
   }
+  function select(k) { sel = k; cur = k; ls('mgSel', k); hub(); send({ type: 'mgInfo', g: k }); }
+  function closeAll() { ['mgGame', 'mgHub'].forEach(function (id) { var e = el(id); if (e) e.remove(); }); cur = null; clearInterval(pollT); }
+  function game(g) { select(g); }
+  function render() { if (el('mgHub')) hub(); }
   function qTick() {
     clearInterval(tickT);
     tickT = setInterval(function () {
-      var e = document.querySelector('#mgGame [data-qt]'); if (!e || !qSt) return clearInterval(tickT);
+      var e = document.querySelector('#mgHub [data-qt]'); if (!e || !qSt) return clearInterval(tickT);
       var s = Math.floor((Date.now() - qSt.at) / 1000); e.textContent = Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2);
     }, 1000);
   }
@@ -185,7 +229,7 @@
     if (g === 'mm') return memori();
     frame(g === 'ug' ? '/ugolki.html?m=net' : '/duo.html?g=' + encodeURIComponent(g));
   }
-  function refresh() { send({ type: 'mgInfo', g: cur || '' }); }
+  function refresh() { send({ type: 'mgInfo', g: cur || sel }); }
 
   // ---------------- 📖 qoidalar va 🏆 to'liq ro'yxat
   function sheet(title, body) {
@@ -196,13 +240,19 @@
   }
   function rules(g) { sheet('📖 ' + G[g].ic + ' ' + G[g].n + ' qoidalari', '<ol class="mg-ol">' + RULES[g].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol><div class="mg-rn">' + RNOTE + '</div>'); }
   var topBox = null;
-  function topSheet(g) { topBox = sheet('🏆 ' + G[g].ic + ' ' + G[g].n + ' — reyting', '<div data-tl="' + g + '" class="mg-tm" style="padding:16px 0;text-align:center">⏳ Yuklanmoqda…</div>'); send({ type: 'mgTop', g: g }); }
+  function topSheet(g) { topBox = sheet(G[g].n + ' — reyting', '<div data-tl="' + g + '" class="mg-tm" style="padding:16px 0;text-align:center">Yuklanmoqda…</div>'); send({ type: 'mgTop', g: g }); }
   function topFill(m) {
     var box = topBox && topBox.querySelector('[data-tl="' + m.g + '"]'); if (!box) return;
     var myUid = ''; try { myUid = String(Telegram.WebApp.initDataUnsafe.user.id); } catch (e) {}
     if (!m.list || !m.list.length) { box.textContent = 'Hali hech kim o‘ynamagan — birinchi bo‘ling!'; return; }
     box.className = ''; box.style.cssText = '';
-    box.innerHTML = m.list.map(function (p, i) { return '<div class="mg-li' + (p.uid === myUid ? ' me' : '') + '"><em>' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1) + '</em>' + av(p.uid, p.name, 32, p.av) + '<span>' + esc(p.name) + '</span><b>' + p.r + (p.p ? '<i>?</i>' : '') + '</b></div>'; }).join('');
+    var L = m.list, P = [[1, 50, 56, 'linear-gradient(180deg,#e5e7eb,#6b7280)'], [0, 64, 78, 'linear-gradient(180deg,#fcd34d,#b45309)'], [2, 50, 42, 'linear-gradient(180deg,#fdba74,#9a3412)']];
+    var h = '<div class="mz-pod">' + P.map(function (x) { var p = L[x[0]]; return '<div style="' + (p ? '' : 'opacity:.35') + '">' + (p ? av(p.uid, p.name, x[1], p.av) : av('', '?', x[1])) + '<b>' + (p ? esc(p.name) : '—') + '</b><small>' + (p ? p.r + (p.p ? '<i>?</i>' : '') : '&nbsp;') + '</small><div class="mz-ps" style="height:' + x[2] + 'px;background:' + x[3] + '">' + (x[0] + 1) + '</div></div>'; }).join('') + '</div>';
+    var mine = -1; L.forEach(function (p, i) { if (p.uid === myUid) mine = i; });
+    h += L.slice(3).map(function (p, i) { return '<div class="mg-li' + (p.uid === myUid ? ' me' : '') + '"><em>' + (i + 4) + '</em>' + av(p.uid, p.name, 32, p.av) + '<span class="mg-nm">' + esc(p.name) + '</span><b>' + p.r + (p.p ? '<i>?</i>' : '') + '</b></div>'; }).join('');
+    var me = INFO && INFO.me && INFO.me[m.g];
+    if (mine < 0 && me) h += '<div class="mg-li me" style="margin-top:8px"><em>' + (me.rank || '—') + '</em>' + av(myUid, 'Siz', 32) + '<span class="mg-nm">Siz</span><b>' + rt(me) + '</b></div>';
+    box.innerHTML = h + '<div class="mg-rn">' + RNOTE + '</div>';
   }
 
   // ---------------- ⚔ chaqiruv
@@ -249,16 +299,15 @@
       if (m.q && !qSt) qSt = { g: m.q.g, tc: m.q.tc, sz: m.q.sz, at: m.q.at };
       if (!m.q && qSt && Date.now() - qSt.at > 3000) qSt = null;
       if (el('mgHub')) hub();
-      if (el('mgGame') && cur) render();
       return;
     }
     if (m.type === 'mgTop') return topFill(m);
-    if (m.type === 'mgQueued') { qSt = qSt && qSt.g === m.g ? qSt : { g: m.g, tc: m.tc, at: Date.now() }; qSt.tc = m.tc; qSt.sz = m.sz; if (el('mgGame')) render(); return; }
-    if (m.type === 'mgQueueEnd') { qSt = null; if (el('mgGame')) render(); if (m.why === 'timeout') toast('⌛ Raqib topilmadi — qayta urinib ko‘ring yoki onlayn o‘yinchini chaqiring'); return; }
+    if (m.type === 'mgQueued') { qSt = qSt && qSt.g === m.g ? qSt : { g: m.g, tc: m.tc, at: Date.now() }; qSt.tc = m.tc; qSt.sz = m.sz; render(); return; }
+    if (m.type === 'mgQueueEnd') { qSt = null; render(); if (m.why === 'timeout') toast('⌛ Raqib topilmadi — qayta urinib ko‘ring yoki onlayn o‘yinchini chaqiring'); return; }
     if (m.type === 'mgGo') {
       qSt = null; outV = null; var oo = el('mgOut'); if (oo) oo.remove();
       for (var k in inV) { var ie = el('mgIn_' + k); if (ie) ie.remove(); } inV = {};
-      if (el('mgGame')) render();
+      render();
       toast('🎮 ' + esc((G[m.g] || {}).n || '') + ' · raqib: <b>' + esc(m.opp || '') + '</b>', 2500);
       hap('heavy');
       if (window.mxOpen) window.mxOpen(m.id);
@@ -268,9 +317,9 @@
     if (m.type === 'mgInviteIn') return inBox(m);
     if (m.type === 'mgInviteGone') { var g2 = el('mgIn_' + m.id); if (g2) g2.remove(); delete inV[m.id]; return; }
     if (m.type === 'mgInviteSent') { if (outV) { outV.id = m.id; outV.ms = m.ms || outV.ms; outV.at = Date.now(); outBox(); } return; }
-    if (m.type === 'mgInviteRes') { if (outV && (!outV.id || outV.id === m.id)) { if (m.ok) { var o2 = el('mgOut'); if (o2) o2.remove(); outV = null; } else outBox(m.why || 'declined'); } return; }
-    if (m.type === 'mgErr') { toast('⚠️ ' + esc(m.msg || 'Xatolik')); if (el('mgGame')) render(); return; }
+    if (m.type === 'mgInviteRes') { if (m.why) { for (var iu in invSent) delete invSent[iu]; render(); } if (outV && (!outV.id || outV.id === m.id)) { if (m.ok) { var o2 = el('mgOut'); if (o2) o2.remove(); outV = null; } else outBox(m.why || 'declined'); } return; }
+    if (m.type === 'mgErr') { toast('⚠️ ' + esc(m.msg || 'Xatolik')); render(); return; }
   };
-  window.spMgHub = function () { hub(); send({ type: 'mgInfo' }); clearInterval(pollT); pollT = setInterval(function () { if (!el('mgHub')) return clearInterval(pollT); if (document.hidden) return; send({ type: 'mgInfo', g: cur || '' }); }, cur ? 4000 : 10000); };
-  window.spMgGame = function (g) { if (!el('mgHub')) window.spMgHub(); if (G[g]) game(g); };
+  window.spMgHub = function () { cur = sel; hub(); send({ type: 'mgInfo', g: sel }); clearInterval(pollT); pollT = setInterval(function () { if (!el('mgHub')) return clearInterval(pollT); if (document.hidden) return; send({ type: 'mgInfo', g: sel }); }, 4000); };
+  window.spMgGame = function (g) { if (G[g]) { sel = g; ls('mgSel', g); } window.spMgHub(); };
 })();

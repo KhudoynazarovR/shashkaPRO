@@ -78,8 +78,12 @@ function rtView(rt, uid) { if (!rt) return null; if (rt.capped) return { capped:
 
 // ---------------- 👥 kim nima o'ynayapti (onlayn ro'yxat va plitkalardagi son)
 function playing() {
-  const m = new Map();
-  const mark = (r, g) => { if (r && r.status === 'play') r.p.forEach(x => { if (x.ws) m.set(String(x.uid), g); }); };
+  const m = new Map(); m.ids = new Map(); m.live = [];
+  const mark = (r, g) => {
+    if (!r || r.status !== 'play') return;
+    r.p.forEach(x => { if (x.ws) { m.set(String(x.uid), g); m.ids.set(String(x.uid), 'mx:' + g + ':' + r.code); } });
+    if (r.p.length === 2 && r.p.some(x => x.ws)) m.live.push({ g, id: 'mx:' + g + ':' + r.code, a: String(r.p[0].name || ''), b: String(r.p[1].name || ''), at: r.at || 0 });
+  };
   try { for (const r of require('./ugroom.js').rooms.values()) mark(r, 'ug'); } catch (e) {}
   try { for (const r of require('./duoroom.js').rooms.values()) if (GAMES[r.g]) mark(r, r.g); } catch (e) {}
   try { for (const r of require('./memroom.js').rooms.values()) mark(r, 'mm'); } catch (e) {}
@@ -92,12 +96,13 @@ function online(g, me, pl) {
   for (const p of L) {
     const uid = String(p.uid); if (!isTg(uid) || uid === me || seen.has(uid) || !U[uid]) continue; seen.add(uid);
     const pg = pl.get(uid), q = Q.get(uid);
-    out.push({ uid, name: String(U[uid].name || p.name || 'O‘yinchi').slice(0, 20), r: pub(g, uid).r, p: pub(g, uid).p, av: store.avOf(U[uid]) ? 1 : 0, busy: pg ? GAMES[pg].ic + ' ' + GAMES[pg].t : (p.busy ? '⚫ Shashka' : q ? '⏳ ' + GAMES[q.g].t + ' kutyapti' : '') });
+    out.push({ uid, name: String(U[uid].name || p.name || 'O‘yinchi').slice(0, 20), r: pub(g, uid).r, p: pub(g, uid).p, av: store.avOf(U[uid]) ? 1 : 0, busy: pg ? GAMES[pg].ic + ' ' + GAMES[pg].t : (p.busy ? '⚫ Shashka' : q ? '⏳ ' + GAMES[q.g].t + ' kutyapti' : ''), w: pg && pl.ids ? pl.ids.get(uid) || '' : '' });
   }
   return out.sort((a, b) => (!!a.busy - !!b.busy) || b.r - a.r).slice(0, 30);
 }
 function info(c, g) {
-  const me = String(c.lb.uid), pl = playing(), out = { type: 'mgInfo', me: {}, act: act(pl), top: {}, games: {} };
+  const me = String(c.lb.uid), pl = playing(), out = { type: 'mgInfo', me: {}, act: act(pl), top: {}, games: {}, liveN: { mm: 0, ug: 0, gomoku: 0, go: 0 } };
+  for (const x of pl.live) out.liveN[x.g]++;
   for (const k of Object.keys(GAMES)) {
     const b = board(k), i = b.findIndex(x => x.uid === me);
     out.me[k] = Object.assign(pub(k, me), { rank: i >= 0 ? i + 1 : 0, of: b.length });
@@ -108,7 +113,9 @@ function info(c, g) {
   if (GAMES[g]) {
     out.g = g;
     out.wait = [...Q.values()].filter(x => x.g === g && x.uid !== me).sort((a, b) => a.at - b.at).slice(0, 20).map(x => ({ uid: x.uid, name: x.name, tc: x.tc, sz: x.sz, r: pub(g, x.uid).r, p: pub(g, x.uid).p, av: store.avOf(store.users()[x.uid]) ? 1 : 0 }));
+    const wu = new Set(out.wait.map(x => x.uid)); out.wait = out.wait.concat(gcmdWait(g, me).filter(x => !wu.has(x.uid))).slice(0, 20);
     out.online = online(g, me, pl);
+    out.live = pl.live.filter(x => x.g === g).sort((a, b) => b.at - a.at).slice(0, 12).map(x => ({ id: x.id, a: x.a.slice(0, 20), b: x.b.slice(0, 20) }));
   }
   send(c, out);
 }
@@ -179,7 +186,15 @@ function decline(v, viaTg) {
 }
 // bot.js callback_query: mgA:<id> / mgD:<id>
 async function onCallback(q) {
-  const d = String(q.data || ''); if (!/^mg[AD]:/.test(d)) return false;
+  const d = String(q.data || '');
+  if (/^mgX:/.test(d)) {   // guruh buyrug'i kartasi: faqat egasi bekor qiladi
+    const ad = [...GCMD.values()].find(x => x.code === d.slice(4)), uid = String(q.from && q.from.id);
+    if (!ad) { TG('answerCallbackQuery', { callback_query_id: q.id, text: 'Taklif yopilgan' }); return true; }
+    if (ad.uid !== uid) { TG('answerCallbackQuery', { callback_query_id: q.id, text: 'Faqat taklif egasi bekor qila oladi' }); return true; }
+    if (gadTaken(ad)) { TG('answerCallbackQuery', { callback_query_id: q.id, text: 'O‘yin boshlangan' }); return true; }
+    gcmdClose(ad, false); TG('answerCallbackQuery', { callback_query_id: q.id, text: 'Bekor qilindi' }); return true;
+  }
+  if (!/^mg[AD]:/.test(d)) return false;
   const v = INV.get(d.slice(4)), uid = String(q.from && q.from.id);
   if (!v || v.to.uid !== uid) { TG('answerCallbackQuery', { callback_query_id: q.id, text: '⌛ Taklif endi amal qilmaydi', show_alert: false }); if (q.message) TG('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }); return true; }
   if (d[2] === 'A') { const r = accept(v, true); TG('answerCallbackQuery', { callback_query_id: q.id, text: r ? '✅ Qabul qilindi — «O‘yinga kirish»ni bosing' : '⚠️ O‘yinni ochib bo‘lmadi' }); }
@@ -252,6 +267,65 @@ function gadTick() {
 }
 setInterval(() => { if (GAD.size) gadTick(); }, 3000).unref();
 
+
+// ---------------- 💬 guruhda buyruq (shashkadagi /shashkapro kabi): /ugolki, /xotira, /gomoku, /go [vaqt]
+// Shu guruhga va admin shu o'yin uchun belgilagan boshqa guruhlarga karta; ilovadagi zalda «kutayotganlar» ro'yxatida ham ko'rinadi.
+const GCMD = new Map();         // uid -> ad (GAD bilan bir xil tuzilma, origin — buyruq yozilgan guruh)
+async function groupCommand(msg, g, arg) {
+  if (!msg || !msg.from || msg.from.is_bot || !msg.chat || !['group', 'supergroup'].includes(msg.chat.type) || !GAMES[g]) return 'Faqat guruhda ishlaydi';
+  const uid = String(msg.from.id), chat = String(msg.chat.id);
+  let QG; try { QG = require('./quickadgroups.js'); } catch (e) { return 'Xizmat tayyor emas'; }
+  const groups = QG.miniGroups(store.db, g);
+  if (!groups.includes(chat)) return 'Bu guruhda ' + GAMES[g].t + ' e’lonlari admin tomonidan yoqilmagan';
+  try { if (!require('./telegraminlinegames').allowed(INL_KEY[g])) return 'O‘yin vaqtincha yopilgan'; } catch (e) {}
+  const old = GCMD.get(uid);
+  if (old && !gadTaken(old) && Date.now() - old.at < Q_MS) return old.msgs.some(x => x.chat === chat) ? 'Taklifingiz shu guruhda turibdi' : 'Boshqa guruhda faol taklifingiz bor';
+  const now = Date.now(); if ((gadUserCd.get('c' + uid) || 0) > now) return 'Bir ozdan keyin qayta yozing';
+  gadUserCd.set('c' + uid, now + 3000);
+  const m = /(\d{1,2}\s*\+\s*\d{1,2}|\b30\b)/.exec(String(arg || '')), tc = tcOf(g, m ? m[1].replace(/\s+/g, '') : ''), sz = /6\s*[x×х]\s*6/i.test(String(arg || '')) ? '6x6' : szOf(g, '');
+  const name = String([msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ') || msg.from.username || 'O‘yinchi').slice(0, 20);
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', bb = crypto.randomBytes(6); let code = ''; for (let i = 0; i < 6; i++) code += a[bb[i] % a.length];
+  const ad = { uid, name, g, tc, sz, q: null, code, link: appLink(startParam(g, code)), msgs: [], at: now, origin: chat };
+  ad.img = gadImg(ad);
+  try {
+    if (g === 'mm') gadMod('mm').remember(code, { uid, name, size: sz || '4x6', tc: tc === '30' ? 30 : tc, theme: 'animals', link: ad.link });
+    else gadMod(g).remember(code, { uid, name, g: g === 'ug' ? undefined : g, tc, link: ad.link, img: ad.img });
+  } catch (e) { return 'O‘yinni ochib bo‘lmadi'; }
+  if (old) gcmdClose(old, false);
+  GCMD.set(uid, ad);
+  const kb = { inline_keyboard: [[{ text: '▶ O‘yinga kirish', url: ad.link }], [{ text: '✕ Bekor qilish', callback_data: 'mgX:' + code }]] };
+  for (const c of [chat].concat(groups.filter(x => x !== chat))) {
+    if (GCMD.get(uid) !== ad || gadTaken(ad)) break;
+    if (c !== chat) { if ((gadChatCd.get(c) || 0) > Date.now()) continue; gadChatCd.set(c, Date.now() + GAD_CHAT_CD); }
+    const msg2 = { chat_id: c, parse_mode: 'HTML', disable_notification: true, text: gadText(ad, '🟢 Bosing va o‘ynang!'), reply_markup: kb };
+    if (ad.img) msg2.link_preview_options = { url: ad.img, prefer_large_media: true, show_above_text: true };
+    try {
+      const r = await TG('sendMessage', msg2), mid = r && r.ok && r.result && r.result.message_id;
+      if (mid) { if (GCMD.get(uid) === ad) ad.msgs.push({ chat: c, mid }); else TG('deleteMessage', { chat_id: c, message_id: mid }); }
+      else if (c === chat) { gcmdClose(ad, false); return 'Telegram xabarni yubormadi'; }
+      if (r && r.error_code === 429) await new Promise(res => setTimeout(res, Math.max(1, Number((r.parameters || {}).retry_after) || 1) * 1000));
+    } catch (e) { console.log('[mg buyruq]', e.message); }
+  }
+  return '';
+}
+function gcmdClose(ad, found) {
+  if (GCMD.get(ad.uid) !== ad) return; GCMD.delete(ad.uid);
+  for (const x of ad.msgs) {
+    if (found) TG('editMessageText', { chat_id: x.chat, message_id: x.mid, parse_mode: 'HTML', text: gadText(ad, '✅ Raqib topildi — o‘yin boshlandi'), reply_markup: { inline_keyboard: [] } });
+    else TG('deleteMessage', { chat_id: x.chat, message_id: x.mid });
+  }
+  if (!found) gadForget(ad);
+}
+function gcmdTick() {
+  const now = Date.now();
+  for (const ad of [...GCMD.values()]) { if (gadTaken(ad)) gcmdClose(ad, true); else if (now - ad.at > Q_MS) gcmdClose(ad, false); }
+}
+setInterval(() => { if (GCMD.size) gcmdTick(); }, 3000).unref();
+// zal uchun: shu o'yindagi guruh buyrug'i takliflari (bosilsa guruh xonasi ochiladi)
+function gcmdWait(g, me) {
+  return [...GCMD.values()].filter(ad => ad.g === g && ad.uid !== me && !gadTaken(ad)).map(ad => ({ uid: ad.uid, name: ad.name, tc: ad.tc, sz: ad.sz, r: pub(g, ad.uid).r, p: pub(g, ad.uid).p, av: store.avOf(store.users()[ad.uid]) ? 1 : 0, ga: 'mx:' + g + ':' + ad.code }));
+}
+
 // ---------------- ⏳ navbat
 function queue(c, m) {
   const me = String(c.lb.uid), g = String(m.g || '');
@@ -297,4 +371,4 @@ function handle(c, m) {
 }
 function onClose(c) { for (const [uid, q] of Q) if (q.c === c) Q.delete(uid); }
 
-module.exports = { GAMES, handle, onClose, onCallback, rated, rtView, pub, board, _gad: { GAD, Q, gadPublish, gadTick, gadClose } };
+module.exports = { GAMES, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };
