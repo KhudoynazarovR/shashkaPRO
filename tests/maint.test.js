@@ -44,8 +44,8 @@ function load(healthSeq) {
   return { win, timers, shown: () => appended, flush: async () => { for (let i = 0; i < 6; i++) { await new Promise(r => setImmediate(r)); while (timers.length) timers.shift()(); } } };
 }
 
-test('server javob bermasa (ikki marta) — oyna chiqadi', async () => {
-  const t = load([false, false]);
+test('server javob bermasa (uch marta) — oyna chiqadi', async () => {
+  const t = load([false, false, false]);
   new t.win.WebSocket('wss://shashkapro.uz').close(1006);
   await t.flush();
   assert.ok(t.shown(), 'oyna chiqishi kerak edi');
@@ -59,6 +59,21 @@ test('qisqa uzilish: /health javob bersa — oyna chiqmaydi', async () => {
   assert.strictEqual(t.shown(), null);
 });
 
+test('server 2 marta kechiksa (qisqa band) — oyna chiqmaydi', async () => {
+  const t = load([false, false, true]);
+  new t.win.WebSocket('wss://shashkapro.uz').close(1006);
+  await t.flush();
+  assert.strictEqual(t.shown(), null);
+});
+
+test('ilova orqa fonda (yashirin) — oyna chiqmaydi', async () => {
+  const t = load([false, false, false]);
+  t.win.document.visibilityState = 'hidden';
+  new t.win.WebSocket('wss://shashkapro.uz').close(1006);
+  await t.flush();
+  assert.strictEqual(t.shown(), null);
+});
+
 test('oddiy yopilish (1000) — oyna chiqmaydi', async () => {
   const t = load([false, false]);
   new t.win.WebSocket('wss://shashkapro.uz').close(1000);
@@ -67,7 +82,7 @@ test('oddiy yopilish (1000) — oyna chiqmaydi', async () => {
 });
 
 test('so\'rov tarmoq xatosi bilan qaytsa — oyna chiqadi', async () => {
-  const t = load([false, false]);
+  const t = load([false, false, false]);
   await t.win.fetch('/api/home').catch(() => {});
   await t.flush();
   assert.ok(t.shown());

@@ -1,7 +1,7 @@
 /* maint.js — «Tizim yangilanmoqda» oynasi.
    Server qayta ishga tushayotganda (deploy) ilova oq ekran yoki xato o'rniga shu oynani ko'rsatadi.
    Qanday ishlaydi: WebSocket uzilsa yoki serverga so'rov tarmoq xatosi / 502-504 bilan qaytsa — /health tekshiriladi.
-   Ikki marta ketma-ket javob bo'lmasa oyna chiqadi; /health «ok» qaytishi bilan sahifa qayta yuklanadi.
+   Uch marta ketma-ket javob bo'lmasa (har biri 8 s kutiladi) oyna chiqadi; /health «ok» qaytishi bilan sahifa qayta yuklanadi.
    Internet o'zi yo'q bo'lsa (navigator.onLine === false) — «Internet aloqasi yo'q» matni. */
 ;(function () {
   if (window.__spMaint) return; window.__spMaint = 1;
@@ -11,7 +11,7 @@
 
   function health() {
     if (!oFetch) return Promise.resolve(false);
-    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 4000) : 0;
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
     return oFetch('/health?m=' + Date.now(), { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
       .then(function (r) { return r.ok ? r.json().then(function (j) { return !!(j && j.ok); }).catch(function () { return false; }) : false; })
       .catch(function () { return false; })
@@ -86,15 +86,17 @@
     });
   }
 
-  // uzilish sezildi: /health ni ikki marta (3 s oralab) tekshiramiz — qisqa tarmoq uzilishida oyna chiqmasin
+  // uzilish sezildi: /health ni uch marta (3 s oralab, har biri 8 s gacha) tekshiramiz — server bir necha soniya band
+  // bo'lsa yoki telefon tarmog'i qisqa uzilsa oyna chiqmasin. Ilova orqa fonda (yashirin) bo'lsa umuman tekshirilmaydi.
+  function hidden() { try { return document.visibilityState === 'hidden'; } catch (e) { return false; } }
   function trigger() {
     var now = Date.now();
-    if (shown || probing || now - lastTrig < 2500) return;
+    if (shown || probing || hidden() || now - lastTrig < 2500) return;
     lastTrig = now; probing = true; fails = 0;
     (function probe() {
       health().then(function (ok) {
         if (ok) { probing = false; return; }
-        if (++fails >= 2) { probing = false; show(); return; }
+        if (++fails >= 3) { probing = false; if (!hidden()) show(); return; }
         setTimeout(probe, 3000);
       });
     })();
