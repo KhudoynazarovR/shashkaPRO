@@ -30,23 +30,34 @@
     var ov=document.createElement('div');ov.id='spQuickAdGroupsOv';
     ov.style.cssText='position:fixed;inset:0;z-index:2147482600;background:#0008;display:flex;align-items:flex-end;justify-content:center';
     var box=document.createElement('div');box.style.cssText='width:100%;max-width:520px;max-height:86vh;overflow:auto;background:#141040;color:#fff;border-radius:20px 20px 0 0;padding:16px;box-sizing:border-box;font-family:system-ui,sans-serif;padding-bottom:calc(16px + env(safe-area-inset-bottom))';
-    box.innerHTML='<div style="display:flex;align-items:center;gap:10px"><button data-back style="border:0;background:transparent;color:inherit;font-size:24px">‹</button><b style="flex:1;font-size:17px">Telegram guruhlari</b><button data-close style="border:0;background:transparent;color:inherit;font-size:22px">✕</button></div><p style="font-size:13px;opacity:.75">Faqat belgilangan guruhlarga raqib qidirish e’loni va o‘yin natijasi yuboriladi.</p><div data-list>Yuklanmoqda…</div><p data-status style="font-size:13px;min-height:18px" role="status"></p><button data-save disabled style="width:100%;border:0;border-radius:10px;background:#26874e;color:#fff;padding:12px;font-size:15px;font-weight:700">Saqlash</button>';
+    box.innerHTML='<div style="display:flex;align-items:center;gap:10px"><button data-back style="border:0;background:transparent;color:inherit;font-size:24px">‹</button><b style="flex:1;font-size:17px">Telegram guruhlari</b><button data-close style="border:0;background:transparent;color:inherit;font-size:22px">✕</button></div><p style="font-size:13px;opacity:.75">Har guruhda belgilangan o‘yinlarning raqib qidirish e’loni va natijasi yuboriladi.</p><div data-list>Yuklanmoqda…</div><p data-status style="font-size:13px;min-height:18px" role="status"></p><button data-save disabled style="width:100%;border:0;border-radius:10px;background:#26874e;color:#fff;padding:12px;font-size:15px;font-weight:700">Saqlash</button>';
     ov.appendChild(box);document.body.appendChild(ov);
     function q(s){return box.querySelector(s);}
     q('[data-close]').onclick=function(){ov.remove();};q('[data-back]').onclick=function(){ov.remove();window.spAppSettings();};ov.onclick=function(e){if(e.target===ov)ov.remove();};
     var tg=window.Telegram&&window.Telegram.WebApp,headers={'x-init-data':(tg&&tg.initData)||'','Content-Type':'application/json'},list=q('[data-list]'),status=q('[data-status]'),save=q('[data-save]');
     function api(method,body){return fetch('/api/quick-ad-groups',{method:method,headers:headers,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw Error(j.error||'Server xatosi');return j;});});}
-    function count(){status.textContent='Tanlangan: '+list.querySelectorAll('input:checked').length+' ta';}
+    var GM=[['sh','Shashka','#26874e'],['mm','Xotira','#2d5fd6'],['ug','Ugolki','#c0302f'],['gomoku','Gomoku','#11806f'],['go','Go','#c4730e']],rows=[];
+    function chip(on,g){return 'border:1px solid '+(on?'transparent':'#3a3480')+';background:'+(on?g[2]:'#1d1858')+';color:#fff;opacity:'+(on?1:.6)+';border-radius:999px;padding:6px 11px;font-size:13px';}
+    function paint(){
+      rows.forEach(function(r){GM.forEach(function(g){var b=r.btn[g[0]],on=!!r.on[g[0]];b.style.cssText=chip(on,g);b.textContent=(on?'✓ ':'')+g[1];b.setAttribute('aria-pressed',on?'true':'false');});});
+      allBox.textContent='';GM.forEach(function(g){var n=rows.filter(function(r){return r.on[g[0]];}).length,full=rows.length&&n===rows.length,b=document.createElement('button');b.type='button';b.style.cssText=chip(full,g);b.textContent=g[1]+' '+n+'/'+rows.length;b.onclick=function(){rows.forEach(function(r){r.on[g[0]]=!full;});paint();};allBox.appendChild(b);});
+      status.textContent=GM.map(function(g){return g[1]+': '+rows.filter(function(r){return r.on[g[0]];}).length;}).join(' · ');
+    }
+    var allWrap=document.createElement('div');allWrap.innerHTML='<div style="font-size:12px;opacity:.7;margin:8px 0 6px">Hammasiga birdan:</div>';var allBox=document.createElement('div');allBox.style.cssText='display:flex;flex-wrap:wrap;gap:6px';allWrap.appendChild(allBox);
     api('GET').then(function(d){
       list.textContent='';(d.items||[]).forEach(function(g){
-        var row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:12px;border-bottom:1px solid #ffffff1a;padding:12px 2px;cursor:pointer';
-        var name=document.createElement('span');name.textContent=g.name;name.style.cssText='flex:1;font-size:14px;overflow-wrap:anywhere';
-        var input=document.createElement('input');input.type='checkbox';input.checked=g.on;input.value=g.id;input.style.cssText='width:22px;height:22px;accent-color:#33a05e';input.onchange=count;row.append(name,input);list.appendChild(row);
+        var row=document.createElement('div');row.style.cssText='border-bottom:1px solid #ffffff1a;padding:12px 2px';
+        var name=document.createElement('div');name.textContent=g.name;name.style.cssText='font-size:14px;overflow-wrap:anywhere;margin-bottom:8px';
+        var chips=document.createElement('div');chips.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
+        var r={id:g.id,on:{sh:!!g.on},btn:{}};GM.slice(1).forEach(function(x){r.on[x[0]]=!!(g.mini&&g.mini[x[0]]);});
+        GM.forEach(function(x){var b=document.createElement('button');b.type='button';b.onclick=function(){r.on[x[0]]=!r.on[x[0]];paint();};r.btn[x[0]]=b;chips.appendChild(b);});
+        row.append(name,chips);list.appendChild(row);rows.push(r);
       });
-      if(!list.children.length)list.textContent='Bot admin bo‘lgan guruhlar topilmadi.';
-      count();save.disabled=false;
+      if(!rows.length)list.textContent='Bot admin bo‘lgan guruhlar topilmadi.';
+      else list.parentNode.insertBefore(allWrap,list);
+      paint();save.disabled=false;
     }).catch(function(e){list.textContent=e.message;});
-    save.onclick=function(){save.disabled=true;var ids=Array.from(list.querySelectorAll('input:checked'),function(el){return el.value;});api('POST',{ids:ids}).then(function(){status.textContent='✓ Saqlandi';}).catch(function(e){status.textContent=e.message;}).finally(function(){save.disabled=false;});};
+    save.onclick=function(){save.disabled=true;var pick=function(k){return rows.filter(function(r){return r.on[k];}).map(function(r){return r.id;});},mini={};GM.slice(1).forEach(function(x){mini[x[0]]=pick(x[0]);});api('POST',{ids:pick('sh'),mini:mini}).then(function(){status.textContent='✓ Saqlandi';}).catch(function(e){status.textContent=e.message;}).finally(function(){save.disabled=false;});};
   };
   window.spTelegramInlineGames = function () {
     var old=document.getElementById('spTelegramInlineGamesOv');if(old)old.remove();

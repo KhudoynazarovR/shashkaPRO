@@ -411,4 +411,4 @@ function createMg(a, b, size, tc, noshowMs) {
   if (r.nsT.unref) r.nsT.unref();
   return r;
 }
-module.exports = { handle, onClose, rooms, remember, createTour, createInline, createPair, createMg, again, finish, push, SIZES, normTc };
+module.exports = { handle, onClose, rooms, remember, forget, createTour, createInline, createPair, createMg, again, finish, push, SIZES, normTc };

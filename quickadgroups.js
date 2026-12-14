@@ -8,6 +8,28 @@ function selectedGroups(db) {
   return knownGroups(db).filter(id=>selected.has(id));
 }
 function allowed(db,id) { return selectedGroups(db).includes(String(id)); }
+// Mini o'yinlar (Xotira, Ugolki, Gomoku, Go): har o'yin uchun alohida ro'yxat, boshida hammasi o'chiq
+const MINI=['mm','ug','gomoku','go'];
+function miniGroups(db,g) {
+  if(!MINI.includes(g))return [];
+  const m=db.quickAdGroupsMini&&typeof db.quickAdGroupsMini==='object'?db.quickAdGroupsMini:{};
+  const selected=new Set(Array.isArray(m[g])?m[g].map(String):[]);
+  return knownGroups(db).filter(id=>selected.has(id));
+}
+function saveMini(store,games) {
+  if (!store.isReady()) throw Error('Baza yuklanmoqda');
+  if (!games||typeof games!=='object'||Array.isArray(games)) throw Error('Mini o‘yinlar ro‘yxati noto‘g‘ri');
+  const known=new Set(knownGroups(store.db)),next={};
+  for(const g of MINI){
+    const ids=games[g]===undefined?miniGroups(store.db,g):games[g];
+    if(!Array.isArray(ids)||ids.length>1000||ids.some(id=>typeof id!=='string'))throw Error('Guruhlar ro‘yxati noto‘g‘ri');
+    if(ids.some(id=>!known.has(id)))throw Error('Guruh ro‘yxati o‘zgargan. Qayta oching');
+    next[g]=[...new Set(ids)];
+  }
+  store.db.quickAdGroupsMini=next;
+  store.save();
+  return next;
+}
 function saveSelection(store,ids) {
   if (!store.isReady()) throw Error('Baza yuklanmoqda');
   if (!Array.isArray(ids)||ids.length>1000||ids.some(id=>typeof id!=='string')) throw Error('Guruhlar ro‘yxati noto‘g‘ri');
@@ -29,7 +51,8 @@ async function view(db) {
       if(j.ok&&['group','supergroup'].includes(j.result?.type)) titles.set(id,{title:String(j.result.title||id).slice(0,120),at:Date.now()});
     } catch (_) {}
   }));
-  return {items:knownGroups(db).map(id=>({id,name:titles.get(id)?.title||id,on:selected.has(id)}))};
+  const mini=Object.fromEntries(MINI.map(g=>[g,new Set(miniGroups(db,g))]));
+  return {games:MINI,items:knownGroups(db).map(id=>({id,name:titles.get(id)?.title||id,on:selected.has(id),mini:Object.fromEntries(MINI.map(g=>[g,mini[g].has(id)]))}))};
 }
 function handle(req,res,p,h) {
   if(p!=='/api/quick-ad-groups')return false;
@@ -42,11 +65,14 @@ function handle(req,res,p,h) {
   if(req.method!=='POST'){h.send(res,405,{error:'method'});return true;}
   h.readBody(req,32000,body=>{
     try{
-      const j=JSON.parse(body),ids=saveSelection(store,j.ids);
+      const j=JSON.parse(body);
+      if(j.mini!==undefined){const known=new Set(knownGroups(store.db));for(const g of MINI){const a=j.mini&&j.mini[g];if(a!==undefined&&(!Array.isArray(a)||a.some(id=>typeof id!=='string'||!known.has(id))))throw Error('Guruh ro‘yxati o‘zgargan. Qayta oching');}}
+      const ids=j.ids===undefined?selectedGroups(store.db):saveSelection(store,j.ids);
+      const mini=j.mini===undefined?undefined:saveMini(store,j.mini);
       if(typeof global.__spQuickGroupsChanged==='function')global.__spQuickGroupsChanged();
-      h.send(res,200,{ok:true,ids});
+      h.send(res,200,{ok:true,ids,mini});
     }catch(e){h.send(res,400,{error:e.message});}
   });
   return true;
 }
-module.exports={knownGroups,selectedGroups,allowed,saveSelection,handle};
+module.exports={MINI,knownGroups,selectedGroups,allowed,miniGroups,saveMini,saveSelection,handle};
