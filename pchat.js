@@ -307,7 +307,7 @@ function handle(c, m, clients, send) {
         if (at && !list.some(x => x.id === at)) { const i = msgs.findIndex(x => x.id === at); list = i >= 0 ? msgs.slice(Math.max(0, i - 25), i + 25) : (await older(at + 1, PAGE)).concat(msgs.filter(x => x.id > at).slice(0, 25)); }
         if (msgs.length && c.lb.tg) markSeen(uid, msgs[msgs.length - 1].id);
         out({ type: 'pcInit', msgs: list.map(pub), my: Object.fromEntries(list.map(x => [x.id, myRx(x, uid)]).filter(x => x[1])),
-          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0, pv: myVotes(list, uid), rd: rdFor(uid), total: totalMembers(), photo: s.photo || '', at: at || undefined, tail: !at || list[list.length - 1] === msgs[msgs.length - 1] });
+          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0, pv: myVotes(list, uid), rd: rdFor(uid), total: totalMembers(), photo: s.photo || '', bg: s.bg || null, at: at || undefined, tail: !at || list[list.length - 1] === msgs[msgs.length - 1] });
         return;
       }
       case 'pcClose': c.pc = false; return;
@@ -448,6 +448,19 @@ function handle(c, m, clients, send) {
         if (s.photo) rmImg(s.photo);
         if (id) s.photo = id; else delete s.photo;
         store.save(); bc({ type: 'pcPhoto', photo: s.photo || '' }); out({ type: 'pcOk', text: id ? 'Guruh rasmi yangilandi' : 'Logotip qaytarildi' });
+        return;
+      }
+      // 🎨 chat foni hamma uchun: tayyor fon (p) yoki rasm (img)
+      case 'pcBg': {
+        if (!admin) return err('Fonni faqat admin o‘zgartiradi');
+        const PRE = ['yashil', 'kok', 'binafsha', 'qum', 'qish', 'doska'];
+        let bg = null;
+        if (m.img) { try { bg = { img: saveImg(uid, m.img) }; } catch (e) { return err(e.message); } }
+        else if (PRE.includes(m.p)) bg = m.p === 'yashil' ? null : { p: m.p };
+        else return err('Bunday fon yo‘q');
+        if (s.bg && s.bg.img) rmImg(s.bg.img);
+        if (bg) s.bg = bg; else delete s.bg;
+        store.save(); bc({ type: 'pcBg', bg: s.bg || null }); out({ type: 'pcOk', text: 'Chat foni yangilandi' });
         return;
       }
       case 'pcAbout': {
