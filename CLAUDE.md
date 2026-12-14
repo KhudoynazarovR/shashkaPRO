@@ -36,7 +36,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | DragonBOT e'loni («TEZ KUNDA» qatori, `spDragonRow`) | `dragon.js` |
 | King Kong admin paneli / repertuar | `kkpanel.js`, `kkrep.js` |
 | Yordam yozishmasi (Taklif va shikoyatlar, admin: «Yordam xabarlari») | `supchat.js` (server: `support.js`, `/api/sup/*`) |
-| Umumiy chat (Telegram ko'rinishi: to'liq ekran, naqshli fon, guruhlangan xabarlar, o'z havolalari karta bo'lib; telefonda kesh `pcCache2` — darhol ochiladi). Bosh ekranda o'ng ustun `#hxSide`: «Do‘st bilan o‘ynash» + chat kartasi `#hxMsg` (oxirgi xabar, onlayn — `/api/pchat/last`) | `pchatui.js` (server: `pchat.js`, WebSocket `pc*`, Postgres `pchat` jadvali), bosh ekran: `homex.js` |
+| Umumiy chat (Telegram ko'rinishi: to'liq ekran, naqshli fon, guruhlangan xabarlar, o'z havolalari karta bo'lib; telefonda kesh `pcCache2` — darhol ochiladi; chapga surib javob, xabar yonida ixcham menyu, o'z xabarini tahrirlash `pcEdit` (48 soat) va o'chirish, @ yozganda ismlar ro'yxati). Bosh ekranda o'ng ustun `#hxSide`: «Do‘st bilan o‘ynash» + chat kartasi `#hxMsg` (oxirgi xabar, onlayn — `/api/pchat/last`) | `pchatui.js` (server: `pchat.js`, WebSocket `pc*`, Postgres `pchat` jadvali), bosh ekran: `homex.js` |
 | «Tizim yangilanmoqda» oynasi (server qayta ishga tushganda; `/health` tayyor bo'lsa sahifa yangilanadi) | `maint.js` (server.js `<head>` ga ulaydi), yangi ochilishda: `sw.js` |
 
 ### Server

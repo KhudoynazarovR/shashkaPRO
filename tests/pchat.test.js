@@ -173,3 +173,18 @@ test('/api/pchat/last: bosh ekran kartasi uchun oxirgi xabar va onlayn soni', as
   await tick();
   assert.equal(out.p.n, 'Usmon'); assert.equal(out.p.x, 'Oxirgi xabar'); assert.equal(typeof out.on, 'number'); assert.equal(out.last, 3);
 });
+
+test('o‘z xabarini tahrirlash va o‘chirish; boshqanikini oddiy foydalanuvchi o‘zgartira olmaydi', async () => {
+  const now = Date.now();
+  pc._test.set([{ id: 101, t: now, u: '3', n: 'Usmon', x: 'Salom', r: {} }, { id: 102, t: now, u: '2', n: 'Akrom', x: 'Akromniki', r: {} }, { id: 103, t: now - 49 * 3600e3, u: '3', n: 'Usmon', x: 'Eski', r: {} }]);
+  const d = client('3'), o = client('2'); clients.clear(); clients.set(1, d); clients.set(2, o);
+  await go(d, { type: 'pcOpen' }); await go(o, { type: 'pcOpen' });
+  await go(d, { type: 'pcEdit', id: 101, x: 'Salom, hammaga' });
+  assert.ok(last(d, 'pcEdited'));
+  const ed = o.got.filter(x => x.type === 'pcMsg').pop().m; assert.equal(ed.x, 'Salom, hammaga'); assert.equal(ed.ed, 1);
+  await go(d, { type: 'pcEdit', id: 101, x: 'reklama t.me/spam' }); assert.match(last(d, 'pcErr').error, /Havola/);
+  await go(d, { type: 'pcEdit', id: 102, x: 'buzdim' }); assert.match(last(d, 'pcErr').error, /tahrirlab bo‘lmaydi/);
+  await go(d, { type: 'pcEdit', id: 103, x: 'kech' }); assert.match(last(d, 'pcErr').error, /48 soat/);
+  await go(d, { type: 'pcDel', id: 102 }); assert.match(last(d, 'pcErr').error, /admin va moderator/);
+  await go(d, { type: 'pcDel', id: 101 }); assert.equal(last(o, 'pcDel').id, 101);
+});

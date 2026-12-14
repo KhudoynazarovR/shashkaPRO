@@ -119,7 +119,7 @@
     // yozish joyi
     S.rep = el('div', 'display:none;margin:0 12px;padding:6px 10px;border-radius:10px 10px 0 0;background:' + C.them + ';font-size:12px;align-items:center;gap:8px;flex:none');
     S.repT = el('span', 'flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'); var rx = el('button', 'border:0;background:none;color:#fff;font-size:14px;cursor:pointer', '✕');
-    rx.setAttribute('aria-label', 'Javobni bekor qilish'); rx.onclick = function () { setReply(null); };
+    rx.setAttribute('aria-label', 'Bekor qilish'); rx.onclick = function () { if (S.edit) setEdit(null); else setReply(null); };
     S.rep.append(S.repT, rx); box.appendChild(S.rep);
     S.wall = el('div', 'display:none;margin:0 12px 8px;padding:10px 12px;border-radius:12px;border:1px solid ' + C.gold + ';background:#3a2f12;flex-direction:column;gap:8px;flex:none');
     S.wallT = el('span', 'font-size:13px;color:#ffe3a3'); var pb = el('button', BTN + 'background:' + C.gold + ';color:#2a1e00;font-weight:700', 'Premium olish');
@@ -128,9 +128,11 @@
     S.row = el('div', 'display:flex;gap:6px;align-items:flex-end;padding:6px 8px 2px;background:rgba(24,19,74,.92);border-top:1px solid ' + C.line + ';flex:none');
     S.inp = el('textarea', 'flex:1;resize:none;height:40px;max-height:110px;border:1px solid ' + C.line + ';background:#0004;color:#fff;border-radius:20px;padding:9px 14px;font:inherit;font-size:14px;box-sizing:border-box');
     S.inp.placeholder = 'Xabar yozing'; S.inp.maxLength = 1000;
-    S.inp.oninput = function () { S.err.textContent = ''; S.inp.style.height = '40px'; S.inp.style.height = Math.min(110, S.inp.scrollHeight) + 'px'; if (Date.now() - S.lastTyping > 2500 && S.inp.value.trim()) { S.lastTyping = Date.now(); send({ type: 'pcTyping' }); } };
+    S.inp.oninput = function () { S.err.textContent = ''; mention(); S.inp.style.height = '40px'; S.inp.style.height = Math.min(110, S.inp.scrollHeight) + 'px'; if (Date.now() - S.lastTyping > 2500 && S.inp.value.trim()) { S.lastTyping = Date.now(); send({ type: 'pcTyping' }); } };
     S.sendB = el('button', 'flex:none;width:40px;height:40px;border:0;border-radius:50%;padding:0;font-size:17px;color:#fff;cursor:pointer;background:' + C.me, '➤'); S.sendB.setAttribute('aria-label', 'Yuborish');
     S.sendB.onclick = doSend;
+    S.mnt = el('div', 'display:none;flex-direction:column;max-height:200px;overflow-y:auto;margin:0 8px;background:' + C.card + ';border-radius:12px 12px 0 0;border:1px solid ' + C.line + ';flex:none');
+    box.appendChild(S.mnt);
     S.row.append(S.inp, S.sendB); box.appendChild(S.row);
     var foot = el('div', 'display:flex;justify-content:space-between;gap:8px;padding:2px 12px 6px;font-size:12px;flex:none;background:rgba(24,19,74,.92)');
     S.left = el('span', 'color:' + C.mut); S.err = el('span', 'color:#ffb4b4;text-align:right');
@@ -158,14 +160,45 @@
     if (S.newBelow) S.down.appendChild(el('span', 'position:absolute;top:-6px;right:-2px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:' + C.me + ';font-size:11px;font-weight:700;line-height:18px', String(S.newBelow)));
   }
   function setReply(m) {
+    if (m && S.edit) { S.edit = null; S.inp.value = ''; }
     S.reply = m; S.rep.style.display = m ? 'flex' : 'none';
     if (m) { S.repT.textContent = 'Javob: ' + m.n + ' — ' + String(m.x || '').slice(0, 60); S.inp.focus(); }
+    else if (!S.edit) S.rep.style.display = 'none';
+  }
+  function setEdit(m) {
+    S.reply = null; S.edit = m; S.rep.style.display = m ? 'flex' : 'none';
+    if (m) { S.repT.textContent = 'Tahrirlash: ' + String(m.x || '').slice(0, 60); S.inp.value = m.x || ''; S.inp.oninput(); S.inp.focus(); }
+    else { S.inp.value = ''; S.inp.style.height = '40px'; }
   }
   function doSend() {
     var v = S.inp.value.trim(); if (!v) { S.err.textContent = 'Avval xabar yozing'; return; }
-    S.sendB.disabled = true;
+    S.sendB.disabled = true; hideMention();
+    if (S.edit) { send({ type: 'pcEdit', id: S.edit.id, x: v }); return; }
     send({ type: 'pcSend', x: v, rp: S.reply ? S.reply.id : undefined });
     S.pendingText = v;
+  }
+  // @ yozilganda: chatda yozganlar ichidan ism tanlash (server shu ism bilan bildirishnoma yuboradi)
+  function hideMention() { if (S && S.mnt) S.mnt.style.display = 'none'; }
+  function mention() {
+    var v = S.inp.value, cur = S.inp.selectionStart == null ? v.length : S.inp.selectionStart, mm = /(^|\s)@([\p{L}\p{N}_.]{0,32})$/u.exec(v.slice(0, cur));
+    if (!mm) return hideMention();
+    var q = mm[2].toLowerCase(), seenN = {}, list = [];
+    for (var i = S.msgs.length - 1; i >= 0 && list.length < 6; i--) {
+      var x = S.msgs[i]; if (x.s || !x.u || !x.n || (S.me && x.u === S.me.uid)) continue;
+      var k = String(x.n).replace(/\s+/g, ''); if (!k || seenN[k.toLowerCase()] || k.toLowerCase().indexOf(q) !== 0) continue;
+      seenN[k.toLowerCase()] = 1; list.push(x);
+    }
+    if (!list.length) return hideMention();
+    S.mnt.textContent = ''; S.mnt.style.display = 'flex';
+    list.forEach(function (x) {
+      var r = el('button', 'display:flex;align-items:center;gap:10px;padding:8px 12px;border:0;background:none;color:#fff;font:inherit;font-size:14px;text-align:left;cursor:pointer');
+      r.append(avatar(x.u, x.n, x.av, 28), el('span', 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis', x.n));
+      r.onclick = function () {
+        var nm = '@' + String(x.n).replace(/\s+/g, '') + ' ', a = v.slice(0, cur).replace(/@[\p{L}\p{N}_.]{0,32}$/u, nm);
+        S.inp.value = a + v.slice(cur); hideMention(); S.inp.focus(); try { S.inp.setSelectionRange(a.length, a.length); } catch (e) {}
+      };
+      S.mnt.appendChild(r);
+    });
   }
   function drawMe() {
     var me = S.me; if (!me) return;
@@ -212,7 +245,7 @@
       var nm = el('span', 'font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:' + nameColor(m.u || m.n), m.n); nm.onclick = function (e) { e.stopPropagation(); if (m.u) openProfile(m.u); };
       h.appendChild(nm); var bd = badge(m.role, m.pr); if (bd) h.appendChild(bd); b.appendChild(h);
     }
-    var tmE = el('span', 'float:right;margin:5px 0 -3px 10px;font-size:11px;color:' + (mine ? '#ffffffb3' : C.mut), tm(m.t).slice(-5));
+    var tmE = el('span', 'float:right;margin:5px 0 -3px 10px;font-size:11px;color:' + (mine ? '#ffffffb3' : C.mut), (m.ed && !m.del ? 'tahrirlandi ' : '') + tm(m.t).slice(-5));
     if (m.del) { var dl = el('div', 'font-style:italic;color:' + C.mut, 'Xabar o‘chirildi'); dl.appendChild(tmE); b.appendChild(dl); }
     else {
       if (m.rp) { var q = el('div', 'font-size:12px;border-left:2px solid ' + C.acc + ';padding-left:7px;margin:2px 0 4px;color:#ffffffbf;cursor:pointer;overflow:hidden;max-height:34px'); q.appendChild(el('b', 'display:block;font-size:11px', m.rp.n)); q.appendChild(document.createTextNode(m.rp.x)); q.onclick = function (e) { e.stopPropagation(); jump(m.rp.id); }; b.appendChild(q); }
@@ -230,13 +263,32 @@
     }
     // bir marta bosish — menyu, ikki marta — 👍
     b.onclick = function () {
-      if (m.del) return;
+      if (m.del || Date.now() - (S.noTap || 0) < 400) return;
       if (S.tap && S.tap.id === m.id) { clearTimeout(S.tap.t); S.tap = null; react(m, 't'); return; }
       if (S.tap) clearTimeout(S.tap.t);
-      S.tap = { id: m.id, t: setTimeout(function () { S.tap = null; if (S) actions(m); }, 260) };
+      S.tap = { id: m.id, t: setTimeout(function () { S.tap = null; if (S) actions(m, b); }, 260) };
     };
     w.appendChild(b);
+    if (!m.del && !(S.me && S.me.guest)) swipe(w, b, m);
     return w;
+  }
+  // ↩ chapga surish — javob berish (Telegramdagidek)
+  function swipe(w, b, m) {
+    var x0 = 0, y0 = 0, dx = 0, on = false, ic = null;
+    w.addEventListener('touchstart', function (e) { var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = false; }, { passive: true });
+    w.addEventListener('touchmove', function (e) {
+      var t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
+      if (!on) { if (ddx < -12 && Math.abs(ddx) > Math.abs(ddy) * 1.5) on = true; else return; }
+      dx = Math.max(-80, Math.min(0, ddx)); b.style.transform = 'translateX(' + dx + 'px)';
+      if (!ic) { ic = el('span', 'position:absolute;right:6px;align-self:center;width:30px;height:30px;border-radius:50%;background:rgba(36,30,96,.95);display:flex;align-items:center;justify-content:center;font-size:15px', '↩'); w.style.position = 'relative'; w.appendChild(ic); }
+      ic.style.opacity = Math.min(1, -dx / 60);
+    }, { passive: true });
+    w.addEventListener('touchend', function () {
+      if (!on) return; b.style.transition = 'transform .15s'; b.style.transform = '';
+      setTimeout(function () { b.style.transition = ''; }, 160); if (ic) { ic.remove(); ic = null; }
+      if (dx <= -55) { if (S.tap) { clearTimeout(S.tap.t); S.tap = null; } S.noTap = Date.now(); setReply(m); }
+      on = false;
+    });
   }
   function render(keep) {
     var h0 = S.list.scrollHeight, t0 = S.list.scrollTop, bottom = atBottom();
@@ -265,21 +317,38 @@
     var c = el('button', BTN + 'text-align:left;background:none;color:' + C.mut, 'Bekor qilish'); c.onclick = function () { o.remove(); }; bx.appendChild(c);
     o.appendChild(bx); o.onclick = function (e) { if (e.target === o) o.remove(); }; S.box.appendChild(o); return o;
   }
-  function actions(m) {
+  // xabar menyusi: Telegramdagidek xabar yonida ixcham — tepada reaksiyalar
+  function popMenu(anchor, items, mine, rxRow) {
+    var o = el('div', 'position:absolute;inset:0;z-index:5;background:#0000004d'); o.dataset.sheet = 1;
+    var mb = el('div', 'position:absolute;width:230px;display:flex;flex-direction:column;gap:6px');
+    if (rxRow) mb.appendChild(rxRow);
+    var bx = el('div', 'background:' + C.card + ';border-radius:14px;overflow:hidden;box-shadow:0 6px 24px #0008;display:flex;flex-direction:column');
+    items.forEach(function (it) { if (!it) return; var b = el('button', 'border:0;background:none;padding:11px 14px;font:inherit;font-size:14px;text-align:left;cursor:pointer;border-bottom:1px solid ' + C.line + ';color:' + (it.red ? '#ffb4b4' : '#fff'), it.t); b.onclick = function () { o.remove(); it.f(); }; bx.appendChild(b); });
+    if (bx.lastChild) bx.lastChild.style.borderBottom = '0';
+    mb.appendChild(bx); o.appendChild(mb); o.onclick = function (e) { if (e.target === o) o.remove(); }; S.box.appendChild(o);
+    var br = S.box.getBoundingClientRect(), r = anchor.getBoundingClientRect(), h = mb.offsetHeight;
+    var top = r.bottom - br.top + 6; if (top + h > br.height - 8) top = r.top - br.top - h - 6; if (top < 8) top = Math.max(8, (br.height - h) / 2);
+    mb.style.top = top + 'px';
+    if (mine) mb.style.right = '10px'; else mb.style.left = Math.min(Math.max(10, r.left - br.left), br.width - 240) + 'px';
+    return o;
+  }
+  function actions(m, anchor) {
     var me = S.me || {}, mine = m.u && m.u === me.uid, staff = !!me.role, rxRow = null;
     if (!me.guest) {
-      rxRow = el('div', 'display:flex;gap:8px;justify-content:center;padding:2px 0 6px');
-      RX.forEach(function (x) { var on = S.my[m.id] === x[0], rb = el('button', 'border:0;border-radius:20px;padding:6px 14px;font-size:20px;cursor:pointer;background:' + (on ? C.me : C.them), x[1]); rb.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); react(m, x[0]); }; rxRow.appendChild(rb); });
+      rxRow = el('div', 'display:flex;gap:4px;align-self:' + (mine ? 'flex-end' : 'flex-start') + ';background:' + C.card + ';border-radius:22px;padding:4px;box-shadow:0 6px 24px #0008');
+      RX.forEach(function (x) { var on = S.my[m.id] === x[0], rb = el('button', 'border:0;border-radius:18px;width:40px;height:36px;font-size:20px;cursor:pointer;background:' + (on ? C.me : 'none'), x[1]); rb.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); react(m, x[0]); }; rxRow.appendChild(rb); });
     }
-    sheetMenu(m.n + ': ' + String(m.x || '').slice(0, 80), [
-      me.guest ? null : { t: 'Javob berish', f: function () { setReply(m); } },
-      { t: 'Matnni nusxalash', f: function () { try { navigator.clipboard.writeText(m.x || ''); } catch (e) {} } },
+    var canEdit = mine && !me.guest && !me.muted && Date.now() - m.t < 48 * 3600e3;
+    popMenu(anchor || S.list, [
+      me.guest || me.muted ? null : { t: 'Javob berish', f: function () { setReply(m); } },
+      canEdit ? { t: 'Tahrirlash', f: function () { setEdit(m); } } : null,
+      { t: 'Nusxalash', f: function () { try { navigator.clipboard.writeText(m.x || ''); } catch (e) {} } },
       !mine && m.u && !me.guest ? { t: 'Shikoyat qilish', f: function () { send({ type: 'pcReport', id: m.id }); } } : null,
       staff ? { t: 'Tepaga qadash', f: function () { send({ type: 'pcPin', id: m.id, on: true }); } } : null,
       staff && (S.pins || []).some(function (p) { return p.id === m.id; }) ? { t: 'Qadashni olib tashlash', f: function () { send({ type: 'pcPin', id: m.id, on: false }); } } : null,
-      staff ? { t: 'Xabarni o‘chirish', red: 1, f: function () { if (confirm('Xabar hamma uchun o‘chirilsinmi?')) send({ type: 'pcDel', id: m.id }); } } : null,
+      mine || staff ? { t: 'O‘chirish', red: 1, f: function () { if (confirm(mine ? 'Xabaringiz o‘chirilsinmi?' : 'Xabar hamma uchun o‘chirilsinmi?')) send({ type: 'pcDel', id: m.id }); } } : null,
       staff && !mine && m.u && m.role !== 'admin' ? { t: 'Yozishni taqiqlash (1 → 7 → 30 kun)', red: 1, f: function () { if (confirm(m.n + ' chatda yozishdan taqiqlansinmi?')) send({ type: 'pcBan', u: m.u }); } } : null
-    ], rxRow);
+    ], mine, rxRow);
   }
 
   // ===== a'zolar ro'yxati
@@ -381,6 +450,8 @@
         seen(m.m.id); break;
       case 'pcSent':
         S.sendB.disabled = false; S.inp.value = ''; S.inp.style.height = '40px'; setReply(null); S.me = m.me; drawMe(); S.list.scrollTop = S.list.scrollHeight; break;
+      case 'pcEdited':
+        S.sendB.disabled = false; setEdit(null); break;
       case 'pcErr':
         S.sendB.disabled = false; S.err.textContent = m.error || 'Xato'; if (m.me) { S.me = m.me; drawMe(); } break;
       case 'pcOk': S.err.style.color = C.acc; S.err.textContent = m.text; setTimeout(function () { if (S) { S.err.textContent = ''; S.err.style.color = '#ffb4b4'; } }, 3500); break;

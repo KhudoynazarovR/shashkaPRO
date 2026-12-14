@@ -12,7 +12,7 @@ const path = require('path');
 const DIR = process.env.PCHAT_DIR || path.join(__dirname, 'data', 'pchat');
 
 const MEM = 200, PAGE = 50, MAX_TEXT = 1000, SLOW_MS = 5000, TYPING_MS = 2000;
-const DEF_LIMIT = 10, MAX_PINS = 5, LOG_KEEP = 300, MENTION_GAP = 10 * 60e3;
+const DEF_LIMIT = 10, MAX_PINS = 5, LOG_KEEP = 300, MENTION_GAP = 10 * 60e3, EDIT_MS = 48 * 3600e3;
 const RX_KEYS = ['t', 'f', 'h'];
 const LINK = /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|\b[\w-]+\.(com|ru|uz|net|org|me|io|xyz|info|site|online)\b)/i;
 // o'zimizning havolalar (turnir, partiya, bot, kanal) — hamma yubora oladi; mijozda karta bo'lib chiqadi
@@ -61,6 +61,7 @@ function pub(m) {
     pr: !!(u && store.isPremium(u)), av: !hid && !!(u && store.avOf(u)) };
   if (m.del) { o.del = 1; return o; }
   o.x = m.x;
+  if (m.ed) o.ed = 1;
   if (m.rp) o.rp = m.rp;
   const r = {}; RX_KEYS.forEach(k => { const a = m.r && m.r[k]; if (a && a.length) r[k] = a.length; });
   o.r = r;
@@ -289,6 +290,31 @@ function handle(c, m, clients, send) {
         return;
       }
       case 'pcMembers': { out(Object.assign({ type: 'pcMembers' }, members(String(m.q || ''), Number(m.off) || 0))); return; }
+      // ✏️ o'z xabarini tahrirlash (48 soat ichida) — limit sanalmaydi, lekin havola/so'kinish qoidasi amal qiladi
+      case 'pcEdit': {
+        const t = await findMsg(m.id); if (!t || t.s || t.del || t.u !== uid) return err('Bu xabarni tahrirlab bo‘lmaydi');
+        if (Date.now() - t.t > EDIT_MS) return err('Xabarni faqat 48 soat ichida tahrirlash mumkin');
+        const me = meInfo(c);
+        const r = check({ tg: c.lb.tg, guest: me.guest, admin: me.role === 'admin', mod: me.role === 'mod', premium: true, muted: me.muted, used: 0, limit: 1, lastAt: 0, now: Date.now(), text: m.x, words: s.words });
+        if (r.err) return err(r.err);
+        if (r.x === t.x) { out({ type: 'pcEdited', id: t.id }); return; }
+        t.x = r.x; t.ed = 1; persist(t);
+        let pinned = false; s.pins.forEach(p => { if (p.id === t.id) { p.x = String(t.x).slice(0, 160); pinned = true; } });
+        if (pinned) { store.save(); bc({ type: 'pcPins', pins: pinsPub() }); }
+        bc({ type: 'pcMsg', m: pub(t) }); out({ type: 'pcEdited', id: t.id });
+        return;
+      }
+      // 🗑 o'z xabarini o'chirish — har kim; boshqaning xabarini faqat admin/moderator (pastda)
+      case 'pcDel': {
+        const t = await findMsg(m.id);
+        if (t && !t.del && !t.s && t.u === uid) {
+          t.del = 1; persist(t);
+          if (s.pins.some(p => p.id === t.id)) { s.pins = s.pins.filter(p => p.id !== t.id); store.save(); bc({ type: 'pcPins', pins: pinsPub() }); }
+          bc({ type: 'pcDel', id: t.id });
+          return;
+        }
+        break;
+      }
     }
     // ---- moderatsiya
     if (!canModerate(c)) return err('Bu amal faqat admin va moderatorlar uchun');
