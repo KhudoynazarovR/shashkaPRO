@@ -287,3 +287,15 @@ test('guruh rasmi: faqat admin, hammaga boradi; rasmli xabar qadalsa pin rasmli'
   await go(a, { type: 'pcPin', id: im.id, on: true }); assert.ok(last(d, 'pcPins').pins[0].img);
   await go(a, { type: 'pcPhoto', img: '' }); assert.equal(last(d, 'pcPhoto').photo, '');
 });
+
+test('chat foni: faqat admin, tayyor fon va rasm, hammaga boradi', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const a = client('1'), d = client('3'); clients.clear(); clients.set(1, a); clients.set(2, d);
+  await go(a, { type: 'pcOpen' }); await go(d, { type: 'pcOpen' });
+  await go(d, { type: 'pcBg', p: 'kok' }); assert.match(last(d, 'pcErr').error, /admin/);
+  await go(a, { type: 'pcBg', p: 'yo‘q' }); assert.match(last(a, 'pcErr').error, /Bunday fon/);
+  await go(a, { type: 'pcBg', p: 'qish' }); assert.deepEqual(last(d, 'pcBg').bg, { p: 'qish' });
+  await go(a, { type: 'pcBg', img: png }); assert.match(last(d, 'pcBg').bg.img, /^1_[0-9a-f]{18}\.png$/);
+  await go(d, { type: 'pcOpen' }); assert.ok(last(d, 'pcInit').bg.img);
+  await go(a, { type: 'pcBg', p: 'yashil' }); assert.equal(last(d, 'pcBg').bg, null);
+});
