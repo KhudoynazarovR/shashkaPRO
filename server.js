@@ -60,11 +60,16 @@ function playerList() {
     }));
 }
 
+// 📴 Eski "players" ro'yxati faqat uni ishlatadigan eski sahifalarga (register yuborgan ulanishlar) ketadi.
+// Hozirgi ilova (zal, xonalar) uni o'qimaydi. Ilgari har yurish, har ulanish/uzilishda BARCHA ulanishlarga
+// yuborilardi: 71 ulanishda bitta yurish 283 KB, 131 da 1,1 MB keraksiz trafik edi.
 function notifyPlayers() {
-  broadcast({
-    type: "players",
-    players: playerList()
-  });
+  let payload;
+  for (const c of clients.values()) {
+    if (!c.legacy || !c.ws || c.ws.readyState !== 1) continue;
+    if (payload === undefined) payload = JSON.stringify({ type: "players", players: playerList() });
+    c.ws.send(payload);
+  }
 }
 
 function makeMatch(a, b) {
@@ -549,10 +554,11 @@ wss.on("connection", (ws, req) => {
 
   clients.set(c.id, c);
 
+  // to'liq ro'yxat faqat register yuborgan eski sahifaga (pastda) — har yangi ulanishga butun ro'yxat yuborilmaydi
   send(ws, {
     type: "registered",
     id: c.id,
-    players: playerList(),
+    players: [],
     requests: []
   });
 
@@ -595,6 +601,7 @@ wss.on("connection", (ws, req) => {
     }
 
     if (m.type === "register") {
+      c.legacy = true;   // eski onlayn sahifa — "players" ro'yxatini shu ulanish oladi
       c.name =
         String(m.name || "ShashkaPRO Player")
           .trim()

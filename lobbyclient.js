@@ -67,6 +67,21 @@
     var S = { me: null, players: [], tournaments: [], inQueue: false, incoming: [], outgoing: [] };
     var ws = null, ready = false, outbox = [], retry = 0, panelOpen = false, curTab = "pl";
     var hasLobbyState = false, initialCounts = null;
+    // ⚡ Oxirgi onlayn ro'yxat telefonda saqlanadi (15 daqiqagacha): ochilishda server holati kelguncha «Ulanmoqda…» o'rniga
+    // shu ko'rinadi — tugmalarsiz. Birinchi lbState kelishi bilan haqiqiy ro'yxat (tugmalari bilan) almashadi.
+    var PL_KEY = "lbPlCache", plCache = null, plSavedAt = 0, everState = false;
+    var myTgId = String((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || "");
+    try { var _pc = JSON.parse(localStorage.getItem(PL_KEY) || "null"); if (_pc && Array.isArray(_pc.p) && Date.now() - _pc.at < 15 * 60000 && (!myTgId || !_pc.me || String(_pc.me) === myTgId)) plCache = _pc; } catch (e) {}
+    function savePlCache() {
+      var now = Date.now(); if (now - plSavedAt < 10000) return; plSavedAt = now;
+      try {
+        var keep = ["uid", "name", "elo", "gems", "hasAv", "prem", "bot", "busy", "act"];
+        var p = (S.players || []).filter(function (x) { return x && !x.adm && !x.offline; }).slice(0, 80).map(function (x) {
+          var o = {}; keep.forEach(function (k) { if (k === "elo" ? x.elo !== undefined : (x[k] != null && x[k] !== false && x[k] !== "")) o[k] = x[k]; }); return o;
+        });
+        localStorage.setItem(PL_KEY, JSON.stringify({ at: now, me: S.me ? String(S.me.uid) : "", p: p }));
+      } catch (e) {}
+    }
     function presenceLabel(key, liveCount) {
       if (hasLobbyState) return liveCount;
       return initialCounts && Number.isSafeInteger(initialCounts[key]) && initialCounts[key] >= 0 ? initialCounts[key] : "…";
@@ -304,6 +319,8 @@
     window.lbEtOpen = function () { try { if (!inRoom && localStorage.getItem("etOpen") === "1") { localStorage.removeItem("etOpen"); setTimeout(function () { var se = document.createElement("script"); se.src = "/etudeview.js?v=1"; se.onload = function () { window.spEtudes(); }; document.head.appendChild(se); }, 300); } } catch (e) {} };
     try { if (!inRoom && localStorage.getItem("etOpen") === "1") { localStorage.removeItem("etOpen"); setTimeout(function () { var se = document.createElement("script"); se.src = "/etudeview.js?v=1"; se.onload = function () { window.spEtudes(); }; document.head.appendChild(se); }, 900); } } catch (e) {}
     window.__lbSend = function (m) { sendMsg(m); };
+    // 🟢 «Jonli stollar» uchun: faqat ulanish tayyor bo'lsa (navbatga yig'ilmaydi — keyingi so'rov baribir keladi)
+    window.__lbLiveAsk = function () { if (ws && ws.readyState === 1 && ready) { try { ws.send('{"type":"roomLive"}'); } catch (e) {} } };
     function sendMsg(m) {
       if ((["lbTAnnList","lbTAnnSend","lbTInvite","lbSMAnnounce"].includes(m.type)) && !S.me?.adm) return;
       var s = JSON.stringify(m);
@@ -348,13 +365,14 @@
     function onMsg(m) {
       if (m.type && m.type.charAt(0) === "p" && m.type.charAt(1) === "c") { if (m.type === "pcNew") { if (window.pcNew) window.pcNew(m); return; } if (window.pcOnMsg) window.pcOnMsg(m); return; }   // 💬 umumiy chat (pchatui.js)
       if (m.type === "spGuestExpired" && window.spGuestExpired) { window.spGuestExpired(); return; }
+      if (m.type === "roomLive") { if (window.__lvLive) window.__lvLive(m); return; }   // 🟢 «Jonli stollar»
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; refreshPresence(); }
       } else if (m.type === "lbState") {
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs; if(!m.groupCups&&S&&S.groupCups)m.groupCups=S.groupCups; if(window.__tlArchive&&window.__tlArchive.epoch!==m.archiveEpoch)window.__tlArchive=null; if(window.__tlArchive){var ar=window.__tlArchive.items||[];m.tournaments=(m.tournaments||[]).concat(ar.filter(t=>!m.tournaments.some(x=>x.id===t.id)));}   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
-        hasLobbyState = true; initialCounts = null; S = m; recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if ($("freeTblOv")) renderFreeTables(false); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
+        hasLobbyState = true; everState = true; initialCounts = null; S = m; savePlCache(); recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if ($("freeTblOv")) renderFreeTables(false); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
         if (linkTid && !inRoom && !$("rcFrameOv")) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
@@ -916,7 +934,8 @@
         st.textContent = ".lbcards{display:flex;flex-direction:column;gap:10px;margin:8px 0}.lbc{border-radius:16px;padding:14px;color:#fff;cursor:pointer}.lbc b{display:block;font-size:17px}.lbc small{opacity:.85}.lbc1{background:linear-gradient(135deg,#f5873b,#e84a9b)}.lbc3{background:linear-gradient(135deg,#2fd27f,#2ee86a);display:flex;align-items:center;gap:10px}.lbmain{flex:1}.lbplay{font-size:22px;padding:0 10px}.lbgear{font-size:22px;padding:0 6px;border-left:1px solid rgba(255,255,255,.3)}.lbp{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}.lbav{width:46px;height:46px;border-radius:50%;background:#2a1fc9;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:18px}.lbinf{flex:1}.lbinf b{display:block}.lbinf small{opacity:.7}.lbpr{box-shadow:0 0 0 3px #f5b82e,0 0 12px rgba(245,184,46,.7)}.lbinv{background:#6b5cf0;color:#fff;border:0;border-radius:14px;padding:7px 12px}";
         document.head.appendChild(st);
       }
-      var me = S.me ? S.me.uid : "";
+      var fromCache = !everState && !!plCache && !window.__lbF;   // ⚡ server holati hali kelmagan — saqlangan ro'yxat (tugmalarsiz)
+      var me = S.me ? S.me.uid : (fromCache ? plCache.me : "");
       window.lbFriendAdd = function (u) { sendMsg({ type: "lbFriendReq", uid: String(u) }); };
       window.lbIsOnline = function (u) { u = String(u); return (S.players || []).some(function (p) { return String(p.uid) === u && !p.offline; }); };
       window.lbChallengeUid = function (u, stake) { var tc = window.__nvTc || ($("lbTc") && $("lbTc").value) || "3+2"; sendMsg({ type: "lbChallenge", toUid: String(u), tc: tc, stake: stake || 0 }); };
@@ -972,9 +991,9 @@
         var hd = panel.querySelector("h2"); var row = hd && hd.parentNode;
         if (row && row.nextSibling) row.parentNode.insertBefore(td, row.nextSibling); else panel.insertBefore(td, panel.firstChild);
       }
-      var all = (S.players || []).filter(function (p) { return !p.adm || (S.me && S.me.adm); });   // 🐉 ochilmagan bot — faqat adminga
+      var all = ((fromCache ? plCache.p : S.players) || []).filter(function (p) { return !p.adm || (S.me && S.me.adm); });   // 🐉 ochilmagan bot — faqat adminga
     function avh(uid, has, name, pr) { return '<div class="lbav' + (pr ? ' lbpr' : '') + '" style="overflow:hidden;cursor:pointer" onclick="window.spUser&&spUser(\'' + String(uid).replace(/[^0-9A-Za-z_-]/g, '') + '\')">' + (has ? '<img src="/api/av/' + encodeURIComponent(uid) + (/^bot/.test(String(uid)) ? '?botav=2' : '') + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : '👤') + '</div>'; }
-      var list = displayPresence(all, Date.now()).sort(function (a, b) { return (b.uid === me ? 1 : 0) - (a.uid === me ? 1 : 0) || String(a.uid).localeCompare(String(b.uid)); });
+      var list = (fromCache ? all.slice() : displayPresence(all, Date.now())).sort(function (a, b) { return (b.uid === me ? 1 : 0) - (a.uid === me ? 1 : 0) || String(a.uid).localeCompare(String(b.uid)); });
     var fl = S.friends || [], fin = S.freqIn || [], fset = {}, showF = !!window.__lbF;
     fl.forEach(function (f) { fset[f.uid] = 1; });
     if (showF) list = fl.map(function (f) { return { uid: f.uid, name: f.name, elo: f.elo, gems: f.gems, hasAv: f.hasAv, busy: false, offline: !f.online, ls: f.ls || 0 }; });
@@ -991,7 +1010,7 @@
         if (p.reconnecting) { h += '<div class="lbp">' + avh(p.uid,p.hasAv,p.name,p.prem) + '<div class="lbinf"><b>' + esc(p.name) + '</b><small>Aloqa tekshirilmoqda…</small></div></div>'; return; }
         h += "<div class=\"lbp\">" + avh(p.uid, p.hasAv, p.name, p.prem) +
           "<div class=\"lbinf\"><b>" + (p.bot ? esc(p.name).replace(/BOT\s*$/, "<span style=\"color:#ff2b2b;text-shadow:0 0 8px #ff0000\">BOT</span>") : esc(p.name)) + (p.prem || (p.bot && /^bot_(champ|monster|terminator|kingkong)$/.test(p.uid)) ? " <span style=\"color:#f5b82e\">👑</span>" : "") + (p.busy ? " " + ({ game: "🎮", arena: "🏆", room: "🟡" }[p.act] || "🟡") : "") + "</b><small>" + rating + (p.busy ? " · " + (p.act === "room" ? "xonada" : p.act === "arena" ? "arenada" : "o‘ynayapti") + (p.opp ? " · " + esc(p.opp) : "") + (p.sec >= 60 ? " · " + Math.floor(p.sec / 60) + " daq" : "") : (p.act === "wait" ? " · arena kutmoqda" : "")) + (p.offline ? "<br>" + (outB[p.uid] ? "bot orqali taklif yuborildi · kutilmoqda" : "oflayn" + (p.ls ? " · " + agoTxt(p.ls) : "")) : "") + "</small></div>" +
-          (p.uid === me ? "<i class='muted'>Bu siz</i>" : p.offline ? (out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>") : (fset[p.uid] || /^bot(_|$)/.test(String(p.uid))) ? "" : "") + (p.uid === me || p.offline ? "" : out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : (p.busy ? (p.room ? '<a class="lbinv" style="background:#3b3f8f;text-decoration:none;color:#fff" href="?room=' + p.room + '">👁 Tomosha</a>' : "") : (/^bot(_|$)/.test(String(p.uid)) || !/^\d+$/.test(String(p.uid)) ? "" : "<button class=\"lbinv\" style=\"background:linear-gradient(90deg,#f59e0b,#ea580c);margin-right:6px;padding-left:10px;padding-right:10px\" data-a=\"stk\" data-id=\"" + esc(p.uid) + "\">💰</button>") + "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>")) + "</div>";
+          (fromCache ? (p.uid === me ? "<i class='muted'>Bu siz</i>" : "") : (p.uid === me ? "<i class='muted'>Bu siz</i>" : p.offline ? (out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>") : (fset[p.uid] || /^bot(_|$)/.test(String(p.uid))) ? "" : "") + (p.uid === me || p.offline ? "" : out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : (p.busy ? (p.room ? '<a class="lbinv" style="background:#3b3f8f;text-decoration:none;color:#fff" href="?room=' + p.room + '">👁 Tomosha</a>' : "") : (/^bot(_|$)/.test(String(p.uid)) || !/^\d+$/.test(String(p.uid)) ? "" : "<button class=\"lbinv\" style=\"background:linear-gradient(90deg,#f59e0b,#ea580c);margin-right:6px;padding-left:10px;padding-right:10px\" data-a=\"stk\" data-id=\"" + esc(p.uid) + "\">💰</button>") + "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>"))) + "</div>";
       });
       if (presenceTimer) clearTimeout(presenceTimer);
       if (list.some(function(p){return p.reconnecting;})) presenceTimer=setTimeout(function(){if(panelOpen && curTab === "pl" && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderPlayers();}, 3500);
@@ -2255,7 +2274,7 @@ document.head.appendChild(_as); }
 })();
 
 ;(function () {
-  var ws = null, list = [], sig = "", box = null, n = 0;
+  var list = [], sig = "", box = null, n = 0;
   var COL = { "1+1": "#c0605f", "2+2": "#6aaed4", "3+2": "#6aaed4", "5+3": "#88aa3c", "7+5": "#88aa3c" };
   // jonli stol kartasidagi kichik emoji ikonlar
   var LVE = { bot: "🤖", rocket: "🚀", zap: "⚡", timer: "⏱️", eye: "👁" };
@@ -2288,18 +2307,14 @@ document.head.appendChild(_as); }
     }
     box.innerHTML = h;
   }
-  function ask() { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "roomLive" })); } catch (e) {} }
-  function connect() {
-    if (ws) return;
-    try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host); } catch (e) { ws = null; return; }
-    ws.onopen = ask;
-    ws.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m && m.type === "roomLive") { list = m.list || []; render(); } };
-    ws.onclose = function () { ws = null; };
-  }
-  function drop() { try { if (ws) ws.close(); } catch (e) {} ws = null; }
+  // 🟢 «Jonli stollar» zal ulanishi orqali so'raladi (ilgari bu yerda ikkinchi WebSocket ochilardi — har foydalanuvchiga 2 ta ulanish).
+  // Javob (roomLive) zalning onMsg'idan window.__lvLive ga keladi. Birinchi javobgacha har soniyada, keyin 5 s da bir so'raladi.
+  var got = false;
+  window.__lvLive = function (m) { got = true; list = (m && m.list) || []; render(); };
+  function ask() { if (window.__lbLiveAsk) window.__lbLiveAsk(); }
   setInterval(function () {
     var hero = document.getElementById("hzHero");
-    if (document.hidden || document.getElementById("rcFrameOv") || document.getElementById("mxOv") || !hero || hero.offsetParent === null) { drop(); return; }
+    if (document.hidden || document.getElementById("rcFrameOv") || document.getElementById("mxOv") || !hero || hero.offsetParent === null) { got = false; return; }
     if (!box || !box.parentNode) {
       var rec = document.getElementById("hzRec"); if (!rec) return;
       box = document.createElement("div"); box.className = "hzLv"; box.id = "hzLive";
@@ -2311,7 +2326,7 @@ document.head.appendChild(_as); }
       };
       sig = ""; render();
     }
-    connect(); n++; if (n % 5 === 0) ask();
+    n++; if (!got || n % 5 === 0) ask();
   }, 1000);
 })();
 
