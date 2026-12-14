@@ -60,7 +60,7 @@
   var LOGO = '<img src="/app/icon-512.png" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">';
   function logo() { return S && S.photo ? '<img src="/api/pchat/img?id=' + encodeURIComponent(S.photo) + '" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">' : LOGO; }
   var CK = 'pcCache2';   // oxirgi xabarlar telefonda: chat darhol ochiladi
-  var S = null;   // ochiq oyna holati
+  var S = null, S_cb = {};   // ochiq oyna holati; javob kutayotgan sahifalar
 
   function el(tag, css, txt) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; }
   function send(m) { if (window.lbSend) window.lbSend(m); }
@@ -302,6 +302,7 @@
   }
   function drawMe() {
     var me = S.me; if (!me) return;
+    if (S.attB) S.attB.style.display = !me.role && me.perm && me.perm.img === false ? 'none' : 'flex';
     S.muteB.textContent = me.quiet ? '🔕' : '🔔';
     S.admB.style.display = me.role ? 'block' : 'none';
     var over = me.left === 0;
@@ -379,7 +380,7 @@
     // bir marta bosish — menyu, ikki marta — 👍
     b.onclick = function () {
       if (m.del || Date.now() - (S.noTap || 0) < 400) return;
-      if (S.tap && S.tap.id === m.id) { clearTimeout(S.tap.t); S.tap = null; react(m, 't'); return; }
+      if (S.tap && S.tap.id === m.id) { clearTimeout(S.tap.t); S.tap = null; var me1 = S.me || {}; if (me1.role || (me1.rxMode !== 'off' && !(me1.perm && me1.perm.rx === false) && (me1.rxMode !== 'some' || (me1.rxSet || []).indexOf('t') >= 0))) react(m, 't'); return; }
       if (S.tap) clearTimeout(S.tap.t);
       S.tap = { id: m.id, t: setTimeout(function () { S.tap = null; if (S) actions(m, b); }, 260) };
     };
@@ -521,11 +522,12 @@
   }
   function actions(m, anchor) {
     var me = S.me || {}, mine = m.u && m.u === me.uid, staff = !!me.role, rxRow = null;
-    if (!me.guest) {
+    var rxMode = me.role ? 'all' : (me.rxMode || 'all'); if (!me.role && me.perm && me.perm.rx === false) rxMode = 'off';
+    if (!me.guest && rxMode !== 'off') {
       rxRow = el('div', 'display:flex;gap:4px;align-self:' + (mine ? 'flex-end' : 'flex-start') + ';background:' + C.card + ';border-radius:22px;padding:4px;box-shadow:0 6px 24px #0008');
-      topRx().forEach(function (e) { var k = rxKey(e), on = S.my[m.id] === k, rb = el('button', 'border:0;border-radius:18px;width:38px;height:36px;font-size:20px;cursor:pointer;background:' + (on ? C.me : 'none'), e); rb.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); react(m, k); }; rxRow.appendChild(rb); });
+      (rxMode === 'some' ? (me.rxSet || []).map(rxLabel) : topRx()).forEach(function (e) { var k = rxKey(e), on = S.my[m.id] === k, rb = el('button', 'border:0;border-radius:18px;width:38px;height:36px;font-size:20px;cursor:pointer;background:' + (on ? C.me : 'none'), e); rb.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); react(m, k); }; rxRow.appendChild(rb); });
       var plus = el('button', 'border:0;border-radius:18px;width:38px;height:36px;font-size:20px;cursor:pointer;color:' + C.tx + ';background:#0000000f', '+'); plus.setAttribute('aria-label', 'Boshqa emoji');
-      plus.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); pickEmoji(m); }; rxRow.appendChild(plus);
+      plus.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); pickEmoji(m); }; if (rxMode === 'all') rxRow.appendChild(plus);
     }
     var canEdit = mine && !me.guest && !me.muted && Date.now() - m.t < 48 * 3600e3;
     popMenu(anchor || S.list, [
@@ -651,59 +653,184 @@
     });
   }
 
-  // ===== admin / moderator: sozlamalar va jurnal
-  function openAdmin() {
-    var P = panel('Chat boshqaruvi'), me = S.me || {}; P.sub.textContent = me.role === 'admin' ? 'Admin' : 'Moderator';
-    var body = el('div', 'flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:10px'); P.p.appendChild(body);
-    if (me.role === 'admin') {
-      body.appendChild(el('div', 'font-size:13px;color:' + C.mut, 'Oddiy foydalanuvchi uchun kunlik xabar soni (Premium cheksiz):'));
-      var lim = el('input', 'border:1px solid ' + C.line + ';background:#0000000d;color:' + C.tx + ';border-radius:12px;padding:10px;font:inherit;font-size:14px'); lim.type = 'number'; lim.min = 0; lim.max = 1000;
-      body.appendChild(lim);
-      body.appendChild(el('div', 'font-size:13px;color:' + C.mut, 'Qo‘shimcha taqiqlangan so‘zlar (har qatorga bittadan):'));
-      var wd = el('textarea', 'min-height:90px;border:1px solid ' + C.line + ';background:#0000000d;color:' + C.tx + ';border-radius:12px;padding:10px;font:inherit;font-size:14px'); body.appendChild(wd);
-      body.appendChild(el('div', 'font-size:13px;color:' + C.mut, 'Sekin rejim: xabarlar orasidagi soniya (0–60, xodimlarga ta’sir qilmaydi):'));
-      var sl = el('input', 'border:1px solid ' + C.line + ';background:#0000000d;color:' + C.tx + ';border-radius:12px;padding:10px;font:inherit;font-size:14px'); sl.type = 'number'; sl.min = 0; sl.max = 60; body.appendChild(sl);
-      var sv = el('button', BTN + 'background:' + C.acc + ';color:' + C.on + ';font-weight:700', 'Saqlash'); body.appendChild(sv);
-      S.cfgUi = { lim: lim, wd: wd, sl: sl };
-      sv.onclick = function () { send({ type: 'pcCfg', limit: Number(lim.value), words: wd.value.split('\n'), slow: Number(sl.value) }); };
-      send({ type: 'pcCfgGet' });
-    }
-    body.appendChild(el('div', 'font-size:13px;color:' + C.acc + ';margin-top:6px', 'So‘rovnoma yaratish'));
-    var fi = 'border:1px solid ' + C.line + ';background:#0000000d;color:' + C.tx + ';border-radius:12px;padding:10px;font:inherit;font-size:14px';
-    var pq = el('input', fi); pq.placeholder = 'Savol: Kim yutadi?'; pq.maxLength = 200; body.appendChild(pq);
-    var po = el('textarea', fi + ';min-height:80px'); po.placeholder = 'Javoblar — har qatorga bittadan (2–6 ta)'; body.appendChild(po);
-    var pb2 = el('button', BTN + 'color:' + C.on + ';background:' + C.me + ';font-weight:700', 'So‘rovnomani yuborish'); body.appendChild(pb2);
-    pb2.onclick = function () { var o = po.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); if (!pq.value.trim() || o.length < 2) { S.err.textContent = 'Savol va kamida 2 ta javob yozing'; return; } send({ type: 'pcPoll', q: pq.value, o: o }); pq.value = ''; po.value = ''; };
-    if (me.role === 'admin') {
-      body.appendChild(el('div', 'font-size:13px;color:' + C.acc + ';margin-top:6px', 'Guruh tavsifi va qoidalari'));
-      var ds = el('textarea', fi + ';min-height:70px'); ds.placeholder = 'Tavsif'; ds.maxLength = 600; body.appendChild(ds);
-      var rl = el('textarea', fi + ';min-height:90px'); rl.placeholder = 'Qoidalar'; rl.maxLength = 1500; body.appendChild(rl);
-      var sv2 = el('button', BTN + 'background:' + C.acc + ';color:' + C.on + ';font-weight:700', 'Tavsifni saqlash'); body.appendChild(sv2);
-      sv2.onclick = function () { send({ type: 'pcAbout', desc: ds.value, rules: rl.value }); };
-      S.aboutUi = { ds: ds, rl: rl }; send({ type: 'pcInfo' });
-      body.appendChild(el('div', 'font-size:13px;color:' + C.acc + ';margin-top:6px', 'Chat foni (hamma uchun)'));
-      var bw = el('div', 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px');
-      Object.keys(BGS).forEach(function (k) {
-        var cur = (S.bg || {}).p === k || (!S.bg && k === 'yashil'), t = el('div', 'height:64px;border-radius:12px;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:12px;font-weight:500;color:#111b21;border:' + (cur ? '3px solid ' + C.me : '1px solid ' + C.line) + ';background:' + BGS[k][1]);
-        t.textContent = BGS[k][0]; t.setAttribute('role', 'button'); t.onclick = function () { send({ type: 'pcBg', p: k }); o2close(); }; bw.appendChild(t);
-      });
-      var bf = el('input'); bf.type = 'file'; bf.accept = 'image/*'; bf.style.display = 'none';
-      bf.onchange = function () { var f = bf.files && bf.files[0]; bf.value = ''; if (f) shrink(f, function (d) { send({ type: 'pcBg', img: d }); o2close(); }); };
-      var bu = el('button', BTN + 'text-align:left;background:' + C.soft, 'O‘z rasmingizni fon qilish'); bu.onclick = function () { bf.click(); };
-      var o2close = function () { if (P && P.p) P.p.remove(); };
-      body.append(bw, bf, bu);
-      body.appendChild(el('div', 'font-size:13px;color:' + C.acc + ';margin-top:6px', 'Guruh rasmi (sarlavhada)'));
-      var gp = el('input'); gp.type = 'file'; gp.accept = 'image/*'; gp.style.display = 'none';
-      gp.onchange = function () { var f = gp.files && gp.files[0]; gp.value = ''; if (f) shrink(f, function (d) { send({ type: 'pcPhoto', img: d }); }); };
-      var gb = el('button', BTN + 'color:' + C.on + ';background:' + C.me + ';font-weight:700', 'Guruh rasmini o‘zgartirish'); gb.onclick = function () { gp.click(); };
-      var gr = el('button', BTN + 'text-align:left;background:' + C.soft, 'Logotipga qaytarish'); gr.onclick = function () { if (confirm('Guruh rasmi o‘chirilib, logotip qaytarilsinmi?')) send({ type: 'pcPhoto', img: '' }); };
-      body.append(gp, gb, gr);
-    }
-    body.appendChild(el('div', 'font-size:13px;color:' + C.acc + ';margin-top:6px', 'Moderatsiya jurnali'));
-    S.logEl = el('div', 'display:flex;flex-direction:column;gap:6px'); body.appendChild(S.logEl);
-    send({ type: 'pcLog' });
+  // ===== admin / moderator: Telegramdagi «Tahrirlash» sahifasidek
+  function card(parent) { var c = el('div', 'background:' + C.card + ';border-radius:16px;overflow:hidden;margin-bottom:12px;flex:none'); parent.appendChild(c); return c; }
+  function arow(c, t, v, f) {
+    var r = el('div', 'display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid ' + C.line + ';cursor:pointer;font-size:15px;color:' + C.tx);
+    r.appendChild(el('span', 'flex:1;min-width:0', t)); var ve = el('span', 'color:' + C.mut + ';font-size:14px;white-space:nowrap', v || ''); r.appendChild(ve);
+    if (f) { r.setAttribute('role', 'button'); r.onclick = f; } c.appendChild(r); return ve;
   }
-  var ACT = { del: 'xabarni o‘chirdi', pin: 'xabarni qadadi', unpin: 'qadashni oldi', ban1: '1 kunga taqiqladi', ban7: '7 kunga taqiqladi', ban30: '30 kunga taqiqladi', 'mod+': 'moderator qildi', 'mod-': 'moderatorlikdan oldi' };
+  function swEl(on, f) {
+    var s = el('span', 'position:relative;flex:none;width:46px;height:26px;border-radius:13px;cursor:pointer;transition:background .15s;background:' + (on ? C.me : '#c8ccd2'));
+    var k = el('span', 'position:absolute;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;left:' + (on ? 23 : 3) + 'px'); s.appendChild(k);
+    s.setAttribute('role', 'switch'); s.setAttribute('aria-checked', on ? 'true' : 'false');
+    s.onclick = function () { on = !on; s.style.background = on ? C.me : '#c8ccd2'; k.style.left = (on ? 23 : 3) + 'px'; s.setAttribute('aria-checked', on ? 'true' : 'false'); f(on); };
+    return s;
+  }
+  function sub(title) { var P = panel(title), b = el('div', 'flex:1;overflow-y:auto;padding:0 10px 16px;display:flex;flex-direction:column'); P.p.appendChild(b); return { P: P, b: b }; }
+  function hint(b, t) { b.appendChild(el('div', 'font-size:13px;color:' + C.mut + ';padding:0 8px 12px;line-height:1.45', t)); }
+  var SLOWS = [[0, 'O‘chiq'], [5, '5s'], [10, '10s'], [30, '30s'], [60, '1d'], [300, '5d'], [900, '15d'], [3600, '1 soat']];
+  function slowLabel(v) { for (var i = 0; i < SLOWS.length; i++) if (SLOWS[i][0] === v) return SLOWS[i][1]; return v + 's'; }
+  function cfg(patch) { send(Object.assign({ type: 'pcCfg' }, patch)); }
+  S_cb = {};
+  function openAdmin() {
+    var me = S.me || {}, adm = me.role === 'admin', X = sub('Tahrirlash'); X.P.sub.textContent = adm ? 'Admin' : 'Moderator';
+    S_cb.pcCfg = function (c) { S.cfg = c; if (S.cfgView) S.cfgView(); };
+    var draw = function () {
+      var c = S.cfg || {}, b = X.b; b.textContent = '';
+      if (adm) {
+        var c1 = card(b);
+        arow(c1, 'Guruh rasmi, tavsif va qoidalar', '', openAbout);
+        arow(c1, 'Chat foni', (BGS[(S.bg || {}).p] || BGS.yashil)[0] + ((S.bg || {}).img ? ' (rasm)' : ''), openBgPick);
+        arow(c1, 'Reaksiyalar', { all: 'Hammasi', some: 'Tanlanganlar', off: 'O‘chiq' }[c.rxMode] || '', openRx);
+        arow(c1, 'Salomlashuv xabari', c.welcome && c.welcome.on ? 'Yoqiq' : 'O‘chiq', openWelcome);
+        arow(c1, 'Ruxsatlar va sekin rejim', c.perm ? (['txt', 'img', 'link', 'rx'].filter(function (k) { return c.perm[k]; }).length + '/4 · ' + slowLabel(c.slow)) : '', openPerm);
+        arow(c1, 'Kunlik limit va taqiqlangan so‘zlar', c.limit != null ? c.limit + ' ta' : '', openLimits);
+      }
+      var c2 = card(b);
+      arow(c2, 'So‘rovnoma yaratish', '', openPoll);
+      if (adm) arow(c2, 'Adminlar', '', openAdmins);
+      arow(c2, 'A’zolar', S.total ? String(S.total) : '', function () { openMembers(); });
+      arow(c2, 'Chiqarib yuborilganlar', '', openBans);
+      if (adm) arow(c2, 'Statistika', '', openStats);
+      arow(c2, 'Oxirgi amallar', '', openLog);
+    };
+    S.cfgView = draw; draw(); if (adm) send({ type: 'pcCfgGet' });
+  }
+  function openPerm() {
+    var X = sub('Ruxsatlar'), c = S.cfg || {}, p = Object.assign({ txt: true, img: true, link: true, rx: true }, c.perm);
+    var k1 = card(X.b); k1.appendChild(el('div', 'font-size:14px;font-weight:500;color:' + C.acc + ';padding:14px 16px 4px', 'Oddiy a’zolar nimalar qila oladi?'));
+    [['txt', 'Matnli xabar yuborish'], ['img', 'Rasm yuborish'], ['link', 'Havola yuborish'], ['rx', 'Reaksiya bosish']].forEach(function (x) {
+      var r = el('div', 'display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid ' + C.line + ';font-size:15px;color:' + C.tx);
+      r.append(el('span', 'flex:1', x[1]), swEl(p[x[0]], function (on) { p[x[0]] = on; var o = {}; o[x[0]] = on; cfg({ perm: o }); })); k1.appendChild(r);
+    });
+    var k2 = card(X.b); k2.appendChild(el('div', 'font-size:14px;font-weight:500;color:' + C.acc + ';padding:14px 16px 4px', 'Sekin rejim'));
+    var cur = Math.max(0, SLOWS.findIndex(function (s) { return s[0] === c.slow; }));
+    var lb = el('div', 'display:flex;justify-content:space-between;font-size:12px;padding:6px 16px 0;color:' + C.mut);
+    var rg = el('input', 'width:calc(100% - 32px);margin:8px 16px 16px;accent-color:' + C.me); rg.type = 'range'; rg.min = 0; rg.max = SLOWS.length - 1; rg.step = 1; rg.value = cur;
+    var drawLb = function () { lb.textContent = ''; SLOWS.forEach(function (s, i) { lb.appendChild(el('span', +rg.value === i ? 'color:' + C.acc + ';font-weight:500' : '', s[1])); }); };
+    rg.oninput = drawLb; rg.onchange = function () { cfg({ slow: SLOWS[+rg.value][0] }); };
+    drawLb(); k2.append(lb, rg);
+    hint(X.b, 'Har bir a’zo keyingi xabarini yuborishdan oldin qancha kutishini tanlang. Admin va moderatorlarga ta’sir qilmaydi.');
+  }
+  function openWelcome() {
+    var X = sub('Salomlashuv xabari'), w = Object.assign({ on: false, x: '' }, (S.cfg || {}).welcome);
+    var k = card(X.b), r = el('div', 'display:flex;align-items:center;gap:12px;padding:13px 16px;font-size:15px;color:' + C.tx);
+    r.append(el('span', 'flex:1', 'Yangi a’zoga xabar yuborish'), swEl(w.on, function (on) { w.on = on; })); k.appendChild(r);
+    var t = el('textarea', 'width:100%;box-sizing:border-box;border:0;outline:none;resize:none;min-height:100px;padding:12px 16px;font:inherit;font-size:15px;background:' + C.card + ';color:' + C.tx); t.value = w.x; t.maxLength = 600; card(X.b).appendChild(t);
+    hint(X.b, '{ism} o‘rniga yangi a’zoning ismi qo‘yiladi. Xabar bot nomidan chatga chiqadi.');
+    var sv = el('button', BTN + 'color:' + C.on + ';background:' + C.me + ';font-weight:700;flex:none', 'Saqlash'); sv.onclick = function () { cfg({ welcome: { on: w.on, x: t.value } }); X.P.p.remove(); }; X.b.appendChild(sv);
+  }
+  function openRx() {
+    var X = sub('Reaksiyalar'), c = S.cfg || {}, mode = c.rxMode || 'all', set = (c.rxSet || []).slice();
+    var draw = function () {
+      X.b.textContent = ''; var k = card(X.b);
+      [['all', 'Hammasi — istalgan emoji'], ['some', 'Faqat tanlanganlar'], ['off', 'O‘chiq']].forEach(function (x) {
+        var r = el('div', 'display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid ' + C.line + ';cursor:pointer;font-size:15px;color:' + C.tx);
+        r.append(el('span', 'flex:1', x[1]), el('span', 'flex:none;width:20px;height:20px;border-radius:50%;box-sizing:border-box;border:' + (mode === x[0] ? '6px solid ' + C.me : '2px solid #c8ccd2')));
+        r.onclick = function () { mode = x[0]; cfg({ rxMode: mode }); draw(); }; k.appendChild(r);
+      });
+      if (mode === 'some') {
+        var k2 = card(X.b); k2.appendChild(el('div', 'font-size:14px;font-weight:500;color:' + C.acc + ';padding:14px 16px 4px', 'Ruxsat etilgan reaksiyalar (bosilsa olib tashlanadi)'));
+        var w = el('div', 'display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px 14px');
+        set.forEach(function (e, i) { var b = el('button', 'border:0;border-radius:18px;padding:6px 12px;font-size:22px;cursor:pointer;background:' + C.soft, rxLabel(e)); b.onclick = function () { if (set.length < 2) return; set.splice(i, 1); cfg({ rxSet: set }); draw(); }; w.appendChild(b); });
+        if (set.length < 10) { var add = el('button', 'border:0;border-radius:18px;padding:6px 14px;font-size:20px;cursor:pointer;color:' + C.tx + ';background:' + C.soft, '+'); add.onclick = function () { var v = oneEmoji(prompt('Bitta emoji kiriting') || ''); if (v && set.indexOf(rxKey(v)) < 0) { set.push(rxKey(v)); cfg({ rxSet: set }); draw(); } }; w.appendChild(add); }
+        k2.appendChild(w);
+      }
+    };
+    draw();
+  }
+  function openLimits() {
+    var X = sub('Limit va so‘zlar'), c = S.cfg || {}, fi = 'border:0;outline:none;width:100%;box-sizing:border-box;padding:12px 16px;font:inherit;font-size:15px;background:' + C.card + ';color:' + C.tx;
+    hint(X.b, 'Oddiy foydalanuvchi uchun kunlik xabar soni (Premium cheksiz):');
+    var lim = el('input', fi); lim.type = 'number'; lim.min = 0; lim.max = 1000; lim.value = c.limit != null ? c.limit : ''; card(X.b).appendChild(lim);
+    hint(X.b, 'Qo‘shimcha taqiqlangan so‘zlar (har qatorga bittadan):');
+    var wd = el('textarea', fi + ';min-height:110px;resize:none'); wd.value = (c.words || []).join('\n'); card(X.b).appendChild(wd);
+    var sv = el('button', BTN + 'color:' + C.on + ';background:' + C.me + ';font-weight:700;flex:none', 'Saqlash'); sv.onclick = function () { cfg({ limit: Number(lim.value), words: wd.value.split('\n') }); X.P.p.remove(); }; X.b.appendChild(sv);
+  }
+  function openAbout() {
+    var X = sub('Guruh ma’lumoti'), fi = 'border:0;outline:none;width:100%;box-sizing:border-box;padding:12px 16px;font:inherit;font-size:15px;resize:none;background:' + C.card + ';color:' + C.tx;
+    var k = card(X.b), top = el('div', 'display:flex;align-items:center;gap:14px;padding:14px 16px');
+    var av = el('span', 'flex:none;width:64px;height:64px'); av.innerHTML = logo();
+    var gp = el('input'); gp.type = 'file'; gp.accept = 'image/*'; gp.style.display = 'none';
+    gp.onchange = function () { var f = gp.files && gp.files[0]; gp.value = ''; if (f) shrink(f, function (d) { send({ type: 'pcPhoto', img: d }); }); };
+    var col = el('div', 'display:flex;flex-direction:column;gap:6px'); var a1 = el('span', 'color:#1f6fb2;cursor:pointer;font-size:15px', 'Yangi rasm belgilash'); a1.onclick = function () { gp.click(); };
+    var a2 = el('span', 'color:' + C.mut + ';cursor:pointer;font-size:13px', 'Logotipga qaytarish'); a2.onclick = function () { if (confirm('Logotip qaytarilsinmi?')) send({ type: 'pcPhoto', img: '' }); };
+    col.append(a1, a2); top.append(av, col, gp); k.appendChild(top);
+    var ds = el('textarea', fi + ';min-height:80px'); ds.placeholder = 'Tavsif'; ds.maxLength = 600; card(X.b).appendChild(ds);
+    var rl = el('textarea', fi + ';min-height:100px'); rl.placeholder = 'Qoidalar'; rl.maxLength = 1500; card(X.b).appendChild(rl);
+    var sv = el('button', BTN + 'color:' + C.on + ';background:' + C.me + ';font-weight:700;flex:none', 'Saqlash'); sv.onclick = function () { send({ type: 'pcAbout', desc: ds.value, rules: rl.value }); X.P.p.remove(); }; X.b.appendChild(sv);
+    S.aboutUi = { ds: ds, rl: rl }; send({ type: 'pcInfo' });
+  }
+  function openBgPick() {
+    var X = sub('Chat foni'), bw = el('div', 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px');
+    Object.keys(BGS).forEach(function (k) {
+      var cur = (S.bg || {}).p === k || (!S.bg && k === 'yashil'), t = el('div', 'height:72px;border-radius:12px;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:12px;font-weight:500;color:#111b21;border:' + (cur ? '3px solid ' + C.me : '1px solid ' + C.line) + ';background:' + BGS[k][1]);
+      t.textContent = BGS[k][0]; t.setAttribute('role', 'button'); t.onclick = function () { send({ type: 'pcBg', p: k }); X.P.p.remove(); }; bw.appendChild(t);
+    });
+    var bf = el('input'); bf.type = 'file'; bf.accept = 'image/*'; bf.style.display = 'none';
+    bf.onchange = function () { var f = bf.files && bf.files[0]; bf.value = ''; if (f) shrink(f, function (d) { send({ type: 'pcBg', img: d }); X.P.p.remove(); }); };
+    var k2 = card(X.b); X.b.insertBefore(bw, k2); arow(k2, 'O‘z rasmingizni fon qilish', '', function () { bf.click(); }); X.b.appendChild(bf);
+    hint(X.b, 'Fon hamma a’zolarda darhol almashadi. Tungi rejimda xiralashtiriladi.');
+  }
+  function openPoll() {
+    var X = sub('So‘rovnoma'), fi = 'border:0;outline:none;width:100%;box-sizing:border-box;padding:12px 16px;font:inherit;font-size:15px;resize:none;background:' + C.card + ';color:' + C.tx;
+    var pq = el('input', fi); pq.placeholder = 'Savol: Kim yutadi?'; pq.maxLength = 200; card(X.b).appendChild(pq);
+    var po = el('textarea', fi + ';min-height:100px'); po.placeholder = 'Javoblar — har qatorga bittadan (2–6 ta)'; card(X.b).appendChild(po);
+    var er = el('div', 'font-size:13px;color:' + C.err + ';padding:0 8px 8px;min-height:16px'); X.b.appendChild(er);
+    var sv = el('button', BTN + 'color:' + C.on + ';background:' + C.me + ';font-weight:700;flex:none', 'Yuborish');
+    sv.onclick = function () { var o = po.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); if (!pq.value.trim() || o.length < 2) { er.textContent = 'Savol va kamida 2 ta javob yozing'; return; } send({ type: 'pcPoll', q: pq.value, o: o }); X.P.p.remove(); };
+    X.b.appendChild(sv);
+  }
+  function listRow(k, x, right) {
+    var r = el('div', 'display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid ' + C.line + ';font-size:15px;color:' + C.tx);
+    var t = el('div', 'flex:1;min-width:0;display:flex;flex-direction:column'); t.appendChild(el('span', 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis', x.n)); if (x.s) t.appendChild(el('span', 'font-size:13px;color:' + C.mut, x.s));
+    r.append(avatar(x.u, x.n, x.av, 38), t); if (right) r.appendChild(right); k.appendChild(r); return r;
+  }
+  function openBans() {
+    var X = sub('Chiqarib yuborilganlar'); X.b.appendChild(el('div', 'color:' + C.mut + ';padding:12px', 'Yuklanmoqda…'));
+    S_cb.pcBans = function (m) {
+      X.b.textContent = ''; var k = card(X.b);
+      if (!(m.list || []).length) { k.appendChild(el('div', 'padding:14px 16px;color:' + C.mut, 'Hech kim taqiqlanmagan')); return; }
+      m.list.forEach(function (x) {
+        var b = el('button', 'flex:none;border:0;border-radius:14px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:' + C.acc + ';background:' + C.acc + '1f', 'Taqiqni yechish');
+        var r = listRow(k, { u: x.u, n: x.n, s: new Date(x.until).toLocaleDateString() + ' gacha' + (x.why ? ' · ' + x.why : '') }, b);
+        b.onclick = function () { send({ type: 'pcUnban', u: x.u }); r.remove(); };
+      });
+    };
+    send({ type: 'pcBans' });
+  }
+  function openAdmins() {
+    var X = sub('Adminlar');
+    S_cb.pcAdmins = function (m) {
+      X.b.textContent = ''; var k = card(X.b);
+      (m.list || []).forEach(function (x) {
+        var r = listRow(k, { u: x.u, n: x.n, av: x.av, s: x.on ? 'onlayn' : ago(x.ls) }, pill(x.tl || (x.own ? 'Ega' : isAdmU(x) ? 'Admin' : 'Moderator')));
+        r.style.cursor = 'pointer'; r.onclick = function () { var t = prompt('Unvon (16 belgigacha). Bo‘sh qoldirsangiz olib tashlanadi', x.tl || ''); if (t != null) { send({ type: 'pcTitle', u: x.u, tl: t }); setTimeout(function () { send({ type: 'pcAdmins' }); }, 400); } };
+      });
+      hint(X.b, 'Unvon berish uchun ismni bosing. Moderator qilish — a’zo profilidan.');
+    };
+    send({ type: 'pcAdmins' });
+  }
+  function isAdmU(x) { return x.adm; }
+  function openStats() {
+    var X = sub('Statistika'); X.b.appendChild(el('div', 'color:' + C.mut + ';padding:12px', 'Yuklanmoqda…'));
+    S_cb.pcStats = function (m) {
+      X.b.textContent = ''; var k = card(X.b), mx = Math.max.apply(null, m.days.map(function (d) { return d.n; }).concat([1]));
+      k.appendChild(el('div', 'font-size:14px;font-weight:500;color:' + C.acc + ';padding:14px 16px 4px', 'Kunlik xabarlar (7 kun) · jami ' + m.days.reduce(function (a, d) { return a + d.n; }, 0)));
+      var bars = el('div', 'display:flex;align-items:flex-end;gap:6px;height:120px;padding:10px 16px 4px'), lbs = el('div', 'display:flex;gap:6px;padding:0 16px 12px');
+      m.days.forEach(function (d) { var c = el('div', 'flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:' + C.mut); c.appendChild(el('span', '', String(d.n))); c.appendChild(el('div', 'width:100%;border-radius:4px 4px 0 0;background:' + C.me + ';height:' + Math.round(d.n * 90 / mx) + '%')); bars.appendChild(c); lbs.appendChild(el('span', 'flex:1;text-align:center;font-size:11px;color:' + C.mut, d.d.slice(8) + '.' + d.d.slice(5, 7))); });
+      k.append(bars, lbs);
+      var k2 = card(X.b); k2.appendChild(el('div', 'font-size:14px;font-weight:500;color:' + C.acc + ';padding:14px 16px 4px', 'Eng faol a’zolar'));
+      (m.top || []).forEach(function (x) { listRow(k2, { u: x.u, n: x.n }, el('span', 'color:' + C.mut + ';font-size:14px', x.c + ' xabar')); });
+      var k3 = card(X.b); arow(k3, 'Yangi a’zolar (7 kun)', '+' + m.joined); arow(k3, 'Jami a’zolar', String(m.total));
+    };
+    send({ type: 'pcStats' });
+  }
+  function openLog() {
+    var X = sub('Oxirgi amallar'); S.logEl = el('div', 'display:flex;flex-direction:column;gap:6px'); X.b.appendChild(S.logEl); send({ type: 'pcLog' });
+  }
+  var ACT = { unban: 'taqiqni yechdi', del: 'xabarni o‘chirdi', pin: 'xabarni qadadi', unpin: 'qadashni oldi', ban1: '1 kunga taqiqladi', ban7: '7 kunga taqiqladi', ban30: '30 kunga taqiqladi', 'mod+': 'moderator qildi', 'mod-': 'moderatorlikdan oldi' };
 
   // ===== serverdan kelgan xabarlar
   window.pcOnMsg = function (m) {
@@ -739,7 +866,9 @@
       case 'pcTyping':
         drawSub(m.n + ' yozmoqda…'); clearTimeout(S.typingT); S.typingT = setTimeout(subDefault, 3000); break;
       case 'pcMembers': drawMembers(m); break;
-      case 'pcCfg': if (S.cfgUi) { S.cfgUi.lim.value = m.limit; S.cfgUi.wd.value = (m.words || []).join('\n'); if (S.cfgUi.sl && m.slow != null) S.cfgUi.sl.value = m.slow; } if (S.me) { S.me.limit = m.limit; } break;
+      case 'pcCfg': if (S_cb.pcCfg) S_cb.pcCfg(m); if (S.me) S.me.limit = m.limit; break;
+      case 'pcBans': case 'pcStats': case 'pcAdmins': if (S_cb[m.type]) S_cb[m.type](m); break;
+      case 'pcMe2': if (S.me) { S.me.perm = m.perm; S.me.rxMode = m.rxMode; S.me.rxSet = m.rxSet; drawMe(); } break;
       case 'pcLog':
         if (!S.logEl) break; S.logEl.textContent = '';
         if (!(m.log || []).length) S.logEl.appendChild(el('div', 'font-size:13px;color:' + C.mut, 'Hozircha amal yo‘q'));

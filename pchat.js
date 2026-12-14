@@ -46,7 +46,12 @@ function root() {
   if (!Array.isArray(s.words)) s.words = [];
   if (!(s.limit >= 0)) s.limit = DEF_LIMIT;
   if (!s.titles || typeof s.titles !== 'object') s.titles = {};   // 🏷 admin/moderator unvonlari
-  if (!(s.slow >= 0)) s.slow = SLOW_MS / 1000;   // ⏱ sekin rejim (soniya), admin sozlaydi
+  if (!(s.slow >= 0)) s.slow = SLOW_MS / 1000;
+  if (!s.perm || typeof s.perm !== 'object') s.perm = {};   // 🔑 oddiy a'zolar ruxsatlari
+  for (const k of ['txt', 'img', 'link', 'rx']) if (typeof s.perm[k] !== 'boolean') s.perm[k] = true;
+  if (!s.welcome || typeof s.welcome !== 'object') s.welcome = { on: false, x: 'Xush kelibsiz, {ism}! Qoidalar bilan tanishib chiqing va birinchi o‘yiningizni boshlang.' };
+  if (!['all', 'some', 'off'].includes(s.rxMode)) s.rxMode = 'all';
+  if (!Array.isArray(s.rxSet) || !s.rxSet.length) s.rxSet = ['t', 'f', 'h', '❤️', '👏'];   // ⏱ sekin rejim (soniya), admin sozlaydi
   return s;
 }
 function nextId(now = Date.now()) { const n = Math.max(now * 1000, lastNum + 1); lastNum = n; return n; }
@@ -190,6 +195,11 @@ function check(o) {
   if (!x) return { err: 'Avval xabar yozing' };
   if (x.length > MAX_TEXT) return { err: 'Xabar juda uzun (ko‘pi bilan ' + MAX_TEXT + ' belgi)' };
   const staff = o.admin || o.mod;
+  if (!staff && o.perm) {
+    if (o.perm.txt === false && !(o.img && o.perm.img !== false)) return { err: 'Admin oddiy a’zolarga matnli xabarni yopib qo‘ygan' };
+    if (o.img && o.perm.img === false) return { err: 'Admin rasm yuborishni yopib qo‘ygan' };
+    if (o.perm.link === false && LINK.test(x)) return { err: 'Admin havola yuborishni yopib qo‘ygan' };
+  }
   if (!staff && !o.premium && o.fresh && (LINK.test(x) || o.img)) return { err: 'Yangi a’zolar birinchi 24 soatda havola va rasm yubora olmaydi' };
   if (!o.admin && LINK.test(x.replace(OWN, ' '))) return { err: 'Havola va reklama yuborish mumkin emas' };
   if (!o.admin && badWords(x, o.words)) return { err: 'Xabarda qo‘pol so‘z bor, yuborilmadi' };
@@ -204,7 +214,7 @@ function meInfo(c) {
   let muted = false; try { muted = require('./mod').isMuted(uid); } catch (e) {}
   const guest = !c.lb.tg || isGuestUid(uid);
   return { uid: String(uid), role: admin ? 'admin' : mod ? 'mod' : '', pr, guest, muted, limit: s.limit,
-    left: guest || admin || mod || pr ? null : Math.max(0, s.limit - used(uid)), quiet: !!(u && u.pcMute), slow: admin || mod ? 0 : s.slow, tl: s.titles[String(uid)] || '' };
+    left: guest || admin || mod || pr ? null : Math.max(0, s.limit - used(uid)), quiet: !!(u && u.pcMute), slow: admin || mod ? 0 : s.slow, tl: s.titles[String(uid)] || '', rxMode: s.rxMode, rxSet: s.rxSet, perm: s.perm };
 }
 
 // ---------- tarqatish
@@ -321,7 +331,7 @@ function handle(c, m, clients, send) {
         const me = meInfo(c), now = Date.now(), u = user(uid);
         const hasImg = typeof m.img === 'string' && m.img.length > 0;
         const r = check({ tg: c.lb.tg, guest: me.guest, admin: me.role === 'admin', mod: me.role === 'mod', premium: me.pr, muted: me.muted,
-          used: used(uid), limit: s.limit, lastAt: lastSend.get(uid), now, text: hasImg && !clean(m.x) ? '📷' : m.x, words: s.words, slowMs: s.slow * 1000, img: hasImg, fresh: !u || !u.pcJoined || now - u.pcJoined < 864e5 });
+          used: used(uid), limit: s.limit, lastAt: lastSend.get(uid), now, text: hasImg && !clean(m.x) ? '📷' : m.x, words: s.words, slowMs: s.slow * 1000, img: hasImg, perm: s.perm, fresh: !u || !u.pcJoined || now - u.pcJoined < 864e5 });
         if (r.err) return err(r.err, { slow: r.slow, limit: r.limit, me });
         let img = '';
         if (hasImg) {
@@ -335,6 +345,7 @@ function handle(c, m, clients, send) {
           u.pcJoined = now;
           const j = { id: nextId(now), t: now, s: 1, ju: uid, jn: String(u.name || '').slice(0, 40), x: (u.name || 'Yangi a’zo') + ' chatga qo‘shildi' };
           msgs.push(j); persist(j); bc({ type: 'pcMsg', m: pub(j) });
+          if (s.welcome.on && s.welcome.x) { const w = { id: nextId(now), t: now, bot: 1, n: 'ShashkaPRO', x: s.welcome.x.replace(/\{ism\}/g, '@' + String(u.name || '').replace(/\s+/g, '')).slice(0, 600), r: {} }; msgs.push(w); persist(w); bc({ type: 'pcMsg', m: pub(w) }); }
         }
         const msg = { id: nextId(now), t: now, u: uid, n: String((u && u.name) || c.lb.name || '?').slice(0, 40), x: r.x, r: {} };
         if (img) msg.img = img;
@@ -350,6 +361,9 @@ function handle(c, m, clients, send) {
         if (!c.lb.tg || isGuestUid(uid)) return err('Reaksiya uchun Telegram orqali kiring');
         if (m.k === '👍' || m.k === '🔥' || m.k === '😂') m.k = { '👍': 't', '🔥': 'f', '😂': 'h' }[m.k];   // eski kalitlar bilan bitta sanalsin
         if (!rxOk(m.k)) return err('Reaksiya uchun bitta emoji tanlang');
+        { const st = !!(isAdm(uid) || s.mods[uid]);
+          if (!st && (s.rxMode === 'off' || s.perm.rx === false)) return err('Reaksiyalar yopilgan');
+          if (!st && s.rxMode === 'some' && !s.rxSet.includes(m.k)) return err('Bu reaksiya ruxsat etilmagan'); }
         const t = await findMsg(m.id); if (!t || t.s || t.del) return;
         t.r = t.r || {}; const had = myRx(t, uid);
         if (had !== m.k && !(t.r[m.k] || []).length && rxKeys(t).filter(k => k !== had || t.r[k].length > 1).length >= RX_MAX) return err('Bu xabarda ' + RX_MAX + ' xil reaksiya bor — mavjudlaridan birini tanlang');
@@ -495,6 +509,30 @@ function handle(c, m, clients, send) {
         out({ type: 'pcOk', text: (user(target) || {}).name + ' ' + r.days + ' kun yoza olmaydi' });
         return;
       }
+      case 'pcBans': {
+        const us = store.users(), now = Date.now(), list = [];
+        for (const k of Object.keys(us)) { const c = us[k] && us[k].sanc && us[k].sanc.chat; if (c && c.until > now) list.push({ u: k, n: us[k].name || k, until: c.until, why: c.reason || '' }); }
+        list.sort((a, b) => b.until - a.until); out({ type: 'pcBans', list: list.slice(0, 200) });
+        return;
+      }
+      case 'pcUnban': {
+        const target = String(m.u || ''); let ok = false; try { ok = require('./mod').unpunish(target, 'chat'); } catch (e) {}
+        if (!ok) return err('Bu foydalanuvchida taqiq yo‘q');
+        logAct(uid, 'unban', target, ''); store.save(); out({ type: 'pcOk', text: ((user(target) || {}).name || target) + ' endi yoza oladi' });
+        return;
+      }
+      case 'pcStats': {
+        const now = Date.now(), from = now - 7 * 864e5, days = {}, by = {};
+        let rows = msgs.filter(x => x.t >= from);
+        if (Q()) { try { const r = await Q()('select v from pchat where t >= $1 order by id', [from]); rows = r.rows.map(x => x.v); } catch (e) {} }
+        rows.forEach(x => { if (x.s || x.bot) return; const d = new Date(x.t + 5 * 3600e3).toISOString().slice(0, 10); days[d] = (days[d] || 0) + 1; if (x.u) by[x.u] = (by[x.u] || 0) + 1; });
+        const dl = []; for (let i = 6; i >= 0; i--) { const d = new Date(now + 5 * 3600e3 - i * 864e5).toISOString().slice(0, 10); dl.push({ d, n: days[d] || 0 }); }
+        const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([u, n]) => ({ u, n: hidden(u) ? 'Admin' : ((user(u) || {}).name || u), c: n }));
+        const us = store.users(); let joined = 0; for (const k of Object.keys(us)) if (us[k] && us[k].pcJoined >= from) joined++;
+        out({ type: 'pcStats', days: dl, top, joined, total: totalMembers() });
+        return;
+      }
+      case 'pcAdmins': { const r = members('', 0); out({ type: 'pcAdmins', list: r.admins.map(x => Object.assign(x, { adm: true })).concat(r.mods).map(x => Object.assign(x, { tl: s.titles[x.u] || '', own: x.u === (process.env.ADMIN_IDS || '').split(',')[0].trim() })) }); return; }
       case 'pcLog': out({ type: 'pcLog', log: s.log.slice(-100).reverse().map(l => Object.assign({}, l, { byN: (user(l.by) || {}).name || l.by, uN: (user(l.u) || {}).name || l.u })) }); return;
     }
     if (!admin || !c.lb.tg) return err('Bu amal faqat admin uchun');
@@ -510,12 +548,16 @@ function handle(c, m, clients, send) {
       case 'pcCfg': {
         if (m.limit != null) { const n = Math.round(Number(m.limit)); if (!(n >= 0 && n <= 1000)) return err('Limit 0–1000 oralig‘ida bo‘lsin'); s.limit = n; }
         if (Array.isArray(m.words)) s.words = m.words.map(w => clean(w).toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 300);
-        if (m.slow != null) { const n = Math.round(Number(m.slow)); if (!(n >= 0 && n <= 60)) return err('Sekin rejim 0–60 soniya oralig‘ida bo‘lsin'); s.slow = n; }
+        if (m.slow != null) { const n = Math.round(Number(m.slow)); if (!(n >= 0 && n <= 3600)) return err('Sekin rejim 0–3600 soniya oralig‘ida bo‘lsin'); s.slow = n; }
+        if (m.perm && typeof m.perm === 'object') for (const k of ['txt', 'img', 'link', 'rx']) if (typeof m.perm[k] === 'boolean') s.perm[k] = m.perm[k];
+        if (m.welcome && typeof m.welcome === 'object') s.welcome = { on: !!m.welcome.on, x: clean(m.welcome.x).slice(0, 600) || s.welcome.x };
+        if (['all', 'some', 'off'].includes(m.rxMode)) s.rxMode = m.rxMode;
+        if (Array.isArray(m.rxSet)) { const l = m.rxSet.filter(rxOk).slice(0, 10); if (l.length) s.rxSet = l; }
         store.save();
-        out({ type: 'pcCfg', limit: s.limit, words: s.words, slow: s.slow });
+        out(cfgOut(s)); bc({ type: 'pcMe2', perm: s.perm, rxMode: s.rxMode, rxSet: s.rxSet });
         return;
       }
-      case 'pcCfgGet': out({ type: 'pcCfg', limit: s.limit, words: s.words, slow: s.slow }); return;
+      case 'pcCfgGet': out(cfgOut(s)); return;
       case 'pcTitle': {
         if (!admin) return err('Unvonni faqat admin beradi');
         const target = String(m.u || ''); if (!isAdm(target) && !s.mods[target]) return err('Unvon faqat admin va moderatorlarga beriladi');
@@ -531,6 +573,7 @@ function handle(c, m, clients, send) {
 // a'zolar: adminlar, moderatorlar, keyin chatga yozganlar va onlayn odamlar (onlaynlar birinchi)
 let totC = { t: 0, n: 0 };
 function totalMembers() { if (Date.now() - totC.t > 60e3) totC = { t: Date.now(), n: members('', 0).total }; return totC.n; }
+function cfgOut(s) { return { type: 'pcCfg', limit: s.limit, words: s.words, slow: s.slow, perm: s.perm, welcome: s.welcome, rxMode: s.rxMode, rxSet: s.rxSet }; }
 function members(q, off) {
   const us = store.users(), on = online(), s = root(), ql = q.trim().toLowerCase();
   const card = uid => { const u = us[uid] || {}; return { u: uid, n: u.name || '?', elo: Math.round(u.elo || 0), pr: !!store.isPremium(u), av: !!store.avOf(u), on: on.has(uid), ls: u.lastSeen || 0 }; };
