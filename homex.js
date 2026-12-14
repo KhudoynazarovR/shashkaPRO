@@ -222,21 +222,22 @@
     '@keyframes hxPulse{0%{transform:scale(1);opacity:.75}100%{transform:scale(2.6);opacity:0}}' +
     '@keyframes hxFlick{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.18) rotate(-7deg)}}' +
     '@keyframes hxIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}' +
+    // ⚡ bezak animatsiyalari 3 marta o'ynab to'xtaydi (ilgari cheksiz edi — jim turgan bosh sahifada ham har kadr ish bo'lardi). Lenta (hxTk) — mazmun, cheksiz qoladi.
     '@keyframes hxGlow{0%,100%{opacity:.25}50%{opacity:.85}}' +
     '@keyframes hxCoin{0%,78%,100%{transform:rotateY(0)}89%{transform:rotateY(180deg)}}' +
     '@keyframes hxWig{0%,84%,100%{transform:rotate(0)}88%{transform:rotate(-14deg)}92%{transform:rotate(12deg)}96%{transform:rotate(-6deg)}}' +
-    D3 + ' .hxIc{animation:hxFloat 3.2s ease-in-out infinite!important}' + D3 + ' #hxPzT .hxIc{animation-delay:.5s!important}' + D3 + ' #nvBotRow .hxIc{animation-delay:1s!important}' +
+    D3 + ' .hxIc{animation:hxFloat 3.2s ease-in-out 3!important}' + D3 + ' #hxPzT .hxIc{animation-delay:.5s!important}' + D3 + ' #nvBotRow .hxIc{animation-delay:1s!important}' +
     H + ' #pfCard,' + H + ' #hxFrB,' + D3 + '>div,' + H + ' #hxRec,' + H + ' #hxLvW,' + H + ' #hxRt,' + H + ' #hxFrs{animation:none!important}' +
     H + ' #hxRec{animation-delay:.28s!important}' + H + ' #hxFrs{animation-delay:.42s!important}' +
-    H + ' #hxBell i:not(:empty){animation:hxFlick 1.6s ease-in-out infinite!important}' +
+    H + ' #hxBell i:not(:empty){animation:hxFlick 1.6s ease-in-out 3!important}' +
     H + ' #hxFrB{animation-delay:.06s!important}' + D3 + ' #nvMemRow{animation-delay:.12s!important}' + D3 + ' #hxPzT{animation-delay:.18s!important}' + D3 + ' #nvBotRow{animation-delay:.24s!important}' + H + ' #hxLvW{animation-delay:.3s!important}' + H + ' #hxRt{animation-delay:.36s!important}' +
-    H + ' #hxFrB::after{content:""!important;display:block!important;position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);animation:hxShine 3.6s ease-in-out infinite!important;pointer-events:none}' +
-    H + ' #hxFrB .hxEc{animation:hxWig 4s ease-in-out infinite!important}' +
-    H + ' #hxChips #dqCard .f{display:inline-block!important;animation:hxFlick 1.8s ease-in-out infinite!important}' +
-    H + ' #pfCard .pfCo{animation:hxCoin 4.5s ease-in-out infinite!important}' +
-    '#lbPanel #lbPl .lbtb .lbtOn::after{content:""!important;display:block!important;position:absolute;inset:0;border-radius:50%;background:#22c55e;animation:hxPulse 1.6s ease-out infinite!important}' +
-    '#lbPanel #hzLive .hzLvH>span::before{animation:hxGlow 1.4s ease-in-out infinite!important}' +
-    '#nvPlayBtn{overflow:visible!important}#nvPlayBtn::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 20px 4px rgba(132,204,22,.6);animation:hxGlow 2.4s ease-in-out infinite;pointer-events:none}';
+    H + ' #hxFrB::after{content:""!important;display:block!important;position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);animation:hxShine 3.6s ease-in-out 3 forwards!important;pointer-events:none}' +
+    H + ' #hxFrB .hxEc{animation:hxWig 4s ease-in-out 3!important}' +
+    H + ' #hxChips #dqCard .f{display:inline-block!important;animation:hxFlick 1.8s ease-in-out 3!important}' +
+    H + ' #pfCard .pfCo{animation:hxCoin 4.5s ease-in-out 3!important}' +
+    '#lbPanel #lbPl .lbtb .lbtOn::after{content:""!important;display:block!important;position:absolute;inset:0;border-radius:50%;background:#22c55e;animation:hxPulse 1.6s ease-out 3 forwards!important}' +
+    '#lbPanel #hzLive .hzLvH>span::before{animation:hxGlow 1.4s ease-in-out 3!important}' +
+    '#nvPlayBtn{overflow:visible!important}#nvPlayBtn::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 20px 4px rgba(132,204,22,.6);animation:hxGlow 2.4s ease-in-out 3 forwards;pointer-events:none}';
   var fxSt = document.createElement('style'); fxSt.id = 'hxFx';
   var RM = false; try { RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
   function fxSet(on) {

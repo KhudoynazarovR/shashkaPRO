@@ -30,3 +30,23 @@ test('Android runtime and active source defaults no longer use the old hosting h
  }
  assert.equal(JSON.parse(src('android-app/capacitor.config.json')).server.url,'https://shashkapro.uz');
 });
+test('legacy players list goes only to legacy register clients',()=>{
+ const code=extract(src('server.js'),'function notifyPlayers() {','function makeMatch(');
+ let lists=0;const got=[];
+ const clients=new Map([['a',{id:'a',legacy:true,ws:{readyState:1,send:s=>got.push(s)}}],['b',{id:'b',ws:{readyState:1,send:()=>assert.fail('modern client got legacy list')}}],['c',{id:'c',legacy:true,ws:{readyState:3,send:()=>assert.fail('closed')}}]]);
+ const notify=vm.runInNewContext(code+'\nnotifyPlayers',{clients,playerList:()=>{lists++;return [{id:'a'}];}});
+ notify();assert.equal(got.length,1);assert.equal(JSON.parse(got[0]).type,'players');assert.equal(lists,1);
+ clients.delete('a');notify();assert.equal(lists,1);
+ const s=src('server.js');assert(s.includes('c.legacy = true;'));assert(/type: "registered",\s*id: c\.id,\s*players: \[\],/.test(s));
+});
+test('lobby hello sends state at once and reuses a fresh shared part',()=>{
+ const s=src('lobby.js'),code=extract(s,'  let sharedCache = null;','  function push() {');
+ let now=1000,shared=0;const sent=[];
+ const stateNow=vm.runInNewContext(code+'\nstateNow',{Date:{now:()=>now},sharedJson:()=>{shared++;return '"players":[],"tournaments":[]';},statePer:()=>({type:'lbState',me:{uid:'1'}}),lbClients:()=>[{lb:{uid:'1'}}],console:{log:()=>{}}});
+ const c=o=>Object.assign({lb:{uid:'1'},ws:{readyState:1,bufferedAmount:0,send:x=>sent.push(JSON.parse(x))}},o);
+ stateNow(c());assert.equal(sent.length,1);assert.equal(sent[0].type,'lbState');assert.deepEqual(sent[0].players,[]);
+ now+=1500;stateNow(c());assert.equal(shared,1);
+ now+=600;stateNow(c());assert.equal(shared,2);
+ stateNow(c({isBot:true}));stateNow(c({lb:{uid:'2',inRoom:true}}));stateNow(c({ws:{readyState:3,send:()=>assert.fail('closed')}}));assert.equal(sent.length,3);
+ assert(/stateNow\(c\);[^\n]*\n\s*push\(\);/.test(s));assert(s.includes('sharedCache = { at: t0, json: sh };'));
+});

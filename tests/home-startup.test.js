@@ -73,3 +73,30 @@ test('ordinary home preloads use content hashes and exclude game frames',()=>{
  assert(s.includes('["appmain.js", "arenaview.js", "lobbyclient.js", "homex.js"]'));
  assert(s.includes('rel="preload" as="script"'));assert(s.includes('fileHash(f)'));
 });
+test('online list cache: compact save, 15 minute age and same user only',()=>{
+ const raw=src('lobbyclient.js'),a=raw.indexOf('    var PL_KEY = "lbPlCache"'),b=raw.indexOf('    function presenceLabel(',a);
+ assert(a>=0&&b>a);
+ const store={};let now=1e9;
+ const ls={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=String(v);}};
+ const run=(uid,S)=>vm.runInNewContext('(function(){'+raw.slice(a,b)+';return {get:function(){return plCache},save:savePlCache}})()',{localStorage:ls,Date:{now:()=>now},tg:{initDataUnsafe:{user:{id:uid}}},S});
+ run(7,{me:{uid:'7'},players:[{uid:'7',name:'Men',elo:1200,room:'x',sec:90,busy:false},{uid:'g_1',name:'Mehmon',elo:null},{uid:'bot_x',name:'X',adm:1}]}).save();
+ const saved=JSON.parse(store.lbPlCache);
+ assert.deepEqual(saved.p,[{uid:'7',name:'Men',elo:1200},{uid:'g_1',name:'Mehmon',elo:null}]);assert.equal(saved.me,'7');
+ assert.equal(run(7,{}).get().p.length,2);assert.equal(run(8,{}).get(),null);
+ now+=15*60000+1;assert.equal(run(7,{}).get(),null);
+ assert(raw.includes('S = m; savePlCache();'));assert(raw.includes('(fromCache ? all.slice() : displayPresence(all, Date.now()))'));
+ assert(raw.includes("(fromCache ? (p.uid === me ? \"<i class='muted'>Bu siz</i>\" : \"\") :"));
+});
+test('live tables use the lobby connection, not a second WebSocket',()=>{
+ const raw=src('lobbyclient.js'),a=raw.indexOf('  var list = [], sig = "", box = null, n = 0;'),b=raw.indexOf('})();',a);
+ assert(a>=0&&b>a);const live=raw.slice(a,b);
+ assert(!live.includes('new WebSocket'));assert(live.includes('window.__lbLiveAsk'));assert(live.includes('window.__lvLive = function'));
+ assert(raw.includes('if (m.type === "roomLive") { if (window.__lvLive) window.__lvLive(m); return; }'));
+ assert(raw.includes("window.__lbLiveAsk = function () { if (ws && ws.readyState === 1 && ready)"));
+ assert.equal((raw.match(/new WebSocket\(/g)||[]).length,2);
+});
+test('home decorations stop after a few plays and daily pulse avoids box-shadow',()=>{
+ const h=src('homex.js'),d=src('dailyq.js');
+ assert.deepEqual(h.match(/animation:[^;}'"]*infinite/g),['animation:hxTk 40s linear infinite']);
+ assert(!/animation:dqP[^;}']*infinite/.test(d));const kf=d.match(/@keyframes dqP\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/);assert(kf&&!kf[0].includes('box-shadow'),'dqP keyframes');assert(d.includes('@keyframes dqP{50%{opacity:.72}}'));
+});

@@ -34,7 +34,7 @@
     '#dqOv .dy{background:#141040;border-radius:12px;padding:6px 0 5px;text-align:center;font-size:11px;color:#bab7e8;border:2px solid transparent}' +
     '#dqOv .dy i{display:block;font-style:normal;font-size:20px;line-height:1.3}#dqOv .dy b{display:block;font-size:13px;color:#fff}' +
     '#dqOv .dy.ok{background:#3b2a05;color:#ffcf3f}#dqOv .dy.ok b{color:#ffcf3f}' +
-    '#dqOv .dy.now{border-color:#ffcf3f;background:#4a3a0a;animation:dqP 1.2s infinite}@keyframes dqP{50%{box-shadow:0 0 14px rgba(255,207,63,.6)}}' +
+    '#dqOv .dy.now{border-color:#ffcf3f;background:#4a3a0a;box-shadow:0 0 10px rgba(255,207,63,.45);animation:dqP 1.2s ease-in-out 4}@keyframes dqP{50%{opacity:.72}}' +   // ⚡ ilgari cheksiz box-shadow — har kadr qayta chizilardi (oyna ochiq turganda protsessor 33% band)
     '#dqOv .dy.big{background:linear-gradient(180deg,#5b2bb5,#2a2470)}' +
     '#dqOv .go{display:block;width:100%;border:0;border-radius:14px;padding:13px;margin-top:10px;font:900 17px system-ui,Roboto,sans-serif;color:#2a1600;background:linear-gradient(90deg,#ffcf3f,#ff9f1a);box-shadow:0 3px 0 #a3600a}' +
     '#dqOv .go:disabled{background:#3a3570;color:#bab7e8;box-shadow:none}' +
@@ -44,7 +44,7 @@
     '#dqOv .bar{height:8px;background:#141040;border-radius:5px;margin-top:6px;overflow:hidden}#dqOv .bar i{display:block;height:100%;background:linear-gradient(90deg,#4ade80,#16a34a);border-radius:5px}' +
     '#dqOv .q small{font-size:12px;color:#bab7e8}' +
     '#dqOv .q button{border:0;border-radius:12px;padding:9px 12px;font:900 14px system-ui,Roboto,sans-serif;min-width:78px;flex:none}' +
-    '#dqOv .q .rw{background:#352d86;color:#ffcf3f}#dqOv .q .cl{background:#16a34a;color:#fff;box-shadow:0 3px 0 #0d6b30;animation:dqP 1.2s infinite}#dqOv .q .dn{background:transparent;color:#4ade80}' +
+    '#dqOv .q .rw{background:#352d86;color:#ffcf3f}#dqOv .q .cl{background:#16a34a;color:#fff;box-shadow:0 3px 0 #0d6b30;animation:dqP 1.2s ease-in-out 4}#dqOv .q .dn{background:transparent;color:#4ade80}' +
     '#dqOv .chest{display:flex;align-items:center;gap:10px}#dqOv .chest .ic{font-size:34px}#dqOv .chest .tx{flex:1;font-weight:800}#dqOv .chest small{display:block;font-weight:600;color:#bab7e8;font-size:12px}' +
     '#dqOv .chest button{border:0;border-radius:12px;padding:10px 12px;font:900 14px system-ui,Roboto,sans-serif;background:#352d86;color:#bab7e8}#dqOv .chest button.on{background:linear-gradient(90deg,#ffcf3f,#ff9f1a);color:#2a1600}' +
     '#dqOv .shr{display:block;width:100%;border:0;border-radius:14px;padding:12px;margin-top:4px;font:800 15px system-ui,Roboto,sans-serif;color:#fff;background:#352d86}' +
@@ -57,7 +57,7 @@
     '#dqOv .mb .w{background:radial-gradient(circle at 40% 35%,#fff,#d9d2c3)}#dqOv .mb .b{background:radial-gradient(circle at 40% 35%,#555,#111)}' +
     '#dqOv .mb .k::after{content:"♛";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#e0a800;font-size:11px}' +
     '#dqOv .ban .gt{flex:1;min-width:0;padding-right:4px}#dqOv .ban .gt b{display:block;font-size:19px;line-height:1.2;margin-top:2px;padding-right:38px}#dqOv .ban .gt small{display:block;margin-top:5px;font-size:13px;color:#d6d3ff;font-weight:600}#dqOv .ban .gt .hi{color:#ffcf3f;font-weight:700;padding-right:40px}' +
-    '#dqOv .pzb{display:block;width:100%;margin-top:8px;border:0;border-radius:12px;padding:11px 8px;font:900 15px system-ui,Roboto,sans-serif;color:#fff;background:linear-gradient(90deg,#22c55e,#16a34a);box-shadow:0 3px 0 #0d6b30;animation:dqP 1.4s infinite}#dqOv .pzb.dn{background:#2a2470;color:#4ade80;box-shadow:none;animation:none}' +
+    '#dqOv .pzb{display:block;width:100%;margin-top:8px;border:0;border-radius:12px;padding:11px 8px;font:900 15px system-ui,Roboto,sans-serif;color:#fff;background:linear-gradient(90deg,#22c55e,#16a34a);box-shadow:0 3px 0 #0d6b30;animation:dqP 1.4s ease-in-out 4}#dqOv .pzb.dn{background:#2a2470;color:#4ade80;box-shadow:none;animation:none}' +
     '#dqOv .ld{text-align:center;padding:30px 0;color:#bab7e8;font-weight:700}' +
     // bosh sahifadagi karta
     '#dqCard{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;cursor:pointer;color:#fff;background:linear-gradient(90deg,#e8590c,#f59f00);box-shadow:0 3px 0 #8a3a06;font-family:system-ui,Roboto,sans-serif;box-sizing:border-box;position:relative}' +

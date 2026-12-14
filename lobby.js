@@ -770,6 +770,19 @@ function createLobby({ send, clients, roomsApi }) {
     return JSON.stringify(sh).slice(1, -1);
   }
   let pushMs = 0;   // oxirgi yuborish qancha vaqt oldi — og'ir bo'lsa keyingisi kechroq (yuk ostida server bo'g'ilmasin)
+  let sharedCache = null;   // { at, json } — oxirgi hisoblangan umumiy qism
+  // ⚡ Yangi kirgan (yoki qayta ulangan) odamga holat DARHOL — push taymerini (250–1500 ms) kutmasdan.
+  // Umumiy qism 2 s ichida hisoblangan bo'lsa qayta ishlatiladi (ko'p kishi birdan kirsa server bo'g'ilmasin);
+  // undan keyingi push baribir eng yangisini yuboradi.
+  function stateNow(c) {
+    try {
+      if (!c || !c.lb || c.isBot || c.lb.inRoom || !c.ws || c.ws.readyState !== 1 || c.ws.bufferedAmount > 512 * 1024) return;
+      const now = Date.now();
+      if (!sharedCache || now - sharedCache.at > 2000) sharedCache = { at: now, json: sharedJson() };
+      const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
+      c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedCache.json + '}');
+    } catch (e) { console.log('[lobby] darhol holat:', e.message); }
+  }
   function push() {
     if (pushTimer) return;
     pushTimer = setTimeout(() => {
@@ -778,6 +791,7 @@ function createLobby({ send, clients, roomsApi }) {
       const L = lbClients().filter(c => !c.isBot && c.ws && c.ws.readyState === 1);
       if (!L.length) return;
       const sh = sharedJson(), onSet = new Set(lbClients().map(x => String(x.lb.uid)));
+      sharedCache = { at: t0, json: sh };
       for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) continue; c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sh + '}'); } catch (e) {} }
       pushMs = Date.now() - t0;
       if (pushMs > 300) console.log('[lobby] holat yuborish ' + pushMs + ' ms, ' + L.length + ' kishi, ' + Math.round(sh.length / 1024) + ' KB');
@@ -2071,6 +2085,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name, _campaignStart:campaignStart }, false); } catch (e) {} }
     if (m.presenceV === 1 && !c.lb.inRoom) { try { send(c.ws, initialPresence(c)); } catch (e) {} }
     for (const t of tournaments.values()) { const p = t.players.get(uid); if (p) p.name = name; }
+    stateNow(c);   // o'yinchilar ro'yxati darhol (ilgari push taymeri 250–1500 ms kutilardi)
     push();
     if (!c.lb.inRoom) resumeDraughtsArena(c);
     pendingGame(c);
