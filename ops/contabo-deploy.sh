@@ -53,6 +53,30 @@ if "$pull"; then
     exit 0
   fi
 fi
+# O'yin ketayotganda qayta ishga tushirmaymiz: o'yinchilar «Tizim yangilanmoqda» oynasini ko'radi,
+# xotiradagi o'yinlar (Ugolki, Xotira) yo'qoladi. Taymer har daqiqada qayta tekshiradi.
+# Eng ko'pi bilan MAX_WAIT soniya kutiladi, keyin baribir chiqariladi.
+state_dir=${STATE_DIRECTORY:-/var/lib/shashkapro-auto-deploy}
+mkdir -p "$state_dir"
+pending="$state_dir/pending-release"
+max_wait=${SHASHKAPRO_DEPLOY_MAX_WAIT:-1200}
+if [[ ! -f "$pending" || $(sed -n 1p "$pending") != "$target" ]]; then
+  printf '%s\n%s\n' "$target" "$(date +%s)" > "$pending"
+fi
+since=$(sed -n 2p "$pending")
+live=$(curl --fail --silent --max-time 5 -H 'Cache-Control: no-cache' "https://shashkapro.uz/health?live=1" |
+  node -e '
+    let s = "";
+    process.stdin.on("data", d => s += d);
+    process.stdin.on("end", () => { try { console.log(Number(JSON.parse(s).live) || 0); } catch (e) { console.log(0); } });
+  ') || live=0
+waited=$(( $(date +%s) - since ))
+if (( live > 0 && waited < max_wait )); then
+  echo "Deploy deferred: $live active games (waited ${waited}s of ${max_wait}s). The timer will retry."
+  exit 0
+fi
+rm -f "$pending"
+
 if git rev-parse --verify -q MERGE_HEAD >/dev/null ||
    git rev-parse --verify -q CHERRY_PICK_HEAD >/dev/null ||
    git rev-parse --verify -q REVERT_HEAD >/dev/null; then
