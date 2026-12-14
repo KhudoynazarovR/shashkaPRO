@@ -198,7 +198,8 @@ function handle(c, m, clients) {
       r.watch = r.watch || new Map(); r.watch.set(c.id, c.ws); watching.set(c.id, r.code); push(r);
       return true;
     }
-    if (!p && (r.inline || r.gt) && r.p.length >= 2) { r.watch = r.watch || new Map(); r.watch.set(c.id, c.ws); watching.set(c.id, r.code); push(r); return true; }
+    if (!p && (r.inline || r.gt || r.pt) && r.p.length >= 2) {   // 👁 mini o'yinlar zalidan «Tomosha» (pt — navbat/taklif xonasi)
+       r.watch = r.watch || new Map(); r.watch.set(c.id, c.ws); watching.set(c.id, r.code); push(r); return true; }
     if (!p) {
       if (r.p.length >= 2) return send(c.ws, { type: 'mmErr', msg: r.inv && r.inv[u.uid] ? 'Kechikdingiz — boshqa o‘yinchi birinchi qabul qildi' : 'Bu o‘yinda allaqachon 2 kishi bor' }), true;
       p = { uid: u.uid, name: u.name }; r.p.push(p);

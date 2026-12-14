@@ -246,6 +246,11 @@ async function onMessage(msg) {
     }
     return;
   }
+  if (["/ugolki", "/xotira", "/gomoku", "/go"].includes(name)) {   // 🎮 mini o'yin: shu guruh + belgilangan guruhlar + ilovadagi zal
+    if (!msg.chat || !['group','supergroup'].includes(msg.chat.type)) return;
+    try { const e = await require('./mgplay.js').groupCommand(msg, { "/ugolki": "ug", "/xotira": "mm", "/gomoku": "gomoku", "/go": "go" }[name], text.split(/\s+/).slice(1).join(" ")); if (e) { const r = await api("sendMessage", { chat_id: msg.chat.id, text: e, disable_notification: true }); if (r && r.result) setTimeout(() => api("deleteMessage", { chat_id: msg.chat.id, message_id: r.result.message_id }).catch(() => {}), 8000); } } catch (e) { console.log('[mg buyruq]', e.message); }
+    return;
+  }
   if (name === "/raqib") { await require("./gboard.js").cmdSeek(msg); return; }
   if (name === "/stop") { await require("./gboard.js").cmdStop(msg); return; }
   if (name === "/doska") { await require("./gboard.js").cmd(msg); return; }   // 🎲 tugmali doska
@@ -340,7 +345,7 @@ async function start() {
   try { await api("deleteWebhook"); } catch (e) {}
   try {
     await api("setMyCommands", {
-      commands: [{ command: "shashkapro", description: "🎮 Mini-ilovada yangi o‘yin (3+2)" }, { command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "raqib", description: "🔍 Raqib qidirish" }, { command: "stop", description: "🛑 Qidiruvni to‘xtatish" }, { command: "profil", description: "👤 Telegram shashka profili" }, { command: "top", description: "📊 Umumiy TOP 50" }]
+      commands: [{ command: "shashkapro", description: "🎮 Mini-ilovada yangi o‘yin (3+2)" }, { command: "new", description: "Yangi shashka xonasi" }, { command: "doska", description: "Telegram ichida shashka o‘ynash (5+3)" }, { command: "kubok", description: "🏆 Guruh kubogi (masalan: /kubok 3+2 20:00)" }, { command: "raqib", description: "🔍 Raqib qidirish" }, { command: "ugolki", description: "🏁 Ugolki: raqib qidirish (masalan: /ugolki 5+3)" }, { command: "xotira", description: "🧠 Xotira: raqib qidirish" }, { command: "gomoku", description: "⭕ Gomoku: raqib qidirish" }, { command: "go", description: "⚪ Go 9×9: raqib qidirish" }, { command: "stop", description: "🛑 Qidiruvni to‘xtatish" }, { command: "profil", description: "👤 Telegram shashka profili" }, { command: "top", description: "📊 Umumiy TOP 50" }]
     });
   } catch (e) {}
   console.log("[bot] ishga tushdi: @" + BOT);
@@ -383,7 +388,7 @@ async function start() {
     try { if (q.data && q.data.indexOf('pzr:') === 0 && await require('./pzchk.js').onCallback(q)) return; } catch (e) { console.log('[pzchk]', e.message); }
     try { if (q.data && q.data.indexOf('kn:') === 0 && await require('./kanal.js').onCallback(q)) return; } catch (e) { console.log('[kanal]', e.message); }
     try { if (q.data && q.data.indexOf('mg:') === 0 && await require('./memguard.js').onCallback(q)) return; } catch (e) { console.log('[xotira]', e.message); }
-    try { if (q.data && /^mg[AD]:/.test(q.data) && await require('./mgplay.js').onCallback(q)) return; } catch (e) { console.log('[mg]', e.message); }   // ⚔ mini o'yinga taklif: Qabul / Rad
+    try { if (q.data && /^mg[ADX]:/.test(q.data) && await require('./mgplay.js').onCallback(q)) return; } catch (e) { console.log('[mg]', e.message); }   // ⚔ mini o'yinga taklif: Qabul / Rad
     try { if (q.data && q.data.indexOf('ig:') === 0 && await require('./social.js').onCallback(q)) return; } catch (e) { console.log('[ig]', e.message); }
     try { if (q.data && q.data.indexOf('el:') === 0 && await require('./elon.js').onCallback(q)) return; } catch (e) { console.log('[elon]', e.message); }
     try { if (q.data && q.data.indexOf('md:') === 0 && await require('./mod.js').onCallback(q)) return; } catch (e) { console.log('[mod]', e.message); }

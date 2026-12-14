@@ -31,7 +31,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Turnirlar ro'yxati / ko'rinishi | `tlist.js`, `tview.js`, `tarena.js` |
 | Masalalar: xarita, ro'yxat, tur | `pzmapview.js`, `pzhub.js`, `pztview.js`, `pztour.js` |
 | Qahramon chizmalari (SVG, `heroSvg('g300')` = Qor malikasi) | `pzmapview.js` |
-| Mini o'yinlar markazi | `mghub.js` · Xotira: `memori.js`, `memroom.js` |
+| Mini o'yinlar zali (rangli kartalar, jonli o'yinlar, onlayn o'yinchilar, «Reyting» oynasi, pastda «O‘ynash») | `mghub.js` (server: `mgplay.js`; guruhga e'lon va /ugolki /xotira /gomoku /go buyruqlari ham shu yerda) · Xotira: `memori.js`, `memroom.js` |
 | Debyutlar / tuzoqlar | `debyut.js`, `tuzoq.js`, `idf780.js` |
 | DragonBOT e'loni («TEZ KUNDA» qatori, `spDragonRow`) | `dragon.js` |
 | King Kong admin paneli / repertuar | `kkpanel.js`, `kkrep.js` |
