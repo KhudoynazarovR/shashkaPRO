@@ -13,7 +13,16 @@ const DIR = process.env.PCHAT_DIR || path.join(__dirname, 'data', 'pchat');
 
 const MEM = 200, PAGE = 50, MAX_TEXT = 1000, SLOW_MS = 5000, TYPING_MS = 2000;
 const DEF_LIMIT = 10, MAX_PINS = 5, LOG_KEEP = 300, MENTION_GAP = 10 * 60e3, EDIT_MS = 48 * 3600e3;
-const RX_KEYS = ['t', 'f', 'h'];
+const RX_KEYS = ['t', 'f', 'h'];   // eski kalitlar: 👍 🔥 😂
+const RX_MAX = 10;   // bitta xabarda ko'pi bilan shuncha xil emoji
+// reaksiya kaliti: eski uchtasi yoki bitta emoji (klaviaturadan) — matn, harf, bir nechta belgi o'tmaydi
+function rxOk(k) {
+  if (RX_KEYS.includes(k)) return true;
+  if (typeof k !== 'string' || !k || k.length > 16 || /[\p{L}\p{N}\s<>]/u.test(k.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, ''))) return false;
+  let n = 0; try { for (const g of new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(k)) { n++; if (!/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]/u.test(g.segment)) return false; } } catch (e) { return false; }
+  return n === 1;
+}
+function rxKeys(m) { return Object.keys(m.r || {}).filter(k => (m.r[k] || []).length); }
 const LINK = /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|\b[\w-]+\.(com|ru|uz|net|org|me|io|xyz|info|site|online)\b)/i;
 // o'zimizning havolalar (turnir, partiya, bot, kanal) — hamma yubora oladi; mijozda karta bo'lib chiqadi
 const OWN = /(?:https?:\/\/)?(?:www\.)?(?:shashkapro\.uz(?![\w-]|\.\w)|t\.me\/(?:DraughtsPRObot|Draughts_uz)(?![\w-]))(?:[\/?#][^\s]*)?/gi;
@@ -63,11 +72,11 @@ function pub(m) {
   o.x = m.x;
   if (m.ed) o.ed = 1;
   if (m.rp) o.rp = m.rp;
-  const r = {}; RX_KEYS.forEach(k => { const a = m.r && m.r[k]; if (a && a.length) r[k] = a.length; });
+  const r = {}; rxKeys(m).forEach(k => { r[k] = m.r[k].length; });
   o.r = r;
   return o;
 }
-function myRx(m, uid) { if (!m.r) return ''; for (const k of RX_KEYS) if ((m.r[k] || []).includes(String(uid))) return k; return ''; }
+function myRx(m, uid) { if (!m.r) return ''; for (const k of Object.keys(m.r)) if ((m.r[k] || []).includes(String(uid))) return k; return ''; }
 
 // ---------- saqlash
 async function ensure() {
@@ -266,11 +275,13 @@ function handle(c, m, clients, send) {
       }
       case 'pcReact': {
         if (!c.lb.tg || isGuestUid(uid)) return err('Reaksiya uchun Telegram orqali kiring');
-        if (!RX_KEYS.includes(m.k)) return;
+        if (m.k === '👍' || m.k === '🔥' || m.k === '😂') m.k = { '👍': 't', '🔥': 'f', '😂': 'h' }[m.k];   // eski kalitlar bilan bitta sanalsin
+        if (!rxOk(m.k)) return err('Reaksiya uchun bitta emoji tanlang');
         const t = await findMsg(m.id); if (!t || t.s || t.del) return;
         t.r = t.r || {}; const had = myRx(t, uid);
-        RX_KEYS.forEach(k => { t.r[k] = (t.r[k] || []).filter(x => x !== uid); });
-        if (had !== m.k) t.r[m.k].push(uid);
+        if (had !== m.k && !(t.r[m.k] || []).length && rxKeys(t).filter(k => k !== had || t.r[k].length > 1).length >= RX_MAX) return err('Bu xabarda ' + RX_MAX + ' xil reaksiya bor — mavjudlaridan birini tanlang');
+        Object.keys(t.r).forEach(k => { t.r[k] = (t.r[k] || []).filter(x => x !== uid); if (!t.r[k].length) delete t.r[k]; });
+        if (had !== m.k) (t.r[m.k] = t.r[m.k] || []).push(uid);
         persist(t);
         bc({ type: 'pcRx', id: t.id, r: pub(t).r });
         out({ type: 'pcMyRx', id: t.id, k: had === m.k ? '' : m.k });

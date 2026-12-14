@@ -5,6 +5,21 @@
   var C = { bg: '#141040', card: '#1f1a5c', me: '#6d3df2', them: '#2a2470', line: '#ffffff1a', mut: '#ffffffa6', acc: '#8ee6ad', red: '#e5484d', gold: '#f5b841' };
   var BTN = 'border:0;border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer;color:#fff;';
   var RX = [['t', '👍'], ['f', '🔥'], ['h', '😂']];
+  var RXL = { t: '👍', f: '🔥', h: '😂' }, RXDEF = ['👍', '🔥', '😂', '❤️', '👏'];
+  function rxLabel(k) { return RXL[k] || k; }
+  function rxKey(e) { for (var k in RXL) if (RXL[k] === e) return k; return e; }
+  function oneEmoji(v) {
+    v = String(v || '').trim(); if (!v || v.length > 16) return '';
+    try { var g = Array.from(new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(v)); if (g.length !== 1) return ''; v = g[0].segment; } catch (e) { return ''; }
+    return /\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]/u.test(v) && !/[\p{L}\p{N}]/u.test(v.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '')) ? v : '';
+  }
+  // tez reaksiyalar: chatda eng ko'p ishlatilganlari
+  function topRx() {
+    var c = {}; (S.msgs || []).forEach(function (m) { for (var k in (m.r || {})) c[rxLabel(k)] = (c[rxLabel(k)] || 0) + m.r[k]; });
+    var l = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 5);
+    RXDEF.forEach(function (e) { if (l.length < 5 && l.indexOf(e) < 0) l.push(e); });
+    return l;
+  }
   var AVC = ['#c2410c', '#0e7490', '#7c3aed', '#be185d', '#0f766e', '#4d7c0f', '#b45309', '#1d4ed8'];
   var NC = ['#8ee6ad', '#7cc4ff', '#ffb38a', '#f5a3c7', '#c4b5fd', '#fcd34d', '#67e8f9', '#fda4af'];   // ism ranglari (har odamga o'zi)
   // fon naqshi: shashka toshlari, doskachalar, toj — juda xira
@@ -251,12 +266,12 @@
       if (m.rp) { var q = el('div', 'font-size:12px;border-left:2px solid ' + C.acc + ';padding-left:7px;margin:2px 0 4px;color:#ffffffbf;cursor:pointer;overflow:hidden;max-height:34px'); q.appendChild(el('b', 'display:block;font-size:11px', m.rp.n)); q.appendChild(document.createTextNode(m.rp.x)); q.onclick = function (e) { e.stopPropagation(); jump(m.rp.id); }; b.appendChild(q); }
       var tx = textNode(m.x); tx.appendChild(tmE); b.appendChild(tx);
       var lk = links(m.x)[0]; if (lk) b.appendChild(linkCard(lk, mine));
-      var rk = RX.filter(function (x) { return ((m.r || {})[x[0]] || 0) > 0; });
+      var rk = Object.keys(m.r || {}).filter(function (k) { return m.r[k] > 0; }).sort(function (a, b) { return m.r[b] - m.r[a]; });
       if (rk.length) {
         var rr = el('div', 'display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;clear:both');
-        rk.forEach(function (x) {
-          var on = S.my[m.id] === x[0], rb = el('button', 'border:0;border-radius:10px;padding:1px 7px;font-size:12px;cursor:pointer;color:#fff;background:' + (on ? (mine ? '#ffffff40' : C.me) : '#00000033'), x[1] + ' ' + m.r[x[0]]);
-          rb.onclick = function (e) { e.stopPropagation(); react(m, x[0]); }; rr.appendChild(rb);
+        rk.forEach(function (k) {
+          var on = S.my[m.id] === k, rb = el('button', 'border:0;border-radius:10px;padding:1px 7px;font-size:12px;cursor:pointer;color:#fff;background:' + (on ? (mine ? '#ffffff40' : C.me) : '#00000033'), rxLabel(k) + ' ' + m.r[k]);
+          rb.onclick = function (e) { e.stopPropagation(); react(m, k); }; rr.appendChild(rb);
         });
         b.appendChild(rr);
       }
@@ -332,11 +347,24 @@
     if (mine) mb.style.right = '10px'; else mb.style.left = Math.min(Math.max(10, r.left - br.left), br.width - 240) + 'px';
     return o;
   }
+  // «+»: klaviaturadagi istalgan emoji — bitta emoji kiritilishi bilan reaksiya bo'ladi
+  function pickEmoji(m) {
+    var o = el('div', 'position:absolute;inset:0;z-index:6;background:#0007;display:flex;align-items:flex-start;justify-content:center;padding-top:30%'); o.dataset.sheet = 1;
+    var bx = el('div', 'width:min(320px,90%);background:' + C.card + ';border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 24px #0008');
+    bx.appendChild(el('div', 'font-size:13px;color:' + C.mut, 'Klaviaturadan bitta emoji tanlang'));
+    var inp = el('input', 'border:1px solid ' + C.line + ';background:#0004;color:#fff;border-radius:12px;padding:10px;font:inherit;font-size:26px;text-align:center'); inp.setAttribute('aria-label', 'Emoji');
+    var er = el('div', 'font-size:12px;color:#ffb4b4;min-height:15px');
+    inp.oninput = function () { var e = oneEmoji(inp.value); if (e) { o.remove(); react(m, rxKey(e)); } else if (inp.value.trim()) { er.textContent = 'Faqat bitta emoji'; inp.value = ''; } };
+    var c = el('button', BTN + 'background:none;color:' + C.mut, 'Bekor qilish'); c.onclick = function () { o.remove(); };
+    bx.append(inp, er, c); o.appendChild(bx); o.onclick = function (e) { if (e.target === o) o.remove(); }; S.box.appendChild(o); inp.focus();
+  }
   function actions(m, anchor) {
     var me = S.me || {}, mine = m.u && m.u === me.uid, staff = !!me.role, rxRow = null;
     if (!me.guest) {
       rxRow = el('div', 'display:flex;gap:4px;align-self:' + (mine ? 'flex-end' : 'flex-start') + ';background:' + C.card + ';border-radius:22px;padding:4px;box-shadow:0 6px 24px #0008');
-      RX.forEach(function (x) { var on = S.my[m.id] === x[0], rb = el('button', 'border:0;border-radius:18px;width:40px;height:36px;font-size:20px;cursor:pointer;background:' + (on ? C.me : 'none'), x[1]); rb.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); react(m, x[0]); }; rxRow.appendChild(rb); });
+      topRx().forEach(function (e) { var k = rxKey(e), on = S.my[m.id] === k, rb = el('button', 'border:0;border-radius:18px;width:38px;height:36px;font-size:20px;cursor:pointer;background:' + (on ? C.me : 'none'), e); rb.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); react(m, k); }; rxRow.appendChild(rb); });
+      var plus = el('button', 'border:0;border-radius:18px;width:38px;height:36px;font-size:20px;cursor:pointer;color:#fff;background:#ffffff1a', '+'); plus.setAttribute('aria-label', 'Boshqa emoji');
+      plus.onclick = function () { var o = rxRow.closest('[data-sheet]'); if (o) o.remove(); pickEmoji(m); }; rxRow.appendChild(plus);
     }
     var canEdit = mine && !me.guest && !me.muted && Date.now() - m.t < 48 * 3600e3;
     popMenu(anchor || S.list, [

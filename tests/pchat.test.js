@@ -188,3 +188,18 @@ test('o‘z xabarini tahrirlash va o‘chirish; boshqanikini oddiy foydalanuvchi
   await go(d, { type: 'pcDel', id: 102 }); assert.match(last(d, 'pcErr').error, /admin va moderator/);
   await go(d, { type: 'pcDel', id: 101 }); assert.equal(last(o, 'pcDel').id, 101);
 });
+
+test('klaviatura emojisi bilan reaksiya: bitta emoji o‘tadi, matn o‘tmaydi, 👍 eski kalit bilan birga sanaladi, 10 xil chegara', async () => {
+  const now = Date.now();
+  pc._test.set([{ id: 201, t: now, u: '2', n: 'Akrom', x: 'Gol!', r: { t: ['1'] } }]);
+  const d = client('3'), o = client('2'); clients.clear(); clients.set(1, d); clients.set(2, o);
+  await go(d, { type: 'pcOpen' }); await go(o, { type: 'pcOpen' });
+  await go(d, { type: 'pcReact', id: 201, k: '❤️' }); assert.deepEqual(last(o, 'pcRx').r, { t: 1, '❤️': 1 });
+  await go(d, { type: 'pcReact', id: 201, k: '👍' }); assert.deepEqual(last(o, 'pcRx').r, { t: 2 }, 'almashtiradi va 👍 = t');
+  await go(d, { type: 'pcReact', id: 201, k: 'reklama' }); assert.match(last(d, 'pcErr').error, /bitta emoji/);
+  await go(d, { type: 'pcReact', id: 201, k: '👍👍' }); assert.match(last(d, 'pcErr').error, /bitta emoji/);
+  const r = {}; ['😀', '😁', '😃', '😄', '😅', '😆', '😉', '😊', '😋', '😎'].forEach((e, i) => { r[e] = ['x' + i]; });
+  pc._test.set([{ id: 202, t: now, u: '2', n: 'Akrom', x: 'Ko‘p', r }]);
+  await go(d, { type: 'pcReact', id: 202, k: '🤩' }); assert.match(last(d, 'pcErr').error, /10 xil/);
+  await go(d, { type: 'pcReact', id: 202, k: '😎' }); assert.equal(last(o, 'pcRx').r['😎'], 2, 'mavjudiga qo‘shilsa bo‘ladi');
+});
