@@ -218,7 +218,7 @@ function logAct(by, act, target, x) {
   const s = root(); s.log.push({ t: Date.now(), by: String(by), a: act, u: String(target || ''), x: String(x || '').slice(0, 120) });
   if (s.log.length > LOG_KEEP) s.log = s.log.slice(-LOG_KEEP);
 }
-function pinsPub() { return root().pins.map(p => ({ id: p.id, x: p.x, n: p.n })); }
+function pinsPub() { return root().pins.map(p => Object.assign({ id: p.id, x: p.x, n: p.n }, p.img ? { img: p.img } : {})); }
 
 // @eslatish: oxirgi yozganlar va onlayn odamlar ichidan ism bo'yicha, 10 daqiqada bir marta
 function mentions(m) {
@@ -307,7 +307,7 @@ function handle(c, m, clients, send) {
         if (at && !list.some(x => x.id === at)) { const i = msgs.findIndex(x => x.id === at); list = i >= 0 ? msgs.slice(Math.max(0, i - 25), i + 25) : (await older(at + 1, PAGE)).concat(msgs.filter(x => x.id > at).slice(0, 25)); }
         if (msgs.length && c.lb.tg) markSeen(uid, msgs[msgs.length - 1].id);
         out({ type: 'pcInit', msgs: list.map(pub), my: Object.fromEntries(list.map(x => [x.id, myRx(x, uid)]).filter(x => x[1])),
-          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0, pv: myVotes(list, uid), rd: rdFor(uid), total: totalMembers(), at: at || undefined, tail: !at || list[list.length - 1] === msgs[msgs.length - 1] });
+          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0, pv: myVotes(list, uid), rd: rdFor(uid), total: totalMembers(), photo: s.photo || '', at: at || undefined, tail: !at || list[list.length - 1] === msgs[msgs.length - 1] });
         return;
       }
       case 'pcClose': c.pc = false; return;
@@ -398,7 +398,7 @@ function handle(c, m, clients, send) {
       }
       case 'pcInfo': {
         const shared = msgs.filter(x => !x.s && !x.del && new RegExp(OWN.source, 'i').test(String(x.x || ''))).slice(-20).reverse();
-        out({ type: 'pcInfo', desc: s.desc || '', rules: s.rules || '', total: members('', 0).total, online: online().size, shared: shared.map(pub) });
+        out({ type: 'pcInfo', photo: s.photo || '', desc: s.desc || '', rules: s.rules || '', total: members('', 0).total, online: online().size, shared: shared.map(pub) });
         return;
       }
       // ✏️ o'z xabarini tahrirlash (48 soat ichida) — limit sanalmaydi, lekin havola/so'kinish qoidasi amal qiladi
@@ -440,6 +440,16 @@ function handle(c, m, clients, send) {
         bc({ type: 'pcMsg', m: pub(msg) }); nudge(msg); out({ type: 'pcOk', text: 'So‘rovnoma yuborildi' });
         return;
       }
+      // 🖼 guruh rasmi (sarlavhada): faqat admin; img bo'sh bo'lsa logotip qaytadi
+      case 'pcPhoto': {
+        if (!admin) return err('Guruh rasmini faqat admin o‘zgartiradi');
+        let id = '';
+        if (m.img) { try { id = saveImg(uid, m.img); } catch (e) { return err(e.message); } }
+        if (s.photo) rmImg(s.photo);
+        if (id) s.photo = id; else delete s.photo;
+        store.save(); bc({ type: 'pcPhoto', photo: s.photo || '' }); out({ type: 'pcOk', text: id ? 'Guruh rasmi yangilandi' : 'Logotip qaytarildi' });
+        return;
+      }
       case 'pcAbout': {
         if (!admin) return err('Faqat admin');
         s.desc = clean(m.desc).slice(0, 600); s.rules = clean(m.rules).slice(0, 1500); store.save();
@@ -458,7 +468,7 @@ function handle(c, m, clients, send) {
       case 'pcPin': {
         const t = await findMsg(m.id); if (!t || t.del || t.s) return;
         s.pins = s.pins.filter(p => p.id !== t.id);
-        if (m.on !== false) { s.pins.unshift({ id: t.id, x: String(t.x).slice(0, 160), n: hidden(t.u) ? 'Admin' : t.n }); s.pins = s.pins.slice(0, MAX_PINS); }
+        if (m.on !== false) { s.pins.unshift(Object.assign({ id: t.id, x: String(t.x).slice(0, 160), n: hidden(t.u) ? 'Admin' : t.n }, t.img ? { img: t.img } : {})); s.pins = s.pins.slice(0, MAX_PINS); }
         logAct(uid, m.on === false ? 'unpin' : 'pin', t.u, t.x); store.save();
         bc({ type: 'pcPins', pins: pinsPub() });
         return;

@@ -38,6 +38,7 @@
   var OWNRE = /(?:https?:\/\/)?(?:www\.)?(?:shashkapro\.uz(?![\w-]|\.\w)|t\.me\/(?:DraughtsPRObot|Draughts_uz)(?![\w-]))(?:[\/?#][^\s]*)?/gi;
   var ICO = {"search": "<svg aria-hidden=\"true\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-3.5-3.5\"/></svg>", "dots": "<svg aria-hidden=\"true\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><circle cx=\"12\" cy=\"5\" r=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"19\" r=\"2\"/></svg>", "back": "<svg aria-hidden=\"true\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 12H5M11 6l-6 6 6 6\"/></svg>"};
   var LOGO = '<img src="/app/icon-512.png" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">';
+  function logo() { return S && S.photo ? '<img src="/api/pchat/img?id=' + encodeURIComponent(S.photo) + '" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">' : LOGO; }
   var CK = 'pcCache2';   // oxirgi xabarlar telefonda: chat darhol ochiladi
   var S = null;   // ochiq oyna holati
 
@@ -147,7 +148,7 @@
     S.findB = el('button', IB + ';color:' + C.mut); S.findB.innerHTML = ICO.search; S.findB.setAttribute('aria-label', 'Qidiruv'); S.findB.onclick = function () { openSearch(); };
     var c1 = el('div', CAP + ';flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;height:44px;box-sizing:border-box');
     var c0 = el('button', CAP + ';flex:none;width:44px;height:44px;border:0;padding:0;display:flex;align-items:center;justify-content:center;color:' + C.tx + ';cursor:pointer'); c0.innerHTML = ICO.back; c0.setAttribute('aria-label', 'Orqaga'); c0.onclick = close;
-    var ga = el('span', 'flex:none;width:36px;height:36px;cursor:pointer'); ga.innerHTML = LOGO;
+    var ga = el('span', 'flex:none;width:36px;height:36px;cursor:pointer'); S.ga = ga; ga.innerHTML = logo();
     ga.onclick = function () { openInfo(); }; c1.append(ga, hb);
     var c2 = el('div', CAP + ';flex:none;display:flex;align-items:center;padding:0 4px;height:44px;box-sizing:border-box');
     var menuB = el('button', IB + ';color:' + C.mut); menuB.innerHTML = ICO.dots; menuB.setAttribute('aria-label', 'Menyu');
@@ -296,7 +297,7 @@
     S.pin.style.display = 'flex';
     var x = p[S.pinI % p.length]; S.pin.textContent = '';
     S.pin.appendChild(el('span', 'flex:none;width:2px;align-self:stretch;background:' + C.acc));
-    var pth = el('span', 'flex:none;width:34px;height:34px;border-radius:5px;overflow:hidden'); pth.innerHTML = '<svg aria-hidden="true" width="34" height="34" viewBox="0 0 8 8"><rect width="8" height="8" fill="#e8c46a"/><path fill="#6b4420" d="M1 0h1v1H1zM3 0h1v1H3zM5 0h1v1H5zM7 0h1v1H7zM0 1h1v1H0zM2 1h1v1H2zM4 1h1v1H4zM6 1h1v1H6zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM7 2h1v1H7zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM6 3h1v1H6zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM7 4h1v1H7zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4zM6 5h1v1H6z"/></svg>';
+    var pth = el('span', 'flex:none;width:34px;height:34px;border-radius:5px;overflow:hidden'); pth.innerHTML = x.img ? '<img src="/api/pchat/img?id=' + encodeURIComponent(x.img) + '" alt="" style="width:34px;height:34px;object-fit:cover;display:block">' : '<svg aria-hidden="true" width="34" height="34" viewBox="0 0 8 8"><rect width="8" height="8" fill="#e8c46a"/><path fill="#6b4420" d="M1 0h1v1H1zM3 0h1v1H3zM5 0h1v1H5zM7 0h1v1H7zM0 1h1v1H0zM2 1h1v1H2zM4 1h1v1H4zM6 1h1v1H6zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM7 2h1v1H7zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM6 3h1v1H6zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM7 4h1v1H7zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4zM6 5h1v1H6z"/></svg>';
     S.pin.appendChild(pth);
     var t = el('div', 'flex:1;min-width:0;display:flex;flex-direction:column');
     t.appendChild(el('b', 'font-size:12px;color:' + C.acc, 'Qadalgan xabar' + (p.length > 1 ? ' ' + (S.pinI % p.length + 1) + '/' + p.length : '')));
@@ -377,7 +378,8 @@
     return w;
   }
   // 🖼 rasm: telefonda kichraytiriladi (≤1280 px, ~450 KB gacha), keyin xabar bilan yuboriladi
-  function pickImg(f) {
+  function pickImg(f) { shrink(f, setImg); }
+  function shrink(f, done) {
     if (!/^image\//.test(f.type)) { S.err.textContent = 'Faqat rasm yuborish mumkin'; return; }
     var rd = new FileReader(); rd.onload = function () {
       var im = new Image(); im.onload = function () {
@@ -388,7 +390,7 @@
           out = cv.toDataURL('image/jpeg', tries[i][1]); if (out.length < 590000) break;
         }
         if (out.length >= 600000) { S.err.textContent = 'Rasm juda katta'; return; }
-        setImg(out);
+        done(out);
       };
       im.onerror = function () { S.err.textContent = 'Rasmni ochib bo‘lmadi'; }; im.src = rd.result;
     }; rd.readAsDataURL(f);
@@ -593,7 +595,7 @@
     var I = S.info; if (!I || !I.P.p.parentNode) return; var b = I.body; b.textContent = '';
     I.P.sub.textContent = d.total + ' a’zo · ' + d.online + ' onlayn';
     var top = el('div', 'display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0');
-    top.innerHTML = '<span style="display:block;width:84px;height:84px">' + LOGO + '</span>';
+    top.innerHTML = '<span style="display:block;width:84px;height:84px">' + logo() + '</span>';
     top.appendChild(el('b', 'font-size:18px', 'Umumiy chat')); b.appendChild(top);
     if (d.desc) b.appendChild(el('div', 'font-size:14px;line-height:1.45;white-space:pre-wrap;background:' + C.them + ';border-radius:12px;padding:10px 12px', d.desc));
     if (d.rules) { b.appendChild(el('div', 'font-size:12px;color:' + C.acc, 'Qoidalar')); b.appendChild(el('div', 'font-size:13px;line-height:1.45;white-space:pre-wrap;background:' + C.them + ';border-radius:12px;padding:10px 12px', d.rules)); }
@@ -658,6 +660,12 @@
       var sv2 = el('button', BTN + 'background:' + C.acc + ';color:' + C.on + ';font-weight:700', 'Tavsifni saqlash'); body.appendChild(sv2);
       sv2.onclick = function () { send({ type: 'pcAbout', desc: ds.value, rules: rl.value }); };
       S.aboutUi = { ds: ds, rl: rl }; send({ type: 'pcInfo' });
+      body.appendChild(el('div', 'font-size:13px;color:' + C.acc + ';margin-top:6px', 'Guruh rasmi (sarlavhada)'));
+      var gp = el('input'); gp.type = 'file'; gp.accept = 'image/*'; gp.style.display = 'none';
+      gp.onchange = function () { var f = gp.files && gp.files[0]; gp.value = ''; if (f) shrink(f, function (d) { send({ type: 'pcPhoto', img: d }); }); };
+      var gb = el('button', BTN + 'color:' + C.on + ';background:' + C.me + ';font-weight:700', 'Guruh rasmini o‘zgartirish'); gb.onclick = function () { gp.click(); };
+      var gr = el('button', BTN + 'text-align:left;background:' + C.soft, 'Logotipga qaytarish'); gr.onclick = function () { if (confirm('Guruh rasmi o‘chirilib, logotip qaytarilsinmi?')) send({ type: 'pcPhoto', img: '' }); };
+      body.append(gp, gb, gr);
     }
     body.appendChild(el('div', 'font-size:13px;color:' + C.acc + ';margin-top:6px', 'Moderatsiya jurnali'));
     S.logEl = el('div', 'display:flex;flex-direction:column;gap:6px'); body.appendChild(S.logEl);
@@ -671,7 +679,7 @@
     switch (m.type) {
       case 'pcInit':
         S.live = true; clearTimeout(S.slowT); S.msgs = m.msgs || []; S.my = m.my || {}; S.me = m.me; S.pins = m.pins || []; S.online = m.online; S.end = S.msgs.length < 50;
-        S.pv = m.pv || {}; S.rd = m.rd || 0; if (m.total) S.total = m.total; S.notTail = m.tail === false; S.unreadEl = null; drawMe(); drawPins(); subDefault();
+        S.pv = m.pv || {}; S.rd = m.rd || 0; if (m.total) S.total = m.total; if (m.photo != null) { S.photo = m.photo; if (S.ga) S.ga.innerHTML = logo(); } S.notTail = m.tail === false; S.unreadEl = null; drawMe(); drawPins(); subDefault();
         if (m.at) { S.unreadDone = true; render(); jump(m.at); } else { render(S.unreadDone ? undefined : 'unread'); S.unreadDone = true; } if (m.last) seen(m.last); try { localStorage.setItem('pcQuiet', m.me && m.me.quiet ? '1' : ''); } catch (e) {} break;
       case 'pcMore':
         S.more = false; S.end = !!m.end; S.msgs = (m.msgs || []).concat(S.msgs); for (var k in m.my) S.my[k] = m.my[k]; for (var k2 in (m.pv || {})) S.pv[k2] = m.pv[k2]; render('top'); break;
@@ -680,6 +688,7 @@
         seen(m.m.id); if (!document.hidden && atBottom()) seenSrv(m.m.id); break;
       case 'pcSent':
         S.sendB.disabled = false; S.inp.value = ''; setImg(null); S.inp.style.height = '40px'; setReply(null); S.me = m.me; drawMe(); if (m.me && m.me.slow) slowDown(m.me.slow); S.list.scrollTop = S.list.scrollHeight; break;
+      case 'pcPhoto': S.photo = m.photo || ''; if (S.ga) S.ga.innerHTML = logo(); break;
       case 'pcRead': if ((m.rd || 0) !== (S.rd || 0)) { S.rd = m.rd; render('stay'); } break;
       case 'pcVoted': if (m.i < 0) delete S.pv[m.id]; else S.pv[m.id] = m.i; render('stay'); break;
       case 'pcFound': drawFound(m); break;

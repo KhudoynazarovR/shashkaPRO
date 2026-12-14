@@ -273,3 +273,17 @@ test('pcInit da a’zolar soni va ega belgisi; tgav noto‘g‘ri id ga 404', as
   let code = 0; pc.http({ headers: {} }, {}, new URL('http://x/api/pchat/tgav?u=../x'), { send: (r, c) => { code = c; } });
   await tick(); assert.equal(code, 404);
 });
+
+test('guruh rasmi: faqat admin, hammaga boradi; rasmli xabar qadalsa pin rasmli', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  pc._test.set([]);
+  const a = client('1'), d = client('3'); clients.clear(); clients.set(1, a); clients.set(2, d);
+  await go(a, { type: 'pcOpen' }); await go(d, { type: 'pcOpen' });
+  await go(d, { type: 'pcPhoto', img: png }); assert.match(last(d, 'pcErr').error, /admin/);
+  await go(a, { type: 'pcPhoto', img: png }); const ph = last(d, 'pcPhoto').photo; assert.match(ph, /^1_[0-9a-f]{18}\.png$/);
+  await go(d, { type: 'pcOpen' }); assert.equal(last(d, 'pcInit').photo, ph);
+  await go(a, { type: 'pcSend', x: 'Afisha', img: png });
+  const im = d.got.filter(x => x.type === 'pcMsg' && x.m.img).pop().m;
+  await go(a, { type: 'pcPin', id: im.id, on: true }); assert.ok(last(d, 'pcPins').pins[0].img);
+  await go(a, { type: 'pcPhoto', img: '' }); assert.equal(last(d, 'pcPhoto').photo, '');
+});
