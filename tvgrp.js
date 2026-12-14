@@ -84,6 +84,7 @@ function head(room, over) {
 const sigOf = (room, over) => String(room.id) + ':' + (room.moves || []).length + ':' + room.turn + ':' + (over ? 1 : 0);
 
 async function send(chat, room) {
+  try { require('./pchat.js').announce('tv:' + room.id, '📺 Jonli efir: ' + ((room.white && room.white.name) || '—') + ' – ' + ((room.black && room.black.name) || '—') + (room.tc ? ' · ' + room.tc : ''), link(room.id)); } catch (e) {}   // 📣 umumiy chatga ham
   const r = await G.tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: head(room, false), reply_markup: kb(room), disable_notification: true });
   if (!r || !r.ok) return null;
   const mid = r.result.message_id;

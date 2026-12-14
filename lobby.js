@@ -1202,6 +1202,7 @@ function createLobby({ send, clients, roomsApi }) {
       roundDm(w.uid, b.name, t, tcR); roundDm(b.uid, w.name, t, tcR);
     });
     sysChat(t, { sys: 'round', text: t.round + '-tur boshlandi · ' + t.cur.length + ' ta doska' });
+    if (t.round === 1) { try { require('./pchat.js').announce('t:' + t.id, '🏆 ' + String(t.name || 'Turnir') + ' boshlandi! Kuzatib boring', (process.env.TG_APP_LINK || 'https://t.me/DraughtsPRObot/play') + '?startapp=lbt_' + t.id); } catch (e) {} }
     const roundNo = t.round;
     t.timer = setTimeout(() => checkNoShows(t, roundNo), NOSHOW_MS);
     if (t.timer.unref) t.timer.unref();
@@ -1517,6 +1518,7 @@ function createLobby({ send, clients, roomsApi }) {
       const p = newArenaPlayer({ uid: b.uid, name: '🤖 ' + b.name }); p.bot = true; t.players.set(b.uid, p);
     }
     t.status = 'running';
+    try { require('./pchat.js').announce('t:' + t.id, '🏆 ' + String(t.name || 'Arena') + ' boshlandi! Hozir qo‘shiling', (process.env.TG_APP_LINK || 'https://t.me/DraughtsPRObot/play') + '?startapp=lbt_' + t.id); } catch (e) {}   // 📣 umumiy chatga e'lon
     const now = Date.now();
     for (const p of t.players.values()) {
       p.waitingSince = now - ARENA_PAIR_DELAY_MS;
