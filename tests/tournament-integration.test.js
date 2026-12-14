@@ -96,3 +96,12 @@ test('premium group cards contain both actions and a safe personal invite link',
  const html=rewardCards();assert.ok(html.includes('1000 tangagacha'));assert.ok(html.includes('+100 🪙'));assert.ok(html.includes('data-gd-bot'));assert.ok(html.includes('data-gd-invite'));assert.ok(!html.includes('<img'));assert.ok(!html.includes('animation:'));
  const u=new URL(inviteUrl('12345','https://t.me/DraughtsPRObot/play'));assert.equal(u.hostname,'t.me');assert.equal(u.searchParams.get('url'),'https://t.me/DraughtsPRObot/play?startapp=ref_12345');assert.equal(inviteUrl('bad','https://t.me/DraughtsPRObot/play'),'');assert.equal(new URL(inviteUrl('12345','https://evil.example')).searchParams.get('url'),'https://t.me/DraughtsPRObot/play?startapp=ref_12345');
 });
+test('tournament page: Swiss and Arena on top, New and Finished below',()=>{
+ const s=src('tlist.js'),a=s.indexOf('  function categoryTabs(admin) {'),b=s.indexOf('  function selectCategory(',a);
+ assert(a>=0&&b>a);const tabs=vm.runInNewContext(s.slice(a,b)+'\ncategoryTabs');
+ assert.deepEqual(Array.from(tabs(false),x=>x[0]),['swiss','arena','group','club']);assert.deepEqual(Array.from(tabs(true),x=>x[1]),['Swiss','Arena','Guruh','Klublar','Admin']);
+ assert(s.includes("var tab = 'live', category = 'swiss', sig = '';var archiveRequest='';"));
+ assert(s.includes("tbE.style.display = category === 'swiss' || category === 'arena' || category === 'admin'"));
+ assert(s.includes("return (t.type || 'swiss') === category;"));assert(s.includes("!['swiss','arena','admin'].includes(category)"));
+ assert(s.includes("openCreate(category==='arena'?'arena':'swiss')"));
+});
