@@ -1,3 +1,5 @@
+// Render'dan ko'chgach RENDER_EXTERNAL_URL yo'q: PUBLIC_URL bo'sh bo'lsa Ugolki/Xotira/Go/Gomoku guruh kartalari chiqmay, faqat shashka doskasi qolardi
+if (!process.env.PUBLIC_URL && !process.env.RENDER_EXTERNAL_URL) process.env.PUBLIC_URL = 'https://shashkapro.uz';
 try { require("./tgcoin.js"); } catch (e) {}   // 💰 Telegram xabarlarida 🪙 → 💰
 try { require("./alert.js").install(); } catch (e) {}   // 🚨 xatolar adminga
 require("./bot.js");
