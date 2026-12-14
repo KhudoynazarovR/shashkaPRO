@@ -559,6 +559,14 @@
         var sc = document.createElement('script'); sc.src = '/pchatui.js?v=' + (window.__spD || '1'); sc.onload = function () { window.spPChat(); }; document.head.appendChild(sc);
       };
       supUnread(); setInterval(supUnread, 60000);
+      // 💬 havola orqali kirish: startapp=pchat — chat, startapp=pc_<id> — chatning o'sha xabari
+      try {
+        var sp0 = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('tgWebAppStartParam') || '', pm = /^pc_(\d{1,20})$/.exec(sp0);
+        if ((sp0 === 'pchat' || pm) && !window.__pcDeep) {
+          window.__pcDeep = 1; var at0 = pm ? pm[1] : 0;
+          setTimeout(function () { if (window.spPChat) return window.spPChat({ at: at0 }); var sc = document.createElement('script'); sc.src = '/pchatui.js?v=' + (window.__spD || '1'); sc.onload = function () { window.spPChat({ at: at0 }); }; document.head.appendChild(sc); }, 600);
+        }
+      } catch (e) {}
     }
     if (msgB && msgB.parentNode !== side) side.appendChild(msgB);
     var nn = ntfList().length, bi = bell.querySelector('i'), bt0 = nn ? String(nn > 9 ? '9+' : nn) : '';

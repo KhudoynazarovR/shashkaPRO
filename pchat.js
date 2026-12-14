@@ -45,6 +45,8 @@ function root() {
   if (!Array.isArray(s.log)) s.log = [];
   if (!Array.isArray(s.words)) s.words = [];
   if (!(s.limit >= 0)) s.limit = DEF_LIMIT;
+  if (!s.titles || typeof s.titles !== 'object') s.titles = {};   // 🏷 admin/moderator unvonlari
+  if (!(s.slow >= 0)) s.slow = SLOW_MS / 1000;   // ⏱ sekin rejim (soniya), admin sozlaydi
   return s;
 }
 function nextId(now = Date.now()) { const n = Math.max(now * 1000, lastNum + 1); lastNum = n; return n; }
@@ -72,6 +74,7 @@ function pub(m) {
   if (m.del) { o.del = 1; return o; }
   o.x = m.x;
   if (m.ed) o.ed = 1;
+  const tl = !hid && root().titles[m.u]; if (tl && o.role) o.tl = tl;
   if (m.img) o.img = m.img;
   if (m.poll) o.poll = { q: m.poll.q, o: m.poll.o.map(x => ({ t: x.t, n: x.v.length })) };
   if (m.rp) o.rp = m.rp;
@@ -186,9 +189,11 @@ function check(o) {
   if (!x) return { err: 'Avval xabar yozing' };
   if (x.length > MAX_TEXT) return { err: 'Xabar juda uzun (ko‘pi bilan ' + MAX_TEXT + ' belgi)' };
   const staff = o.admin || o.mod;
+  if (!staff && !o.premium && o.fresh && (LINK.test(x) || o.img)) return { err: 'Yangi a’zolar birinchi 24 soatda havola va rasm yubora olmaydi' };
   if (!o.admin && LINK.test(x.replace(OWN, ' '))) return { err: 'Havola va reklama yuborish mumkin emas' };
   if (!o.admin && badWords(x, o.words)) return { err: 'Xabarda qo‘pol so‘z bor, yuborilmadi' };
-  if (!staff && o.now - (o.lastAt || 0) < SLOW_MS) return { err: 'Sekin rejim: ' + Math.ceil((SLOW_MS - (o.now - o.lastAt)) / 1000) + ' soniyadan keyin yozing', slow: 1 };
+  const slowMs = o.slowMs != null ? o.slowMs : SLOW_MS;
+  if (!staff && o.now - (o.lastAt || 0) < slowMs) return { err: 'Sekin rejim: ' + Math.ceil((slowMs - (o.now - o.lastAt)) / 1000) + ' soniyadan keyin yozing', slow: 1 };
   if (!staff && !o.premium && o.used >= o.limit) return { err: 'Bugungi ' + o.limit + ' ta xabar tugadi. Premium bilan cheksiz yozing', limit: 1 };
   return { x };
 }
@@ -198,7 +203,7 @@ function meInfo(c) {
   let muted = false; try { muted = require('./mod').isMuted(uid); } catch (e) {}
   const guest = !c.lb.tg || isGuestUid(uid);
   return { uid: String(uid), role: admin ? 'admin' : mod ? 'mod' : '', pr, guest, muted, limit: s.limit,
-    left: guest || admin || mod || pr ? null : Math.max(0, s.limit - used(uid)), quiet: !!(u && u.pcMute) };
+    left: guest || admin || mod || pr ? null : Math.max(0, s.limit - used(uid)), quiet: !!(u && u.pcMute), slow: admin || mod ? 0 : s.slow, tl: s.titles[String(uid)] || '' };
 }
 
 // ---------- tarqatish
@@ -259,6 +264,29 @@ function announce(key, text, url, now = Date.now()) {
   return true;
 }
 
+// ↩ xabaringizga javob yozilsa — bot orqali bildirishnoma (chat ochiq bo'lmasa, 10 daqiqada bir marta)
+function replyNote(m) {
+  if (!m.rp || !m.rp.id) return;
+  findMsg(m.rp.id).then(p => {
+    if (!p || !p.u || p.u === m.u || p.bot) return;
+    const u = store.users()[p.u]; if (!u || u.pcMute) return;
+    if (CL) for (const c of CL.values()) if (c.pc && c.lb && String(c.lb.uid) === p.u) return;
+    const k = 'rp:' + p.u + ':' + m.u; if (Date.now() - (lastMention.get(k) || 0) < MENTION_GAP) return; lastMention.set(k, Date.now());
+    require('./gcard.js').tg('sendMessage', { chat_id: p.u, text: '↩ ' + (m.n || 'Kimdir') + ' umumiy chatda xabaringizga javob yozdi:\n\n' + String(m.x || '').slice(0, 300),
+      reply_markup: process.env.TG_APP_LINK ? { inline_keyboard: [[{ text: 'Javobni ko‘rish', url: process.env.TG_APP_LINK + '?startapp=pc_' + m.id }]] } : undefined });
+  }).catch(() => {});
+}
+// ✓✓ o'qildi: har kim chatda ko'rgan oxirgi xabar; muallifga — boshqalar ko'rgan eng katta id
+const seenBy = new Map(); let readT = null;
+function markSeen(uid, id) {
+  id = Number(id) || 0; if (!uid || id <= (seenBy.get(uid) || 0)) return;
+  seenBy.set(uid, id);
+  if (readT) return;
+  readT = setTimeout(() => { readT = null; each(c => { const u = String(c.lb.uid); c.ws.send(JSON.stringify({ type: 'pcRead', rd: rdFor(u) })); }); }, 2000);
+  if (readT.unref) readT.unref();
+}
+function rdFor(uid) { let r = 0; seenBy.forEach((v, k) => { if (k !== uid && v > r) r = v; }); return r; }
+
 // ---------- WebSocket: pc... xabarlari
 function handle(c, m, clients, send) {
   if (!m || typeof m.type !== 'string' || m.type.slice(0, 2) !== 'pc') return false;
@@ -273,12 +301,16 @@ function handle(c, m, clients, send) {
     switch (m.type) {
       case 'pcOpen': {
         c.pc = true;
-        const list = msgs.slice(-PAGE);
+        let list = msgs.slice(-PAGE);
+        const at = Number(m.at) || 0;
+        if (at && !list.some(x => x.id === at)) { const i = msgs.findIndex(x => x.id === at); list = i >= 0 ? msgs.slice(Math.max(0, i - 25), i + 25) : (await older(at + 1, PAGE)).concat(msgs.filter(x => x.id > at).slice(0, 25)); }
+        if (msgs.length && c.lb.tg) markSeen(uid, msgs[msgs.length - 1].id);
         out({ type: 'pcInit', msgs: list.map(pub), my: Object.fromEntries(list.map(x => [x.id, myRx(x, uid)]).filter(x => x[1])),
-          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0, pv: myVotes(list, uid) });
+          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0, pv: myVotes(list, uid), rd: rdFor(uid), at: at || undefined, tail: !at || list[list.length - 1] === msgs[msgs.length - 1] });
         return;
       }
       case 'pcClose': c.pc = false; return;
+      case 'pcSeen': if (c.lb.tg) markSeen(uid, m.id); return;
       case 'pcMore': {
         const l = await older(Number(m.before) || Number.MAX_SAFE_INTEGER);
         out({ type: 'pcMore', msgs: l.map(pub), my: Object.fromEntries(l.map(x => [x.id, myRx(x, uid)]).filter(x => x[1])), end: l.length < PAGE, pv: myVotes(l, uid) });
@@ -288,7 +320,7 @@ function handle(c, m, clients, send) {
         const me = meInfo(c), now = Date.now(), u = user(uid);
         const hasImg = typeof m.img === 'string' && m.img.length > 0;
         const r = check({ tg: c.lb.tg, guest: me.guest, admin: me.role === 'admin', mod: me.role === 'mod', premium: me.pr, muted: me.muted,
-          used: used(uid), limit: s.limit, lastAt: lastSend.get(uid), now, text: hasImg && !clean(m.x) ? '📷' : m.x, words: s.words });
+          used: used(uid), limit: s.limit, lastAt: lastSend.get(uid), now, text: hasImg && !clean(m.x) ? '📷' : m.x, words: s.words, slowMs: s.slow * 1000, img: hasImg, fresh: !u || !u.pcJoined || now - u.pcJoined < 864e5 });
         if (r.err) return err(r.err, { slow: r.slow, limit: r.limit, me });
         let img = '';
         if (hasImg) {
@@ -310,7 +342,7 @@ function handle(c, m, clients, send) {
         if (!me.role && !me.pr) { day.n[uid] = used(uid) + 1; saveDay(); }
         bc({ type: 'pcMsg', m: pub(msg) }); nudge(msg);
         out({ type: 'pcSent', me: meInfo(c) });
-        mentions(msg);
+        mentions(msg); replyNote(msg);
         return;
       }
       case 'pcReact': {
@@ -445,7 +477,8 @@ function handle(c, m, clients, send) {
     switch (m.type) {
       case 'pcModSet': {
         const target = String(m.u || ''); if (!user(target)) return err('Foydalanuvchi topilmadi');
-        if (m.on) s.mods[target] = Date.now(); else delete s.mods[target];
+        if (m.on) s.mods[target] = Date.now(); else { delete s.mods[target]; if (!isAdm(target)) delete s.titles[target]; }
+        if (m.on && m.tl != null) { const t = clean(m.tl).slice(0, 16); if (t && badWords(t, s.words)) return err('Unvonda qo‘pol so‘z bor'); if (t) s.titles[target] = t; else delete s.titles[target]; }
         logAct(uid, m.on ? 'mod+' : 'mod-', target, ''); store.save();
         out({ type: 'pcOk', text: (user(target).name || target) + (m.on ? ' moderator qilindi' : ' endi moderator emas') });
         return;
@@ -453,11 +486,20 @@ function handle(c, m, clients, send) {
       case 'pcCfg': {
         if (m.limit != null) { const n = Math.round(Number(m.limit)); if (!(n >= 0 && n <= 1000)) return err('Limit 0–1000 oralig‘ida bo‘lsin'); s.limit = n; }
         if (Array.isArray(m.words)) s.words = m.words.map(w => clean(w).toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 300);
+        if (m.slow != null) { const n = Math.round(Number(m.slow)); if (!(n >= 0 && n <= 60)) return err('Sekin rejim 0–60 soniya oralig‘ida bo‘lsin'); s.slow = n; }
         store.save();
-        out({ type: 'pcCfg', limit: s.limit, words: s.words });
+        out({ type: 'pcCfg', limit: s.limit, words: s.words, slow: s.slow });
         return;
       }
-      case 'pcCfgGet': out({ type: 'pcCfg', limit: s.limit, words: s.words }); return;
+      case 'pcCfgGet': out({ type: 'pcCfg', limit: s.limit, words: s.words, slow: s.slow }); return;
+      case 'pcTitle': {
+        if (!admin) return err('Unvonni faqat admin beradi');
+        const target = String(m.u || ''); if (!isAdm(target) && !s.mods[target]) return err('Unvon faqat admin va moderatorlarga beriladi');
+        const t = clean(m.tl).slice(0, 16); if (t && badWords(t, s.words)) return err('Unvonda qo‘pol so‘z bor');
+        if (t) s.titles[target] = t; else delete s.titles[target];
+        store.save(); out({ type: 'pcOk', text: t ? 'Unvon: ' + t : 'Unvon olib tashlandi' });
+        return;
+      }
     }
   }
 }
@@ -472,7 +514,8 @@ function members(q, off) {
   const mods = Object.keys(s.mods).filter(x => !isAdm(x) && ok(x)).map(card).sort(sort);
   const skip = new Set(adm.map(x => x.u).concat(mods.map(x => x.u)));
   const pool = new Set(); on.forEach(u => pool.add(u));
-  Object.keys(us).forEach(u => { if (us[u] && us[u].pcJoined) pool.add(u); });
+  // Telegramdagidek: botning har bir foydalanuvchisi chat a'zosi (botlar va mehmonlar emas); ro'yxatda avval onlaynlar
+  Object.keys(us).forEach(u => { if (us[u] && !us[u].bot && !/^bot/i.test(u)) pool.add(u); });
   const rest = [...pool].filter(u => !skip.has(u) && ok(u)).map(card).sort(sort);
   return { admins: off ? [] : adm, mods: off ? [] : mods, members: rest.slice(off, off + PAGE), total: rest.length + adm.length + mods.length, online: on.size, more: off + PAGE < rest.length };
 }
