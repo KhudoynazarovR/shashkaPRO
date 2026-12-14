@@ -472,7 +472,8 @@ function members(q, off) {
   const mods = Object.keys(s.mods).filter(x => !isAdm(x) && ok(x)).map(card).sort(sort);
   const skip = new Set(adm.map(x => x.u).concat(mods.map(x => x.u)));
   const pool = new Set(); on.forEach(u => pool.add(u));
-  Object.keys(us).forEach(u => { if (us[u] && us[u].pcJoined) pool.add(u); });
+  // Telegramdagidek: botning har bir foydalanuvchisi chat a'zosi (botlar va mehmonlar emas); ro'yxatda avval onlaynlar
+  Object.keys(us).forEach(u => { if (us[u] && !us[u].bot && !/^bot/i.test(u)) pool.add(u); });
   const rest = [...pool].filter(u => !skip.has(u) && ok(u)).map(card).sort(sort);
   return { admins: off ? [] : adm, mods: off ? [] : mods, members: rest.slice(off, off + PAGE), total: rest.length + adm.length + mods.length, online: on.size, more: off + PAGE < rest.length };
 }

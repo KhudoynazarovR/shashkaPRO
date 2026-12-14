@@ -231,3 +231,11 @@ test('so‘rovnoma, ovoz, qidiruv, rasm, bot e’loni', async () => {
   const ann = d.got.filter(x => x.type === 'pcMsg').pop().m; assert.equal(ann.role, 'bot'); assert.match(ann.x, /lbt_abc/);
   assert.equal(pc.announce('t:abc', 'yana', ''), false);
 });
+
+test('a’zolar: botning barcha foydalanuvchilari sanaladi, botlar sanalmaydi', () => {
+  users.bot7 = { name: 'King Kong', bot: true };
+  const r = pc.members('', 0), all = [...r.admins, ...r.mods, ...r.members].map(x => x.u);
+  for (const u of ['1', '2', '3', '4']) assert.ok(all.includes(u), u);
+  assert.ok(!all.includes('bot7')); assert.equal(r.total, 4);
+  delete users.bot7;
+});
