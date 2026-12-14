@@ -264,3 +264,12 @@ test('unvon, sekin rejim sozlamasi, yangi a’zo havola yubora olmaydi, o‘qild
   // havola orqali: at
   await go(d, { type: 'pcOpen', at: 401 }); const ini = last(d, 'pcInit'); assert.equal(ini.at, 401); assert.ok(ini.msgs.some(x => x.id === 401));
 });
+
+test('pcInit da a’zolar soni va ega belgisi; tgav noto‘g‘ri id ga 404', async () => {
+  pc._test.set([{ id: 501, t: Date.now(), u: '1', n: 'Ramazon', x: 'Salom', r: {} }]);
+  const d = client('3'); clients.clear(); clients.set(1, d);
+  await go(d, { type: 'pcOpen' });
+  const ini = last(d, 'pcInit'); assert.ok(ini.total >= 4); assert.equal(ini.msgs[0].own, 1);
+  let code = 0; pc.http({ headers: {} }, {}, new URL('http://x/api/pchat/tgav?u=../x'), { send: (r, c) => { code = c; } });
+  await tick(); assert.equal(code, 404);
+});

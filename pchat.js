@@ -75,6 +75,7 @@ function pub(m) {
   o.x = m.x;
   if (m.ed) o.ed = 1;
   const tl = !hid && root().titles[m.u]; if (tl && o.role) o.tl = tl;
+  if (!hid && m.u && m.u === (process.env.ADMIN_IDS || '').split(',')[0].trim()) o.own = 1;
   if (m.img) o.img = m.img;
   if (m.poll) o.poll = { q: m.poll.q, o: m.poll.o.map(x => ({ t: x.t, n: x.v.length })) };
   if (m.rp) o.rp = m.rp;
@@ -306,7 +307,7 @@ function handle(c, m, clients, send) {
         if (at && !list.some(x => x.id === at)) { const i = msgs.findIndex(x => x.id === at); list = i >= 0 ? msgs.slice(Math.max(0, i - 25), i + 25) : (await older(at + 1, PAGE)).concat(msgs.filter(x => x.id > at).slice(0, 25)); }
         if (msgs.length && c.lb.tg) markSeen(uid, msgs[msgs.length - 1].id);
         out({ type: 'pcInit', msgs: list.map(pub), my: Object.fromEntries(list.map(x => [x.id, myRx(x, uid)]).filter(x => x[1])),
-          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0, pv: myVotes(list, uid), rd: rdFor(uid), at: at || undefined, tail: !at || list[list.length - 1] === msgs[msgs.length - 1] });
+          pins: pinsPub(), me: meInfo(c), online: online().size, last: msgs.length ? msgs[msgs.length - 1].id : 0, pv: myVotes(list, uid), rd: rdFor(uid), total: totalMembers(), at: at || undefined, tail: !at || list[list.length - 1] === msgs[msgs.length - 1] });
         return;
       }
       case 'pcClose': c.pc = false; return;
@@ -505,6 +506,8 @@ function handle(c, m, clients, send) {
 }
 
 // a'zolar: adminlar, moderatorlar, keyin chatga yozganlar va onlayn odamlar (onlaynlar birinchi)
+let totC = { t: 0, n: 0 };
+function totalMembers() { if (Date.now() - totC.t > 60e3) totC = { t: Date.now(), n: members('', 0).total }; return totC.n; }
 function members(q, off) {
   const us = store.users(), on = online(), s = root(), ql = q.trim().toLowerCase();
   const card = uid => { const u = us[uid] || {}; return { u: uid, n: u.name || '?', elo: Math.round(u.elo || 0), pr: !!store.isPremium(u), av: !!store.avOf(u), on: on.has(uid), ls: u.lastSeen || 0 }; };
@@ -527,7 +530,35 @@ function unreadSince(since, uid, now = Date.now()) {
   since = Number(since) || 0; const from = since || (now - 24 * 3600e3) * 1000;
   return msgs.filter(m => m.id > from && !m.s && !m.del && (!uid || m.u !== String(uid))).length;
 }
+const AV_DIR = path.join(DIR, 'tgav'), avMiss = new Map(), avBusy = new Map();
+function tgAvatar(uid) {
+  uid = String(uid || ''); if (!/^\d{3,20}$/.test(uid)) return Promise.resolve(null);
+  const f = path.join(AV_DIR, uid + '.jpg');
+  try { const st = fs.statSync(f); if (Date.now() - st.mtimeMs < 7 * 864e5) return Promise.resolve(f); } catch (e) {}
+  if (Date.now() - (avMiss.get(uid) || 0) < 864e5) return Promise.resolve(null);
+  if (avBusy.has(uid)) return avBusy.get(uid);
+  const T = process.env.BOT_TOKEN; if (!T || typeof fetch !== 'function') return Promise.resolve(null);
+  const api = (m, q) => fetch('https://api.telegram.org/bot' + T + '/' + m + '?' + new URLSearchParams(q)).then(r => r.json());
+  const p = api('getUserProfilePhotos', { user_id: uid, limit: 1 }).then(r => {
+    const ph = r && r.ok && r.result.photos && r.result.photos[0]; if (!ph || !ph.length) throw 0;
+    const sz = ph.find(x => x.width >= 160) || ph[ph.length - 1];
+    return api('getFile', { file_id: sz.file_id });
+  }).then(r => {
+    if (!r || !r.ok || !r.result.file_path) throw 0;
+    return fetch('https://api.telegram.org/file/bot' + T + '/' + r.result.file_path).then(x => x.ok ? x.arrayBuffer() : Promise.reject(0));
+  }).then(b => { fs.mkdirSync(AV_DIR, { recursive: true }); fs.writeFileSync(f, Buffer.from(b)); return f; })
+    .catch(() => { avMiss.set(uid, Date.now()); return null; })
+    .finally(() => avBusy.delete(uid));
+  avBusy.set(uid, p); return p;
+}
 function http(req, res, url, h) {
+  if (url.pathname === '/api/pchat/tgav') {
+    tgAvatar(url.searchParams.get('u')).then(f => {
+      if (!f) return h.send(res, 404, { error: 'Rasm yo‘q' });
+      fs.readFile(f, (e, b) => { if (e) return h.send(res, 404, { error: 'Rasm yo‘q' }); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }); res.end(b); });
+    });
+    return true;
+  }
   if (url.pathname === '/api/pchat/img') {
     const fp = imgPath(url.searchParams.get('id'));
     if (!fp) { h.send(res, 404, { error: 'Rasm topilmadi' }); return true; }
