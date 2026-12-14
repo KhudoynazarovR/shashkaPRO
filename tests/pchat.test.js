@@ -104,7 +104,7 @@ test('moderatsiya: oddiy foydalanuvchi o‘chira olmaydi, admin o‘chiradi, mod
   await go(m4, { type: 'pcCfg', limit: 50 });
   assert.match(last(m4, 'pcErr').error, /faqat admin/);
   await go(a, { type: 'pcCfg', limit: 20, words: ['reklama', ''] });
-  assert.deepEqual(last(a, 'pcCfg'), { type: 'pcCfg', limit: 20, words: ['reklama'], slow: 5 });
+  { const c = last(a, 'pcCfg'); assert.equal(c.limit, 20); assert.deepEqual(c.words, ['reklama']); assert.equal(c.slow, 5); }
 });
 
 test('a’zolar: adminlar, moderatorlar, keyin onlaynlar; mehmon yozolmaydi; o‘qilmaganlar soni', async () => {
@@ -249,7 +249,7 @@ test('unvon, sekin rejim sozlamasi, yangi a’zo havola yubora olmaydi, o‘qild
   await go(a, { type: 'pcTitle', u: '4', tl: 'Bosh hakam' }); assert.match(last(a, 'pcOk').text, /Bosh hakam/);
   await go(m4, { type: 'pcSend', x: 'Bugun turnir' });
   assert.equal(d.got.filter(x => x.type === 'pcMsg').pop().m.tl, 'Bosh hakam');
-  await go(a, { type: 'pcCfg', slow: 61 }); assert.match(last(a, 'pcErr').error, /0–60/);
+  await go(a, { type: 'pcCfg', slow: 3601 }); assert.match(last(a, 'pcErr').error, /0–3600/);
   await go(a, { type: 'pcCfg', slow: 0 }); assert.equal(last(a, 'pcCfg').slow, 0);
   // yangi a'zo: birinchi 24 soatda begona emas, o'z havolasini ham, rasmni ham yubora olmaydi
   users['3'].pcJoined = now - 3600e3; delete users['3'].premiumUntil;
@@ -298,4 +298,29 @@ test('chat foni: faqat admin, tayyor fon va rasm, hammaga boradi', async () => {
   await go(a, { type: 'pcBg', img: png }); assert.match(last(d, 'pcBg').bg.img, /^1_[0-9a-f]{18}\.png$/);
   await go(d, { type: 'pcOpen' }); assert.ok(last(d, 'pcInit').bg.img);
   await go(a, { type: 'pcBg', p: 'yashil' }); assert.equal(last(d, 'pcBg').bg, null);
+});
+
+test('ruxsatlar, reaksiya rejimi, salomlashuv, taqiqlanganlar, statistika', async () => {
+  pc._test.set([{ id: 601, t: Date.now(), u: '2', n: 'Akrom', x: 'Salom', r: {} }]);
+  const a = client('1'), d = client('3'); clients.clear(); clients.set(1, a); clients.set(2, d);
+  users['3'].pcJoined = Date.now() - 3 * 864e5; delete users['3'].premiumUntil;
+  await go(a, { type: 'pcOpen' }); await go(d, { type: 'pcOpen' });
+  await go(a, { type: 'pcCfg', slow: 0, perm: { txt: true, img: true, link: false, rx: true }, rxMode: 'some', rxSet: ['t', '❤️'] });
+  await go(d, { type: 'pcSend', x: 'shashkapro.uz/?t=1' }); assert.match(last(d, 'pcErr').error, /havola yuborishni yopib/);
+  await go(d, { type: 'pcReact', id: 601, k: '😂' }); assert.match(last(d, 'pcErr').error, /ruxsat etilmagan/);
+  await go(d, { type: 'pcReact', id: 601, k: '❤️' }); assert.equal(last(d, 'pcRx').r['❤️'], 1);
+  await go(a, { type: 'pcCfg', perm: { txt: false }, rxMode: 'off' });
+  await go(d, { type: 'pcSend', x: 'salom' }); assert.match(last(d, 'pcErr').error, /matnli xabarni yopib/);
+  await go(a, { type: 'pcSend', x: 'admin yoza oladi' }); assert.ok(last(a, 'pcSent'));
+  await go(a, { type: 'pcCfg', perm: { txt: true, link: true }, rxMode: 'all', welcome: { on: true, x: 'Xush kelibsiz, {ism}!' } });
+  // salomlashuv: yangi qo'shilgan a'zo
+  delete users['4'].pcJoined; const m4 = client('4'); clients.set(3, m4); await go(m4, { type: 'pcOpen' });
+  await go(m4, { type: 'pcSend', x: 'Men keldim' });
+  const w = d.got.filter(x => x.type === 'pcMsg' && x.m.role === 'bot').pop(); assert.match(w.m.x, /Xush kelibsiz, @Dilshad!/);
+  // taqiq va yechish
+  require('../mod.js'); users['2'].sanc = { chat: { until: Date.now() + 864e5, n: 1, reason: 'test' } };
+  await go(a, { type: 'pcBans' }); assert.ok(last(a, 'pcBans').list.some(x => x.u === '2'));
+  await go(a, { type: 'pcStats' }); const st = last(a, 'pcStats'); assert.equal(st.days.length, 7); assert.ok(st.top.length >= 1);
+  await go(a, { type: 'pcAdmins' }); assert.ok(last(a, 'pcAdmins').list.some(x => x.u === '1' && x.own));
+  delete users['2'].sanc; users['3'].premiumUntil = Date.now() + 1e9;
 });
