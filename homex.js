@@ -28,7 +28,7 @@
   var st = document.createElement('style'); st.id = 'hxCss';
   st.textContent =
     // ── setka: 1-qator profil | do‘st tugmasi, keyin to‘liq kenglikdagi bloklar
-    'body:not(.nvT) ' + H + '.hz{display:grid!important;grid-template-columns:minmax(0,1fr) 104px;gap:10px!important;align-items:stretch!important;align-content:start!important}' +
+    'body:not(.nvT) ' + H + '.hz{display:grid!important;grid-template-columns:minmax(0,1fr) 112px;gap:10px!important;align-items:stretch!important;align-content:start!important}' +
     H + '.hz>*,' + H + '.hz #hzRow2>*{grid-column:1/-1;min-width:0}' +
     H + ' #nvKK{display:none!important}' +
     H + ' #nvDuo{order:2!important}' + H + ' #hxMaster{order:4!important;grid-column:1/-1!important;display:block!important;min-width:0;box-sizing:border-box;margin:0!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0;color:#fff;box-shadow:none}' +
@@ -38,7 +38,7 @@
     H + ' #hxLvW:not(:has(.hzLvC)){display:none!important}' +
     // ── 🏅 reyting lentasi (eng tepada, suzib yuradi; bosilsa — Reyting)
     H + ' #hxTick{grid-row:1;grid-column:1/-1;position:relative;overflow:hidden;height:36px;border-radius:12px;cursor:pointer;' + GL + '}' +
-    H + '.hxTk #pfCard,' + H + '.hxTk #hxChips,' + H + '.hxTk #hxFrB{grid-row:2!important}' +
+    H + '.hxTk #pfCard,' + H + '.hxTk #hxChips,' + H + '.hxTk #hxFrB,' + H + '.hxTk #hxSide{grid-row:2!important}' +
     H + ' #hxTick::before,' + H + ' #hxTick::after{content:""!important;display:block!important;position:absolute;top:0;bottom:0;width:22px;z-index:2;pointer-events:none}' +
     H + ' #hxTick::before{left:0;background:linear-gradient(90deg,var(--spFade,rgba(14,22,82,1)),transparent)}' + H + ' #hxTick::after{right:0;background:linear-gradient(270deg,var(--spFade,rgba(14,22,82,1)),transparent)}' +
     '@keyframes hxTk{from{transform:translateX(0)}to{transform:translateX(-50%)}}' +
@@ -111,6 +111,14 @@
     // ── 💬 adminga yozish tugmasi (qo‘ng‘iroqcha ostida)
     H + ' #hxMsg{grid-row:1;grid-column:1;justify-self:end;align-self:start;margin:52px 10px 0 0!important;width:36px;height:36px;border:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;z-index:3;cursor:pointer;color:#fff;background:linear-gradient(145deg,#60a5fa,#2563eb);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 8px rgba(0,0,0,.3)}' +
     H + '.hxTk #hxMsg{grid-row:2!important}' +
+    // ── o'ng ustun: tepada «Do‘st bilan o‘ynash» (kichik), pastda «Umumiy chat» kartasi (oxirgi xabar, onlayn, o'qilmaganlar)
+    H + ' #hxSide{grid-row:1;grid-column:2;display:flex;flex-direction:column;gap:8px;min-width:0}' +
+    H + ' #hxSide #hxFrB{grid-row:auto;grid-column:auto;flex:1 1 38%;min-height:0;flex-direction:row;justify-content:flex-start;gap:6px;padding:6px 7px;text-align:left}' +
+    H + ' #hxSide #hxFrB .hxEc{width:26px;height:26px;font-size:14px;flex:none}' + H + ' #hxSide #hxFrB b{font-size:11px;line-height:1.15;min-width:0}' + H + ' #hxSide #hxFrB small{display:none}' +
+    H + ' #hxSide #hxMsg{margin:0!important;grid-row:auto;grid-column:auto;justify-self:stretch;align-self:stretch;width:auto;height:auto;flex:1 1 62%;min-height:0;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:2px;padding:7px 8px;text-align:left;font:inherit;background:linear-gradient(160deg,#3b82f6,#1d4ed8)}' +
+    H + ' #hxSide #hxMsg .t{display:flex;align-items:center;gap:4px;font-size:11px;padding-right:8px;font-weight:700;white-space:nowrap}' +
+    H + ' #hxSide #hxMsg .pv{font-size:10.5px;line-height:1.25;color:#dbeafe;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}' +
+    H + ' #hxSide #hxMsg .on{font-size:10px;color:#bbf7d0}' + H + ' #hxSide #hxMsg .on:empty,' + H + ' #hxSide #hxMsg .pv:empty{display:none}' +
     H + ' #hxMsg i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#e11d48;color:#fff;font:800 11px/18px system-ui,sans-serif;text-align:center;padding:0 4px;font-style:normal;box-shadow:0 0 0 2px var(--spFade,#0e1650)}' +
     H + ' #hxMsg i:empty{display:none}' +
     '#hxNtf{position:fixed;inset:0;z-index:100500;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}' +
@@ -366,8 +374,9 @@
   window.pcNew = function (m) {
     try {
       var t = window.Telegram && window.Telegram.WebApp, me = t && t.initDataUnsafe && t.initDataUnsafe.user;
+      var b = $('hxMsg'), pv = b && b.querySelector('.pv'); if (pv && m.x && !m.s) pv.textContent = (m.n || '') + ': ' + m.x;
       if ((me && m.u && String(me.id) === String(m.u)) || localStorage.getItem('pcQuiet') === '1' || document.getElementById('spPcOv')) return;
-      var b = $('hxMsg'), i = b && b.querySelector('i'); if (!i) return;
+      var i = b && b.querySelector('i'); if (!i) return;
       var n = (parseInt(i.textContent, 10) || 0) + 1; i.textContent = n > 9 ? '9+' : String(n);
     } catch (e) {}
   };
@@ -376,10 +385,13 @@
       var t = window.Telegram && window.Telegram.WebApp; if (!t || !t.initData || document.hidden) return;
       var get = function (u, o) { return fetch(u, o).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
       var seenPc = 0, quiet = false; try { seenPc = Number(localStorage.getItem('pcSeen')) || 0; quiet = localStorage.getItem('pcQuiet') === '1'; } catch (e) {}
-      Promise.all([get('/api/sup/unread', { headers: { 'x-init-data': t.initData } }), quiet ? null : get('/api/pchat/last?since=' + seenPc, { headers: { 'x-init-data': t.initData } })]).then(function (a) {
+      Promise.all([get('/api/sup/unread', { headers: { 'x-init-data': t.initData } }), get('/api/pchat/last?since=' + seenPc, { headers: { 'x-init-data': t.initData } })]).then(function (a) {
         var b = $('hxMsg'), i = b && b.querySelector('i'); if (!i || document.getElementById('spPcOv')) return;
         window.pcSupN = (a[0] && a[0].n) || 0; window.pcSupAdm = a[0] && a[0].adm != null ? a[0].adm : null;   // adm — faqat adminga keladi
-        var n = window.pcSupN + ((a[1] && a[1].n) || 0), v = n ? String(n > 9 ? '9+' : n) : ''; if (i.textContent !== v) i.textContent = v;
+        var L = a[1] || {}, pv = b.querySelector('.pv'), on = b.querySelector('.on');
+        if (pv && L.p) pv.textContent = L.p.n + ': ' + L.p.x;
+        if (on && L.on != null) on.textContent = L.on + ' onlayn';
+        var n = window.pcSupN + ((!quiet && L.n) || 0), v = n ? String(n > 9 ? '9+' : n) : ''; if (i.textContent !== v) i.textContent = v;
       });
     } catch (e) {}
   }
@@ -494,7 +506,9 @@
       fb.innerHTML = em('🔗', 'hxEc') + '<b>Do‘st bilan o‘ynash</b><small>Havola yuboring</small>';
       fb.onclick = function () { if (window.lbPlay) window.lbPlay.friend(window.__nvTc || '3+2'); };
     }
-    if (fb.parentNode !== hero) hero.appendChild(fb);
+    var side = mk('hxSide');
+    if (side.parentNode !== hero) hero.appendChild(side);
+    if (fb.parentNode !== side) side.insertBefore(fb, side.firstChild);
     // o‘rin va seriya belgilari profil kartasi ichida; karta balandligi belgilarga qarab
     var cw = mk('hxChips');
     if (cw.parentNode !== hero) hero.appendChild(cw);
@@ -536,8 +550,9 @@
     // 💬 adminga yozish: «Taklif va shikoyatlar» yozishmasini ochadi, o'qilmagan javoblar soni qizil raqamda
     var msgB = $('hxMsg');
     if (!msgB && !window.SP_GUEST) {
-      msgB = mk('hxMsg', 'button'); msgB.type = 'button'; msgB.setAttribute('aria-label', 'Adminga yozish');
-      msgB.innerHTML = '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg><i></i>';
+      msgB = mk('hxMsg', 'button'); msgB.type = 'button'; msgB.setAttribute('aria-label', 'Umumiy chat');
+      msgB.innerHTML = '<span class="t"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg>Umumiy chat</span><span class="pv"></span><span class="on"></span><i></i>';
+      try { var pc0 = JSON.parse(localStorage.getItem('pcCache2') || 'null'), lm0 = pc0 && pc0.msgs && pc0.msgs.filter(function (x) { return !x.s && !x.del; }).pop(); if (lm0) msgB.querySelector('.pv').textContent = lm0.n + ': ' + lm0.x; } catch (e) {}
       msgB.onclick = function () {
         var bi2 = msgB.querySelector('i'); if (bi2) bi2.textContent = '';
         if (window.spPChat) return window.spPChat();
@@ -545,7 +560,7 @@
       };
       supUnread(); setInterval(supUnread, 60000);
     }
-    if (msgB && msgB.parentNode !== hero) hero.appendChild(msgB);
+    if (msgB && msgB.parentNode !== side) side.appendChild(msgB);
     var nn = ntfList().length, bi = bell.querySelector('i'), bt0 = nn ? String(nn > 9 ? '9+' : nn) : '';
     if (bi && bi.textContent !== bt0) bi.textContent = bt0;
     var sn = snap();
