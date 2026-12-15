@@ -131,7 +131,7 @@
     g('tvName').textContent = (t.mix ? '🔀 ' : ar ? '⚔️ ' : t.type === 'olympic' ? '🏆 ' : '♟ ') + t.name;
     var MXN = { mm: '🧠 Xotira', sh: '⚫ Shashka', ug: '🏁 Ugolki', chess: '♟ Shaxmat', go: '⚪ Go', gomoku: '⭕ Gomoku', pod: '🔄 Poddavki' };
     var ch = t.mix ? ['🎯 Miks · shveytsar', '👥 ' + (t.players || []).length].concat(t.mix.map(function (x, i) { var n = i + 1, cur = t.status === 'running' && t.round === n; return (cur ? '▶ ' : (t.status === 'finished' || (t.status !== 'reg' && n < t.round)) ? '✅ ' : n + '. ') + (MXN[x] || x); }))
-      : ['🎯 ' + (ar ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'), '⏱ ' + t.tc, '👥 ' + (t.players || []).length];
+      : ['🎯 ' + (ar ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Swiss'), '⏱ ' + t.tc, '👥 ' + (t.players || []).length];
     if (t.prize) ch.push('🪙 ' + t.prize + (t.places ? ' (' + t.places + ' o‘ringa)' : ''));
     if ((ar || t.type === 'swiss') && t.berserk) ch.push('⚡ Berserk'); if(t.type==='swiss'&&t.fire)ch.push('🔥 Olov');
     if (t.startAt && t.status === 'reg') ch.push('🕐 ' + hm(t.startAt));

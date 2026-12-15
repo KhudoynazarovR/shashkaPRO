@@ -769,7 +769,7 @@
         "<div id=\"lbSs\"></div></div>" +
         "<div id=\"lbT\" style=\"display:none\">" +
         "<div class=\"card\"><div class=\"row\"><input id=\"lbTn\" maxlength=\"30\" placeholder=\"Turnir nomi\" style=\"flex:1\"><button id=\"lbTCreate\">➕ Ochish</button><button class=\"sec\" onclick=\"lbTPlus()\" title=\"Yopish\">✕</button></div>" +
-        "<div class=\"row\"><select id=\"lbTk\"><option value=\"arena\">⚔️ Arena</option><option value=\"swiss\">Shveytsar</option></select>" +
+        "<div class=\"row\"><select id=\"lbTk\"><option value=\"arena\">⚔️ Arena</option><option value=\"swiss\">Swiss</option></select>" +
         "<select id=\"lbTdur\">" + [10, 20, 25, 30, 40, 45, 50, 60, 70, 80, 90, 100, 120].map(function (x) { return "<option value=\"" + x + "\"" + (x === 30 ? " selected" : "") + ">" + x + " daq</option>"; }).join("") + "</select>" +
         "<select id=\"lbTin\" style=\"display:none\"><option value=\"0\">hozir</option><option value=\"2\">2 daq</option><option value=\"5\" selected>5 daq</option><option value=\"10\">10 daq</option><option value=\"30\">30 daq</option></select>" +
         "<select id=\"lbTp\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option></select></div>" +
@@ -791,7 +791,7 @@
         "<option value=\"3\">3</option><option value=\"4\">4</option><option value=\"5\" selected>5</option><option value=\"6\">6</option><option value=\"7\">7</option><option value=\"8\">8</option><option value=\"9\">9</option><option value=\"10\">10</option><option value=\"11\">11</option></select>" +
         "<span class=\"muted\">Tanaffus:</span><select id=\"lbTiv\"><option value=\"10\">10 s</option><option value=\"20\" selected>20 s</option><option value=\"60\">1 daq</option><option value=\"120\">2 daq</option><option value=\"300\">5 daq</option></select>" +
         "<select id=\"lbTsin\"><option value=\"0\">qo‘lda boshlash</option><option value=\"2\">2 daq</option><option value=\"5\">5 daq</option><option value=\"10\">10 daq</option><option value=\"30\">30 daq</option></select></div>" +
-        "<div id=\"lbTinfo\" class=\"muted\">Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1). Shveytsar: kamida 3 o‘yinchi.</div></div>" +
+        "<div id=\"lbTinfo\" class=\"muted\">Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1). Swiss: kamida 3 o‘yinchi.</div></div>" +
         "<div id=\"lbTs\"></div></div>";
       document.body.appendChild(panel);
 
@@ -813,7 +813,7 @@
         $("lbTdur").style.display = a ? "" : "none";
         $("lbTin").style.display = "none";
         $("lbSw").style.display = this.value === "swiss" ? "" : "none";
-        var K = this.value, I = $("lbTinfo"); if (I) I.textContent = K === "swiss" ? "Shveytsar: kamida 3 o‘yinchi. 2/1/0 ochko. Ixtiyoriy Berserk: vaqt yarmi, qo‘shimcha vaqt yo‘q, kamida 7 yurishdan keyingi g‘alabaga +1." : "Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1).";
+        var K = this.value, I = $("lbTinfo"); if (I) I.textContent = K === "swiss" ? "Swiss: kamida 3 o‘yinchi. 2/1/0 ochko. Ixtiyoriy Berserk: vaqt yarmi, qo‘shimcha vaqt yo‘q, kamida 7 yurishdan keyingi g‘alabaga +1." : "Arena: belgilangan vaqt to‘xtovsiz o‘ynaladi (g‘alaba 2, durang 1, ketma-ket 2 g‘alabadan so‘ng olov ×2, berserk +1).";
         { var br = $("lbTbzr"), bz = $("lbTbz"); if (br) br.style.display = (K === "arena" || K === "swiss") ? "" : "none"; if (bz && bz.dataset.kind !== K) { bz.checked = K === "arena"; bz.dataset.kind = K; } } { var bo = $("lbTbotr"); if (bo) bo.style.display = K === "arena" ? "" : "none"; } { var mr = $("lbTmgr"); if (mr) mr.style.display = K === "arena" ? "" : "none"; }
       };
       $("lbTk").onchange();
@@ -2129,7 +2129,7 @@ document.head.appendChild(_as); }
         else if (!_a) {
           var _qc = function (bg, bd, ic, t1, t2) { return "<div onclick=\"lbTPlus()\" style=\"flex:1;cursor:pointer;border-radius:18px;padding:14px 12px;background:" + bg + ";border:1px solid " + bd + ";box-shadow:0 0 14px " + bd + "66\"><div style=\"font-size:26px\">" + ic + "</div><b style=\"display:block;margin-top:6px\">" + t1 + "</b><div class=\"muted\" style=\"font-size:12px;margin-top:2px\">" + t2 + "</div></div>"; };
           _hb.innerHTML = "<div class='lbhb'><span class='tg'>TURNIRLAR</span><h3>🏆 Birinchi turnirni oching!</h3><p>Do‘stlaringizni yig‘ing va eng kuchli o‘yinchi bo‘ling.</p><button onclick=\"lbTPlus()\">Turnir ochish ›</button></div>" +
-            "<div style='display:flex;gap:10px;margin-top:12px'>" + _qc("linear-gradient(180deg,#0f3a2c,#0c1a22)", "#2fd37a", "⚔️", "Arena turnir", "Vaqt bo‘yicha, ochko yig‘ing") + _qc("linear-gradient(180deg,#2a1f6e,#14123a)", "#7a5cf0", "🏆", "Shveytsar turnir", "Turlar bo‘yicha o‘ynaladi") + "</div>";
+            "<div style='display:flex;gap:10px;margin-top:12px'>" + _qc("linear-gradient(180deg,#0f3a2c,#0c1a22)", "#2fd37a", "⚔️", "Arena turnir", "Vaqt bo‘yicha, ochko yig‘ing") + _qc("linear-gradient(180deg,#2a1f6e,#14123a)", "#7a5cf0", "🏆", "Swiss turnir", "Turlar bo‘yicha o‘ynaladi") + "</div>";
         }
         
         else {
@@ -2914,7 +2914,7 @@ document.head.appendChild(_as); }
   function renderMain(t){
     var ar = t.type === 'arena';
     g('tvName').textContent = t.name;
-    var ch = ['🎯 ' + (ar ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'), '⏱ ' + t.tc, '👥 ' + (t.players || []).length];
+    var ch = ['🎯 ' + (ar ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Swiss'), '⏱ ' + t.tc, '👥 ' + (t.players || []).length];
     // Prize is shown on the outer tournament card.
     if ((ar || t.type === 'swiss') && t.berserk) ch.push('⚡ Berserk');
     ch.push(t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli');
