@@ -1272,7 +1272,7 @@
       return null;
     }
     function clearPending(){clearTimeout(st.moveTimer);st.moveTimer=null;st.pendingMove=null;st.pending=false;st.optim=false;st.optN=0;st.optMove=null;}
-    function requireRoomSync(){clearPending();st.voiceQueue=null;st.needRebuild=true;st.pending=true;st.anim=null;st.selected=null;st.cand=null;send({type:'roomSync',roomId:roomId});}
+    function requireRoomSync(){st.syncAt=Date.now();clearPending();st.voiceQueue=null;st.needRebuild=true;st.pending=true;st.anim=null;st.selected=null;st.cand=null;send({type:'roomSync',roomId:roomId});}
     function rebuild(position) {
       var authoritative=confirmedBoard(position);if(authoritative){st.board=authoritative;st.forced=position.forced||null;st.selected=null;return;}
       var b = startBoard();
@@ -2288,6 +2288,8 @@
       st.specList = m.specList || null;
     }
     function onMessage(m) {
+      // 💓 server holati bilan solishtirish: yurishlar soni yoki navbat farq qilsa — doskani serverdan qayta olamiz
+      if(m.type==='roomPong'){if(m.roomId===roomId&&st.joined&&(!st.needRebuild||Date.now()-(st.syncAt||0)>5000)&&(m.ply!==st.moves.length||m.turn!==st.turn||!!m.finished!==!!st.finished)){requireRoomSync();render();}return;}
       if(!m||(m.roomId&&m.roomId!==roomId))return;
       if (m.type === "error" && m.code === "arenaGone") { rcExit(); return; }
       if (m.type === "error" && (m.code === "arenaLoading" || m.code === "matchLoading")) {
@@ -2470,18 +2472,30 @@
       try{socket=new WebSocket(proto+location.host);}catch(e){return setTimeout(connect,900);}
       ws=socket;
       var timeout=setTimeout(function(){if(ws===socket&&socket.readyState===0){showJoinStatus("Serverga ulanmoqda…",true);try{socket.close();}catch(e){}}},8000);
+      // 💓 Telefonda ulanish "tirik ko'rinib" xabar o'tkazmay qolishi mumkin (tarmoq almashganda, ilova uxlaganda).
+      // Shunda raqib yurishi kelmay, soat noto'g'ri tomonda yuraverardi. Har 4 s da serverdan javob so'raymiz;
+      // 12 s jim bo'lsa — ulanish uzilgan deb qayta ulanamiz.
+      var lastIn=performance.now(),hbT=null,dead=false;
+      function drop(){
+        if(dead)return;dead=true;clearTimeout(timeout);clearInterval(hbT);if(ws!==socket)return;
+        ws=null;clearTimeout(joinTimer);
+        st.connected=false;st.joined=false;clearPending();st.voiceQueue=null;if(drag.on)dragEnd(false);elBerserk.disabled=false;render();
+        showJoinStatus("Aloqa uzildi. Qayta ulanmoqda…",true);
+        setTimeout(function(){if(!ws)connect();},650);
+      }
       socket.onopen=function(){
-        if(ws!==socket)return;clearTimeout(timeout);st.connected=true;joinError=false;joinRetry=0;
+        if(ws!==socket)return;clearTimeout(timeout);st.connected=true;joinError=false;joinRetry=0;lastIn=performance.now();
+        hbT=setInterval(function(){
+          if(ws!==socket){clearInterval(hbT);return;}
+          if(document.hidden){lastIn=performance.now();return;}
+          if(performance.now()-lastIn>12000){drop();try{socket.close();}catch(e){}return;}
+          if(st.joined)send({type:'roomPing',roomId:roomId});
+        },4000);
         // New socket has no old room membership; normal authenticated join.
         joinFrom="";requestJoin();render();
       };
-      socket.onmessage=function(ev){if(ws!==socket)return;var m;try{m=JSON.parse(ev.data);}catch(e){return;}onMessage(m);};
-      socket.onclose=function(){
-        clearTimeout(timeout);if(ws!==socket)return;clearTimeout(joinTimer);
-        st.connected=false;st.joined=false;clearPending();st.voiceQueue=null;if(drag.on)dragEnd(false);elBerserk.disabled=false;render();
-        showJoinStatus("Aloqa uzildi. Qayta ulanmoqda…",true);
-        setTimeout(function(){if(ws===socket)connect();},650);
-      };
+      socket.onmessage=function(ev){if(ws!==socket)return;lastIn=performance.now();var m;try{m=JSON.parse(ev.data);}catch(e){return;}onMessage(m);};
+      socket.onclose=drop;
       socket.onerror=function(){try{socket.close();}catch(e){}};
     }
     function sameMasterRoom(a,b){return /^Sm[0-9a-f]{16}G\d+$/.test(a)&&/^Sm[0-9a-f]{16}G\d+$/.test(b)&&a.replace(/G\d+$/,"")===b.replace(/G\d+$/,"");}
