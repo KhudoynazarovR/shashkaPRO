@@ -254,7 +254,7 @@ function gadForget(ad) { try { const m = gadMod(ad.g); if (m.forget) m.forget(ad
 function gadClose(ad, found) {
   if (GAD.get(ad.uid) !== ad) return; GAD.delete(ad.uid);
   for (const x of ad.msgs) {
-    if (found) TG('editMessageText', { chat_id: x.chat, message_id: x.mid, parse_mode: 'HTML', text: gadText(ad, '✅ Raqib topildi — o‘yin boshlandi'), reply_markup: { inline_keyboard: [] } });
+    if (found) TG('editMessageText', { chat_id: x.chat, message_id: x.mid, parse_mode: 'HTML', text: gadText(ad, '✅ Raqib topildi — o‘yin boshlandi'), reply_markup: { inline_keyboard: ad.g === 'ug' ? [[{ text: '👁 Tomosha qilish', url: ad.link }]] : [] } });   // 👁 Ugolki: guruhdan o'yinni tomosha qilish (shashkadagidek)
     else TG('deleteMessage', { chat_id: x.chat, message_id: x.mid });
   }
   if (!found) gadForget(ad);
@@ -311,7 +311,7 @@ async function groupCommand(msg, g, arg) {
 function gcmdClose(ad, found) {
   if (GCMD.get(ad.uid) !== ad) return; GCMD.delete(ad.uid);
   for (const x of ad.msgs) {
-    if (found) TG('editMessageText', { chat_id: x.chat, message_id: x.mid, parse_mode: 'HTML', text: gadText(ad, '✅ Raqib topildi — o‘yin boshlandi'), reply_markup: { inline_keyboard: [] } });
+    if (found) TG('editMessageText', { chat_id: x.chat, message_id: x.mid, parse_mode: 'HTML', text: gadText(ad, '✅ Raqib topildi — o‘yin boshlandi'), reply_markup: { inline_keyboard: ad.g === 'ug' ? [[{ text: '👁 Tomosha qilish', url: ad.link }]] : [] } });   // 👁 Ugolki: guruhdan o'yinni tomosha qilish (shashkadagidek)
     else TG('deleteMessage', { chat_id: x.chat, message_id: x.mid });
   }
   if (!found) gadForget(ad);

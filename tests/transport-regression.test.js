@@ -20,7 +20,7 @@ test('roomLive uses a bounded public snapshot and recomputes after TTL',()=>{
  const code=extract(src('rooms.js'),'  let liveSnapshot = null, liveSnapshotAt = 0;','    if (m.type === "roomPeek")');
  let now=1000,scans=0,results=[];
  const rooms={values(){scans++;return [{id:'a',white:{name:'A'},black:{name:'B'},members:['u'],moves:[],tc:'3+2'},{id:'test',masterTest:true,white:{},black:{}}];}};
- const run=vm.runInNewContext(code+'}\nhandle',{rooms,clients:new Map([['u',{}]]),colorOf:()=>true,_liveElo:()=>1500,_bd64:()=>'',Date:{now:()=>now},send:(ws,data)=>results.push(JSON.parse(JSON.stringify(data)))});
+ const run=vm.runInNewContext(code+'}\nhandle',{rooms,clients:new Map([['u',{}]]),colorOf:()=>true,isSpectator:()=>false,_liveElo:()=>1500,_bd64:()=>'',Date:{now:()=>now},send:(ws,data)=>results.push(JSON.parse(JSON.stringify(data)))});
  run({ws:1},{type:'roomLive'});now+=500;run({ws:2},{type:'roomLive'});assert.equal(scans,1);assert.deepEqual(results[0],results[1]);assert.equal(results[0].list.length,1);
  now+=251;run({ws:3},{type:'roomLive'});assert.equal(scans,2);
 });

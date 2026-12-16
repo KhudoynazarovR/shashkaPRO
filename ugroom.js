@@ -20,6 +20,13 @@ function clocks(r) {   // qolgan vaqt (ms), yurayotgan tomonning soati hozirgach
   const c = r.clk.slice(); if (r.status === 'play' && r.runAt) c[r.S.turn - 1] -= Date.now() - r.runAt;
   return c.map(x => Math.max(0, Math.round(x)));
 }
+// 👁 tomoshabinlar ro'yxati: bir odam bir marta, o'yinchilarning o'zi kirmaydi
+function specs(r) {
+  if (!r.wname) return [];
+  const seen = new Set(r.p.map(x => x.uid)), out = [];
+  for (const w of r.wname.values()) { if (seen.has(w.uid)) continue; seen.add(w.uid); out.push({ n: w.name, u: /^\d+$/.test(w.uid) ? w.uid : '' }); if (out.length >= 12) break; }
+  return out;
+}
 function view(r, uid) {
   const S = r.S;
   return {
@@ -30,7 +37,8 @@ function view(r, uid) {
     me: (r.p.find(x => x.uid === uid) || {}).side || 0, mi: r.p.findIndex(x => x.uid === uid), inl: !!r.inline,
     cfg: cfgOk(r, r.p.findIndex(x => x.uid === uid)), tcs: PICK,   // ⏱ vaqtni tanlash mumkinmi
     clk: clocks(r), draw: r.draw || 0, chat: r.chat || [], tour: !!r.onEnd, again: r.again ? Object.keys(r.again).map(Number) : [],
-    rt: r.rt ? MG().rtView(r.rt, uid) : null   // ⭐ mini o'yin reytingi o'zgarishi (mgplay.js)
+    rt: r.rt ? MG().rtView(r.rt, uid) : null,   // ⭐ mini o'yin reytingi o'zgarishi (mgplay.js)
+    specs: specs(r)   // 👁 tomoshabinlar (shashkadagidek tepada ko'rinadi)
   };
 }
 function push(r) { r.p.forEach(x => send(x.ws, view(r, x.uid))); if (r.watch) for (const ws of r.watch.values()) send(ws, view(r, '')); }
@@ -92,7 +100,7 @@ function handle(c, m) {
     const u = who(m); if (!u) return send(c.ws, { type: 'ugErr', msg: 'O‘yinni Telegram ichida oching' }), true;
     let p = r.p.find(x => x.uid === u.uid);
     if (!p) {
-      if (r.p.length >= 2) { r.watch = r.watch || new Map(); if (r.watch.size < 100) { r.watch.set(c.id, c.ws); byConn.set(c.id, r.code); } send(c.ws, view(r, '')); return true; }   // 👁 tomosha
+      if (r.p.length >= 2) { r.watch = r.watch || new Map(); r.wname = r.wname || new Map(); if (r.watch.size < 100) { r.watch.set(c.id, c.ws); r.wname.set(c.id, u); byConn.set(c.id, r.code); push(r); } else send(c.ws, view(r, '')); return true; }   // 👁 tomosha (hamma tomoshabin sonini ko'radi)
       p = { uid: u.uid, name: u.name }; r.p.push(p);
     }
     p.ws = c.ws; p.cid = c.id; p.offAt = 0; p.j = true; byConn.set(c.id, r.code);
@@ -155,6 +163,7 @@ function onClose(c) {
   const k = byConn.get(c.id); if (!k) return; byConn.delete(c.id);
   const r = rooms.get(k); if (!r) return;
   if (r.watch) r.watch.delete(c.id);
+  if (r.wname) r.wname.delete(c.id);
   const p = r.p.find(x => x.cid === c.id); if (p) { p.ws = null; p.offAt = Date.now(); }
   push(r);
 }
