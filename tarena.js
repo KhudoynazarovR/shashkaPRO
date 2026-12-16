@@ -98,7 +98,8 @@
     '#taP .taRl{font-size:14px;line-height:1.55;color:#e2d9cc}#taP .taRl p{margin:0 0 7px}#taP details summary{cursor:pointer;font-weight:700;color:#d6ccbd;list-style:none}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-  var P = null, cur = null, page = -1, timer = null, sigMain = '', sigChat = '', sigFeat = '';
+  var P = null, cur = null, page = -1, timer = null, sigMain = '', sigChat = '', sigFeat = '', joinWait = null;
+  window.__taJoinFail = function () { if (joinWait) { joinWait = null; sigMain = ''; try { render(); } catch (e) {} } };
   var RULES = '<p>⏱ Arena belgilangan vaqt davom etadi. O‘yiningiz tugashi bilan sizga darhol yangi raqib topiladi — o‘rni yaqin o‘yinchilar bir-biriga tushadi.</p>' +
     '<p>🏅 G‘alaba — <b>2</b>, durang — <b>1</b>, mag‘lubiyat — <b>0</b> ochko.</p>' +
     '<p>🔥 Ketma-ket 2 g‘alabadan keyin olov yonadi: keyingi o‘yinlarda ochko ikki barobar (g‘alaba 4, durang 2). Durang yoki mag‘lubiyat olovni o‘chiradi.</p>' +
@@ -144,17 +145,23 @@
       if (a === 'first') page = 0; else if (a === 'prev') page = Math.max(0, page - 1); else if (a === 'next') page = Math.min(n - 1, page + 1); else if (a === 'last') page = n - 1;
       else if (a === 'me') { var i = myIdx(t); if (i >= 0) page = Math.floor(i / PER); }
       else if (a === 'join') {
+        // ⏳ ikki marta bosish: javob kelguncha tugma qulf (aks holda o'sha joyda paydo bo'lgan PAUZA bosilib ketardi)
+        if (joinWait && Date.now() - joinWait.at < 6000) return;
+        joinWait = { tid: cur, at: Date.now() };
+        setTimeout(function () { if (joinWait && Date.now() - joinWait.at >= 6000) { joinWait = null; sigMain = ''; render(); } }, 6100);
         if (t.flag) {   // 🏳️ bayroqli: viloyat tanlanmagan bo'lsa — avval tanlash
           var tg0 = window.Telegram && Telegram.WebApp, idt = (tg0 && tg0.initData) || '', tid0 = cur;
           fetch('/api/region', { headers: { 'x-init-data': idt } }).then(function (r) { return r.json(); }).then(function (v) {
-            if (v && v.my) return send({ type: 'lbTJoin', tid: tid0 });
+            // viloyat so'rovi o'tmasa (masalan, Telegram tasdig'i eskirgan) — qo'shilishni to'smaymiz, server o'zi tekshiradi
+            if (!v || v.error || v.my) return send({ type: 'lbTJoin', tid: tid0 });
+            joinWait = null; sigMain = ''; render();
             var go = function () { window.regOpen(true); };
             if (window.regOpen) go(); else { var sc = document.createElement('script'); sc.src = '/regionpanel.js?v=' + Date.now(); sc.onload = go; document.head.appendChild(sc); }
             alert('🏳️ Bu bayroqli turnir — avval viloyatingizni tanlang, keyin «Qatnashish»ni yana bosing.');
           }).catch(function () { send({ type: 'lbTJoin', tid: tid0 }); });
         } else send({ type: 'lbTJoin', tid: cur });
       }
-      else if (a === 'pause') { send({ type: 'lbTLeave', tid: cur }); }
+      else if (a === 'pause') { if (confirm('Pauza qilasizmi? Yangi o‘yinga juftlanmaysiz, ochkolaringiz saqlanadi.')) send({ type: 'lbTLeave', tid: cur }); }
       else if (a === 'invite' && St()?.me?.adm) { send({ type: 'lbTInvite', tid: cur }); }
       else if (a === 'ann' && St()?.me?.adm) { send({ type: 'lbTAnnList', tid: cur }); }
       else if (a === 'cancel') { if (confirm('Turnir o‘chirilsinmi? E’lon kanal va guruhlardan ham o‘chiriladi.')) send({ type: 'lbTCancel', tid: cur }); }
@@ -346,7 +353,9 @@
       if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="invite">📣 CHAQIRISH</button>';
       if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="ann">GURUHGA YUBORISH</button>';
       if (t.status === 'reg' && (String(t.creatorUid) === u || window.__isAdmin)) adm += '<button class="taJ d" data-a="cancel">TURNIRNI O‘CHIRISH</button>';
-      if (!mp || mp.withdrawn) jb += '<button class="taJ" data-a="join">▶ QATNASHISH</button>';
+      if (joinWait && String(joinWait.tid) === String(t.id) && mp && !mp.withdrawn) joinWait = null;   // server qabul qildi
+      if (joinWait && String(joinWait.tid) === String(t.id) && (!mp || mp.withdrawn)) jb += '<button class="taJ" disabled>⏳ QO‘SHILMOQDA…</button>';
+      else if (!mp || mp.withdrawn) jb += '<button class="taJ" data-a="join">▶ QATNASHISH</button>';
       else jb += t.status === 'running' ? '<button class="taJ p" data-a="pause">⏸ PAUZA</button>' : '<button class="taJ p" data-a="leave"><svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>TARK ETISH</button>';
     }
     adm = '';   // ⋯ Amallar endi turnir kartasida (tlist) — ichkarida takrorlanmaydi
