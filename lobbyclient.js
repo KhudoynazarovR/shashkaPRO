@@ -432,7 +432,7 @@
       } else if (m.type === "lbToast") {
         if ($("freeTblOv")) freeTableMessage(m.text);
         toast(esc(m.text), null, 7000);
-      } else if (m.type === "error" && (panelOpen || $("freeTblOv") || Date.now() - (window.__siAt || 0) < 5000)) {
+      } else if (m.type === "error" && (panelOpen || $("freeTblOv") || $("taP") || Date.now() - (window.__siAt || 0) < 5000)) { if ($("taP") && window.__taJoinFail) window.__taJoinFail();
         if ($("freeTblOv")) freeTableMessage(m.message);
         toast("⚠️ " + esc(m.message), null, 5000);
       }
