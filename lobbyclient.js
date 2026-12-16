@@ -477,8 +477,17 @@
       }
       return null;
     }
+    // Tezkor o'yin qulfi faqat o'sha o'yin oynasi haqiqatan ochiq bo'lsa ushlab turadi;
+    // oyna yopilib qulf qolib ketsa, arena o'yinlari ochilmay qolardi (o'yinchi "kirmadi" deb pauzaga tushardi).
+    function quickLive() {
+      if (!quickAssignedRoom) return false;
+      var ov = $('rcFrameOv');
+      if ((ov && String(ov.dataset.room || '') === quickAssignedRoom) || curRoom === quickAssignedRoom) return true;
+      quickAssignedRoom = '';
+      return false;
+    }
     function regionalGo(id, tid) {
-      if (EMB || !id || quickAssignedRoom) return;
+      if (EMB || !id || quickLive()) return;
       id = String(id);
       tid = String(tid || (id.match(/^A(.+)G\d+$/) || [])[1] || '');
       if (!tid || !arenaCurrent(id, tid)) return;
@@ -491,7 +500,7 @@
       go(id);
     }
     function recoverRegional(state) {
-      if (EMB || quickAssignedRoom) return;
+      if (EMB || quickLive()) return;
       regionalTarget = regionalAssignment(state);
       if (regionalTarget) regionalGo(regionalTarget.id, regionalTarget.tid);
     }

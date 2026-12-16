@@ -2233,7 +2233,7 @@
         var on = !st.finished && st.everJoined && !st.masterSimul && !/^Sm/.test(roomId) && ((st.arena || st.quickFirst) ? !!st.arenaFirstDeadline : st.moves.length < 2 && bothIn() && !st.vsBot);
         if (!on) { if (bar) bar.remove(); _fmKey = -1; _fmLast = -1; return; }
         if (_fmKey !== st.moves.length) { _fmKey = st.moves.length; _fmT0 = Date.now(); _fmLast = -1; }
-        var left = (st.arena || st.quickFirst) ? Math.max(0, Math.min(st.arena ? 30 : 15, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000))) : Math.max(0, 15 - Math.floor((Date.now() - _fmT0) / 1000));
+        var left = (st.arena || st.quickFirst) ? Math.max(0, Math.min(st.arena ? 60 : 15, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000))) : Math.max(0, 15 - Math.floor((Date.now() - _fmT0) / 1000));
         if (!bar) { bar = document.createElement("div"); bar.id = "spFM"; bar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;width:min(94vw,520px);box-sizing:border-box;border-radius:10px;text-align:center;color:#fff;font:600 15px Arial,sans-serif;padding:7px;box-shadow:0 4px 12px rgba(0,0,0,.25)"; root.appendChild(bar); }   // ekran tepasida (bo'sh joyda): doim ko'rinadi, doska va tugmalarni yopmaydi
         bar.style.background = left <= 5 ? "#cf2a2a" : "#629924";
         // kimning vaqti — o'sha tomonda: pastdagi o'yinchi (odatda siz) — pastki tugmalar ustida, tepadagi (raqib) — ekran tepasida

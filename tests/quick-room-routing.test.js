@@ -18,8 +18,25 @@ test('navigation does not replace an explicitly selected room with stale arena t
 });
 test('arena recovery cannot interrupt a newly assigned quick match',()=>{
  const s=src('lobbyclient.js');
- const fn=vm.runInNewContext(section(s,'    function recoverRegional(state) {','    function onGo(m) {')+'\nrecoverRegional',{EMB:false,quickAssignedRoom:rid,regionalAssignment:()=>assert.fail('stale arena recovery')});
+ const fn=vm.runInNewContext(section(s,'    function quickLive() {','    function regionalGo(id, tid) {')+section(s,'    function recoverRegional(state) {','    function onGo(m) {')+'\nrecoverRegional',{EMB:false,curRoom:'',quickAssignedRoom:rid,$:()=>({dataset:{room:rid}}),regionalAssignment:()=>assert.fail('stale arena recovery')});
  fn({});
+});
+test('stale quick lock (game window closed) no longer blocks arena games',()=>{
+ const s=src('lobbyclient.js'),calls=[];
+ const ctx={EMB:false,curRoom:'',quickAssignedRoom:rid,regionalTarget:null,arenaLatest:{},arenaClosed:'',sessionStorage:{setItem(){}},go:(id)=>calls.push(id),$:()=>null};
+ const fn=vm.runInNewContext(section(s,'    function arenaCurrent(id, tid) {','    function regionalAssignment(state) {')+section(s,'    function quickLive() {','    function onGo(m) {')+'\nregionalGo',ctx);
+ fn('AabcG3','abc');
+ assert.deepEqual(calls,['AabcG3']);assert.equal(ctx.quickAssignedRoom,'');
+});
+test('arena no-show: first time warning, second time pause; rejoin resets',()=>{
+ const s=src('lobby.js'),msgs=[];
+ const fn=vm.runInNewContext(section(s,'  function arenaNoshow(t, p) {','  function arenaGameDone(t, b, room) {')+'\narenaNoshow',{toast:(u,m)=>msgs.push(m)});
+ const t={name:'Kubok'},p={uid:'1'};
+ fn(t,p);assert.equal(p.withdrawn,undefined);assert.match(msgs[0],/Yana bir marta/);
+ fn(t,p);assert.equal(p.withdrawn,true);
+ const bot={uid:'b',bot:true};fn(t,bot);assert.equal(bot.withdrawn,undefined);
+ assert(s.includes('ex.withdrawn = false; ex.arenaNoshows = 0;'));
+ assert(s.includes("ARENA_NOSHOW_MS || 60000"));assert(src('rooms.js').includes('Date.now() + ARENA_FIRST_MS'));
 });
 test('assigned room accepts only the matched identities before touching room membership',()=>{
  const s=src('rooms.js'),code=section(s,'      if (m.assigned === true','      let previous=null;');

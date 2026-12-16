@@ -6,6 +6,7 @@ const DRAW = require("./draw-rules"); // IDF durang qoidalari (8.2.3 - 8.2.25)
 
 const ROOM_RE = /^[A-Za-z0-9_-]{3,64}$/;
 const MAX_MOVES = 1000;
+const ARENA_FIRST_MS = Number(process.env.ARENA_NOSHOW_MS || 60000); // arena: birinchi yurishgacha kutish (lobby.js bilan bir xil)
 const IDLE_MS = 6 * 60 * 60 * 1000;
 // Vaqt rejimlari: [boshlang'ich soniya, har yurishdan keyin qo'shiladigan soniya]
 const TCS = { "1+1": [60, 1], "2+2": [120, 2], "3+2": [180, 2], "5+3": [300, 3], "7+5": [420, 5], "0.5+0": [30, 0] };
@@ -751,7 +752,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         room.turn = other(room.turn); // ketma-ket olishda keepTurn:true yuboring
         room.plies++; room.waitSince = Date.now();
         if (room.quickFirst) room.quickDeadline = room.plies < 2 ? now + 15000 : 0;
-        if (room.arena) room.arenaFirstDeadline = room.plies < 2 ? Date.now() + 30000 : 0;
+        if (room.arena) room.arenaFirstDeadline = room.plies < 2 ? Date.now() + ARENA_FIRST_MS : 0;
       }
       room.turnStartedAt = now;
       const dres = drawTrack(room, col, m);
