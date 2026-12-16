@@ -719,7 +719,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (room.finished) return err(c, "O‘yin tugagan"), true;
       if(room.masterPaused)return err(c,'Master-klass pauzada'),true;
       if (!room.white || !room.black) return err(c, "Raqib hali qo‘shilmagan"), true;
-      if (col !== room.turn) return err(c, "Hozir navbat sizniki emas"), true;
+      if (col !== room.turn) { if (c && c.ws) send(c.ws, { type: "error", roomId, message: "Hozir navbat sizniki emas", resync: 1 }); return true; }   // ilova navbatni noto‘g‘ri ko‘rsa — doskani qayta oladi
       if (room.moves.length >= MAX_MOVES) return err(c, "Yurishlar limiti"), true;
       // 🛡 qadam qoida bo'yicha tekshiriladi (qoidaga zid yoki takroriy qadam — rad etiladi, ilova doskani serverdan qayta oladi)
       const rules = require("./vrules.js"), _vr = rules.check(room, col, m);
@@ -936,6 +936,11 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     const room = rooms.get(roomId);
     if (!room) {
       err(c, "Xona topilmadi");
+      return true;
+    }
+    // 💓 yengil tiriklik so'rovi: ilova o'z holatini (yurishlar soni, navbat) server bilan solishtiradi
+    if (m.type === "roomPing") {
+      send(c.ws, { type: "roomPong", roomId, ply: room.moves.length, turn: room.turn, finished: !!room.finished });
       return true;
     }
     room.lastActive = Date.now();
