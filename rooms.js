@@ -149,10 +149,16 @@ function createRooms({ send, clients, onFinish }) {
   function roomPosition(r) { try { const v=require('./vrules.js').stateOf(r); return v?{b:v.b,dead:v.dead,forced:v.forced}:null; } catch(e) { console.warn('[room-position]',e.message); return null; } }
   function _bd64(r) { try { const v = require("./vrules.js").stateOf(r); if (!v || !v.b) return ""; let o = ""; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) o += String(v.b[i][j] || 0); return o; } catch (e) { return ""; } }
   // 👁 tomoshabinlar: ism va rasm (o'yin oynasining tepasida kichik rasmlar)
+  // 👁 o'yinchining o'zi (ikkinchi oyna yoki qayta ulanish — boshqa ulanish raqami bilan) tomoshabin emas
+  function isSeatUser(room, cl) {
+    const uid = String((cl && cl.roomUser && cl.roomUser.id) || "");
+    return !!uid && ((room.white && String(room.white.uid) === uid) || (room.black && String(room.black.uid) === uid));
+  }
+  function isSpectator(room, cl) { return !!cl && !colorOf(room, cl) && !isSeatUser(room, cl); }
   function _specList(room) {
     const out = [], seen = new Set();
     for (const id of room.members) {
-      const cl = clients.get(id); if (!cl || colorOf(room, cl)) continue;
+      const cl = clients.get(id); if (!isSpectator(room, cl)) continue;
       const u = cl.roomUser || {}, uid = String(u.id || "");
       if (uid) { if (seen.has(uid)) continue; seen.add(uid); }
       let av = false; try { const S = require("./store"); av = !!(uid && !/^g_/.test(uid) && S.avOf(S.users()[uid])); } catch (e) {}
@@ -162,7 +168,7 @@ function createRooms({ send, clients, onFinish }) {
     return out;
   }
   function spectatorInfo(room) {
-    const ids = [...room.members].filter(id => !colorOf(room, clients.get(id) || {}));
+    const ids = [...room.members].filter(id => isSpectator(room, clients.get(id)));
     return {
       spectators: ids.length,
       spectatorNames: ids.slice(0, 8).map(id => room.names.get(id) || "Mehmon"),
@@ -795,7 +801,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         list.push({
           id: r.id, vsBot: !!r.vsBot, white: r.white.name, black: r.black.name, tc: r.tc, wElo: _liveElo(r.white), bElo: _liveElo(r.black),
           moves: (r.moves || []).length, bd: _bd64(r),
-          spectators: [...r.members].filter(id => !colorOf(r, clients.get(id) || {})).length
+          spectators: [...r.members].filter(id => isSpectator(r, clients.get(id))).length
         });
       }
       list.sort((a, b) => b.spectators - a.spectators || b.moves - a.moves);
@@ -816,7 +822,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
           clock: currentClock(r), running: clockRunning(r),
           opening: r.opening && r.opening.board ? { board: r.opening.board } : null,
           wElo: (_pi(r.white) || {}).elo || 0, bElo: (_pi(r.black) || {}).elo || 0,
-          spectators: [...r.members].filter(x => !colorOf(r, clients.get(x) || {})).length
+          spectators: [...r.members].filter(x => isSpectator(r, clients.get(x))).length
         });
       }
       send(c.ws, { type: "roomPeek", games });

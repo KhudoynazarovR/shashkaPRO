@@ -9,6 +9,7 @@ body{padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(16px + env(safe
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 .top{display:flex;align-items:center;gap:10px;margin:0 52px 10px 0;min-height:44px}
 .top .bk{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.08);font-size:22px}
+.spc{position:relative;display:flex;justify-content:flex-end;margin:-4px 0 8px}.spc #spcB{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border:0;border-radius:99px;background:rgba(0,0,0,.28);color:#e8dccb}.spc #spcB span{position:relative;width:26px;height:26px;border-radius:50%;border:2px solid #fff;margin-left:-8px;background:#7b52d6;display:flex;align-items:center;justify-content:center;font:700 12px system-ui;overflow:hidden;color:#fff}.spc #spcB span:first-child{margin-left:0}.spc #spcB span img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.spc #spcB b{font:700 14px system-ui}.spcL{position:absolute;right:0;top:40px;z-index:30;min-width:200px;max-height:50vh;overflow:auto;background:#2a2622;color:#f3ebe0;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:8px}.spcL h4{margin:2px 6px 4px;font:700 12px system-ui;opacity:.65}.spcL div{padding:6px;font:600 14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top b{font-size:19px}.top small{margin-left:auto;opacity:.7;font-size:12.5px}
 .cd{background:#1d1858;border-radius:16px;padding:14px;margin-bottom:10px}
 .sec{font-size:12px;letter-spacing:.6px;color:#a9a4d8;font-weight:800;margin:14px 2px 8px}
@@ -162,6 +163,16 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
     var sh = document.getElementById('sh'); if (sh) sh.onclick = function () { share(code); };
     var cp = document.getElementById('cp'); if (cp) cp.onclick = function () { try { navigator.clipboard.writeText(link(code)); cp.textContent = '✅ Nusxalandi'; } catch (e) { prompt('Havola:', link(code)); } };
   }
+  // 👁 tomoshabinlar (shashkadagidek): tepada son va rasmlar, bosilsa ro'yxat
+  var specOpen = false;
+  function specRow() {
+    var L = (G && G.mode === 'net' && G.m && G.m.specs) || [];
+    if (!L.length) { specOpen = false; return ''; }
+    var av = L.slice(0, 3).map(function (x) { var ch = esc(String(x.n || '?').charAt(0).toUpperCase()); return '<span>' + ch + (x.u ? '<img src="/api/av/' + encodeURIComponent(x.u) + '" alt="" onerror="this.remove()">' : '') + '</span>'; }).join('');
+    return '<div class="spc"><button type="button" id="spcB" aria-label="Tomoshabinlar">' + av + '<b>👁 ' + L.length + '</b></button>' +
+      (specOpen ? '<div class="spcL"><h4>Tomoshabinlar · ' + L.length + '</h4>' + L.map(function (x) { return '<div>' + esc(x.n || 'Mehmon') + '</div>'; }).join('') + '</div>' : '') + '</div>';
+  }
+  A.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#spcB')) { specOpen = !specOpen; draw(); } });
   GCHAT.init(function (t) { if (NET && NET.code) snd({ type: 'ugChat', code: NET.code, text: t }); });
   function onNet(m) {
     if (m.type === 'ugState') { GCHAT.show(true); GCHAT.set(m.chat, (m.players[m.mi] || {}).name); }
@@ -218,6 +229,7 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
     if (G.sel >= 0 && canMove) mv = UG.pieceMoves(st.b, G.sel);
     var tgt = {}; mv.forEach(function (m) { tgt[m.to] = m; });
     var h = '<div class="top"><button class="bk" id="bk">‹</button><b>🏁 Ugolki</b><small>' + (G.mode === 'bot' ? '🤖 bot bilan' : (G.m && G.m.tc !== '0' ? G.m.tc : '∞') + ' · do‘st bilan') + '</small>' + GSND.btn() + '</div>';
+    h += specRow();
     h += bar(op) + '<div class="bd" id="bd">';
     for (var v = 0; v < 64; v++) {
       var i = cellOf(v), r = i >> 3, c = i & 7, cls = 'c ' + ((r + c) % 2 ? 'd' : 'l');
