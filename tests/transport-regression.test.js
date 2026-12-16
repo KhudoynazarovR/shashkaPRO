@@ -42,11 +42,11 @@ test('legacy players list goes only to legacy register clients',()=>{
 test('lobby hello sends state at once and reuses a fresh shared part',()=>{
  const s=src('lobby.js'),code=extract(s,'  let sharedCache = null;','  function push() {');
  let now=1000,shared=0;const sent=[];
- const stateNow=vm.runInNewContext(code+'\nstateNow',{Date:{now:()=>now},sharedJson:()=>{shared++;return '"players":[],"tournaments":[]';},statePer:()=>({type:'lbState',me:{uid:'1'}}),lbClients:()=>[{lb:{uid:'1'}}],console:{log:()=>{}}});
+ const stateNow=vm.runInNewContext(code+'\nstateNow',{Date:{now:()=>now},sharedParts:()=>{shared++;return {json:'"players":[],"tournaments":[]',live:'"players":[],"tournaments":[]',arch:'[]',archKey:'k'};},sharedFor:(c,p)=>p.json,statePer:()=>({type:'lbState',me:{uid:'1'}}),lbClients:()=>[{lb:{uid:'1'}}],console:{log:()=>{}}});
  const c=o=>Object.assign({lb:{uid:'1'},ws:{readyState:1,bufferedAmount:0,send:x=>sent.push(JSON.parse(x))}},o);
  stateNow(c());assert.equal(sent.length,1);assert.equal(sent[0].type,'lbState');assert.deepEqual(sent[0].players,[]);
  now+=1500;stateNow(c());assert.equal(shared,1);
  now+=600;stateNow(c());assert.equal(shared,2);
  stateNow(c({isBot:true}));stateNow(c({lb:{uid:'2',inRoom:true}}));stateNow(c({ws:{readyState:3,send:()=>assert.fail('closed')}}));assert.equal(sent.length,3);
- assert(/stateNow\(c\);[^\n]*\n\s*push\(\);/.test(s));assert(s.includes('sharedCache = { at: t0, json: sh };'));
+ assert(/stateNow\(c\);[^\n]*\n\s*push\(\);/.test(s));assert(s.includes('sharedCache = Object.assign({ at: t0 }, sh);'));
 });

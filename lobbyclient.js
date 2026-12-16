@@ -108,6 +108,7 @@
       document.body.appendChild(o);
     };
     var regionalTarget = null, quickAssignedRoom = "";
+    var archT = null;   // 📦 serverdan oxirgi kelgan tugagan turnirlar (har holatda qayta yuborilmaydi)
     function go(roomId, assigned) {
       roomId = String(roomId || "");
       try { if (window.taClose) window.taClose(); } catch (e) {}
@@ -346,7 +347,7 @@
         // An open transport is not yet a completed lobby handshake.
         if (inRoom) { clearDeadline(); retry = 0; } else watch();
         try {
-          socket.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 1 }));
+          socket.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 1, archV: 1 }));
           ready = true;
           while (outbox.length) { socket.send(outbox[0]); outbox.shift(); }
           if (typeof window !== "undefined" && window.pcReopen) window.pcReopen();   // 💬 qayta ulanganda ochiq chatni tiklash
@@ -369,6 +370,7 @@
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; refreshPresence(); }
       } else if (m.type === "lbState") {
+        if (m.tArch) archT = m.tArch; if (archT) { var _liveIds = {}; (m.tournaments || []).forEach(function (x) { _liveIds[x.id] = 1; }); m.tournaments = (m.tournaments || []).concat(archT.filter(function (x) { return !_liveIds[x.id]; })); delete m.tArch; }   // 📦 tugagan turnirlar faqat o‘zgarganda keladi — saqlangani qo‘shiladi
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs; if(!m.groupCups&&S&&S.groupCups)m.groupCups=S.groupCups; if(window.__tlArchive&&window.__tlArchive.epoch!==m.archiveEpoch)window.__tlArchive=null; if(window.__tlArchive){var ar=window.__tlArchive.items||[];m.tournaments=(m.tournaments||[]).concat(ar.filter(t=>!m.tournaments.some(x=>x.id===t.id)));}   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
@@ -391,7 +393,7 @@
       } else if(m.type==="lbSMStats"){masterStatsData=m.data;if(panelOpen&&curTab==="s")renderSimuls();
       } else if(m.type==='lbTGame'){var req=window.__tvArchiveRequest;if(req&&String(window.__tvCur)===req.tid&&m.tid===req.tid&&m.uid===req.uid&&m.round===req.round){window.__tvArchiveRequest=null;if(m.game){var g=m.game;window.spBoardOpen({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:(g.m||[]).map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});}else toast(m.error||'Partiya arxivda topilmadi',null,3000);}
       } else if(m.type==='lbGroupsList'||m.type==='lbGroupsSaved'||m.type==='lbGroupsError'){if(window.__tlGroupsResponse)window.__tlGroupsResponse(m);
-      } else if(m.type==='lbTHidden'){if(S){S.archiveEpoch=m.epoch;S.tournaments=(S.tournaments||[]).filter(t=>String(t.id)!==String(m.tid));}window.__tlArchive=null;if(window.__tlRefresh)window.__tlRefresh();if(String(window.__tvCur)===String(m.tid)&&window.tvClose)window.tvClose();toast('Turnir arxiv ro‘yxatidan olib tashlandi',null,3000);
+      } else if(m.type==='lbTHidden'){if(archT)archT=archT.filter(t=>String(t.id)!==String(m.tid));if(S){S.archiveEpoch=m.epoch;S.tournaments=(S.tournaments||[]).filter(t=>String(t.id)!==String(m.tid));}window.__tlArchive=null;if(window.__tlRefresh)window.__tlRefresh();if(String(window.__tvCur)===String(m.tid)&&window.tvClose)window.tvClose();toast('Turnir arxiv ro‘yxatidan olib tashlandi',null,3000);
       } else if(m.type==='lbTArchivePage'){if(S&&S.archiveEpoch!==m.epoch)return;window.__tlArchive=m;if(S){S.tournaments=(S.tournaments||[]).filter(t=>!m.items.some(x=>x.id===t.id)).concat(m.items);}if(window.__tlRefresh)window.__tlRefresh();
       } else if (m.type === "lbShareReady" || m.type === "lbShareFail") {
         var ps = pendingShare; pendingShare = null;

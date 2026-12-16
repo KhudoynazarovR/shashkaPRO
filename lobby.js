@@ -759,15 +759,39 @@ function createLobby({ send, clients, roomsApi }) {
       return kind === 'admin' || type === kind;
     }).sort((a,b)=>(b.finishedAt||b.created||0)-(a.finishedAt||a.created||0)||String(a.id).localeCompare(String(b.id)));
   }
-  function sharedJson() {
-    const sh = {
+  // Umumiy holat ikki bo'lakda: jonli qism (har push'da) va tugagan turnirlar arxivi (30 tagacha — holatning ~90%).
+  // Arxiv faqat o'zgarganda yuboriladi: aks holda har 0,25–1,5 s da hammaga ~200 KB ketib, telefon navbati tiqilardi
+  // va «Qatnashish»/«Pauza» javobi kechikardi.
+  function sharedParts() {
+    const live = [...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)).map(pubT);
+    const arch = ['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10)).map(pubArch);
+    const rest = JSON.stringify({
       players: playersList(), archiveEpoch, groupDirectoryRevision:groupDirectory.revision(),
-      tournaments: [...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)).concat(['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10))).map(pubT), promo: promoInfo(),
+      promo: promoInfo(),
       simuls: visibleSimuls(false),
       tables: [...tables.values()].map(pubTbl),
       appLink: process.env.TG_APP_LINK || process.env.APP_LINK || ''
-    };
-    return JSON.stringify(sh).slice(1, -1);
+    }).slice(1, -1);
+    const liveJ = JSON.stringify(live), archJ = JSON.stringify(arch);
+    const allJ = !live.length ? archJ : !arch.length ? liveJ : liveJ.slice(0, -1) + ',' + archJ.slice(1);
+    return { json: rest + ',"tournaments":' + allJ, live: rest + ',"tournaments":' + liveJ, arch: archJ, archKey: require('crypto').createHash('md5').update(archJ).digest('hex') };
+  }
+  function sharedJson() { return sharedParts().json; }
+  // Tugagan turnir ko'rinishi 5 daqiqa saqlanadi (chat/yashirish/mukofot o'zgarsa darhol yangilanadi):
+  // aks holda o'yinchilarning onlayn belgisi va reytingi har o'zgarganda arxiv "yangi" bo'lib qayta ketardi.
+  const pubArchCache = new WeakMap();
+  function pubArch(t) {
+    const ch = t.chat || [], k = ch.length + '|' + (ch.length ? ch[ch.length - 1].id : '') + '|' + (t.hiddenAt || 0) + '|' + (t.payReg || []).length + '|' + (t.awards || []).length + '|' + (t.pin ? 1 : 0) + '|' + (t.chatOff ? 1 : 0);
+    const now = Date.now(), c = pubArchCache.get(t);
+    if (c && c.k === k && now - c.at < 300000) return c.v;
+    const v = pubT(t); pubArchCache.set(t, { k, at: now, v }); return v;
+  }
+  // 📦 yangi ilova (archV) arxivni bir marta oladi va saqlaydi; eski ilovaga hammasi har safar
+  function sharedFor(c, parts) {
+    if (!c.lb || !c.lb.archV) return parts.json;
+    if (c.lb.archKey === parts.archKey) return parts.live;
+    c.lb.archKey = parts.archKey;
+    return parts.live + ',"tArch":' + parts.arch;
   }
   let pushMs = 0;   // oxirgi yuborish qancha vaqt oldi — og'ir bo'lsa keyingisi kechroq (yuk ostida server bo'g'ilmasin)
   let sharedCache = null;   // { at, json } — oxirgi hisoblangan umumiy qism
@@ -778,10 +802,10 @@ function createLobby({ send, clients, roomsApi }) {
     try {
       if (!c || !c.lb || c.isBot || c.lb.inRoom || !c.ws || c.ws.readyState !== 1 || c.ws.bufferedAmount > 512 * 1024) return;
       const now = Date.now();
-      if (!sharedCache || now - sharedCache.at > 2000) sharedCache = { at: now, json: sharedJson() };
+      if (!sharedCache || now - sharedCache.at > 2000) sharedCache = Object.assign({ at: now }, sharedParts());
       const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
-      c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedCache.json + '}');
-    } catch (e) { console.log('[lobby] darhol holat:', e.message); }
+      c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedFor(c, sharedCache) + '}');
+    } catch (e) { if (c && c.lb) c.lb.archKey = null; console.log('[lobby] darhol holat:', e.message); }
   }
   function push() {
     if (pushTimer) return;
@@ -790,11 +814,11 @@ function createLobby({ send, clients, roomsApi }) {
       const t0 = Date.now();
       const L = lbClients().filter(c => !c.isBot && c.ws && c.ws.readyState === 1);
       if (!L.length) return;
-      const sh = sharedJson(), onSet = new Set(lbClients().map(x => String(x.lb.uid)));
-      sharedCache = { at: t0, json: sh };
-      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) continue; c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sh + '}'); } catch (e) {} }
+      const sh = sharedParts(), onSet = new Set(lbClients().map(x => String(x.lb.uid)));
+      sharedCache = Object.assign({ at: t0 }, sh);
+      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) { c.lb.archKey = null; continue; } c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedFor(c, sh) + '}'); } catch (e) { if (c.lb) c.lb.archKey = null; } }
       pushMs = Date.now() - t0;
-      if (pushMs > 300) console.log('[lobby] holat yuborish ' + pushMs + ' ms, ' + L.length + ' kishi, ' + Math.round(sh.length / 1024) + ' KB');
+      if (pushMs > 300) console.log('[lobby] holat yuborish ' + pushMs + ' ms, ' + L.length + ' kishi, jonli ' + Math.round(sh.live.length / 1024) + ' KB, arxiv ' + Math.round(sh.arch.length / 1024) + ' KB');
     }, pushMs > 150 ? 1500 : pushMs > 50 ? 700 : 250);
   }
 
@@ -2090,7 +2114,7 @@ function createLobby({ send, clients, roomsApi }) {
       uid = 'g_' + m.guestId;
       name = cleanName(m.name) || 'Mehmon-' + String(m.guestId).slice(0, 3).toUpperCase();
     }
-    c.lb = { uid, name, tg, inRoom: !!m.inRoom };
+    c.lb = { uid, name, tg, inRoom: !!m.inRoom, archV: m.archV === 1 };
     if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name, _campaignStart:campaignStart }, false); } catch (e) {} }
     if (m.presenceV === 1 && !c.lb.inRoom) { try { send(c.ws, initialPresence(c)); } catch (e) {} }
     for (const t of tournaments.values()) { const p = t.players.get(uid); if (p) p.name = name; }
