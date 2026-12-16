@@ -105,7 +105,7 @@ const ARENA_FIRE_AFTER = 2;                          // ketma-ket shuncha g'alab
 const ARENA_PAIR_DELAY_MS = Number(process.env.ARENA_PAIR_DELAY_MS || 1500);       // o'yin tugagach juftlashgacha (tezroq: 5s → 1.5s)
 const ARENA_REMATCH_WAIT_MS = Number(process.env.ARENA_REMATCH_WAIT_MS || 15000);  // bir xil raqibga qaytishdan oldin kutish
 const ARENA_END_GRACE_MS = Number(process.env.ARENA_END_GRACE_MS || 60000);       // vaqt tugagach tugamagan o'yinlarni ko'pi bilan shuncha kutamiz
-const ARENA_NOSHOW_MS = Number(process.env.ARENA_NOSHOW_MS || 30000);              // o'yinga kirmaganlar uchun kutish
+const ARENA_NOSHOW_MS = Number(process.env.ARENA_NOSHOW_MS || 60000);              // o'yinga kirmaganlar uchun kutish
 const ARENA_MIN_DRAW_PLIES = Number(process.env.ARENA_MIN_DRAW_PLIES || 20);       // lidraughts: 10 yurishdan (20 yarim-yurish) oldingi durangga ochko yo'q
 const ARENA_MIN_GAMES = [0, 5, 10, 20, 50];
 const ARENA_BB_MAX = Number(process.env.ARENA_BB_MAX || 3);   // bir arenada bir vaqtda eng ko'pi shuncha bot–bot o'yini (dvigatel yuki)          // ishtirok sharti: kamida N ta reytingli o'yin
@@ -1585,13 +1585,13 @@ function createLobby({ send, clients, roomsApi }) {
     const roomId = board.roomId, initialRoom = roomsApi.get(roomId);
     const w = t.players.get(board.white), k = t.players.get(board.black);
     if (!initialRoom || !w || !k) return;
-    let ply = initialRoom.plies, deadline = Date.now() + 30000;
+    let ply = initialRoom.plies, deadline = Date.now() + ARENA_NOSHOW_MS;
     initialRoom.arenaFirstDeadline = deadline;
     const timer = setInterval(() => {
       const room = roomsApi.get(roomId);
       if (board.done || !room || room.finished || room.plies >= 2) { clearInterval(timer); return; }
       const now = Date.now();
-      if (ply !== room.plies) { ply = room.plies; deadline = room.arenaFirstDeadline || now + 30000; }
+      if (ply !== room.plies) { ply = room.plies; deadline = room.arenaFirstDeadline || now + ARENA_NOSHOW_MS; }
       if (room.arenaFirstDeadline && room.arenaFirstDeadline !== deadline) deadline = room.arenaFirstDeadline;
       if (!room.arenaFirstDeadline) room.arenaFirstDeadline = deadline;
       if (now < deadline) return;
@@ -1719,6 +1719,13 @@ function createLobby({ send, clients, roomsApi }) {
 
   // Ochko: g'alaba 2, durang 1. Olovda (ketma-ket 2 g'alabadan keyin) g'alaba 4, durang 2.
   // Durang yoki mag'lubiyat olovni o'chiradi.
+  // Arena: o'yinga kirmaslik. Birinchi marta — faqat ogohlantirish, ketma-ket ikkinchi marta — pauza.
+  function arenaNoshow(t, p) {
+    if (!p || p.bot) return;
+    p.arenaNoshows = (p.arenaNoshows || 0) + 1;
+    if (p.arenaNoshows >= 2) { p.withdrawn = true; toast(p.uid, '⚠️ ' + t.name + ': ketma-ket 2 marta o‘yinga kirmadingiz, pauzadasiz. Qaytish uchun „Qatnashish“ni bosing'); }
+    else toast(p.uid, '⚠️ ' + t.name + ': o‘yinga kirmadingiz. Yana bir marta kirmasangiz, pauzaga tushasiz');
+  }
   function arenaGameDone(t, b, room) {
     b.done = true;
     b.winner = room.winner;
@@ -1762,15 +1769,17 @@ function createLobby({ send, clients, roomsApi }) {
       { const ch = pts > 9 ? '9' : String(pts); p.sheet = ((p.sheet || '') + (fire && kind !== 'loss' ? ({ '0': 'o' }[ch] || String.fromCharCode(64 + Number(ch))) : ch)).slice(-60); }   // olovdagi: B=2, D=4, E=5 …
     };
     if (room.noshowBoth) {
-      for (const p of [pw, pb]) { p.withdrawn = true; toast(p.uid, '⚠️ ' + t.name + ': o‘yinga kirmadingiz, pauzadasiz. Qaytish uchun „Qo‘shilish“ni bosing'); }
+      for (const p of [pw, pb]) arenaNoshow(t, p);
     } else {
       if (room.winner === 'white') { award(pw, 'win', 'white'); award(pb, 'loss', 'black'); }
       else if (room.winner === 'black') { award(pb, 'win', 'black'); award(pw, 'loss', 'white'); }
       else { award(pw, 'draw', 'white'); award(pb, 'draw', 'black'); }
       if (room.reason === 'noshow') {
         const lost = room.winner === 'white' ? pb : room.winner === 'black' ? pw : null;
-        if (lost) { lost.withdrawn = true; toast(lost.uid, '⚠️ ' + t.name + ': o‘yinga kirmadingiz, pauzadasiz. Qaytish uchun „Qo‘shilish“ni bosing'); }
+        if (lost) arenaNoshow(t, lost);
       }
+      if (room.reason !== 'noshow') { pw.arenaNoshows = 0; pb.arenaNoshows = 0; }
+      else { const here = room.winner === 'white' ? pw : room.winner === 'black' ? pb : null; if (here) here.arenaNoshows = 0; }
     }
     if (!(pw && pw.bot) && !(pb && pb.bot)) payWin(room, b.white, b.black, t.id); else if (!(pw && pw.bot && pb && pb.bot)) botRated(room);   // ⭐ arenada bot bilan o'yin ham reytingli
     pw.lastOpp = pb.uid; pb.lastOpp = pw.uid;
@@ -2800,7 +2809,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (t && t.type === 'arena') {
           if (t.status === 'finished' || t.ending) return err(c, 'Arena tugagan'), true;
           const ex = t.players.get(me.uid);
-          if (ex) { if (ex.withdrawn) { ex.withdrawn = false; ex.waitingSince = Date.now(); } }
+          if (ex) { if (ex.withdrawn) { ex.withdrawn = false; ex.arenaNoshows = 0; ex.waitingSince = Date.now(); } }
           else {
             if (t.players.size >= ARENA_MAX_PLAYERS) return err(c, 'Arena to‘lgan'), true;
             if (t.minGames && ratedGames(me.uid) < t.minGames) return err(c, 'Ishtirok sharti: kamida ' + t.minGames + ' ta reytingli o‘yin (sizda ' + ratedGames(me.uid) + ' ta)'), true;
