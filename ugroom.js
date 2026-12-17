@@ -93,7 +93,12 @@ function handle(c, m) {
     return true;
   }
   let r = rooms.get(String(m.code || '').toUpperCase());
-  if (!r && m.type === 'ugJoin') r = revive(String(m.code || '').toUpperCase());   // 📣 guruh kartasi (server qayta yongan bo'lsa ham)
+  if (!r && m.type === 'ugJoin') {
+    let st = null; try { st = require('./store.js'); } catch (e) {}
+    if (st && st.isReady && !st.isReady()) return send(c.ws, { type: 'ugErr', msg: 'Server yangilanmoqda — o‘yin bir necha soniyada qaytadi', retry: 1 }), true;   // baza yuklanguncha kutadi
+    const k0 = String(m.code || '').toUpperCase();
+    r = restoreLive(k0) || revive(k0);   // 🔄 yangilanishdan oldingi o'yin, yoki 📣 guruh kartasi (server qayta yongan bo'lsa ham)
+  }
   if (!r) return send(c.ws, { type: 'ugErr', msg: 'O‘yin topilmadi yoki tugagan' }), true;
   if (r.inline && r.status === 'wait' && m.type === 'ugJoin' && !require('./telegraminlinegames').allowed('ug')) return send(c.ws,{type:'ugErr',msg:require('./telegraminlinegames').MESSAGE}),true;
   if (m.type === 'ugJoin') {
@@ -225,6 +230,31 @@ function revive(codeX) {
   if (o.g) r.g = o.g;
   rooms.set(codeX, r); return r;
 }
+// 🔄 server yangilanganda (qayta ishga tushganda) davom etayotgan o'yinlar saqlanadi va o'yinchi qaytganda tiklanadi.
+// Turnir o'yinlari (onEnd) bunga kirmaydi — ular o'z tizimida hisoblanadi. Vaqt server o'chiq turganda yurmaydi.
+function snapLive() {
+  const out = {}, now = Date.now();
+  for (const [k, r] of rooms) {
+    if (r.status !== 'play' || r.onEnd || !r.S || r.S.over) continue;
+    out[k] = { tcK: r.tcK, tc: r.tc, inc: r.inc, p: r.p.map(x => ({ uid: String(x.uid), name: String(x.name || ''), side: x.side || 0 })), S: r.S, clk: clocks(r) || [0, 0],
+      games: r.games || 1, chat: (r.chat || []).slice(-30), chatN: r.chatN || 0, inline: !!r.inline, imid: r.imid || '', link: r.link || '', img: r.img || '', g: r.g || '', at: now };
+  }
+  return out;
+}
+function restoreLive(codeX) {
+  let d = null; try { d = require('./store.js').db; } catch (e) {}
+  const L = d && d.ugLive, o = L && L[codeX];
+  if (!o || !o.S || !Array.isArray(o.p) || o.p.length !== 2 || Date.now() - (o.at || 0) > 30 * 60e3) return null;
+  delete L[codeX];
+  const now = Date.now();
+  const r = { code: codeX, tcK: o.tcK, tc: o.tc || 0, inc: o.inc || 0, p: o.p.map(x => ({ uid: String(x.uid), name: String(x.name || 'O‘yinchi').slice(0, 20), side: x.side, ws: null, offAt: now + 60e3 })),   // qaytish uchun 2 daqiqa
+    status: 'play', at: now, S: o.S, clk: Array.isArray(o.clk) ? o.clk.slice(0, 2) : [0, 0], runAt: now, games: o.games || 1, chat: o.chat || [], chatN: o.chatN || 0 };
+  if (o.inline) { r.inline = true; r.imid = o.imid || ''; r.link = o.link || ''; r.img = o.img || ''; }
+  if (o.g) r.g = o.g;
+  rooms.set(codeX, r); arm(r); return r;
+}
+// shutdown o'zi bazaga to'liq yozadi
+try { const st0 = require('./store.js'); if (st0 && st0.onShutdown) st0.onShutdown(() => { try { st0.db.ugLive = snapLive(); } catch (e) { console.log('[ugolki] saqlash xato:', e.message); } }); } catch (e) {}
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
 function TG(method, params) { try { return require('./gcard.js').tg(method, params); } catch (e) { return null; } }
 function capOf(r) {
