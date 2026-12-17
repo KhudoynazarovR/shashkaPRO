@@ -1,0 +1,122 @@
+'use strict';
+// igsync.js — 📸 Instagram API (rasmiy, graph.instagram.com): kalitni saqlash (/igtoken), har 5 daqiqada Reels va izohlarni o'qish,
+// kalitni har kuni yangilab turish (60 kunlik kalit muddati uzayadi). Holat «kv» jadvalida alohida qator: 'ig' (store.save() emas).
+// Admin buyruqlari (faqat ADMIN_IDS, faqat bot bilan shaxsiy chatda):
+//   /igtoken <kalit>  — kalitni saqlash (xabar darhol o'chiriladi)
+//   /igtoken ochir    — kalitni o'chirish
+//   /ig               — holat: akkaunt, kalit muddati, videolar, oxirgi izohlar
+const store = require('./store.js');
+
+const API = 'https://graph.instagram.com';
+const POLL_MS = 5 * 60e3, REFRESH_MS = 24 * 3600e3, MEDIA_N = 25, CM_MAX = 5000;
+const ADM = () => (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+const tg = (m, p) => { try { return require('./gcard.js').tg(m, p); } catch (e) { return Promise.resolve(null); } };
+
+let S = null, loading = null, timer = null, busy = false;
+const blank = () => ({ token: '', at: 0, exp: 0, ref: 0, user: null, media: [], cm: {}, last: 0, err: '' });
+
+async function load() {
+  if (S) return S;
+  if (!loading) loading = (async () => { let v = null; try { v = await store.kvGet('ig'); } catch (e) {} S = Object.assign(blank(), v && typeof v === 'object' ? v : {}); return S; })();
+  return loading;
+}
+async function save() { if (S) { try { await store.kvSet('ig', S); } catch (e) {} } }
+
+// 🔒 kalit hech qachon logga yoki xabarga chiqmaydi: xatodan faqat Graph xabari olinadi
+async function call(path, params, token) {
+  const u = new URL(API + path);
+  for (const [k, v] of Object.entries(params || {})) u.searchParams.set(k, String(v));
+  u.searchParams.set('access_token', token);
+  let r, j = null;
+  try { r = await fetch(u, { signal: AbortSignal.timeout(20e3) }); j = await r.json(); }
+  catch (e) { throw new Error('Instagram bilan aloqa yo‘q'); }
+  if (!r.ok || (j && j.error)) throw new Error((j && j.error && j.error.message ? String(j.error.message) : 'HTTP ' + r.status).slice(0, 200));
+  return j;
+}
+
+async function me(token) { return call('/me', { fields: 'user_id,username' }, token); }
+
+async function refresh(force) {
+  await load(); if (!S.token) return false;
+  if (!force && Date.now() - (S.ref || S.at) < REFRESH_MS) return false;
+  try {
+    const j = await call('/refresh_access_token', { grant_type: 'ig_refresh_token' }, S.token);
+    if (j && j.access_token) { S.token = j.access_token; S.exp = Date.now() + (Number(j.expires_in) || 5184000) * 1000; S.ref = Date.now(); await save(); return true; }
+  } catch (e) { S.err = 'Kalitni yangilab bo‘lmadi: ' + e.message; await save(); }
+  return false;
+}
+
+// Reels va ularning izohlari: izohlar soni o'zgargan videolargina qayta o'qiladi
+async function poll() {
+  await load(); if (!S.token || busy) return null;
+  busy = true;
+  try {
+    const j = await call('/me/media', { fields: 'id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp,comments_count,like_count', limit: MEDIA_N }, S.token);
+    const old = new Map((S.media || []).map(m => [m.id, m])), media = [];
+    let fresh = 0;
+    for (const m of (j && j.data) || []) {
+      const o = old.get(m.id), x = { id: String(m.id), cap: String(m.caption || '').slice(0, 300), type: m.media_product_type || m.media_type || '', url: m.permalink || '', th: m.thumbnail_url || '', ts: m.timestamp || '', cc: Number(m.comments_count) || 0, lc: Number(m.like_count) || 0 };
+      media.push(x);
+      if (x.cc && (!o || o.cc !== x.cc)) {
+        const c = await call('/' + x.id + '/comments', { fields: 'id,text,username,timestamp', limit: 50 }, S.token);
+        for (const k of (c && c.data) || []) if (!S.cm[k.id]) { S.cm[k.id] = { m: x.id, u: String(k.username || ''), t: String(k.text || '').slice(0, 300), ts: k.timestamp || '' }; fresh++; }
+      }
+    }
+    S.media = media;
+    const ids = Object.keys(S.cm); if (ids.length > CM_MAX) for (const id of ids.slice(0, ids.length - CM_MAX)) delete S.cm[id];
+    S.last = Date.now(); S.err = ''; await save();
+    return { media: media.length, fresh };
+  } catch (e) { S.err = e.message; S.last = Date.now(); await save(); return null; }
+  finally { busy = false; }
+}
+
+function days(ms) { return Math.max(0, Math.round(ms / 86400e3)); }
+function tm(ts) { if (!ts) return '—'; const d = new Date(ts); return d.toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+
+async function status() {
+  await load();
+  if (!S.token) return '📸 Instagram ulanmagan.\nKalitni botga shaxsiy xabarda yuboring: /igtoken <kalit>';
+  const cms = Object.values(S.cm || {}), last5 = cms.slice(-5).reverse();
+  return '📸 Instagram: @' + ((S.user && S.user.username) || '?') + '\n' +
+    '🔑 Kalit: ' + (S.exp ? days(S.exp - Date.now()) + ' kun amal qiladi (har kuni o‘zi yangilanadi)' : 'muddati noma’lum') + '\n' +
+    '🎬 Videolar: ' + (S.media || []).length + ' · izohlar: ' + cms.length + '\n' +
+    '🕒 Oxirgi tekshiruv: ' + (S.last ? tm(S.last) : '—') + (S.err ? '\n⚠️ ' + S.err : '') +
+    (last5.length ? '\n\nOxirgi izohlar:\n' + last5.map(c => '• @' + c.u + ': ' + c.t.slice(0, 80)).join('\n') : '');
+}
+
+async function cmd(msg, text, name) {
+  const from = String(msg.from && msg.from.id), c = msg.chat.id, priv = msg.chat.type === 'private';
+  if (!ADM().includes(from)) return false;
+  const say = t => tg('sendMessage', { chat_id: c, text: t });
+  if (name === '/ig') { await say(await status()); return true; }
+  // /igtoken
+  const arg = String(text || '').trim().split(/\s+/).slice(1).join(' ').trim();
+  if (arg) tg('deleteMessage', { chat_id: c, message_id: msg.message_id });   // kalit chatda qolmasin
+  if (!priv) { await say('🔒 Kalitni faqat bot bilan shaxsiy chatda yuboring. Bu xabar o‘chirildi — kalitni Meta’da yangilab oling.'); return true; }
+  await load();
+  if (!arg) { await say('Foydalanish:\n/igtoken <kalit> — Meta’dagi «Generate token» kalitini saqlash\n/igtoken ochir — kalitni o‘chirish\n/ig — holat'); return true; }
+  if (/^(ochir|o‘chir|o'chir|off)$/i.test(arg)) { S = blank(); await save(); await say('🗑 Instagram kaliti o‘chirildi.'); return true; }
+  if (!/^[A-Za-z0-9_\-.|]{40,}$/.test(arg)) { await say('❌ Bu kalitga o‘xshamaydi. Meta’da «Generate token» bosib, kalitni to‘liq nusxalang.'); return true; }
+  try {
+    const u = await me(arg);
+    S.token = arg; S.at = Date.now(); S.ref = Date.now(); S.exp = Date.now() + 60 * 86400e3; S.user = { id: String(u.user_id || u.id || ''), username: String(u.username || '') }; S.err = '';
+    await save();
+    await say('✅ Instagram ulandi: @' + S.user.username + '\nKalit xabaringiz o‘chirildi. Videolar va izohlar o‘qilmoqda…');
+    const r = await poll();
+    await say(r ? '🎬 ' + r.media + ' ta video, ' + r.fresh + ' ta izoh o‘qildi. Holat: /ig' : '⚠️ Videolarni o‘qib bo‘lmadi: ' + (S.err || 'noma’lum xato'));
+  } catch (e) { await say('❌ Kalit ishlamadi: ' + e.message); }
+  return true;
+}
+
+function start() {
+  if (timer) return;
+  const tick = async () => { try { await load(); if (S.token) { await refresh(false); await poll(); } } catch (e) {} };
+  setTimeout(tick, 60e3);
+  timer = setInterval(tick, POLL_MS); if (timer.unref) timer.unref();
+}
+
+// keyingi bosqichlar uchun (videolar ilovada, izoh uchun tanga)
+async function media() { await load(); return (S.media || []).slice(); }
+async function comments() { await load(); return Object.entries(S.cm || {}).map(([id, c]) => Object.assign({ id }, c)); }
+
+module.exports = { cmd, start, poll, refresh, status, media, comments, _t: { reset: () => { S = null; loading = null; busy = false; } } };
