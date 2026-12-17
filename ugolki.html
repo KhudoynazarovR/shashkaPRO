@@ -176,6 +176,11 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
   GCHAT.init(function (t) { if (NET && NET.code) snd({ type: 'ugChat', code: NET.code, text: t }); });
   function onNet(m) {
     if (m.type === 'ugState') { GCHAT.show(true); GCHAT.set(m.chat, (m.players[m.mi] || {}).name); }
+    if (m.type === 'ugErr' && m.retry && NET && NET.code && !NET.left) {   // 🔄 server yangilanmoqda — o'zi qayta ulanadi
+      var rc = NET.code; A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center">⏳ ' + esc(m.msg) + '</div>';
+      setTimeout(function () { if (NET && NET.code === rc && !NET.left) net(function () { snd({ type: 'ugJoin', code: rc, init: initData() }); }); }, 2500);
+      return;
+    }
     if (m.type === 'ugErr') { NET = null; A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center">⚠️ ' + esc(m.msg) + '</div><button class="go g2" id="mn">☰ Menyu</button>'; document.getElementById('mn').onclick = menu; return; }
     if (m.type !== 'ugState') return;
     NET = NET || {}; NET.code = m.code;
