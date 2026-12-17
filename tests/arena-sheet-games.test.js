@@ -29,3 +29,13 @@ test('server har o‘yinni saqlaydi va oxiridan indeks bo‘yicha topadi',()=>{
 test('mijoz arena javobini ham qabul qiladi',()=>{
   assert(src('lobbyclient.js').includes("(req.arena||String(window.__tvCur)===req.tid)&&m.tid===req.tid&&m.uid===req.uid&&(req.arena?m.ai===req.ai:m.round===req.round)"));
 });
+
+test('arena: to‘liq kenglik, medal rangi faqat tugaganda, qisqa kutish yozuvi', () => {
+  const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+  const s = fs.readFileSync(path.join(__dirname, '..', 'tarena.js'), 'utf8');
+  assert.match(s, /#taP \.taSc\{background:#15110d\}/);
+  assert.match(s, /#taP #taRows\{margin:0;/);
+  assert.match(s, /md = fin && !npl && i < 3/);
+  assert.match(s, /SPIN \+ 'Raqib kutilmoqda'/);
+  assert.doesNotMatch(s, /Hozir bo‘sh raqib yo‘q/);
+});
