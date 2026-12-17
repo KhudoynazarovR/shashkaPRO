@@ -9,12 +9,17 @@ const store = require('./store.js');
 
 const API = 'https://graph.instagram.com', FB = 'https://graph.facebook.com';   // Instagram login kaliti / Unified login (system-user) kaliti
 const IGID = () => String(process.env.IG_USER_ID || '17841429611735567');   // shashkapro.uz Instagram ID (maxfiy emas)
-const POLL_MS = 5 * 60e3, REFRESH_MS = 24 * 3600e3, MEDIA_N = 25, CM_MAX = 5000;
+const POLL_MS = 5 * 60e3, REFRESH_MS = 24 * 3600e3, MEDIA_N = 25, CM_MAX = 5000, CM_PAGES = 10;
+const COIN = 50;   // 🪙 bitta videoga izoh (shaxsiy kod bilan) — bir marta
 const ADM = () => (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
 const tg = (m, p) => { try { return require('./gcard.js').tg(m, p); } catch (e) { return Promise.resolve(null); } };
 
 let S = null, loading = null, timer = null, busy = false;
 const blank = () => ({ token: '', host: 'ig', at: 0, exp: 0, ref: 0, user: null, media: [], cm: {}, last: 0, err: '' });
+// 🪙 tanga holati alohida qatorda ('igcoin') — kalit o'chirilsa ham berilgan tangalar yo'qolmaydi
+//   code: uid→kod, byCode: kod→uid, ig: IG login→uid, igOf: uid→IG login (bir-biriga bittadan), aw: 'media:uid'→vaqt
+let C = null, cLoading = null;
+const cBlank = () => ({ code: {}, byCode: {}, ig: {}, igOf: {}, aw: {} });
 
 async function load() {
   if (S) return S;
@@ -22,6 +27,55 @@ async function load() {
   return loading;
 }
 async function save() { if (S) { try { await store.kvSet('ig', S); } catch (e) {} } }
+async function cLoad() {
+  if (C) return C;
+  if (!cLoading) cLoading = (async () => { let v = null; try { v = await store.kvGet('igcoin'); } catch (e) {} C = Object.assign(cBlank(), v && typeof v === 'object' ? v : {}); return C; })();
+  return cLoading;
+}
+async function cSave() { if (C) { try { await store.kvSet('igcoin', C); } catch (e) {} } }
+
+// shaxsiy kod: SP-XXXX (chalkash belgilarsiz: 0/O, 1/I/L yo'q)
+const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+async function codeOf(uid, make) {
+  await cLoad(); uid = String(uid);
+  if (C.code[uid] || !make) return C.code[uid] || '';
+  let k = '';
+  for (let i = 0; i < 50 && (!k || C.byCode[k]); i++) { k = 'SP-'; for (let j = 0; j < 4; j++) k += ABC[Math.floor(Math.random() * ABC.length)]; }
+  C.code[uid] = k; C.byCode[k] = uid; await cSave();
+  return k;
+}
+// izoh matnidan kodni topish: «SP-4KX9», «sp 4kx9», «SP4KX9» — hammasi bir xil
+function findCodes(t) {
+  const out = [], re = /\bsp[\s\-_.]*([2-9a-hj-km-np-z]{4})\b/gi; let m;
+  while ((m = re.exec(String(t || '')))) out.push('SP-' + m[1].toUpperCase());
+  return out;
+}
+const isVideo = m => /REELS|VIDEO/i.test(String((m && m.type) || ''));
+
+// har bir izohni ko'rib chiqadi: kod egasiga shu video uchun bir marta COIN tanga.
+// Bitta Instagram akkaunti faqat bitta Telegram akkauntiga tanga olib beradi (ko'p akkaunt bilan yig'ishning oldi olinadi).
+async function award() {
+  await load(); await cLoad();
+  if (!Object.keys(C.byCode).length) return 0;   // hali hech kim kod olmagan
+  const vids = new Map((S.media || []).filter(isVideo).map(m => [m.id, m]));
+  let econ = null, n = 0;
+  for (const c of Object.values(S.cm || {})) {
+    if (!vids.has(c.m) || !c.u) continue;
+    for (const k of findCodes(c.t)) {
+      const uid = C.byCode[k]; if (!uid) continue;
+      const iu = String(c.u).toLowerCase();
+      if (C.ig[iu] && C.ig[iu] !== uid) continue;          // bu Instagram akkaunti boshqa odamga bog'langan
+      if (C.igOf[uid] && C.igOf[uid] !== iu) continue;     // bu odam boshqa Instagram akkaunti bilan bog'langan
+      const key = c.m + ':' + uid; if (C.aw[key]) continue;
+      if (!econ) { try { econ = require('./economy.js'); } catch (e) { return n; } }
+      if (!econ.add(uid, COIN, 'Instagram izohi')) continue;
+      C.ig[iu] = uid; C.igOf[uid] = iu; C.aw[key] = Date.now(); n++;
+      tg('sendMessage', { chat_id: uid, text: '🪙 Instagram’dagi izohingiz uchun +' + COIN + ' tanga!\n@' + c.u + ' · «' + String((vids.get(c.m).cap || 'video')).split('\n')[0].slice(0, 40) + '»' });
+    }
+  }
+  if (n) await cSave();
+  return n;
+}
 
 // 🔒 kalit hech qachon logga yoki xabarga chiqmaydi: xatodan faqat Graph xabari olinadi
 async function call(path, params, token, host) {
@@ -60,21 +114,26 @@ async function poll() {
   busy = true;
   try {
     const H = S.host === 'fb' ? 'fb' : 'ig', base = H === 'fb' ? '/' + ((S.user && S.user.id) || IGID()) : '/me';
-    const j = await call(base + '/media', { fields: 'id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp,comments_count,like_count', limit: MEDIA_N }, S.token, H);
+    const j = await call(base + '/media', { fields: 'id,caption,media_type,media_product_type,media_url,permalink,thumbnail_url,timestamp,comments_count,like_count', limit: MEDIA_N }, S.token, H);
     const old = new Map((S.media || []).map(m => [m.id, m])), media = [];
     let fresh = 0;
     for (const m of (j && j.data) || []) {
-      const o = old.get(m.id), x = { id: String(m.id), cap: String(m.caption || '').slice(0, 300), type: m.media_product_type || m.media_type || '', url: m.permalink || '', th: m.thumbnail_url || '', ts: m.timestamp || '', cc: Number(m.comments_count) || 0, lc: Number(m.like_count) || 0 };
+      const o = old.get(m.id), x = { id: String(m.id), cap: String(m.caption || '').slice(0, 300), type: m.media_product_type || m.media_type || '', url: m.permalink || '', th: m.thumbnail_url || '', vu: /VIDEO|REELS/i.test(m.media_type || m.media_product_type || '') ? (m.media_url || '') : '', ts: m.timestamp || '', cc: Number(m.comments_count) || 0, lc: Number(m.like_count) || 0 };
       media.push(x);
       if (x.cc && (!o || o.cc !== x.cc)) {
-        const c = await call('/' + x.id + '/comments', { fields: 'id,text,username,timestamp', limit: 50 }, S.token, H);
-        for (const k of (c && c.data) || []) if (!S.cm[k.id]) { S.cm[k.id] = { m: x.id, u: String(k.username || ''), t: String(k.text || '').slice(0, 300), ts: k.timestamp || '' }; fresh++; }
+        let c = await call('/' + x.id + '/comments', { fields: 'id,text,username,timestamp', limit: 50 }, S.token, H);
+        for (let pg = 0; c && pg < CM_PAGES; pg++) {   // 50 tadan ortiq izoh — keyingi sahifalar ham o'qiladi
+          for (const k of c.data || []) if (!S.cm[k.id]) { S.cm[k.id] = { m: x.id, u: String(k.username || ''), t: String(k.text || '').slice(0, 300), ts: k.timestamp || '' }; fresh++; }
+          const nx = c.paging && c.paging.cursors && c.paging.next && c.paging.cursors.after; if (!nx) break;
+          c = await call('/' + x.id + '/comments', { fields: 'id,text,username,timestamp', limit: 50, after: nx }, S.token, H);
+        }
       }
     }
     S.media = media;
     const ids = Object.keys(S.cm); if (ids.length > CM_MAX) for (const id of ids.slice(0, ids.length - CM_MAX)) delete S.cm[id];
     S.last = Date.now(); S.err = ''; await save();
-    return { media: media.length, fresh };
+    let coins = 0; try { coins = await award(); } catch (e) {}
+    return { media: media.length, fresh, coins };
   } catch (e) { S.err = e.message; S.last = Date.now(); await save(); return null; }
   finally { busy = false; }
 }
@@ -86,9 +145,11 @@ async function status() {
   await load();
   if (!S.token) return '📸 Instagram ulanmagan.\nKalitni botga shaxsiy xabarda yuboring: /igtoken <kalit>';
   const cms = Object.values(S.cm || {}), last5 = cms.slice(-5).reverse();
+  await cLoad(); const aw = Object.keys(C.aw || {}).length;
   return '📸 Instagram: @' + ((S.user && S.user.username) || '?') + '\n' +
     '🔑 Kalit: ' + (S.host === 'fb' ? 'muddatsiz (system-user)' : S.exp ? days(S.exp - Date.now()) + ' kun amal qiladi (har kuni o‘zi yangilanadi)' : 'muddati noma’lum') + '\n' +
     '🎬 Videolar: ' + (S.media || []).length + ' · izohlar: ' + cms.length + '\n' +
+    '🪙 Izoh uchun tanga: ' + aw + ' marta (' + aw * COIN + ' tanga) · kod olganlar: ' + Object.keys(C.code || {}).length + '\n' +
     '🕒 Oxirgi tekshiruv: ' + (S.last ? tm(S.last) : '—') + (S.err ? '\n⚠️ ' + S.err : '') +
     (last5.length ? '\n\nOxirgi izohlar:\n' + last5.map(c => '• @' + c.u + ': ' + c.t.slice(0, 80)).join('\n') : '');
 }
@@ -128,4 +189,19 @@ function start() {
 async function media() { await load(); return (S.media || []).slice(); }
 async function comments() { await load(); return Object.entries(S.cm || {}).map(([id, c]) => Object.assign({ id }, c)); }
 
-module.exports = { cmd, start, poll, refresh, status, media, comments, _t: { reset: () => { S = null; loading = null; busy = false; } } };
+// 🎬 mini-ilova uchun: GET /api/ig/reels — videolar, foydalanuvchining kodi va tanga olingan videolar.
+// Kalit va izohlar mijozga chiqmaydi; video havolalari (media_url) har 5 daqiqada yangilanadi.
+async function http(req, res, url, { send, verifyInitData }) {
+  if (url.pathname !== '/api/ig/reels' || req.method !== 'GET') { send(res, 404, { error: 'nf' }); return true; }
+  try {
+    await load(); await cLoad();
+    const t = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN), uid = t ? String(t.id) : '';
+    const now = Date.now(), items = (S.media || []).filter(isVideo).map(m => ({ id: m.id, cap: m.cap, th: m.th, vu: m.vu || '', url: m.url, ts: m.ts, lc: m.lc, cc: m.cc, nw: m.ts && now - Date.parse(m.ts) < 3 * 86400e3 ? 1 : 0 }));
+    const code = uid ? await codeOf(uid, true) : '';
+    const done = uid ? items.filter(m => C.aw[m.id + ':' + uid]).map(m => m.id) : [];
+    send(res, 200, { on: !!S.token, coin: COIN, code, done, ig: uid ? (C.igOf[uid] || '') : '', items });
+  } catch (e) { send(res, 500, { error: 'ig' }); }
+  return true;
+}
+
+module.exports = { cmd, start, poll, refresh, status, media, comments, award, codeOf, findCodes, http, COIN, _t: { reset: () => { S = null; loading = null; busy = false; C = null; cLoading = null; } } };
