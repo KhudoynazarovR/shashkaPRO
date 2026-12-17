@@ -140,6 +140,7 @@ function scene(T, P, TT, th, flip) {
     if (tt >= a0 && tt < a1 + 0.45) { d = tt < EM.t0 ? 0.85 * ease((tt - a0) / 1.3) : tt < a1 ? 0.72 : 0.72 * (1 - ease((tt - a1) / 0.45)); sp = mv ? [mv.r, mv.c] : tt < EM.t0 ? [EM.m[0][0], EM.m[0][1]] : [EM.m[EM.m.length - 1][2], EM.m[EM.m.length - 1][3]];
       for (const o of caps) if (o.big) { const e2 = tt - o.tc; if (e2 >= 0 && e2 < 0.25) fl = Math.max(fl, 0.4 * (1 - e2 / 0.25)); }
       if (tt >= a1 && tt < a1 + 0.35) fl = Math.max(fl, 0.6 * (1 - (tt - a1) / 0.35)); }
+    if (TT < 0.6) d *= ease(TT / 0.6);   // 🖼 birinchi kadr — Instagram muqovasi: doska yorug' bo'lsin, qoraytirish asta kiradi
     if (d > 0.01) { const [R0, C0] = D(sp[0], sp[1]); let px = BX + tx + zs * (C0 + .5) * Q, py = BY + ty + zs * (R0 + .5) * Q;
       const a = DR * Math.PI / 180, dx = (px - GX) * DS, dy = (py - GY) * DS; px = GX + dx * Math.cos(a) - dy * Math.sin(a); py = GY + dx * Math.sin(a) + dy * Math.cos(a);
       const rr = Q * 1.25 * zs * DS;
@@ -153,7 +154,7 @@ function scene(T, P, TT, th, flip) {
   const midT = (t, sz) => `<text x="${W / 2}" y="1085" font-family="${FONT}" font-weight="900" font-size="${sz || 46}" text-anchor="middle" fill="#fff" stroke="#05203a" stroke-width="4" paint-order="stroke">${x(t)}</text>`;
   const Win = T.s === 'w' ? 'Oq' : 'Qora', Los = T.s === 'w' ? 'Qora' : 'Oq';
   if (TT < P.HK) {
-    const a = Math.min(1, TT / 0.25), l1 = P.bigN >= 3 ? 'Bir yurishda' : P.sacN >= 3 ? P.sacN + ' ta qurbon' : P.L.zl + ' yurishli', l2 = P.bigN >= 3 ? P.bigN + ' dona!' : P.sacN >= 3 ? 'va g‘alaba!' : 'kombinatsiya!';
+    const a = 1, l1 = P.bigN >= 3 ? 'Bir yurishda' : P.sacN >= 3 ? P.sacN + ' ta qurbon' : P.L.zl + ' yurishli', l2 = P.bigN >= 3 ? P.bigN + ' dona!' : P.sacN >= 3 ? 'va g‘alaba!' : 'kombinatsiya!';
     s += big(l1, 125, 66, a) + big(l2, 200, 66, a) + sub('QANDAY QILIB? OXIRIGACHA KO‘RING', 262, 25);
   } else if (tt < P.tMis) {
     const cur = P.EV.filter(e => e.ph === 'deb' && e.t0 <= tt).pop(), mm = cur.m;
