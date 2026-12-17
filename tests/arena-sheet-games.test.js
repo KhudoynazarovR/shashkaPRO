@@ -9,7 +9,11 @@ test('har raqam oxiridan indeksi bilan bosiladigan bo‘ladi',()=>{
   assert.deepEqual([...html.matchAll(/data-k="(\d+)"/g)].map(m=>m[1]),['2','1','0']);
   assert.match(html,/class="f" data-a="sg" data-u="77" data-k="0">4</);
   assert(!/white-space:nowrap;direction:rtl/.test(t),'eski bir qatorli kesish qolmagan');
-  assert(t.includes("if (a === 'sg')")&&t.includes("send({ type: 'lbTGame', tid: String(cur), uid: String(su), ai: sk })"));
+  assert(t.includes("if (a === 'sg') { sgOpen(")&&t.includes("send({ type: 'lbTGame', tid: String(cur), uid: String(su), ai: sk })"));
+  // jadval yangilanganda ham bosish yo'qolmasin: barmoq qo'yilganda eslab qolinadi, jadval faqat o'zgarganda chiziladi
+  assert(t.includes("P.addEventListener('pointerdown'")&&t.includes("P.addEventListener('pointerup'"));
+  assert(t.includes("function setHtml(el, h) { if (el && el.__h !== h)")&&t.includes("setHtml(g('taRows'),"));
+  assert(!/g\('taRows'\)\.innerHTML =/.test(t));
   assert((t.match(/#taP \.taTop\{/g)||[]).length===1,'sarlavha klassi bilan to‘qnashuv yo‘q');
   assert(t.includes('class="taTp3"')&&t.includes('class="taTim"')&&t.includes('src="/api/av/\'+encodeURIComponent(id)'));
 });

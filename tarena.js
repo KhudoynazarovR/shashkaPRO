@@ -26,6 +26,8 @@
     var sp = est < 30 ? ['⚡', 'Giper'] : est < 180 ? ['🚀', 'Bullet'] : est < 480 ? ['🔥', 'Blits'] : ['⏱', 'Rapid'];
     return { icon: sp[0], name: sp[1], txt: (b > 0 && b < 1 ? Math.round(b * 60) + ' s' : b) + ' + ' + inc };
   }
+  // ✋ jadval faqat mazmuni o'zgarganda qayta chiziladi: aks holda boshqa o'yindagi har yurishda qatorlar almashib, barmoq bosgan raqam yo'qolib qoladi
+  function setHtml(el, h) { if (el && el.__h !== h) { el.__h = h; el.innerHTML = h; } }
   // ochko ketma-ketligi: '0'..'9' oddiy, 'A'..'I' (=1..9) va 'o' (=0) — olovdagi o'yin
   function sheetHtml(s, uid) {
     s = String(s || ''); var out = '', n = s.length, u = esc(String(uid == null ? '' : uid));
@@ -138,16 +140,26 @@
     };
     g('taRp').onclick = function (e) { if (e.target.tagName === 'BUTTON') { chReply = null; renderReply(); } };
     g('taTx').onkeydown = function (e) { if (e.key === 'Enter') chat(); };
+    // ✋ natija raqami: barmoq qo'yilgan raqam eslab qolinadi va ko'tarilganda ochiladi — oraliqda jadval yangilansa ham
+    var sgDown = null, sgAt = 0;
+    function sgOpen(su, sk) {
+      sk = Number(sk); if (!su || !(sk >= 0) || !cur) return;
+      var now = Date.now(); if (now - sgAt < 700) return; sgAt = now;   // pointerup va click ikki marta yubormasin
+      window.__tvArchiveRequest = { tid: String(cur), uid: String(su), ai: sk, arena: true };
+      send({ type: 'lbTGame', tid: String(cur), uid: String(su), ai: sk });
+    }
+    P.addEventListener('pointerdown', function (e) {
+      var d = e.target.closest && e.target.closest('[data-a="sg"]');
+      sgDown = d ? { u: d.getAttribute('data-u'), k: d.getAttribute('data-k'), x: e.clientX, y: e.clientY } : null;
+    }, true);
+    P.addEventListener('pointerup', function (e) {
+      var s = sgDown; sgDown = null;
+      if (s && Math.abs(e.clientX - s.x) < 12 && Math.abs(e.clientY - s.y) < 12) sgOpen(s.u, s.k);   // surilsa — bu aylantirish, ochilmaydi
+    }, true);
     P.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b || !cur) return;
       var a = b.getAttribute('data-a'), t = findT(cur); if (!t) return;
-      if (a === 'sg') {   // natijadagi raqam: o'sha o'yin arxivdan ochiladi
-        var su = b.getAttribute('data-u'), sk = Number(b.getAttribute('data-k'));
-        if (!su || !(sk >= 0)) return;
-        window.__tvArchiveRequest = { tid: String(cur), uid: String(su), ai: sk, arena: true };
-        send({ type: 'lbTGame', tid: String(cur), uid: String(su), ai: sk });
-        return;
-      }
+      if (a === 'sg') { sgOpen(b.getAttribute('data-u'), b.getAttribute('data-k')); return; }   // natijadagi raqam: o'sha o'yin arxivdan ochiladi
       if (a === 'menu') { var mm = g('taMenu'); mm.style.display = mm.style.display === 'flex' ? 'none' : 'flex'; return; }
       var n = Math.max(1, Math.ceil((t.players || []).length / PER));
       if (a === 'first') page = 0; else if (a === 'prev') page = Math.max(0, page - 1); else if (a === 'next') page = Math.min(n - 1, page + 1); else if (a === 'last') page = n - 1;
@@ -249,7 +261,7 @@
         var mc=['#f2c94c','#cfd6e0','#e3a06a'];pod=page===0?'<div class="taTp3" style="grid-template-columns:repeat('+top.length+',minmax(0,1fr))">'+(top.length===3?[1,0,2]:top.map((p,i)=>i)).map(i=>{var p=top[i],cn=coinOf[String(p.uid)]||0,id=String(p.uid),ch=String(p.name||'?').replace(/[^\p{L}\p{N}]/gu,'').charAt(0).toUpperCase()||'?',av=/^\d+$/.test(id)?'<img src="/api/av/'+encodeURIComponent(id)+'" alt="" onerror="this.outerHTML=\'<i>'+esc(ch)+'</i>\'">':'<i>'+esc(ch)+'</i>';return '<div class="taTc'+(i===0?' g':'')+'" style="--mc:'+mc[i]+'"><div class="taTph"><span class="taTim">'+av+'</span><span class="taTmd">'+(i+1)+'</span></div><b>'+nm(p.name)+'</b>'+(p.rn?'<small class="tm">'+esc(p.rn)+'</small>':'')+'<em>'+p.score+'</em><small>'+p.games+' o‘yin</small>'+(cn?'<div class="taTcn">🪙 '+fmtC(cn)+'</div>':'')+'</div>';}).join('')+'</div>':'';
       }
     }
-    g('taPod').innerHTML = pod;
+    setHtml(g('taPod'), pod);
     // 🪙 tanga taqsimoti — turnir tugagach podiumdan keyin birinchi bo'lib chiqadi
     var payCard = '';
     if (fin && t.pay && t.prize > 0) {
@@ -308,7 +320,7 @@
           (lead ? '<div style="margin:3px 0 0 56px;font-size:12.5px;color:var(--spMute,#b9ab98)">' + lead + '</div>' : '') + '</div>';
       }).join('') + '</div>' + ch;
     }
-    g('taClubs').innerHTML = payCard + ch;   // 🪙 taqsimot eng tepada
+    setHtml(g('taClubs'), payCard + ch);   // 🪙 taqsimot eng tepada
     // 🗺 viloyat qatorini bosish: a'zolar ro'yxati va kapitan
     Array.prototype.forEach.call(P.querySelectorAll('.taReg'), function (el) {
       el.style.cursor = 'pointer';
@@ -369,8 +381,8 @@
     adm = '';   // ⋯ Amallar endi turnir kartasida (tlist) — ichkarida takrorlanmaydi
     var own = (t.boards || []).find(function(b) { return !b.done && u && (String(b.white) === u || String(b.black) === u); });
     if (own && !t.flag) jb = '<button class="taJ" data-a="watch" data-room="' + esc(own.roomId) + '">▶ O‘YINIM</button>' + jb;
-    g('taJw').innerHTML = jb;
-    g('taMenu').innerHTML = adm;
+    setHtml(g('taJw'), jb);
+    setHtml(g('taMenu'), adm);
     // jadval
     var rows = ps.slice(page * PER, page * PER + PER).map(function (p, k) {
       var i = page * PER + k, pl = p.games > 0, d = pl ? Number(p.d) || 0 : 0;   // reyting o‘zgarishi — faqat arenada o‘ynaganda
@@ -381,7 +393,7 @@
         '<div class="taNm"><b>' + (p.rg ? bdg(p.rg, p.rc, p.rn) : '') + nm(p.name) + (p.bh ? ' <img src="/img/bhunt_s.png" title="Botlar ovchisi ×' + p.bh + '" style="width:18px;height:20px;vertical-align:-3px">' : '') + '</b><small>' + (p.elo || '') + dh + (p.busy ? '<span class="pl">⚔ o‘ynamoqda</span>' : '') + (npl ? '<span class="np">· o‘ynamadi</span>' : '') + (pz ? '<span class="pzL">⏸ pauzada</span>' : '') + (pl ? ' · ' + p.games + ' o‘yin' : '') + '</small>' + (p.sheet ? '<div class="taSh">' + sheetHtml(p.sheet, p.uid) + '</div>' : '') + '</div>' +
         '<div class="taPt' + (!fin && p.fire ? ' f' : '') + '">' + p.score + '<span class="taFireSlot">' + (!fin && p.fire ? '🔥' : '') + '</span></div></div>';
     }).join('');
-    g('taRows').innerHTML = rows ? '<div class="taTh"><span>#</span><span>O‘yinchi</span><span>Ochko</span></div>' + rows : '<div class="taEm">Hali hech kim qo‘shilmadi. Birinchi bo‘ling!</div>';
+    setHtml(g('taRows'), rows ? '<div class="taTh"><span>#</span><span>O‘yinchi</span><span>Ochko</span></div>' + rows : '<div class="taEm">Hali hech kim qo‘shilmadi. Birinchi bo‘ling!</div>');
     // ⏳ kutayotgan o‘yinchiga holat: raqib bormi (arena faqat ilovada turgan va pauzada bo‘lmaganlarni juftlaydi)
     var wt = '';
     if (t.status === 'running' && mp && mp.withdrawn && !t.ending) wt = '⏸ <b>Siz pauzadasiz.</b> Yangi o‘yinga juftlanmaysiz, ochkolaringiz saqlanadi. Qaytish uchun «Qatnashish»ni bosing.';
@@ -392,7 +404,7 @@
       else if (!free) wt = '⏳ <b>Raqib kutilmoqda.</b> Hozir bo‘sh raqib yo‘q: qolganlar o‘ynayapti, pauzada yoki ilovada emas. Kimdir bo‘shashi bilan o‘yin o‘zi boshlanadi — sahifani yopmang.';
       else wt = '⏳ <b>Raqib qidirilmoqda…</b> Bir necha soniyada o‘yin boshlanadi.';
     }
-    g('taWt').innerHTML = wt ? '<div class="taWt">' + wt + '</div>' : '';
+    setHtml(g('taWt'), wt ? '<div class="taWt">' + wt + '</div>' : '');
     // ma'lumot
     var tc = tcInfo(t.tc), inf = '<div class="taInf"><span class="ic">' + tc.icon + '</span><div><b>' + tc.txt + '</b> · ' + tc.name + ' · ' + (t.durationMin || 0) + ' daq<br>' + (t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli') + ' · Arena' + (t.flag ? ' · 🏳️ Bayroqli' : '') + (t.berserk ? ' · ⚡ Berserk' : '') + (t.pos === 'idf' ? ' · IDF pozitsiyalar' : '') + '</div></div>' + (t.desc ? '<div class="taLn">📝 ' + esc(t.desc) + '</div>' : '');
     if (t.prize > 0) {
