@@ -1791,7 +1791,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (pts) { p.score += pts; p.lastScoreAt = now; }
       p.games++;
       { const ch = pts > 9 ? '9' : String(pts); p.sheet = ((p.sheet || '') + (fire && kind !== 'loss' ? ({ '0': 'o' }[ch] || String.fromCharCode(64 + Number(ch))) : ch)).slice(-120); }
-      p.ag = (p.ag || []).concat([{ rid: room.id, opp: String(color === 'white' ? pb.uid : pw.uid), col: color === 'white' ? 'w' : 'b' }]).slice(-120);   // sheet bilan parallel: raqam bosilsa shu o'yin ochiladi   // olovdagi: B=2, D=4, E=5 …
+      p.ag = (p.ag || []).concat([{ rid: room.id, opp: String(color === 'white' ? pb.uid : pw.uid), col: color === 'white' ? 'w' : 'b', r: kind[0], oe: color === 'white' ? eB : eW, pl: room.plies || 0, at: now }]).slice(-120);   // sheet bilan parallel: raqam bosilsa shu o'yin ochiladi   // olovdagi: B=2, D=4, E=5 …
     };
     if (room.noshowBoth) {
       for (const p of [pw, pb]) arenaNoshow(t, p);
@@ -2235,6 +2235,20 @@ function createLobby({ send, clients, roomsApi }) {
       const kind=String(m.kind);if(!['all','swiss','arena','admin'].includes(kind)||kind==='admin'&&(!c.lb.tg||!economy.isAdmin(uid)))return true;
       const all=archivedTours(kind),page=Math.max(0,Math.min(Math.max(0,Math.ceil(all.length/10)-1),Math.floor(Number(m.page)||0)));
       send(c.ws,{type:'lbTArchivePage',kind,page,epoch:archiveEpoch,total:all.length,items:all.slice(page*10,page*10+10).map(pubT)});return true;
+    }
+    // 👤 arena: o'yinchi bosilganda — uning shu turnirdagi o'yinlari (raqib, rang, natija, ochko), oxirgisi birinchi
+    if(m.type==='lbTPlayer'){
+      const player=t0&&t0.players.get(String(m.uid));
+      if(!player||t0.type!=='arena'||t0.hiddenAt&&!economy.isAdmin(uid)){send(c.ws,{type:'lbTPlayer',tid:String(m.tid),uid:String(m.uid),error:'O‘yinchi topilmadi'});return true;}
+      if(Date.now()-(c.lb.tPlayerAt||0)<300)return true;c.lb.tPlayerAt=Date.now();
+      const sh=String(player.sheet||''),ag=player.ag||[],n=sh.length,games=[];
+      for(let k=0;k<n;k++){
+        const ch=sh.charAt(n-1-k),fire=ch==='o'||(ch>='A'&&ch<='I'),v=ch==='o'?0:fire?ch.charCodeAt(0)-64:Number(ch)||0,x=ag[ag.length-1-k]||null;
+        const r=x&&x.r?x.r:(v===0?'l':fire?(v>=4?'w':'d'):(v>=2?'w':'d'));   // eski yozuvlarda natija ochkodan topiladi
+        const o=x&&x.opp?t0.players.get(String(x.opp)):null;
+        games.push({ai:k,v,f:fire?1:0,r,c:x?x.col:'',oid:x?String(x.opp):'',on:o?o.name:(x?'?':''),oe:x&&x.oe?x.oe:(o?olyElo(o.uid):0),pl:x&&x.pl||0,at:x&&x.at||0,g:x&&x.rid?1:0});
+      }
+      send(c.ws,{type:'lbTPlayer',tid:String(m.tid),uid:String(m.uid),wins:player.wins||0,draws:player.draws||0,losses:player.losses||0,games});return true;
     }
     if(m.type==='lbTGame'){
       const player=t0&&t0.players.get(String(m.uid)),ai=m.ai==null?null:Number(m.ai),round=Number(m.round);

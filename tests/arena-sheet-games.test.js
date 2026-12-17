@@ -19,7 +19,7 @@ test('har raqam oxiridan indeksi bilan bosiladigan bo‘ladi',()=>{
 });
 test('server har o‘yinni saqlaydi va oxiridan indeks bo‘yicha topadi',()=>{
   const s=src('lobby.js');
-  assert(s.includes("p.ag = (p.ag || []).concat([{ rid: room.id, opp: String(color === 'white' ? pb.uid : pw.uid), col: color === 'white' ? 'w' : 'b' }]).slice(-120)"));
+  assert(s.includes("p.ag = (p.ag || []).concat([{ rid: room.id, opp: String(color === 'white' ? pb.uid : pw.uid), col: color === 'white' ? 'w' : 'b', r: kind[0], oe: color === 'white' ? eB : eW, pl: room.plies || 0, at: now }]).slice(-120)"));
   assert(s.includes(".slice(-120); }")&&s.includes("sheet: (p.sheet || '').slice(-120)"));
   const ag=[{rid:'a',opp:'1',col:'w'},{rid:'b',opp:'2',col:'b'},{rid:'c',opp:'3',col:'w'}];
   const pick=ai=>{const x=Number.isInteger(ai)&&ai>=0?ag[ag.length-1-ai]:null;return x&&x.rid&&x.opp?x:null;};
@@ -38,4 +38,22 @@ test('arena: to‘liq kenglik, medal rangi faqat tugaganda, qisqa kutish yozuvi'
   assert.match(s, /md = fin && !npl && i < 3/);
   assert.match(s, /SPIN \+ 'Raqib kutilmoqda'/);
   assert.doesNotMatch(s, /Hozir bo‘sh raqib yo‘q/);
+});
+
+test('o‘yinchi oynasi: server o‘yinlarni oxiridan, natija va raqib bilan qaytaradi', () => {
+  const s = src('lobby.js'), a = s.indexOf("if(m.type==='lbTPlayer'){"), b = s.indexOf("if(m.type==='lbTGame'){");
+  assert(a > 0 && b > a);
+  const body = s.slice(a, b);
+  const run = vm.runInNewContext('(function(m,c,t0,uid,send,economy,olyElo){' + body + '})', {});
+  const players = new Map([['5', { uid: '5', name: 'Ali', sheet: '20D', ag: [{ rid: 'r1', opp: '6', col: 'w', r: 'w', oe: 1700, pl: 40, at: 1 }, { rid: 'r2', opp: '7', col: 'b' }, { rid: 'r3', opp: '6', col: 'w', r: 'w', pl: 50 }], wins: 2, draws: 0, losses: 1 }], ['6', { uid: '6', name: 'Vali' }], ['7', { uid: '7', name: 'Soli' }]]);
+  const out = []; const c = { ws: {}, lb: {} };
+  run({ type: 'lbTPlayer', tid: 't', uid: '5' }, c, { type: 'arena', players }, '1', (w, x) => out.push(x), { isAdmin: () => false }, () => 1500);
+  const g = out[0].games;
+  assert.deepEqual(JSON.parse(JSON.stringify(g.map(x => [x.ai, x.v, x.f, x.r, x.on, x.c]))), [[0, 4, 1, 'w', 'Vali', 'w'], [1, 0, 0, 'l', 'Soli', 'b'], [2, 2, 0, 'w', 'Vali', 'w']]);
+  assert.equal(g[2].oe, 1700); assert.equal(g[1].oe, 1500); assert.equal(out[0].losses, 1);
+  const c2 = { ws: {}, lb: {} }; out.length = 0;
+  run({ type: 'lbTPlayer', tid: 't', uid: '99' }, c2, { type: 'arena', players }, '1', (w, x) => out.push(x), { isAdmin: () => false }, () => 1500);
+  assert.equal(out[0].error, 'O‘yinchi topilmadi');
+  const t = src('tarena.js');
+  assert(t.includes("psOpen(pr.getAttribute('data-pu')") && t.includes('data-pu="') && src('lobbyclient.js').includes('new CustomEvent("lbTPlayer"'));
 });
