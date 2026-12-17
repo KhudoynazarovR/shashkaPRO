@@ -1,0 +1,26 @@
+'use strict';
+// Arena: natijalar ism ostida qatorlarga tushadi, har raqam o'sha o'yinni ochadi; top-3 profil rasmi bilan.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const src=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+test('har raqam oxiridan indeksi bilan bosiladigan bo‘ladi',()=>{
+  const t=src('tarena.js'),code=t.slice(t.indexOf('function sheetHtml'),t.indexOf('var css'));
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const html=vm.runInNewContext(code+';sheetHtml',{esc})('20D','77');
+  assert.deepEqual([...html.matchAll(/data-k="(\d+)"/g)].map(m=>m[1]),['2','1','0']);
+  assert.match(html,/class="f" data-a="sg" data-u="77" data-k="0">4</);
+  assert(!/white-space:nowrap;direction:rtl/.test(t),'eski bir qatorli kesish qolmagan');
+  assert(t.includes("if (a === 'sg')")&&t.includes("send({ type: 'lbTGame', tid: String(cur), uid: String(su), ai: sk })"));
+  assert(t.includes('class="taTim"')&&t.includes('src="/api/av/\'+encodeURIComponent(id)'));
+});
+test('server har o‘yinni saqlaydi va oxiridan indeks bo‘yicha topadi',()=>{
+  const s=src('lobby.js');
+  assert(s.includes("p.ag = (p.ag || []).concat([{ rid: room.id, opp: String(color === 'white' ? pb.uid : pw.uid), col: color === 'white' ? 'w' : 'b' }]).slice(-120)"));
+  assert(s.includes(".slice(-120); }")&&s.includes("sheet: (p.sheet || '').slice(-120)"));
+  const ag=[{rid:'a',opp:'1',col:'w'},{rid:'b',opp:'2',col:'b'},{rid:'c',opp:'3',col:'w'}];
+  const pick=ai=>{const x=Number.isInteger(ai)&&ai>=0?ag[ag.length-1-ai]:null;return x&&x.rid&&x.opp?x:null;};
+  assert.equal(pick(0).rid,'c');assert.equal(pick(2).rid,'a');assert.equal(pick(3),null);assert.equal(pick(-1),null);
+  assert(s.includes("ag[ag.length-1-ai]"));
+});
+test('mijoz arena javobini ham qabul qiladi',()=>{
+  assert(src('lobbyclient.js').includes("(req.arena||String(window.__tvCur)===req.tid)&&m.tid===req.tid&&m.uid===req.uid&&(req.arena?m.ai===req.ai:m.round===req.round)"));
+});
