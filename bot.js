@@ -220,6 +220,7 @@ async function onMessage(msg) {
   if(name==='/weeklyon'||name==='/weeklyoff'){await require('./weeklysrv').chatCommand(msg,name==='/weeklyon',text.split(/\s+/).slice(1).join(' '),api);return;}
   if (name === "/kanal") { if (await require("./kanal.js").cmd(msg, text)) return; }   // 📣 kanal masalalari (admin)
   if (name === "/reel") { if (await require("./reelgen.js").cmd(msg, text)) return; }   // 🎬 Instagram Reels videosi (admin)
+  if (name === "/igtoken" || name === "/ig") { if (await require("./igsync.js").cmd(msg, text, name)) return; }   // 📸 Instagram API: kalit va holat (admin, shaxsiy chat)
   if (name === "/kesh") { if (await require("./memguard.js").cmd(msg, text)) return; }   // 🧹 xotira va keshlar (admin)
   if (name === "/elon") { if (await require("./elon.js").cmd(msg, text)) return; }   // 📣 admin e'loni
   if (name === "/xatolar") {   // faqat admin: oxirgi server xatolari
@@ -352,6 +353,7 @@ async function start() {
   try { require("./kanal.js").start(); } catch (e) { console.log("[kanal] start:", e.message); }
   try { require("./quiz.js").start(); } catch (e) { console.log("[quiz] start:", e.message); }
   try { require("./reelgen.js").start(); } catch (e) { console.log("[reel] start:", e.message); }
+  try { require("./igsync.js").start(); } catch (e) { console.log("[ig] start:", e.message); }   // 📸 har 5 daqiqada Reels izohlari
 
   function onMyChat(m) {
     try {
