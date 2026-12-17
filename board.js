@@ -420,7 +420,8 @@
     if (g && g.flip) flip = true;
     var old = document.getElementById('spBd'); if (old) old.remove();
     var ov = document.createElement('div'); ov.id = 'spBd';
-    ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:0;z-index:100001;background:radial-gradient(circle at 30% 10%,#3a1a7a 0,#241058 50%,#140a33 100%);color:#fff;overflow-y:auto;padding:12px;box-sizing:border-box;font-family:Arial,sans-serif;text-align:center';
+    // arena (#taP 2147483050) va turnir (#tvP 2147483100) sahifalari ustida ochilsin — aks holda doska ularning orqasida qolib, ko'rinmasdi
+    ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483300;background:radial-gradient(circle at 30% 10%,#3a1a7a 0,#241058 50%,#140a33 100%);color:#fff;overflow-y:auto;padding:12px;box-sizing:border-box;font-family:Arial,sans-serif;text-align:center';
     if(weekly){ov.className='wgReplay';ov.style.background='#19140f';ov.style.padding='10px 12px 24px';ov.style.zIndex='100300';}
     document.body.appendChild(ov);
     function wStop(){wp=false;if(wt){clearTimeout(wt);wt=null;}}
@@ -971,7 +972,7 @@
       if(AU.run)auStop('⏸ To‘xtatildi');
       var history=hist.slice(),current=cur,flipped=flip;
       var layer=document.createElement('div');reelOpen=layer;
-      layer.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#090818bb;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box';
+      layer.style.cssText='position:fixed;inset:0;z-index:2147483400;background:#090818bb;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box';
       var bt='border:0;border-radius:9px;padding:11px;background:#35305a;color:#fff;font-weight:700;font-size:14px;cursor:pointer';
       var field='width:100%;box-sizing:border-box;border:1px solid #51486e;border-radius:8px;background:#29243e;color:#fff;padding:9px;font-size:15px';
       var row='display:flex;gap:8px;align-items:center;margin:7px 0';
