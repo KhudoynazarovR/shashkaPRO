@@ -632,7 +632,7 @@ function createLobby({ send, clients, roomsApi }) {
     const arr = [...t.players.values()].map(p => ({
       uid: p.uid, name: p.name, score: p.score, buch: 0, withdrawn: p.withdrawn, bot: !!p.bot,
       games: p.games, wins: p.wins, fire: !t.mixArena && p.streak >= ARENA_FIRE_AFTER, busy: p.busy, at: p.lastScoreAt, on: !!(p.bot || connsOf(p.uid).length),   // on: ilovada (juftlash mumkin)
-      elo: olyElo(p.uid), d: p.elo0 ? olyElo(p.uid) - p.elo0 : 0, sheet: (p.sheet || '').slice(-40), perf: arenaPerf(p), bh: bhN(p.uid)
+      elo: olyElo(p.uid), d: p.elo0 ? olyElo(p.uid) - p.elo0 : 0, sheet: (p.sheet || '').slice(-120), perf: arenaPerf(p), bh: bhN(p.uid)
     }));
     // lidraughts: ochko, teng bo'lsa turnirdagi samaradorlik (performance), keyin shu ochkoga birinchi yetgan
     // o'yin boshlanmagan bo'lsa — reyting bo'yicha, keyin ochko/samaradorlik bo'yicha
@@ -1790,7 +1790,8 @@ function createLobby({ send, clients, roomsApi }) {
       } else { p.streak = 0; p.losses++; }
       if (pts) { p.score += pts; p.lastScoreAt = now; }
       p.games++;
-      { const ch = pts > 9 ? '9' : String(pts); p.sheet = ((p.sheet || '') + (fire && kind !== 'loss' ? ({ '0': 'o' }[ch] || String.fromCharCode(64 + Number(ch))) : ch)).slice(-60); }   // olovdagi: B=2, D=4, E=5 …
+      { const ch = pts > 9 ? '9' : String(pts); p.sheet = ((p.sheet || '') + (fire && kind !== 'loss' ? ({ '0': 'o' }[ch] || String.fromCharCode(64 + Number(ch))) : ch)).slice(-120); }
+      p.ag = (p.ag || []).concat([{ rid: room.id, opp: String(color === 'white' ? pb.uid : pw.uid), col: color === 'white' ? 'w' : 'b' }]).slice(-120);   // sheet bilan parallel: raqam bosilsa shu o'yin ochiladi   // olovdagi: B=2, D=4, E=5 …
     };
     if (room.noshowBoth) {
       for (const p of [pw, pb]) arenaNoshow(t, p);
@@ -2236,8 +2237,11 @@ function createLobby({ send, clients, roomsApi }) {
       send(c.ws,{type:'lbTArchivePage',kind,page,epoch:archiveEpoch,total:all.length,items:all.slice(page*10,page*10+10).map(pubT)});return true;
     }
     if(m.type==='lbTGame'){
-      const player=t0&&t0.players.get(String(m.uid)),round=Number(m.round),r=player&&(player.res||[]).find(x=>x.rd===round&&!x.bye&&x.rid&&x.opp);
-      const reply={type:'lbTGame',tid:String(m.tid),uid:String(m.uid),round};
+      const player=t0&&t0.players.get(String(m.uid)),ai=m.ai==null?null:Number(m.ai),round=Number(m.round);
+      let r=null;
+      if(ai!==null){const ag=(player&&player.ag)||[],x=Number.isInteger(ai)&&ai>=0?ag[ag.length-1-ai]:null;r=x&&x.rid&&x.opp?x:null;}   // arena: oxiridan ai-o'yin
+      else r=player&&(player.res||[]).find(x=>x.rd===round&&!x.bye&&x.rid&&x.opp);
+      const reply=ai!==null?{type:'lbTGame',tid:String(m.tid),uid:String(m.uid),ai}:{type:'lbTGame',tid:String(m.tid),uid:String(m.uid),round};
       if(!r||t0.hiddenAt&&!economy.isAdmin(uid)){send(c.ws,{...reply,error:'Partiya topilmadi'});return true;}
       if(Date.now()-(c.lb.gameArchiveAt||0)<250)return true;c.lb.gameArchiveAt=Date.now();
       const wu=r.col==='w'?player.uid:r.opp,bu=r.col==='w'?r.opp:player.uid,archive=require('./gamearchive');
