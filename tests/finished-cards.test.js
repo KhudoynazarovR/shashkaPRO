@@ -24,3 +24,14 @@ test('karta va ro‘yxat ulangan',()=>{
   assert(s.includes("if (t.status === 'finished') {   // 🏁 tugagan")&&s.includes('finTime(t) + podium(t) + myLine(t, u)'));
   assert(s.includes("'BUGUN · '")&&s.includes("'KECHA · '"));
 });
+
+test('shohsupa kartalari app.css dagi umumiy .g klassi bilan to‘qnashmaydi', () => {
+  const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+  const root = path.resolve(__dirname, '..');
+  const app = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
+  assert.match(app, /(^|[}\s])\.g\{/, 'app.css da umumiy .g qoidasi bor — shuning uchun undan qochamiz');
+  const ta = fs.readFileSync(path.join(root, 'tarena.js'), 'utf8'), tl = fs.readFileSync(path.join(root, 'tlist.js'), 'utf8');
+  assert.doesNotMatch(ta, /taTc\.g\b|i\s*===\s*0\s*\?\s*' g'/);
+  assert.doesNotMatch(tl, /pp\.g\b|i\s*===\s*0\s*\?\s*' g'/);
+  assert.match(ta, /taTc\.taT1/); assert.match(tl, /pp\.pp1/);
+});

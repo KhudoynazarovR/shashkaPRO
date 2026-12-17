@@ -171,7 +171,7 @@
 #tlList .r .pod2{display:grid;gap:7px;align-items:end;margin-top:12px}
 #tlList .r .pod2 .pp{min-width:0;text-align:center}
 #tlList .r .pod2 .pa{position:relative;display:flex;width:48px;height:48px;margin:0 auto 6px;border-radius:50%;box-sizing:border-box;border:3px solid var(--mc);background:#3b3fa8;align-items:center;justify-content:center}
-#tlList .r .pod2 .pp.g .pa{width:60px;height:60px}
+#tlList .r .pod2 .pp.pp1 .pa{width:60px;height:60px}
 #tlList .r .pod2 .pa i{font:800 18px system-ui;font-style:normal;color:#fff}
 #tlList .r .pod2 .pa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
 #tlList .r .pod2 .pa u{position:absolute;right:-4px;bottom:-3px;width:19px;height:19px;border-radius:50%;background:var(--mc);color:#2b1d0e;font:800 10.5px/15px system-ui;text-decoration:none;text-align:center;border:2px solid #10164a;box-sizing:border-box}
@@ -477,7 +477,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     return '<div class="pod2" style="grid-template-columns:repeat(' + ps.length + ',minmax(0,1fr))">' + ord.map(function (i) {
       var p = ps[i], id = String(p.uid == null ? '' : p.uid), ch = String(p.name || '?').replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase() || '?';
       var im = /^\d+$/.test(id) ? '<img src="/api/av/' + encodeURIComponent(id) + '" alt="" onerror="this.remove()">' : '';
-      return '<div class="pp' + (i === 0 ? ' g' : '') + '" style="--mc:' + mc[i] + '"><span class="pa"><i>' + esc(ch) + '</i>' + im + '<u>' + (i + 1) + '</u></span><b>' + esc(p.name) + '</b><small>' + (p.score || 0) + ' ochko</small></div>';
+      return '<div class="pp' + (i === 0 ? ' pp1' : '') + '" style="--mc:' + mc[i] + '"><span class="pa"><i>' + esc(ch) + '</i>' + im + '<u>' + (i + 1) + '</u></span><b>' + esc(p.name) + '</b><small>' + (p.score || 0) + ' ochko</small></div>';
     }).join('') + '</div>';
   }
   // 🕒 sana va vaqt (O'zbekiston vaqti, UTC+5)
