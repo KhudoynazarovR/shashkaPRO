@@ -115,3 +115,44 @@ test('qator «Tavsiya etilgan raqib» (#hxRec, order 5) dan oldin turadi', () =>
   const hx = require('node:fs').readFileSync(path.join(root, 'homex.js'), 'utf8');
   assert.match(hx, /#hxRec\{order:5!important\}/);
 });
+
+test('izohga javob: tanga berilganda shashkapro.uz nomidan «+50 tanga» javobi yoziladi', async () => {
+  await connect(); for (const k of Object.keys(bal)) delete bal[k];
+  const c22 = await IG.codeOf('22', true), posts = [];
+  const old = global.fetch;
+  global.fetch = async (u, o) => { const url = new URL(String(u)); if (o && o.method === 'POST') { posts.push([url.pathname, url.searchParams.get('message')]); return { ok: true, status: 200, json: async () => ({ id: 'r1' }) }; } return old(u, o); };
+  COMMENTS = [{ id: 'e1', text: 'zo‘r ' + c22, username: 'sardor', timestamp: new Date().toISOString() }];
+  const r = await IG.poll();
+  global.fetch = old;
+  assert.equal(r.replies, 1);
+  assert.deepEqual(posts[0], ['/e1/replies', '@sardor +50 tanga hisobingizga tushdi. Rahmat!']);
+  assert.equal(JSON.parse(JSON.stringify(KV.igcoin)).rq.length, 0);
+});
+
+test('ruxsat yo‘q bo‘lsa — javoblar to‘xtaydi, adminga bir marta xabar, /ig sababini ko‘rsatadi', async () => {
+  await connect(); for (const k of Object.keys(bal)) delete bal[k];
+  process.env.ADMIN_IDS = '7';
+  const c33 = await IG.codeOf('33', true); let tries = 0;
+  const old = global.fetch;
+  global.fetch = async (u, o) => { if (o && o.method === 'POST') { tries++; return { ok: false, status: 403, json: async () => ({ error: { message: '(#10) Application does not have permission for this action' } }) }; } return old(u, o); };
+  COMMENTS = [{ id: 'f1', text: c33, username: 'nodir' }]; sent.length = 0;
+  await IG.poll(); await IG.poll();
+  global.fetch = old;
+  assert.equal(tries, 1, 'ikkinchi marta urinmaydi');
+  assert.equal(bal['33'], 50, 'tanga baribir beriladi');
+  assert.equal(sent.filter(s => s[1].chat_id === '7' && /ruxsat/.test(s[1].text)).length, 1);
+  assert.match(await IG.status(), /Izohlarga javob: ⛔/);
+});
+
+test('savolga javob: kodsiz «tanga» so‘ralgan izohga, har videoda bir marta, faqat yoqilgandan keyin', async () => {
+  await connect();
+  const posts = [], old = global.fetch;
+  global.fetch = async (u, o) => { const url = new URL(String(u)); if (o && o.method === 'POST') { posts.push(url.pathname); return { ok: true, status: 200, json: async () => ({}) }; } return old(u, o); };
+  COMMENTS = [{ id: 'q0', text: 'tanga qayerdan olinadi', username: 'eski', timestamp: '2020-01-01T00:00:00+0000' }];
+  await IG.poll();   // birinchi tekshiruv — boshlanish vaqti belgilanadi, eski izohga javob yo'q
+  const now = new Date(Date.now() + 1000).toISOString();
+  COMMENTS.push({ id: 'q1', text: 'Tanga qayerdan olinadi?', username: 'aziz', timestamp: now }, { id: 'q2', text: 'kod qanaqa kod', username: 'bek', timestamp: now }, { id: 'q3', text: 'zo‘r video', username: 'olim', timestamp: now });
+  await IG.poll();
+  global.fetch = old;
+  assert.deepEqual(posts, ['/q1/replies']);
+});
