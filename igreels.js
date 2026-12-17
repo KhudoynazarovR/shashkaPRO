@@ -26,6 +26,8 @@
   var css = document.createElement('style');
   css.textContent =
     '#igRl{margin:4px 0 14px}' +
+    // bosh sahifa flex/grid «order» bilan tartiblanadi: #hxRec = 5 — bir xil order va DOM'da oldin turgani uchun undan oldin chiqadi
+    '#lbPanel #hzHero #igRl{order:5!important;grid-column:1/-1!important;flex:0 0 100%;width:100%;min-width:0;box-sizing:border-box}' +
     '#igRl .igH{display:flex;justify-content:space-between;align-items:baseline;margin:6px 2px 10px;font-weight:700;font-size:16px;color:#fff}' +
     '#igRl .igH span{font-size:12px;font-weight:600;color:#e8c46a}' +
     '#igRl .igS{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 2px 2px;-webkit-overflow-scrolling:touch}' +
