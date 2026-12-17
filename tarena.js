@@ -99,6 +99,22 @@
     '#taP .taCi{display:flex;gap:6px;margin-top:8px}#taP .taCi input{flex:1;min-width:0;border:1px solid rgba(255,255,255,.09);background:rgba(0,0,0,.3);color:#fff;border-radius:10px;padding:10px;font-size:15px}' +
     '#taP .taCi button{border:0;border-radius:10px;background:#81b64c;color:#fff;padding:0 14px;font-size:16px}' +
     '#taP .taRl{font-size:14px;line-height:1.55;color:#e2d9cc}#taP .taRl p{margin:0 0 7px}#taP details summary{cursor:pointer;font-weight:700;color:#d6ccbd;list-style:none}';
+  // 📐 to'liq kenglik: mavzuning naqshli foni ichki qismga chiqmaydi, jadval chetma-chet; rasm to'rtburchak, o'rin chapda
+  css += '#taP .taSc{background:#15110d}#taP .taTop,#taP .taBar{background:#1a1510}' +
+    '#taP #taRows{margin:0;border-radius:0;border:0;border-top:1px solid rgba(255,255,255,.06);background:transparent}' +
+    '#taP .taRow{grid-template-columns:22px 44px minmax(0,1fr);gap:10px;align-items:start;padding:13px 14px 13px 8px;border-bottom:1px solid rgba(255,255,255,.06)}' +
+    '#taP .taRow:nth-child(even){background:transparent}#taP .taRow.me{background:rgba(129,182,76,.10)}' +
+    '#taP .taRow .taRk{font-size:15px;font-weight:600;color:#cfc4b5;line-height:44px;width:auto;height:auto;border-radius:0;background:none;margin:0}' +
+    '#taP .taRow .taRk.m1{color:#f2c94c}#taP .taRow .taRk.m2{color:#cfd6e0}#taP .taRow .taRk.m3{color:#e3a06a}' +
+    '#taP .taRow .taAv{width:44px;height:44px;border-radius:3px;font-size:18px}' +
+    '#taP .taRow .taNm .taNl{display:flex;align-items:baseline;gap:8px}#taP .taRow .taNm .taNl b{flex:1;min-width:0}' +
+    '#taP .taRow .taNm .taNl em{font-style:normal;font-size:19px;font-weight:700;color:#fff;flex:none}#taP .taRow .taNm .taNl em.f{color:#ffa042}' +
+    '#taP .taRow .taNm small{display:block;margin-top:1px}' +
+    '#taP .taSh{gap:0 10px;margin-top:6px;font-size:15px;line-height:24px;font-weight:600}#taP .taSh i.w{color:#9fd36f}#taP .taSh i.f{color:#ffa042;font-weight:600}#taP .taSh i.z{color:#6b5f52}' +
+    '#taP .taWt{margin:0;border-radius:0;border:0;border-top:1px solid rgba(129,182,76,.25);border-bottom:1px solid rgba(129,182,76,.25);background:rgba(129,182,76,.12);color:#d4efb9;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 14px;font-size:15px;font-weight:600;text-align:center}' +
+    '#taP .taWt b{color:#e9f7dc}#taP .taSp{position:relative;width:20px;height:20px;flex:none;animation:taSpin 1s steps(8) infinite}' +
+    '#taP .taSp i{position:absolute;left:8px;top:0;width:4px;height:4px;border-radius:50%;background:#9fd36f;transform-origin:2px 10px}' +
+    '@keyframes taSpin{to{transform:rotate(360deg)}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var P = null, cur = null, page = -1, timer = null, sigMain = '', sigChat = '', sigFeat = '', joinWait = null;
@@ -387,22 +403,22 @@
     var rows = ps.slice(page * PER, page * PER + PER).map(function (p, k) {
       var i = page * PER + k, pl = p.games > 0, d = pl ? Number(p.d) || 0 : 0;   // reyting o‘zgarishi — faqat arenada o‘ynaganda
       var dh = d > 0 ? ' <span class="u">↗' + d + '</span>' : d < 0 ? ' <span class="dn">↘' + (-d) + '</span>' : '';
-      var npl = fin && !pl, pz = !fin && p.withdrawn, rk = npl ? '–' : (i + 1), md = !npl && i < 3 && p.score > 0 ? ' m' + (i + 1) : '';
+      var npl = fin && !pl, pz = !fin && p.withdrawn, rk = npl ? '–' : (i + 1), md = fin && !npl && i < 3 && p.score > 0 ? ' m' + (i + 1) : '';   // 🥇 rang faqat turnir tugaganda
       return '<div class="taRow' + (String(p.uid) === u ? ' me' : '') + (npl ? ' np' : '') + (pz ? ' pz' : '') + '">' +
         '<div class="taRk' + md + '">' + rk + '</div>' + avT(p) +
-        '<div class="taNm"><b>' + (p.rg ? bdg(p.rg, p.rc, p.rn) : '') + nm(p.name) + (p.bh ? ' <img src="/img/bhunt_s.png" title="Botlar ovchisi ×' + p.bh + '" style="width:18px;height:20px;vertical-align:-3px">' : '') + '</b><small>' + (p.elo || '') + dh + (p.busy ? '<span class="pl">⚔ o‘ynamoqda</span>' : '') + (npl ? '<span class="np">· o‘ynamadi</span>' : '') + (pz ? '<span class="pzL">⏸ pauzada</span>' : '') + (pl ? ' · ' + p.games + ' o‘yin' : '') + '</small>' + (p.sheet ? '<div class="taSh">' + sheetHtml(p.sheet, p.uid) + '</div>' : '') + '</div>' +
-        '<div class="taPt' + (!fin && p.fire ? ' f' : '') + '">' + p.score + '<span class="taFireSlot">' + (!fin && p.fire ? '🔥' : '') + '</span></div></div>';
+        '<div class="taNm"><div class="taNl"><b>' + (p.rg ? bdg(p.rg, p.rc, p.rn) : '') + nm(p.name) + (p.bh ? ' <img src="/img/bhunt_s.png" title="Botlar ovchisi ×' + p.bh + '" style="width:18px;height:20px;vertical-align:-3px">' : '') + '</b><em' + (!fin && p.fire ? ' class="f"' : '') + '>' + p.score + '</em></div><small>' + (p.elo || '') + dh + (p.busy ? '<span class="pl">⚔ o‘ynamoqda</span>' : '') + (npl ? '<span class="np">· o‘ynamadi</span>' : '') + (pz ? '<span class="pzL">⏸ pauzada</span>' : '') + (pl ? ' · ' + p.games + ' o‘yin' : '') + '</small>' + (p.sheet ? '<div class="taSh">' + sheetHtml(p.sheet, p.uid) + '</div>' : '') + '</div>' +
+        '</div>';
     }).join('');
-    setHtml(g('taRows'), rows ? '<div class="taTh"><span>#</span><span>O‘yinchi</span><span>Ochko</span></div>' + rows : '<div class="taEm">Hali hech kim qo‘shilmadi. Birinchi bo‘ling!</div>');
+    setHtml(g('taRows'), rows ? rows : '<div class="taEm">Hali hech kim qo‘shilmadi. Birinchi bo‘ling!</div>');
     // ⏳ kutayotgan o‘yinchiga holat: raqib bormi (arena faqat ilovada turgan va pauzada bo‘lmaganlarni juftlaydi)
-    var wt = '';
+    var wt = '', SPIN = '<span class="taSp">' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (k) { return '<i style="transform:rotate(' + k * 45 + 'deg);opacity:' + (1 - k * 0.12).toFixed(2) + '"></i>'; }).join('') + '</span>';
     if (t.status === 'running' && mp && mp.withdrawn && !t.ending) wt = '⏸ <b>Siz pauzadasiz.</b> Yangi o‘yinga juftlanmaysiz, ochkolaringiz saqlanadi. Qaytish uchun «Qatnashish»ni bosing.';
     else if (t.status === 'running' && mp && !mp.withdrawn && !mp.busy) {
       var free = ps.filter(function (p) { return String(p.uid) !== u && !p.withdrawn && !p.busy && p.on; }).length;
       if (t.mixArena && t.ending) wt = 'Oxirgi partiyalar tugashi kutilmoqda';
       else if (!t.mixArena && (t.ending || (t.endAt && t.endAt - Date.now() < 60000))) wt = '⌛ <b>Oxirgi daqiqa</b> — yangi o‘yinlar boshlanmaydi.';
-      else if (!free) wt = '⏳ <b>Raqib kutilmoqda.</b> Hozir bo‘sh raqib yo‘q: qolganlar o‘ynayapti, pauzada yoki ilovada emas. Kimdir bo‘shashi bilan o‘yin o‘zi boshlanadi — sahifani yopmang.';
-      else wt = '⏳ <b>Raqib qidirilmoqda…</b> Bir necha soniyada o‘yin boshlanadi.';
+      else if (!free) wt = SPIN + 'Raqib kutilmoqda';
+      else wt = SPIN + 'Raqib qidirilmoqda';
     }
     setHtml(g('taWt'), wt ? '<div class="taWt">' + wt + '</div>' : '');
     // ma'lumot
