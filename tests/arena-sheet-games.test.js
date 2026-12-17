@@ -10,7 +10,8 @@ test('har raqam oxiridan indeksi bilan bosiladigan bo‘ladi',()=>{
   assert.match(html,/class="f" data-a="sg" data-u="77" data-k="0">4</);
   assert(!/white-space:nowrap;direction:rtl/.test(t),'eski bir qatorli kesish qolmagan');
   assert(t.includes("if (a === 'sg')")&&t.includes("send({ type: 'lbTGame', tid: String(cur), uid: String(su), ai: sk })"));
-  assert(t.includes('class="taTim"')&&t.includes('src="/api/av/\'+encodeURIComponent(id)'));
+  assert((t.match(/#taP \.taTop\{/g)||[]).length===1,'sarlavha klassi bilan to‘qnashuv yo‘q');
+  assert(t.includes('class="taTp3"')&&t.includes('class="taTim"')&&t.includes('src="/api/av/\'+encodeURIComponent(id)'));
 });
 test('server har o‘yinni saqlaydi va oxiridan indeks bo‘yicha topadi',()=>{
   const s=src('lobby.js');
