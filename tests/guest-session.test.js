@@ -78,7 +78,7 @@ async function socket(t, origin) {
     send: data => ws.send(JSON.stringify(data)),
     close: () => ws.terminate(),
     async take(predicate) {
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 400; i++) {
         const index = messages.findIndex(predicate);
         if (index >= 0) return messages.splice(index, 1)[0];
         await new Promise(resolve => setTimeout(resolve, 10));
@@ -110,8 +110,9 @@ test('guest identity, unrated table, real game, archive and Telegram upgrade sur
   left.send({ type: 'lbHello', initData: a.initData });
   right.send({ type: 'lbHello', initData: b.initData });
   const [guestLobby] = await Promise.all([
-    left.take(m => m.type === 'lbState' && m.me.uid === a.user.id),
-    right.take(m => m.type === 'lbState' && m.me.uid === b.user.id)
+    // umumiy ro'yxat 2 s keshlanadi: o'zi hali yo'q holat kelishi mumkin — keyingi push'ni kutamiz
+    left.take(m => m.type === 'lbState' && m.me.uid === a.user.id && m.players.some(p => p.uid === a.user.id)),
+    right.take(m => m.type === 'lbState' && m.me.uid === b.user.id && m.players.some(p => p.uid === b.user.id))
   ]);
   assert.equal(guestLobby.players.find(player => player.uid === a.user.id).elo, null);
   left.send({ type: 'lbFreeTblNew', tc: '3+2', rated: true, color: 'white' });
