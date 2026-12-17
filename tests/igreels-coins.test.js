@@ -108,3 +108,10 @@ test('server: igreels.js sahifaga ulanadi, igsync.js tashqaridan o‘qilmaydi', 
   const eco = require('node:fs').readFileSync(path.join(root, 'economy.js'), 'utf8');
   assert.match(eco, /p\.startsWith\('\/api\/ig\/'\)\) return require\('\.\/igsync'\)\.http/);
 });
+
+test('qator «Tavsiya etilgan raqib» (#hxRec, order 5) dan oldin turadi', () => {
+  const src = require('node:fs').readFileSync(path.join(root, 'igreels.js'), 'utf8');
+  assert.match(src, /#hzHero #igRl\{order:5!important;grid-column:1\/-1!important/);
+  const hx = require('node:fs').readFileSync(path.join(root, 'homex.js'), 'utf8');
+  assert.match(hx, /#hxRec\{order:5!important\}/);
+});
