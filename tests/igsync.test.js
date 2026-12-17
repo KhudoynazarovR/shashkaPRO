@@ -11,11 +11,16 @@ delete require.cache[path.join(root, 'igsync.js')];
 const IG = require(path.join(root, 'igsync.js'));
 
 const TOKEN = 'IGAA' + 'x'.repeat(60);
-let calls = [];
+let calls = [], MODE = 'ig';
 global.fetch = async u => {
   const url = new URL(String(u)); calls.push(url.pathname);
   assert.equal(url.searchParams.get('access_token'), TOKEN);
   const J = d => ({ ok: true, status: 200, json: async () => d });
+  const fb = url.hostname === 'graph.facebook.com'; calls[calls.length - 1] = (fb ? 'fb:' : '') + url.pathname;
+  if (MODE === 'fb' && !fb) return { ok: false, status: 400, json: async () => ({ error: { message: 'Invalid OAuth access token' } }) };
+  if (fb && url.pathname === '/17841429611735567') return J({ id: '17841429611735567', username: 'shashkapro.uz' });
+  if (fb && url.pathname === '/17841429611735567/media') return J({ data: [{ id: 'm1', comments_count: 1 }] });
+  if (fb && url.pathname === '/m1/comments') return J({ data: [{ id: 'c9', text: 'SP-9', username: 'soli' }] });
   if (url.pathname === '/me') return J({ user_id: '1784', username: 'shashkapro.uz' });
   if (url.pathname === '/me/media') return J({ data: [{ id: 'm1', caption: 'Tuzoq', media_product_type: 'REELS', permalink: 'https://www.instagram.com/reel/AB/', comments_count: 2 }, { id: 'm2', comments_count: 0 }] });
   if (url.pathname === '/m1/comments') return J({ data: [{ id: 'c1', text: 'SP-1234', username: 'ali' }, { id: 'c2', text: 'zo‘r', username: 'vali' }] });
@@ -57,4 +62,16 @@ test('noto‘g‘ri kalit — saqlanmaydi', async () => {
   IG._t.reset(); delete KV.ig; sent.length = 0;
   await IG.cmd(msg(7, 'private', '/igtoken salom'), '/igtoken salom', '/igtoken');
   assert.equal(KV.ig, undefined); assert.match(sent[sent.length - 1][1].text, /kalitga o‘xshamaydi/);
+});
+
+test('Unified login (system-user) kaliti — graph.facebook.com orqali, muddatsiz', async () => {
+  IG._t.reset(); delete KV.ig; sent.length = 0; calls = []; MODE = 'fb';
+  await IG.cmd(msg(7, 'private', '/igtoken ' + TOKEN), '/igtoken ' + TOKEN, '/igtoken');
+  assert.equal(KV.ig.host, 'fb'); assert.equal(KV.ig.exp, 0); assert.equal(KV.ig.user.username, 'shashkapro.uz');
+  assert.deepEqual(calls, ['/me', 'fb:/17841429611735567', 'fb:/17841429611735567/media', 'fb:/m1/comments']);
+  assert.equal(KV.ig.cm.c9.u, 'soli');
+  assert.equal(await IG.refresh(true), false);   // muddatsiz kalit yangilanmaydi
+  sent.length = 0; await IG.cmd(msg(7, 'private', '/ig'), '/ig', '/ig');
+  assert.match(sent[0][1].text, /muddatsiz/);
+  MODE = 'ig';
 });
