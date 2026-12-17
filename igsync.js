@@ -19,7 +19,11 @@ const blank = () => ({ token: '', host: 'ig', at: 0, exp: 0, ref: 0, user: null,
 // 🪙 tanga holati alohida qatorda ('igcoin') — kalit o'chirilsa ham berilgan tangalar yo'qolmaydi
 //   code: uid→kod, byCode: kod→uid, ig: IG login→uid, igOf: uid→IG login (bir-biriga bittadan), aw: 'media:uid'→vaqt
 let C = null, cLoading = null;
-const cBlank = () => ({ code: {}, byCode: {}, ig: {}, igOf: {}, aw: {} });
+const cBlank = () => ({ code: {}, byCode: {}, ig: {}, igOf: {}, aw: {}, rq: [], rd: {}, qr: {}, qrFrom: 0 });
+// 💬 izohlarga shashkapro.uz nomidan javob: rq — navbat, rd — javob yozilgan izohlar, qr — savolga javob yozilgan videolar
+const RE_Q = /\b(tanga|tangani|tangalar|tangani|kod|kodni|qayerdan|qanaqa kod|qanday olinadi|qanday olsa)\b/i, REPLY_MAX = 10;
+const REPLY_OK = '+' + COIN + ' tanga hisobingizga tushdi. Rahmat!';
+const REPLY_Q = 'Telegram’da DraughtsPRObot’ni oching, «Instagram videolari» dagi shaxsiy kodingizni izohga yozing — har video uchun ' + COIN + ' tanga.';
 
 async function load() {
   if (S) return S;
@@ -59,7 +63,7 @@ async function award() {
   if (!Object.keys(C.byCode).length) return 0;   // hali hech kim kod olmagan
   const vids = new Map((S.media || []).filter(isVideo).map(m => [m.id, m]));
   let econ = null, n = 0;
-  for (const c of Object.values(S.cm || {})) {
+  for (const [cid, c] of Object.entries(S.cm || {})) {
     if (!vids.has(c.m) || !c.u) continue;
     for (const k of findCodes(c.t)) {
       const uid = C.byCode[k]; if (!uid) continue;
@@ -70,6 +74,7 @@ async function award() {
       if (!econ) { try { econ = require('./economy.js'); } catch (e) { return n; } }
       if (!econ.add(uid, COIN, 'Instagram izohi')) continue;
       C.ig[iu] = uid; C.igOf[uid] = iu; C.aw[key] = Date.now(); n++;
+      if (!C.rd[cid]) C.rq.push({ id: cid, t: '@' + c.u + ' ' + REPLY_OK });
       tg('sendMessage', { chat_id: uid, text: '🪙 Instagram’dagi izohingiz uchun +' + COIN + ' tanga!\n@' + c.u + ' · «' + String((vids.get(c.m).cap || 'video')).split('\n')[0].slice(0, 40) + '»' });
     }
   }
@@ -77,13 +82,58 @@ async function award() {
   return n;
 }
 
+// savolga javob: kodsiz, «tanga / qanday / ?» bor izoh — har videoda bir marta, faqat funksiya yoqilgandan keyingi izohlar
+async function questions() {
+  await load(); await cLoad();
+  if (!C.qrFrom) { C.qrFrom = Date.now(); await cSave(); return 0; }
+  const me = String((S.user && S.user.username) || '').toLowerCase(); let n = 0;
+  for (const [cid, c] of Object.entries(S.cm || {})) {
+    if (C.qr[c.m] || C.rd[cid] || !c.u || String(c.u).toLowerCase() === me) continue;
+    if (!c.ts || Date.parse(c.ts) < C.qrFrom) continue;
+    if (findCodes(c.t).length || !RE_Q.test(c.t)) continue;
+    C.qr[c.m] = Date.now(); C.rq.push({ id: cid, t: '@' + c.u + ' ' + REPLY_Q }); n++;
+  }
+  if (n) await cSave();
+  return n;
+}
+
+// navbatdagi javoblarni yozish. Ruxsat yo'q bo'lsa — to'xtaydi, sababini /ig ko'rsatadi, adminga bir marta xabar.
+async function sendReplies() {
+  await load(); await cLoad();
+  if (!S.token || S.replyOff || !C.rq.length) return 0;
+  const H = S.host === 'fb' ? 'fb' : 'ig'; let n = 0;
+  while (C.rq.length && n < REPLY_MAX) {
+    const r = C.rq[0];
+    if (C.rd[r.id]) { C.rq.shift(); continue; }
+    try { await call('/' + r.id + '/replies', { message: r.t }, S.token, H, 'POST'); C.rd[r.id] = Date.now(); C.rq.shift(); n++; }
+    catch (e) {
+      const m = String(e.message || '');
+      if (/permission|not authorized|\(#10\)|\(#200\)|scope|does not have/i.test(m)) {
+        S.replyOff = 'Izohlarga javob yozishga ruxsat yo‘q: ' + m.slice(0, 120); await save();
+        for (const a of ADM()) tg('sendMessage', { chat_id: a, text: '💬 Instagram: ' + S.replyOff + '\nKalitni «izohlarni boshqarish» ruxsati bilan qayta oling va /igtoken bilan yuboring.' });
+      } else if (/does not exist|deleted|Unsupported/i.test(m)) { C.rd[r.id] = -1; C.rq.shift(); continue; }   // izoh o'chirilgan
+      break;
+    }
+  }
+  const ids = Object.keys(C.rd); if (ids.length > CM_MAX) for (const id of ids.slice(0, ids.length - CM_MAX)) delete C.rd[id];
+  await cSave();
+  return n;
+}
+
+// kalitdagi ruxsatlar (faqat Facebook/Unified kaliti uchun ko'rinadi)
+async function perms() {
+  await load(); if (!S.token || S.host !== 'fb') return null;
+  try { const j = await call('/me/permissions', {}, S.token, 'fb'); return ((j && j.data) || []).filter(p => p.status === 'granted').map(p => p.permission); }
+  catch (e) { return null; }
+}
+
 // 🔒 kalit hech qachon logga yoki xabarga chiqmaydi: xatodan faqat Graph xabari olinadi
-async function call(path, params, token, host) {
+async function call(path, params, token, host, method) {
   const u = new URL((host === 'fb' ? FB : API) + path);
   for (const [k, v] of Object.entries(params || {})) u.searchParams.set(k, String(v));
   u.searchParams.set('access_token', token);
   let r, j = null;
-  try { r = await fetch(u, { signal: AbortSignal.timeout(20e3) }); j = await r.json(); }
+  try { r = await fetch(u, { method: method || 'GET', signal: AbortSignal.timeout(20e3) }); j = await r.json(); }
   catch (e) { throw new Error('Instagram bilan aloqa yo‘q'); }
   if (!r.ok || (j && j.error)) throw new Error((j && j.error && j.error.message ? String(j.error.message) : 'HTTP ' + r.status).slice(0, 200));
   return j;
@@ -132,8 +182,8 @@ async function poll() {
     S.media = media;
     const ids = Object.keys(S.cm); if (ids.length > CM_MAX) for (const id of ids.slice(0, ids.length - CM_MAX)) delete S.cm[id];
     S.last = Date.now(); S.err = ''; await save();
-    let coins = 0; try { coins = await award(); } catch (e) {}
-    return { media: media.length, fresh, coins };
+    let coins = 0, replies = 0; try { coins = await award(); await questions(); replies = await sendReplies(); } catch (e) {}
+    return { media: media.length, fresh, coins, replies };
   } catch (e) { S.err = e.message; S.last = Date.now(); await save(); return null; }
   finally { busy = false; }
 }
@@ -145,11 +195,13 @@ async function status() {
   await load();
   if (!S.token) return '📸 Instagram ulanmagan.\nKalitni botga shaxsiy xabarda yuboring: /igtoken <kalit>';
   const cms = Object.values(S.cm || {}), last5 = cms.slice(-5).reverse();
-  await cLoad(); const aw = Object.keys(C.aw || {}).length;
+  await cLoad(); const aw = Object.keys(C.aw || {}).length, pm = await perms();
   return '📸 Instagram: @' + ((S.user && S.user.username) || '?') + '\n' +
     '🔑 Kalit: ' + (S.host === 'fb' ? 'muddatsiz (system-user)' : S.exp ? days(S.exp - Date.now()) + ' kun amal qiladi (har kuni o‘zi yangilanadi)' : 'muddati noma’lum') + '\n' +
     '🎬 Videolar: ' + (S.media || []).length + ' · izohlar: ' + cms.length + '\n' +
     '🪙 Izoh uchun tanga: ' + aw + ' marta (' + aw * COIN + ' tanga) · kod olganlar: ' + Object.keys(C.code || {}).length + '\n' +
+    '💬 Izohlarga javob: ' + (S.replyOff ? '⛔ ' + S.replyOff : 'yoqilgan · yozilgan: ' + Object.values(C.rd || {}).filter(v => v > 0).length + ' · navbatda: ' + (C.rq || []).length) + '\n' +
+    (pm ? '🔐 Ruxsatlar: ' + (pm.filter(p => /instagram|pages/.test(p)).join(', ') || '—') + (pm.some(p => /instagram(_business)?_manage_comments/.test(p)) ? '' : '\n⚠️ «instagram_manage_comments» yo‘q — izohga javob yozilmaydi') + '\n' : '') +
     '🕒 Oxirgi tekshiruv: ' + (S.last ? tm(S.last) : '—') + (S.err ? '\n⚠️ ' + S.err : '') +
     (last5.length ? '\n\nOxirgi izohlar:\n' + last5.map(c => '• @' + c.u + ': ' + c.t.slice(0, 80)).join('\n') : '');
 }
@@ -169,7 +221,7 @@ async function cmd(msg, text, name) {
   if (!/^[A-Za-z0-9_\-.|]{40,}$/.test(arg)) { await say('❌ Bu kalitga o‘xshamaydi. Meta’da «Generate token» bosib, kalitni to‘liq nusxalang.'); return true; }
   try {
     const u = await who(arg);
-    S.token = arg; S.host = u.host; S.at = Date.now(); S.ref = Date.now(); S.exp = u.host === 'fb' ? 0 : Date.now() + 60 * 86400e3; S.user = { id: u.id, username: u.username }; S.err = '';
+    S.token = arg; S.host = u.host; S.at = Date.now(); S.ref = Date.now(); S.exp = u.host === 'fb' ? 0 : Date.now() + 60 * 86400e3; S.user = { id: u.id, username: u.username }; S.err = ''; S.replyOff = '';
     await save();
     await say('✅ Instagram ulandi: @' + S.user.username + '\nKalit xabaringiz o‘chirildi. Videolar va izohlar o‘qilmoqda…');
     const r = await poll();
@@ -204,4 +256,4 @@ async function http(req, res, url, { send, verifyInitData }) {
   return true;
 }
 
-module.exports = { cmd, start, poll, refresh, status, media, comments, award, codeOf, findCodes, http, COIN, _t: { reset: () => { S = null; loading = null; busy = false; C = null; cLoading = null; } } };
+module.exports = { cmd, start, poll, refresh, status, media, comments, award, questions, sendReplies, perms, codeOf, findCodes, http, COIN, _t: { reset: () => { S = null; loading = null; busy = false; C = null; cLoading = null; } } };
