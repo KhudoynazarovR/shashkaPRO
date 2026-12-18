@@ -2809,7 +2809,8 @@ function createLobby({ send, clients, roomsApi }) {
         if (mine && m.accept && ch.stake && (guests.isGuest(ch.fromUid) || guests.isGuest(me.uid))) return err(c, 'Mehmon bilan tikib o‘ynab bo‘lmaydi'), true;
         if (mine && m.accept && ch.stake) { const e = require('./wager.js').can(me.uid, ch.stake); if (e) { toast(me.uid, e); toast(ch.fromUid, '💰 ' + me.name + ' tikishni qabul qila olmadi'); push(); break; } }
         if (mine && m.accept) {
-          const ads = ch.grp ? takeQuickAds(ch.fromUid,ch.toUid) : [];
+          // ilova ichidagi taklif qabul qilindi — guruhlardagi qidiruv kartasi o'chadi (buyruq bilan ochilgan e'lon o'z guruhida qoladi)
+          const ads = ch.grp ? narrowAds(takeQuickAds(ch.fromUid,ch.toUid)) : [];
           if (!ch.grp) { dropQuick(ch.fromUid); dropQuick(ch.toUid); }
           if (connsOf(ch.fromUid).length) makeMatch({ uid: ch.fromUid, name: ch.fromName }, { uid: me.uid, name: me.name }, ch.tc, 'challenge', {...ch, groupAds:ads});
           else toast(me.uid, 'Chaqiruvchi chiqib ketgan');
