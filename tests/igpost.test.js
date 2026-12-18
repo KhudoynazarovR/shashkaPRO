@@ -8,6 +8,7 @@ let videoFails = false;
 const gcard = { tg: async (m, p) => { calls.push([m, p]); if (m === 'sendVideo' && videoFails) return { ok: false, error_code: 400, description: 'Bad Request: failed to get HTTP URL content' }; return { ok: true, result: { message_id: 1, photo: [{ file_id: 'PFID' }], video: { file_id: 'VFID' } } }; } };
 const orig = Module._load;
 Module._load = function (r) { if (/store(\.js)?$/.test(r) && r.startsWith('./')) return store; if (/gcard(\.js)?$/.test(r)) return gcard; return orig.apply(this, arguments); };
+process.env.IG_POST_DM = '1';
 const ig = require('../igsync.js'), P = require('../igpost.js');
 const v = (id) => ({ id, vu: 'https://cdn/' + id + '.mp4', type: 'REELS', url: 'https://instagram.com/reel/' + id, th: 'https://img/' + id, cap: 'King Kong yutdi\n#shashka' });
 const wait = () => new Promise(r => setTimeout(r, 400));
@@ -32,4 +33,9 @@ test('video yuklanmasa — muqova rasmi', async () => {
   calls.length = 0; videoFails = true; const M = { vu: 'https://cdn/x.mp4', th: 'https://img/x' };
   const r = await P._t.sendMedia('-1001111', M, 'matn', { inline_keyboard: [] }); assert.ok(r.ok); assert.equal(calls[0][0], 'sendVideo'); assert.equal(calls[1][0], 'sendPhoto'); assert.equal(M.kind, 'photo');
   videoFails = false;
+});
+
+test('IG_POST_DM yoqilmasa — faqat guruh va kanal', async () => {
+  process.env.IG_POST_DM = ''; calls.length = 0; const r = await P.announce(v('q')); await wait();
+  assert.equal(r.users, 0); assert.equal(r.groups, 1); assert.equal(r.channel, true); assert.ok(!calls.some(c => c[1].chat_id === '1001'));
 });
