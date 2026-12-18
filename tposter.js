@@ -400,50 +400,63 @@ async function hvbResult(t, all, hum, pay) {
   } catch (e) { console.log('[tposter] hvb natija xato', e.message); }
 }
 
+// ismni rasm uchun tozalash: emoji olib tashlanadi; faqat belgilardan iborat ism (masalan «✗») bo'lsa — o'zi qoladi
+function posterName(n, max) { const raw = String(n || '').replace(/\s+/g, ' ').trim(), c = noEmo(raw) || raw.replace(/[\u{1F000}-\u{1FAFF}\u{FE0F}\u{200D}\u{1F1E6}-\u{1F1FF}]/gu, '').trim() || 'O‘yinchi'; return c.length > max ? c.slice(0, max - 1) + '…' : c; }
+// arena varag'idagi har o'yin: raqam — ochko (0 mag'lubiyat, 1 durang, 2+ g'alaba), harf — olovli (B durang, C+ g'alaba), «o» — olovli mag'lubiyat
+function formOf(sheet) { return String(sheet || '').slice(-10).split('').map(ch => { if (ch === 'o') return 'M'; const v = /\d/.test(ch) ? +ch : ch.charCodeAt(0) - 64; return /\d/.test(ch) ? (v >= 2 ? 'G' : v === 1 ? 'D' : 'M') : (v >= 3 ? 'G' : v >= 1 ? 'D' : 'M'); }); }
+// natija rasmi (arena): yorqin binafsha-ko'k fon, doska, katta g'olib rasmi — nurli aylana va yaltiroq zarlar bilan
 async function podiumPng(t, st, pay, all) {
   const sh = sharp(); if (!sh || !st.length) return null;
-  const top = st.slice(0, 3);
-  const avatars = await Promise.all(top.map(async p => {
-    try { const b = await avBuf(p.uid, p.bot); return b ? (await sh(b).resize(240,240,{fit:'cover'}).png().toBuffer()).toString('base64') : ''; } catch(e) { return ''; }
+  const top = st.slice(0, 5);
+  const avatars = await Promise.all(top.map(async (p, i) => {
+    if (i > 2) return '';
+    try { const b = await avBuf(p.uid, p.bot); return b ? (await sh(b).resize(i ? 160 : 360, i ? 160 : 360, { fit: 'cover' }).jpeg({ quality: 88 }).toBuffer()).toString('base64') : ''; } catch (e) { return ''; }
   }));
   const d = tz(t.endAt || t.startAt || Date.now());
-  const date = String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'+d.getUTCFullYear();
-  const txt = (cx,y,v,size=32,color='#fff',weight=700) => '<text x="'+cx+'" y="'+y+'" text-anchor="middle" font-family="'+F+'" font-size="'+size+'" font-weight="'+weight+'" fill="'+color+'">'+x(v)+'</text>';
-  let svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1370"><defs><radialGradient id="bg"><stop stop-color="#176449"/><stop offset="1" stop-color="#031810"/></radialGradient>';
-  const metals = [['#fff2a0','#c18b19','#714005'],['#f2f5fa','#9ca7b4','#394653'],['#ffc68c','#b7682e','#63300d']];
-  metals.forEach((m,i)=>{svg+='<linearGradient id="m'+i+'"><stop stop-color="'+m[2]+'"/><stop offset=".45" stop-color="'+m[0]+'"/><stop offset=".65" stop-color="'+m[1]+'"/><stop offset="1" stop-color="'+m[2]+'"/></linearGradient>';});
-  svg+='</defs><rect width="1080" height="1370" fill="url(#bg)"/>';
-  for(let i=0;i<30;i++){let a=i*Math.PI/15;svg+='<path d="M540 420 L'+(540+1600*Math.cos(a))+' '+(420+1600*Math.sin(a))+' L'+(540+1600*Math.cos(a+.07))+' '+(420+1600*Math.sin(a+.07))+' Z" fill="#ffe49b" opacity=".045"/>';}
-  for(let i=0;i<65;i++){let xx=(i*173+29)%1080, yy=(i*97+13)%1200;if(xx<55||xx>1025||yy<65)svg+='<rect x="'+xx+'" y="'+yy+'" width="12" height="20" fill="#f5ca62" opacity=".7" transform="rotate(35 '+xx+' '+yy+')"/>';}
-  svg+='<rect x="35" y="30" width="1010" height="1310" rx="32" fill="none" stroke="#d5a74a" stroke-width="3"/>';
-  svg+=txt(540,100,'SHASHKA PRO',55,'#ffe19a',900);
-  svg+='<rect x="65" y="130" width="950" height="95" rx="24" fill="#092c22" stroke="#e7bc58" stroke-width="3"/>';
-  const title=noEmo(t.name).slice(0,48);svg+=txt(540,190,title,Math.min(46,Math.floor(1500/Math.max(1,title.length))),'#fff',900);
-  svg+='<rect x="285" y="245" width="510" height="65" rx="14" fill="#a51e35" stroke="#f6bc64" stroke-width="2"/>'+txt(540,287,date+' · YAKUNLANDI',30);
-  for(const i of [1,0,2]){
-    const p=top[i];if(!p)continue;
-    const cx=[540,205,875][i], cy=[445,520,550][i], rad=i===0?116:98, base=[745,805,835][i], metal=metals[i][0];
-    svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(rad+9)+'" fill="url(#m'+i+')"/><circle cx="'+cx+'" cy="'+cy+'" r="'+rad+'" fill="#263b3a"/>';
-    if(avatars[i])svg+='<clipPath id="av'+i+'"><circle cx="'+cx+'" cy="'+cy+'" r="'+rad+'"/></clipPath><image x="'+(cx-rad)+'" y="'+(cy-rad)+'" width="'+(2*rad)+'" height="'+(2*rad)+'" clip-path="url(#av'+i+')" xlink:href="data:image/png;base64,'+avatars[i]+'"/>';
-    else svg+=txt(cx,cy+32,(noEmo(p.name)||'?').slice(0,1).toUpperCase(),88);
-    if(i===0)svg+='<path d="M490 328 L480 290 L515 309 L540 278 L565 309 L600 290 L590 328 Z" fill="#f8ce59" stroke="#fff1a1" stroke-width="3"/>';
-    const name=noEmo(p.name)||'O‘yinchi', label=name.length>22?name.slice(0,21)+'…':name;
-    svg+='<rect x="'+(cx-151)+'" y="'+(cy+rad+18)+'" width="302" height="104" rx="20" fill="#071d17" stroke="'+metal+'" stroke-width="3"/>';
-    svg+=txt(cx,cy+rad+55,label,Math.min(29,Math.floor(430/Math.max(1,label.length))))+txt(cx,cy+rad+93,p.score+' ochko',32,metal);
-    svg+='<rect x="'+(cx-155)+'" y="'+base+'" width="310" height="'+(970-base)+'" rx="18" fill="url(#m'+i+')"/><ellipse cx="'+cx+'" cy="'+base+'" rx="155" ry="20" fill="'+metal+'"/>';
-    svg+=txt(cx,base+88,String(i+1),82,'#fff4db',900);
-    const award=pay&&pay.top&&pay.top.find(a=>String(a.uid)===String(p.uid));
-    if(award && Number(award.amt)>0) {
-      svg+='<rect x="'+(cx-126)+'" y="914" width="252" height="46" rx="20" fill="#071d17" stroke="'+metal+'" stroke-width="2"/>';
-      svg+=txt(cx,946,fmt(award.amt)+' tanga',30,'#ffe19a',900);
-    }
-  }
-  const list=all&&all.length?all:st, games=Math.round(list.reduce((n,p)=>n+(p.games||0),0)/2);
-  svg+='<rect x="65" y="1000" width="950" height="110" rx="22" fill="#092c22" stroke="#d5a74a" stroke-width="2"/>';
-  svg+=txt(290,1043,games+' o‘yin · '+list.length+' o‘yinchi',29)+txt(290,1082,'TURNIR NATIJASI',22,'#e7bc58');
-  svg+=txt(790,1043,'Mukofot fondi',27)+txt(790,1082,fmt(t.prize)+' tanga',35,'#ffe19a');
-  svg+='<rect x="65" y="1130" width="950" height="175" rx="24" fill="#082b21" stroke="#e7bc58" stroke-width="3"/><circle cx="155" cy="1217" r="55" fill="#229ed9"/><path d="M112 1212 L193 1182 L177 1250 L151 1228 L137 1240 L140 1220 Z" fill="#fff"/>';
-  svg+=txt(595,1185,'@'+BOT(),48,'#ffe19a',900)+txt(595,1230,'Onlayn shashka · Kundalik Arena turnirlari',27)+txt(595,1272,'Telegramda botni ishga tushiring!',29,'#e7bc58')+'</svg>';
+  const date = String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + d.getUTCFullYear();
+  const T = (cx, y, v, size, color, weight, anchor) => '<text x="' + cx + '" y="' + y + '" text-anchor="' + (anchor || 'middle') + '" font-family="' + F + '" font-size="' + size + '" font-weight="' + (weight || 400) + '" fill="' + (color || '#fff') + '">' + x(v) + '</text>';
+  let cid = 0;
+  const av = (cx, cy, r, img, name, ring, rw) => { const id = 'a' + (cid++); let o = ring ? '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + rw) + '" fill="' + ring + '"/>' : ''; o += '<clipPath id="' + id + '"><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '"/></clipPath><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#ff7a1a"/>'; o += img ? '<image x="' + (cx - r) + '" y="' + (cy - r) + '" width="' + 2 * r + '" height="' + 2 * r + '" clip-path="url(#' + id + ')" preserveAspectRatio="xMidYMid slice" xlink:href="data:image/jpeg;base64,' + img + '"/>' : T(cx, cy + r * 0.36, (posterName(name, 20).replace(/[^\p{L}\p{N}]/gu, '')[0] || posterName(name, 20)[0] || '?').toUpperCase(), Math.round(r * 1.05), '#fff', 800); return o; };
+  const star = (sx, sy, r, op) => '<path d="M' + sx + ' ' + (sy - r) + ' L' + (sx + r * .28) + ' ' + (sy - r * .28) + ' L' + (sx + r) + ' ' + sy + ' L' + (sx + r * .28) + ' ' + (sy + r * .28) + ' L' + sx + ' ' + (sy + r) + ' L' + (sx - r * .28) + ' ' + (sy + r * .28) + ' L' + (sx - r) + ' ' + sy + ' L' + (sx - r * .28) + ' ' + (sy - r * .28) + 'Z" fill="#fff8d6" opacity="' + op + '"/>';
+  let svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1350"><defs>' +
+    '<linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".4" stop-color="#ffc93c"/><stop offset=".7" stop-color="#f29a0e"/><stop offset="1" stop-color="#ffe680"/></linearGradient>' +
+    '<linearGradient id="bgv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b3cff"/><stop offset=".55" stop-color="#4b3bf5"/><stop offset="1" stop-color="#1f8bff"/></linearGradient>' +
+    '<radialGradient id="hl"><stop offset=".55" stop-color="#ffe27a" stop-opacity=".85"/><stop offset=".75" stop-color="#ffb84d" stop-opacity=".35"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>' +
+    '<filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs><rect width="1080" height="1350" fill="url(#bgv)"/>';
+  for (let r = 0; r < 4; r++) { const y0 = 478 + 40 * r, y1 = y0 + 40, w0 = 560 + 110 * r, w1 = w0 + 110; for (let c = 0; c < 8; c++) svg += '<path d="M' + (540 - w0 / 2 + w0 * c / 8) + ' ' + y0 + 'L' + (540 - w0 / 2 + w0 * (c + 1) / 8) + ' ' + y0 + 'L' + (540 - w1 / 2 + w1 * (c + 1) / 8) + ' ' + y1 + 'L' + (540 - w1 / 2 + w1 * c / 8) + ' ' + y1 + 'Z" fill="' + ((r + c) % 2 ? '#2a1aa8' : '#ffffff') + '" opacity="' + (0.5 + 0.12 * r).toFixed(2) + '"/>'; }
+  const title = noEmo(t.name).slice(0, 40) || 'Turnir';
+  svg += T(540, 74, 'SHASHKA PRO', 26, '#ffffff', 800) + T(540, 132, title, Math.min(54, Math.floor(1700 / Math.max(1, title.length))), '#fff', 800) + T(540, 170, date + ' · ' + hm(t.startAt || Date.now()) + ' · Arena ' + (t.tc || '') + ' · Yakunlandi', 24, '#e8e2ff');
+  const CX = 540, CY = 410, R = 158, w = top[0];
+  svg += '<circle cx="' + CX + '" cy="' + CY + '" r="' + (R + 70) + '" fill="url(#hl)"/><circle cx="' + CX + '" cy="' + CY + '" r="' + (R + 24) + '" fill="none" stroke="#fff1a8" stroke-width="14" filter="url(#bl)"/><circle cx="' + CX + '" cy="' + CY + '" r="' + (R + 24) + '" fill="none" stroke="#fffbe6" stroke-width="3" opacity=".9"/>';
+  [[330, 250, 22, 1], [760, 240, 26, 1], [300, 470, 16, .9], [790, 500, 20, 1], [400, 190, 12, .8], [690, 180, 14, .85], [250, 360, 10, .7], [840, 370, 12, .75], [360, 560, 9, .7], [720, 580, 11, .8], [455, 600, 8, .6], [640, 215, 9, .7]].forEach(z => { svg += star(...z); });
+  for (let i = 0; i < 26; i++) { const a = i * 0.9, dd = R + 40 + ((i * 37) % 70); svg += '<circle cx="' + (CX + dd * Math.cos(a)).toFixed(1) + '" cy="' + (CY + dd * Math.sin(a)).toFixed(1) + '" r="' + (2 + (i % 3)) + '" fill="' + (i % 2 ? '#fff3b0' : '#ffffff') + '" opacity=".85"/>'; }
+  svg += '<path d="M' + (CX - 70) + ' ' + (CY - R - 6) + ' L' + (CX - 56) + ' ' + (CY - R - 54) + ' L' + (CX - 24) + ' ' + (CY - R - 30) + ' L' + CX + ' ' + (CY - R - 68) + ' L' + (CX + 24) + ' ' + (CY - R - 30) + ' L' + (CX + 56) + ' ' + (CY - R - 54) + ' L' + (CX + 70) + ' ' + (CY - R - 6) + 'Z" fill="url(#gd)"/>' + av(CX, CY, R, avatars[0], w.name, 'url(#gd)', 12);
+  svg += '<rect x="450" y="' + (CY + R - 8) + '" width="180" height="48" rx="24" fill="url(#gd)"/>' + T(540, CY + R + 25, 'G‘OLIB', 26, '#6b3d00', 800);
+  const rg = p => p.rg && /^[A-Z]{2,4}$/.test(p.rg) ? p.rg : '';
+  const wn = posterName(w.name, 22);
+  svg += T(540, 712, wn + (rg(w) ? '  ' + rg(w) : ''), Math.min(60, Math.floor(1500 / Math.max(1, wn.length + 4))), '#fff', 800);
+  const eloTxt = p => Number.isFinite(p.elo) && p.elo > 0 ? Math.round(p.elo) + (p.d ? ' (' + (p.d > 0 ? '+' : '−') + Math.abs(Math.round(p.d)) + ')' : '') : '';
+  if (eloTxt(w)) svg += T(540, 752, 'Reyting ' + eloTxt(w), 30, w.d < 0 ? '#ffb3c1' : '#7dffa8', 800);
+  const boxes = [[String(w.score), 'ochko'], [String(w.games || 0), 'o‘yin'], [String(w.wins || 0), 'g‘alaba']];
+  if (Number.isFinite(w.perf) && w.perf > 0) boxes.push([String(Math.round(w.perf)), 'turnirdagi kuchi']);
+  const bw = Math.floor((920 - (boxes.length - 1) * 20) / boxes.length);
+  boxes.forEach((bx, i) => { const bx0 = 80 + i * (bw + 20); svg += '<rect x="' + bx0 + '" y="775" width="' + bw + '" height="84" rx="20" fill="#ffffff26"/>' + T(bx0 + bw / 2, 820, bx[0], 36, i === 0 ? '#ffe680' : '#fff', 800) + T(bx0 + bw / 2, 846, bx[1], 20, '#e8e2ff'); });
+  const form = formOf(w.sheet);
+  if (form.length) { svg += T(110, 898, 'O‘yinlar:', 22, '#e8e2ff', 400, 'start'); form.forEach((r, i) => { const c = r === 'G' ? '#22c55e' : r === 'D' ? '#b9c0d9' : '#ff4d6d'; svg += '<rect x="' + (220 + i * 46) + '" y="876" width="38" height="30" rx="8" fill="' + c + '"/>' + T(239 + i * 46, 898, r, 17, r === 'D' ? '#2a2f55' : '#fff', 800); }); }
+  const award = p => { const a = pay && pay.top && pay.top.find(z => String(z.uid) === String(p.uid)); return a && Number(a.amt) > 0 ? Number(a.amt) : 0; };
+  if (award(w)) svg += '<rect x="720" y="876" width="250" height="30" rx="15" fill="#ffffff26"/>' + T(845, 898, '+' + fmt(award(w)) + ' tanga', 20, '#ffe680', 800);
+  const rings = ['#b9c3d1', '#ff9a4d'];
+  top.slice(1, 3).forEach((p, i) => {
+    const bx = 60 + i * 490, nm = posterName(p.name, 16), am = award(p), el = eloTxt(p);
+    svg += '<rect x="' + bx + '" y="925" width="470" height="104" rx="24" fill="#ffffff"/>' + av(bx + 60, 977, 34, avatars[i + 1], p.name, rings[i], 5) + '<circle cx="' + (bx + 90) + '" cy="948" r="16" fill="' + rings[i] + '"/>' + T(bx + 90, 955, String(i + 2), 18, '#1d1b4f', 800);
+    svg += T(bx + 112, 968, nm + (rg(p) ? ' · ' + rg(p) : ''), 26, '#1d1b4f', 800, 'start') + T(bx + 112, 1005, p.score + ' ochko' + (am ? ' · +' + fmt(am) + ' tanga' : '') + (el ? ' · ' + el : ''), 20, '#5a5f8c', 400, 'start');
+  });
+  if (top.length > 3) { svg += '<rect x="60" y="1042" width="960" height="56" rx="18" fill="#ffffff26"/>' + T(90, 1079, '4. ' + posterName(top[3].name, 18) + ' · ' + top[3].score + ' ochko', 24, '#fff', 600, 'start'); if (top[4]) svg += T(990, 1079, '5. ' + posterName(top[4].name, 18) + ' · ' + top[4].score + ' ochko', 24, '#fff', 600, 'end'); }
+  let nx = null; try { nx = global.__spNextTour && global.__spNextTour(t.id); } catch (e) {}
+  if (nx) { const nd = tz(nx.startAt), today = tz(Date.now()).getUTCDate() === nd.getUTCDate(); const line = 'Keyingi turnir: ' + (today ? 'bugun ' : 'ertaga ') + hm(nx.startAt) + ' · ' + noEmo(nx.name).slice(0, 24); svg += '<rect x="60" y="1110" width="960" height="64" rx="32" fill="#22c55e"/>' + T(540, 1152, line, Math.min(28, Math.floor(1700 / Math.max(1, line.length))), '#fff', 800); }
+  const list = all && all.length ? all : st, games = Math.round(list.reduce((n, p) => n + (p.games || 0), 0) / 2), y = 1192;
+  svg += '<rect x="60" y="' + y + '" width="960" height="108" rx="28" fill="#ffffff"/><circle cx="132" cy="' + (y + 54) + '" r="38" fill="#229ed9"/><path d="M106 ' + (y + 51) + ' L160 ' + (y + 30) + ' L150 ' + (y + 77) + ' L133 ' + (y + 62) + ' L124 ' + (y + 70) + ' L126 ' + (y + 56) + ' Z" fill="#fff"/>';
+  svg += T(190, y + 49, '@' + BOT(), 36, '#3b1fd1', 800, 'start') + T(190, y + 85, games + ' o‘yin · ' + list.length + ' o‘yinchi' + (t.prize > 0 ? ' · ' + fmt(t.prize) + ' tanga fond' : ''), 23, '#5a5f8c', 400, 'start') + '<rect x="820" y="' + (y + 27) + '" width="170" height="54" rx="27" fill="#3b1fd1"/>' + T(905, y + 63, 'O‘ynash', 26, '#fff', 800) + '</svg>';
   return png(svg);
 }
 
@@ -561,4 +574,4 @@ async function sponsorSend(t, sp, top) {
   } catch (e) { console.log('[tposter] homiy', e.message); return null; }
 }
 
-module.exports = { sponsorSvg, sponsorSend, announceTo, hvbResPng, hvbResult, cancelAnn, hvbPng, isHvb, announce, result, annSvg, resSvg, png, dayStr, hm };
+module.exports = { _podium: podiumPng, _formOf: formOf, _posterName: posterName, sponsorSvg, sponsorSend, announceTo, hvbResPng, hvbResult, cancelAnn, hvbPng, isHvb, announce, result, annSvg, resSvg, png, dayStr, hm };
