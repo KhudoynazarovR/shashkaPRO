@@ -4,6 +4,41 @@
    Qatorni bosish → turnir sahifasi (arena — tarena.js, qolganlari — eski oyna). Yaratish — mavjud forma (lbTPlus). */
 ;(function () {
   if (window.__tList) return; window.__tList = 1;
+  // chiziqli belgilar (emoji o'rniga) — ro'yxat kartalari
+  var TLI = {"cup": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z\"/><path d=\"M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3\"/></svg>", "eye": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>", "link": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/></svg>", "gift": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z\"/></svg>", "bell": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0\"/></svg>"};
+  // 🎨 ro'yxat kartalari — bosh sahifadagi to'q ko'k-binafsha uslub (sariq yo'q): karta, holat yo'lagi, tugmalar, binafsha asosiy tugma
+  (function () {
+    if (document.getElementById('tlIndigo')) return;
+    var R = 'html body #tlList .r', st = document.createElement('style'); st.id = 'tlIndigo';
+    st.textContent =
+      'html body #tlKinds button.on{background:linear-gradient(90deg,#6366f1,#8b5cf6)!important;color:#fff!important;border-color:#a78bfa!important}' +
+      'html body #tlTabs{background:#141840!important;border:1px solid #2a2f6b!important}' +
+      'html body #tlTabs button{color:#c7cbef!important}html body #tlTabs button.on{background:#16a34a!important;color:#fff!important;border-bottom-color:transparent!important}' +
+      'html body #tlHead button.add{background:linear-gradient(90deg,#16a34a,#22c55e)!important}' +
+      R + '{background:#171b45!important;border:1.5px solid #2a2f6b!important;border-radius:22px!important;box-shadow:none!important}' +
+      R + '.me{border-color:rgba(139,92,246,.75)!important;background:#1b1d52!important}' +
+      R + ' .hd .i{background:#232963!important;color:#8b9cff!important;font-size:0!important}' + R + ' .hd .i svg.ic{width:23px;height:23px}' +
+      R + ' .nm{color:#fff!important}' + R + ' .t2 small{color:#a3a8d6!important}' +
+      R + ' .pz{background:rgba(99,102,241,.16)!important;box-shadow:none!important;border:1px solid rgba(139,92,246,.45)!important}' +
+      R + ' .pz b{color:#fff!important}' + R + ' .pz small{color:#a5b4fc!important}' +
+      R + ' .sbar{background:rgba(34,197,94,.10)!important;border-radius:14px!important;padding:10px 12px!important;margin-top:10px!important}' +
+      R + ' .sbar .lbl{color:#4ade80!important}' + R + ' .sbar .val{color:#4ade80!important;font-family:inherit!important}' + R + ' .sbar .when{color:#a3a8d6!important}' +
+      R + ' .sbar.b-reg{background:rgba(99,102,241,.14)!important}' + R + ' .sbar.b-reg .lbl,' + R + ' .sbar.b-reg .val{color:#a5b4fc!important}' +
+      R + ' .pbar{background:rgba(255,255,255,.08)!important}' + R + ' .pbar i{background:linear-gradient(90deg,#6366f1,#8b5cf6)!important}' +
+      R + ' .c{background:rgba(255,255,255,.06)!important;color:#c7cbef!important;border:1px solid #2a2f6b!important}' +
+      R + ' .crl{color:#a3a8d6!important}' + R + ' .crl b{color:#a5b4fc!important}' +
+      R + ' .btns button{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;background:transparent!important;border:1.5px solid #2a2f6b!important;color:#e5e7ff!important;border-radius:14px!important;height:42px!important;font-size:13.5px!important;font-weight:600!important}' +
+      R + ' .btns button svg.ic{width:16px;height:16px;flex:none}' +
+      R + ' .btns .shr[data-spn]{color:#4ade80!important;border-color:rgba(34,197,94,.45)!important;background:rgba(34,197,94,.08)!important}' +
+      R + ' .mine{background:rgba(139,92,246,.14)!important;border:1px solid rgba(139,92,246,.4)!important;color:#ddd6fe!important}' + R + ' .c.y{color:#86efac!important;border-color:rgba(34,197,94,.35)!important;background:rgba(34,197,94,.08)!important}' +
+      'html body #tlList h5{color:#a3a8d6!important}html body #tlHead button.add{color:#fff!important}' +
+      R + '.r .btns .cta,' + R + '.r.s-run .btns .cta{height:50px!important;border:0!important;border-radius:16px!important;font-size:16px!important;color:#fff!important;background:linear-gradient(90deg,#6366f1,#8b5cf6)!important;box-shadow:none!important}' +
+      R + '.r .btns .cta.jn,' + R + '.r.s-run .btns .cta.jn{background:linear-gradient(90deg,#16a34a,#22c55e)!important}';
+    (document.head || document.documentElement).appendChild(st);
+    // boshqa uslublar keyin qo'shilsa ham bu oxirida tursin
+    setTimeout(function () { try { document.head.appendChild(st); } catch (e) {} }, 1500);
+  })();
+
   function g(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (x) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]; }); }
   function St() { try { return window.__lb ? window.__lb.S : null; } catch (e) { return null; } }
@@ -516,7 +551,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     if (t.status === 'running') {
       if (t.ending) return { lbl: 'YAKUNLANMOQDA', val: 'oxirgi o‘yinlar', when: hum + ' ishtirokchi' };
       var live = (t.boards || []).filter(function (b) { return !b.done; }).length;
-      return { lbl: 'TUGASHIGA', val: t.endAt ? dur(t.endAt - now) : (t.round ? t.round + ' / ' + (t.rounds || '?') + '-tur' : 'o‘ynalmoqda'),
+      return { lbl: t.endAt ? 'TUGASHIGA' : 'O‘YNALMOQDA', val: t.endAt ? dur(t.endAt - now) : (t.round ? t.round + ' / ' + (t.rounds || '?') + '-tur' : 'o‘ynalmoqda'),
         when: hum + ' ishtirokchi' + (live ? '<br>' + live + ' o‘yin ketyapti' : '') };
     }
     if (t.status === 'finished') return { lbl: 'YAKUNLANDI', val: top0 ? '🥇 ' + esc(String(top0.name || '').replace(/^🤖\s*/, '').slice(0, 14)) : 'tugadi',
@@ -590,17 +625,17 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     })();
     var fmtTx = (t.pos === 'idf' ? 'IDF 780' : 'Standart') + (t.tc && t.tc !== '∞' && !t.mix ? ' · ' + esc(tcTxt(t.tc)) + (sp[1] ? ' ' + sp[1] : '') : '') + (kind ? ' · ' + kind : '');
     var feat = '';
-    if (t.type === 'arena' || (t.type === 'swiss' && t.berserk)) feat += '<span class="c">' + (t.berserk === false ? '⚡ Berserk yo‘q' : '⚡ Berserk') + '</span>';
-    feat += '<span class="c">' + (t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli') + '</span>';
+    if (t.type === 'arena' || (t.type === 'swiss' && t.berserk)) feat += '<span class="c">' + (t.berserk === false ? 'Berserk yo‘q' : 'Berserk') + '</span>';
+    feat += '<span class="c">' + (t.rated === false ? 'Reytingsiz' : 'Reytingli') + '</span>';
     if (t.status !== 'finished') feat += '<span class="c tk' + (TK.left > 0 ? ' on' : '') + '" data-tk="1">' + tkTxt() + '</span>';
     if ((t.clubIds || []).length) feat += '<span class="c">🛡 ' + ((t.clubIds || []).length > 1 ? 'klublar jangi' : 'klub') + '</span>';
     var joinOpen=t.status==='reg'||t.type==='arena'&&t.status==='running'&&!t.ending||t.canLateJoin;var cta=t.status==='finished'?'Yakuniy natijalar':inn?'Turnirga kirish':joinOpen?'Qatnashaman':'Kuzatish';if(t.canLateJoin&&!inn)feat+='<span class="c y">'+(t.round+1)+'-turdan qo‘shilish</span>';
-    if(t.type==='swiss'&&t.fire)feat+='<span class="c">🔥 Olov</span>';
+    if(t.type==='swiss'&&t.fire)feat+='<span class="c">Olovli</span>';
     var P = sbarParts(t, now, top0);if(t.recoveryBlocked){P.lbl='Tiklash tekshiruvi';P.val='Kutilmoqda';P.when='Admin nazorati';}
     var pz = t.prize ? '<span class="pz"><b>' + fmtN(t.prize) + '</b><small>MUKOFOT</small></span>' : '<span class="bdg ' + bcl + '">' + btx + '</span>';
     if (t.status === 'finished') {   // 🏁 tugagan: sana/vaqt, g'oliblar rasm bilan, o'rningiz, tugmalar bir qatorda
       return '<div class="r fin2' + (inn ? ' me' : '') + scl + '" data-tid="' + esc(t.id) + '">' +
-        '<div class="hd"><span class="i ' + spk + '">' + (t.mix ? '🔀' : t.type === 'arena' ? sp[0] : '🏆') + '</span>' +
+        '<div class="hd"><span class="i ' + spk + '">' + (t.mix ? '🔀' : t.type === 'arena' ? sp[0] : TLI.cup) + '</span>' +
         '<span class="t2"><b class="nm">' + esc(name) + '</b><small>' + fmtTx + '</small></span>' + pz + '</div>' +
         finTime(t) + podium(t) + myLine(t, u) +
         '<div class="btns fb"><button type="button" class="cta">Yakuniy natijalar</button>' +
@@ -608,14 +643,14 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
         (adminAllowed(St()) ? '<button type="button" class="shr sq" data-act="' + esc(t.id) + '" title="Olib tashlash">🗑</button>' : '') + '</div></div>';
     }
     return '<div class="r' + (inn ? ' me' : '') + scl + '" data-tid="' + esc(t.id) + '">' +
-      '<div class="hd"><span class="i ' + spk + '">' + (t.mix ? '🔀' : t.type === 'arena' ? sp[0] : '🏆') + '</span>' +
+      '<div class="hd"><span class="i ' + spk + '">' + (t.mix ? '🔀' : t.type === 'arena' ? sp[0] : TLI.cup) + '</span>' +
       '<span class="t2"><b class="nm">' + esc(name) + '</b><small>' + fmtTx + '</small></span>' + pz + '</div>' +
       '<div class="sbar ' + bcl + '"><span class="lbl">' + P.lbl + '</span><span class="val">' + P.val + '</span><span class="when">' + P.when + '</span></div>' +
       '<div class="pbar ' + bcl + '"><i style="width:' + pct(t, now) + '%"></i></div>' +
       '<div class="ft">' + feat + '</div>' + (t.status === 'finished' ? podium(t) : '') + avRow + myLine(t, u) + spRow(t) +
       (t.desc ? '<div class="crl" style="white-space:normal;overflow-wrap:anywhere">'+esc(t.desc)+'</div>' : '') + (t.creatorName ? '<div class="crl">Tashkilotchi: <b>' + esc(t.creatorName) + '</b>' + (t.prize ? ' · ' + (t.places || 3) + ' o‘ringa' : '') + '</div>' : '') +
-      '<div class="btns ico">' + (St()?.me?.adm ? '<button type="button" class="shr" data-share="' + esc(t.id) + '" title="Ulashish">🔗 Ulashish</button>' : '') + (t.status === 'reg' && t.startAt > Date.now() && !inn ? '<button type="button" class="shr bel" data-bell="' + esc(t.id) + '" data-x="' + ((function () { try { return localStorage.getItem('tBell_' + t.id) === '1'; } catch (x) { return false; } })() ? ' on" data-on="1">🔔✓' : '">🔔') + '</button>' : '') + (t.status !== 'finished' ? '<button type="button">👁 Kuzatish</button>' : '') +
-      (t.status !== 'finished' ? '<button type="button" class="shr" data-spn="' + esc(t.id) + '" title="Homiy bo‘lish">💰 Homiylik</button>' : '') +
+      '<div class="btns ico">' + (St()?.me?.adm ? '<button type="button" class="shr" data-share="' + esc(t.id) + '" title="Ulashish">' + TLI.link + 'Ulashish</button>' : '') + (t.status === 'reg' && t.startAt > Date.now() && !inn ? '<button type="button" class="shr bel" data-bell="' + esc(t.id) + '" data-x="' + ((function () { try { return localStorage.getItem('tBell_' + t.id) === '1'; } catch (x) { return false; } })() ? ' on" data-on="1">' + TLI.bell + '✓' : '">' + TLI.bell) + '</button>' : '') + (t.status !== 'finished' ? '<button type="button">' + TLI.eye + 'Kuzatish</button>' : '') +
+      (t.status !== 'finished' ? '<button type="button" class="shr" data-spn="' + esc(t.id) + '" title="Homiy bo‘lish">' + TLI.gift + 'Homiylik</button>' : '') +
       ((adminAllowed(St()) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">' + (t.status==='finished'?'🗑 Olib tashlash':'⋯') + '</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && joinOpen ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
   }
   window.__tlRefresh=function(){sig='';render();};
