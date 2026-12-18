@@ -183,6 +183,7 @@ async function poll() {
     const ids = Object.keys(S.cm); if (ids.length > CM_MAX) for (const id of ids.slice(0, ids.length - CM_MAX)) delete S.cm[id];
     S.last = Date.now(); S.err = ''; await save();
     let coins = 0, replies = 0; try { coins = await award(); await questions(); replies = await sendReplies(); } catch (e) {}
+    try { await require('./igpost.js').check(media); } catch (e) { console.log('[igpost]', e.message); }   // 🎬 yangi video — a'zolar, guruhlar, kanalga xabar
     return { media: media.length, fresh, coins, replies };
   } catch (e) { S.err = e.message; S.last = Date.now(); await save(); return null; }
   finally { busy = false; }

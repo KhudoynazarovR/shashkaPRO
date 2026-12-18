@@ -192,6 +192,7 @@ async function onMessage(msg) {
   if (/^\/start(?:@\w+)?\s+top50$/i.test(text) && msg.chat && msg.chat.type === "private" && msg.from) {
     await require("./grp.js").cmdTop(msg); return;
   }
+  if (/^\/start(?:@\w+)?\s+igcode$/i.test(text) && msg.chat && msg.chat.type === "private" && msg.from) { await require("./igpost.js").sendCode(msg.chat.id, msg.from); return; }   // 🎬 guruhdagi «Kodni olish»
   const _sh = /^\/start(?:@\w+)?\s+sh_([A-Za-z0-9_]{2,40})$/.exec(text);   // 📤 kanal postidagi «Do'stga yuborish»
   if (_sh && msg.chat && msg.chat.type === "private" && msg.from) { await require("./kanal.js").shareStart(msg.chat.id, msg.from, _sh[1]); return; }
   const _go = { "🎮 Shashka Mini App": ["Shashka Mini App", "main"], "🧩 Masala yechish": ["Masalalar", "puz"], "🤖 AI bilan o‘ynash": ["AI bilan o‘yin", "ai"] }[text];
@@ -220,6 +221,7 @@ async function onMessage(msg) {
   if(name==='/weeklyon'||name==='/weeklyoff'){await require('./weeklysrv').chatCommand(msg,name==='/weeklyon',text.split(/\s+/).slice(1).join(' '),api);return;}
   if (name === "/kanal") { if (await require("./kanal.js").cmd(msg, text)) return; }   // 📣 kanal masalalari (admin)
   if (name === "/reel") { if (await require("./reelgen.js").cmd(msg, text)) return; }   // 🎬 Instagram Reels videosi (admin)
+  if (name === "/igpost") { if (await require("./igpost.js").cmd(msg, text)) return; }   // 🎬 video xabarlari: holat / sinov / yubor
   if (name === "/igtoken" || name === "/ig") { if (await require("./igsync.js").cmd(msg, text, name)) return; }   // 📸 Instagram API: kalit va holat (admin, shaxsiy chat)
   if (name === "/kesh") { if (await require("./memguard.js").cmd(msg, text)) return; }   // 🧹 xotira va keshlar (admin)
   if (name === "/elon") { if (await require("./elon.js").cmd(msg, text)) return; }   // 📣 admin e'loni

@@ -9,7 +9,8 @@ const CATS = {
   prem: '👑 Premium eslatmalari',
   ach: '🏅 Yutuq va mukofotlar',
   promo: '👋 Aksiya va eslatmalar',
-  weekly: '🏆 Haftaning chiroyli o‘yini'
+  weekly: '🏆 Haftaning chiroyli o‘yini',
+  ig: '🎬 Instagram videolari (izoh uchun tanga)'
 };
 function allowed(uid, cat) { const u = store.users()[String(uid)]; if(cat==='weekly')return weeklyAllowed(u);return !(u && u.nf && u.nf[cat] === false); }
 function decorate(params) {   // gcard.tg ichidan: true — yuborish kerak
