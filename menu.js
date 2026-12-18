@@ -227,8 +227,8 @@
     function v(x) { return x == null ? "—" : x; }
     var P = pst || {};
     var lc = "UZ"; try { lc = String(localStorage.getItem("shashkaPRO_lang") || "uz").slice(0, 2).toUpperCase(); } catch (e) {}
-    var tk = "w"; try { tk = localStorage.getItem("spTheme") || "w"; } catch (e) {}
-    var ti = tk === "auto" ? "🌗" : tk === "d" ? "☀️" : "🌙";
+    var tk = window.spThemeMode ? window.spThemeMode() : "dark";
+    var ti = tk === "auto" ? "🌗" : tk === "light" ? "☀️" : "🌙";
     var h = "<div class='mqT'><div class='mqH'>☰ Menyu</div>" +
       "<div class='mqR'><button class='mqI' onclick='mnLang()'>🌐 " + lc + "</button><button class='mqI' onclick='mnTheme()' title='Tungi / kunduzgi / avto'>" + ti + "</button></div></div>";
     h += "<div class='mnm' id='mnMsg'></div>";
@@ -387,10 +387,8 @@
     if (window.openScreen) window.openScreen(a);
   };
   window.mnLang = function () { if (window.spLangPicker) window.spLangPicker(); };
-  window.mnTheme = function () {   // 🌙 tungi → ☀️ kunduzgi → 🌗 avto (Telegram mavzusi bo'yicha)
-    var k = "w"; try { k = localStorage.getItem("spTheme") || "w"; } catch (e) {}
-    var nx = k === "d" ? "auto" : k === "auto" ? "w" : "d";
-    if (window.spThemeSet) window.spThemeSet(nx); else { try { localStorage.setItem("spTheme", nx); } catch (e) {} }
+  window.mnTheme = function () {
+    if (window.spThemeToggle) window.spThemeToggle();
     render();
   };
   window.mnSend = function () {
