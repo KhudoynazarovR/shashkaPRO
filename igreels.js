@@ -63,7 +63,7 @@
     if (busy || (!force && D && Date.now() - loadedAt < 5 * 60e3)) return;
     busy = true;
     fetch('/api/ig/reels', { headers: { 'x-init-data': idata() } }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j) { D = j; loadedAt = Date.now(); paint(); } }).catch(function () {}).finally(function () { busy = false; });
+      .then(function (j) { if (j) { D = j; loadedAt = Date.now(); paint(); awCheck(); } }).catch(function () {}).finally(function () { busy = false; });
   }
 
   function isDone(id) { return !!(D && D.done && D.done.indexOf(id) > -1); }
@@ -159,5 +159,31 @@
     var hero = $('hzHero'); if (document.hidden || !hero || !hero.offsetParent) return;
     load(false); var s = $('igRl'); if (s && D) place(s, hero); else if (D) paint();
   }, 1500);
+  // 🪙 yangi tushgan tanga: bir marta qalqib chiquvchi xabar + qo'ng'iroqchada yozuv (localStorage: igAwSeen, igAwBell)
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function awCheck() {
+    if (!D || !D.code || !Array.isArray(D.done)) return;
+    var seen = lsGet('igAwSeen'); if (!Array.isArray(seen)) { lsSet('igAwSeen', D.done); return; }   // birinchi marta — eskilari uchun xabar yo'q
+    var fresh = D.done.filter(function (id) { return seen.indexOf(id) < 0; }); if (!fresh.length) return;
+    lsSet('igAwSeen', seen.concat(fresh).slice(-200));
+    var bell = lsGet('igAwBell') || []; lsSet('igAwBell', bell.concat(fresh).slice(-20));
+    awToast(fresh.length * (D.coin || 50));
+    try { window.dispatchEvent(new Event('spNtfChange')); } catch (e) {}
+  }
+  function awToast(sum) {
+    var t = document.createElement('div');
+    t.style.cssText = 'position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-140%);z-index:2147483200;background:#4c2fd6;color:#fff;border-radius:14px;padding:12px 18px;font:700 15px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:transform .35s;max-width:90vw;text-align:center';
+    t.innerHTML = '+' + sum + ' tanga tushdi<div style="font:500 12px system-ui,sans-serif;color:#d9d2ff;margin-top:2px">Instagram’dagi izohingiz uchun</div>';
+    document.body.appendChild(t); requestAnimationFrame(function () { t.style.transform = 'translate(-50%,0)'; });
+    setTimeout(function () { t.style.transform = 'translate(-50%,-140%)'; setTimeout(function () { t.remove(); }, 400); }, 4200);
+  }
+  window.spIgBell = function () { return lsGet('igAwBell') || []; };
+  window.spIgBellClear = function () { lsSet('igAwBell', []); };
+  // chat yoki bildirishnomadan: tanga olinmagan birinchi videoni ochish
+  window.spIgOpen = function () {
+    var go = function () { if (!D || !D.items || !D.items.length) return false; var i = 0; for (var k2 = 0; k2 < D.items.length; k2++) if (!isDone(D.items[k2].id)) { i = k2; break; } open(i); return true; };
+    if (!go()) { load(true); var n = 0, iv = setInterval(function () { if (go() || ++n > 20) clearInterval(iv); }, 300); }
+  };
   window.__igReelsT = { title: title, k: k };
 })();

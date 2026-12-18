@@ -103,9 +103,10 @@
   function kindOf(u) {
     var sp = startOf(u), q = null; try { q = new URL(fullUrl(u)); } catch (e) {}
     if (/t\.me\/Draughts_uz/i.test(u)) return ['Kanal', 'Draughts_uz', 'Ochish'];
+    if (sp === 'igr') return ['Instagram', 'Instagram videolari', 'Men ham olaman'];
     if (/^lbt_/.test(sp) || (q && q.searchParams.get('t'))) return ['Turnir', 'ShashkaPRO turniri', 'Qatnashish'];
     if (/^lbs_/.test(sp) || (q && q.searchParams.get('s'))) return ['Master-klass', 'Seans o‘yini', 'Ochish'];
-    if (/^(rp_|wg_)/.test(sp) || (q && q.searchParams.get('room')) || (sp && !/^(ref_|pz_|pzt_|pb_|mm_|ug_|du_|shop_|prem|pf_|lbf_)/.test(sp))) return ['Partiya', 'O‘yinni ko‘rish', 'Ko‘rish'];
+    if (/^(rp_|wg_)/.test(sp) || (q && q.searchParams.get('room')) || (sp && sp !== 'igr' && !/^(ref_|pz_|pzt_|pb_|mm_|ug_|du_|shop_|prem|pf_|lbf_)/.test(sp))) return ['Partiya', 'O‘yinni ko‘rish', 'Ko‘rish'];
     if (/^(pz_|pzt_)/.test(sp)) return ['Masala', 'Shashka masalasi', 'Yechish'];
     if (/^(pb_|mm_|ug_|du_|lbf_)/.test(sp)) return ['O‘yin taklifi', 'Do‘st bilan o‘yin', 'Qo‘shilish'];
     return ['ShashkaPRO', 'shashkapro.uz', 'Ochish'];
@@ -114,6 +115,7 @@
     var sp = startOf(u), h = location.hash || '';
     try {
       if (/t\.me\/Draughts_uz/i.test(u) || (/t\.me\//i.test(u) && !sp)) { var tg = window.Telegram && window.Telegram.WebApp; if (tg && tg.openTelegramLink) tg.openTelegramLink(fullUrl(u)); else window.open(fullUrl(u), '_blank'); return; }
+      if (sp === 'igr' && window.spIgOpen) { close(); window.spIgOpen(); return; }
       if (sp) { location.href = '/?tgWebAppStartParam=' + encodeURIComponent(sp) + h; return; }
       var q = new URL(fullUrl(u)); location.href = q.pathname + q.search + h;
     } catch (e) {}
