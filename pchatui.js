@@ -560,14 +560,16 @@
     P.p.append(q, S.mem.list);
     send({ type: 'pcMembers', q: '', off: 0 });
   }
+  var ROLEN = { own: 'Egasi', admin: 'Admin', mod: 'Moderator' }, ROLEC = { own: '#6d3df2', admin: '#2563eb', mod: '#2f8f5b' }, ROLED = { own: '#b79cff', admin: '#8fb8ff', mod: '#8ee6ad' };
   function memberRow(x) {
     var r = el('button', 'width:100%;display:flex;align-items:center;gap:10px;padding:9px 0;border:0;border-bottom:1px solid ' + C.line + ';background:none;color:' + C.tx + ';text-align:left;cursor:pointer;font:inherit');
     var a = el('span', 'position:relative;flex:none'); a.appendChild(avatar(x.u, x.n, x.av, 40));
     if (x.on) a.appendChild(el('span', 'position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:6px;background:#22c55e;border:2px solid ' + C.bg));
     var mid = el('span', 'flex:1;min-width:0;display:flex;flex-direction:column');
     var nm = el('span', 'font-size:14px;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden'); nm.appendChild(el('span', 'overflow:hidden;text-overflow:ellipsis', x.n)); if (x.pr) nm.appendChild(badge('', true));
-    mid.append(nm, el('span', 'font-size:12px;color:' + (x.on ? C.acc : C.mut), x.on ? 'onlayn' : ago(x.ls)));
-    r.append(a, mid, el('span', 'font-size:12px;color:' + C.mut, 'ELO ' + x.elo));
+    mid.append(nm, el('span', 'font-size:12px;color:' + (x.on ? C.acc : C.mut), (x.on ? 'onlayn' : ago(x.ls)) + ' · ELO ' + x.elo));
+    r.append(a, mid);
+    if (x.r) r.appendChild(el('span', 'flex:none;font-size:12px;font-weight:600;white-space:nowrap;color:' + ((dark() ? ROLED : ROLEC)[x.r] || C.acc), x.tl || ROLEN[x.r]));
     r.onclick = function () { profileSheet(x); };
     return r;
   }
@@ -576,7 +578,7 @@
     if (!M.off) M.list.textContent = '';
     var lm = M.list.querySelector('[data-more]'); if (lm) lm.remove();
     M.P.sub.textContent = d.total + ' a’zo · ' + d.online + ' onlayn';
-    [['Adminlar', d.admins], ['Moderatorlar', d.mods], [M.off ? '' : 'A’zolar', d.members]].forEach(function (s) {
+    [['Egasi va adminlar', d.admins], ['Moderatorlar', d.mods], [M.off ? '' : 'A’zolar', d.members]].forEach(function (s) {
       if (!s[1] || !s[1].length) return;
       if (s[0]) M.list.appendChild(el('div', 'font-size:12px;color:' + C.acc + ';margin:12px 0 4px', s[0]));
       s[1].forEach(function (x) { M.list.appendChild(memberRow(x)); });

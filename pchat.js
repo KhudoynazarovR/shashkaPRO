@@ -576,11 +576,16 @@ function totalMembers() { if (Date.now() - totC.t > 60e3) totC = { t: Date.now()
 function cfgOut(s) { return { type: 'pcCfg', limit: s.limit, words: s.words, slow: s.slow, perm: s.perm, welcome: s.welcome, rxMode: s.rxMode, rxSet: s.rxSet }; }
 function members(q, off) {
   const us = store.users(), on = online(), s = root(), ql = q.trim().toLowerCase();
-  const card = uid => { const u = us[uid] || {}; return { u: uid, n: u.name || '?', elo: Math.round(u.elo || 0), pr: !!store.isPremium(u), av: !!store.avOf(u), on: on.has(uid), ls: u.lastSeen || 0 }; };
-  const ok = uid => us[uid] && !hidden(uid) && !isGuestUid(uid) && (!ql || String(us[uid].name || '').toLowerCase().includes(ql));
+  const owner = (process.env.ADMIN_IDS || '').split(',')[0].trim();
+  // rol har qatorda ko'rinadi (Telegramdagidek): own — egasi, admin, mod; tl — unvon
+  const card = uid => { const u = us[uid] || {}; const r = uid === owner ? 'own' : isAdm(uid) ? 'admin' : s.mods[uid] ? 'mod' : ''; return Object.assign({ u: uid, n: u.name || '?', elo: Math.round(u.elo || 0), pr: !!store.isPremium(u), av: !!store.avOf(u), on: on.has(uid), ls: u.lastSeen || 0 }, r ? { r, tl: (s.titles || {})[uid] || '' } : {}); };
+  const match = uid => !ql || String(us[uid].name || '').toLowerCase().includes(ql);
+  const ok = uid => us[uid] && !hidden(uid) && !isGuestUid(uid) && match(uid);
+  // egasi va adminlar yashirin akkaunt bo'lsa ham ro'yxat tepasida turadi — kim admin ekani hammaga ko'rinsin
+  const okStaff = uid => us[uid] && !isGuestUid(uid) && match(uid);
   const sort = (a, b) => (b.on - a.on) || (b.ls - a.ls);
-  const adm = (process.env.ADMIN_IDS || '').split(',').map(x => x.trim()).filter(ok).map(card).sort(sort);
-  const mods = Object.keys(s.mods).filter(x => !isAdm(x) && ok(x)).map(card).sort(sort);
+  const adm = (process.env.ADMIN_IDS || '').split(',').map(x => x.trim()).filter(okStaff).map(card).sort((a, b) => (b.r === 'own') - (a.r === 'own') || sort(a, b));
+  const mods = Object.keys(s.mods).filter(x => !isAdm(x) && okStaff(x)).map(card).sort(sort);
   const skip = new Set(adm.map(x => x.u).concat(mods.map(x => x.u)));
   const pool = new Set(); on.forEach(u => pool.add(u));
   // Telegramdagidek: botning har bir foydalanuvchisi chat a'zosi (botlar va mehmonlar emas); ro'yxatda avval onlaynlar
