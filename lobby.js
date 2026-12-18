@@ -103,7 +103,17 @@ const validStart = v => { v = Number(v); const n = Date.now(); return v >= n + 6
 const ARENA_MAX_PLAYERS = 200;
 const ARENA_FIRE_AFTER = 2;                          // ketma-ket shuncha g'alabadan keyin olov yonadi
 const ARENA_PAIR_DELAY_MS = Number(process.env.ARENA_PAIR_DELAY_MS || 1500);       // o'yin tugagach juftlashgacha (tezroq: 5s → 1.5s)
-const ARENA_REMATCH_WAIT_MS = Number(process.env.ARENA_REMATCH_WAIT_MS || 15000);  // bir xil raqibga qaytishdan oldin kutish
+const ARENA_REMATCH_WAIT_MS = Number(process.env.ARENA_REMATCH_WAIT_MS || 90000);  // yaqinda o'ynagan raqibga qaytishdan oldin kutish (15s → 90s)
+// ⚔️ arena: takroriy juftlikdan himoya — oxirgi bir nechta raqib eslab qolinadi
+const ARENA_RECENT_MAX = 3;
+function arenaActiveN(t) { let n = 0; for (const p of t.players.values()) if (!p.withdrawn) n++; return n; }
+// nechta oxirgi raqib hisobga olinadi: 3 kishida 1 ta, 4 kishida 2 ta, 5+ da 3 ta (aks holda hamma "yaqinda o'ynagan" bo'lib qoladi)
+function arenaRecentN(t) { return Math.max(1, Math.min(ARENA_RECENT_MAX, arenaActiveN(t) - 2)); }
+function arenaRecentList(p) { return p.recent && p.recent.length ? p.recent : (p.lastOpp != null ? [p.lastOpp] : []); }
+function arenaIsRecent(a, b, n) { const has = (x, y) => arenaRecentList(x).slice(0, n).some(u => String(u) === String(y.uid)); return has(a, b) || has(b, a); }
+// yaqinda o'ynagan raqib bilan faqat ikkalasi uzoq kutgan bo'lsa yoki turnirda atigi 2 kishi qolgan bo'lsa
+function arenaRematchOk(t, a, b, now) { return arenaActiveN(t) <= 2 || (now - (a.waitingSince || 0) >= ARENA_REMATCH_WAIT_MS && now - (b.waitingSince || 0) >= ARENA_REMATCH_WAIT_MS); }
+function arenaRemember(p, o) { p.lastOpp = o.uid; p.recent = [o.uid].concat(arenaRecentList(p).filter(u => String(u) !== String(o.uid))).slice(0, ARENA_RECENT_MAX); }
 const ARENA_END_GRACE_MS = Number(process.env.ARENA_END_GRACE_MS || 60000);       // vaqt tugagach tugamagan o'yinlarni ko'pi bilan shuncha kutamiz
 const ARENA_NOSHOW_MS = Number(process.env.ARENA_NOSHOW_MS || 60000);              // o'yinga kirmaganlar uchun kutish
 const ARENA_MIN_DRAW_PLIES = Number(process.env.ARENA_MIN_DRAW_PLIES || 20);       // lidraughts: 10 yurishdan (20 yarim-yurish) oldingi durangga ochko yo'q
@@ -1562,7 +1572,7 @@ function createLobby({ send, clients, roomsApi }) {
     const now = Date.now();
     return {
       uid: me.uid, name: me.name, score: 0, streak: 0, games: 0, wins: 0, draws: 0, losses: 0,
-      busy: false, withdrawn: false, lastOpp: null, colors: { w: 0, b: 0 },
+      busy: false, withdrawn: false, lastOpp: null, recent: [], colors: { w: 0, b: 0 },
       waitingSince: now, lastScoreAt: now,
       elo0: olyElo(me.uid), sheet: '', oppSum: 0   // sheet: har o'yin ochkosi (lidraughts kabi), olovdagisi katta harf
     };
@@ -1655,7 +1665,8 @@ function createLobby({ send, clients, roomsApi }) {
     if (!p || p.bot || !/^\d+$/.test(String(p.uid)) || connsOf(p.uid).length) return;
     tgCall('sendMessage', { chat_id: Number(p.uid), text }).catch(() => {});
   }
-  function regionPairs(avail, regOf) {
+  function regionPairs(avail, regOf, rec, ok) {
+    rec = rec || ((a, b) => a.lastOpp === b.uid || b.lastOpp === a.uid); ok = ok || (() => true);
     const groups = new Map();
     for (const p of avail) {
       const reg = regOf(p.uid);
@@ -1669,10 +1680,16 @@ function createLobby({ send, clients, roomsApi }) {
     for (;;) {
       const gs = [...groups.values()].filter(g => g.length).sort((a,b) => b.length-a.length || byWait(a[0],b[0]));
       if (gs.length < 2) break;
-      const a = gs[0].shift(), g = gs[1];
-      let i = g.findIndex(b => a.lastOpp !== b.uid && b.lastOpp !== a.uid);
-      if (i < 0) i = 0;
-      out.push([a,g.splice(i,1)[0]]);
+      const a = gs[0].shift();
+      // raqib barcha boshqa viloyatlardan qidiriladi; yaqinda o'ynagan raqib — faqat oxirgi variant va kutishdan keyin
+      let pick = null, back = null;
+      for (const g of gs.slice(1)) {
+        const i = g.findIndex(b => !rec(a, b));
+        if (i >= 0) { pick = g.splice(i, 1)[0]; break; }
+        if (!back) { const k = g.findIndex(b => ok(a, b)); if (k >= 0) back = [g, k]; }
+      }
+      if (!pick && back) pick = back[0].splice(back[1], 1)[0];
+      if (pick) out.push([a, pick]);   // mos raqib yo'q — a shu safar kutadi
     }
     return out;
   }
@@ -1692,7 +1709,8 @@ function createLobby({ send, clients, roomsApi }) {
       now - (p.waitingSince || 0) >= ARENA_PAIR_DELAY_MS &&
       (p.bot || connsOf(p.uid).some(c => c.ws && c.ws.readyState === 1)));
     let made = false;
-    for (const [a,b] of regionPairs(avail, regOf)) {
+    const rn = arenaRecentN(t);
+    for (const [a,b] of regionPairs(avail, regOf, (x, y) => arenaIsRecent(x, y, rn), (x, y) => arenaRematchOk(t, x, y, now))) {
       if (a.bot && b.bot) {
         if ((t.cur || []).filter(x => x.bb).length >= ARENA_BB_MAX) continue;
         startBotBot(t,a,b);
@@ -1708,28 +1726,27 @@ function createLobby({ send, clients, roomsApi }) {
     const avail = shuffle([...t.players.values()].filter(p =>
       !p.withdrawn && !p.busy && (t.mixArena || now - p.waitingSince >= ARENA_PAIR_DELAY_MS) && (t.mixArena ? !p.bot && connsOf(p.uid).some(c => c.ws.readyState === 1) : p.bot || connsOf(p.uid).length)
     )).sort((a, b) => (t.mixArena ? a.waitingSince - b.waitingSince : 0) || b.score - a.score || (!a.games && !b.games ? olyElo(b.uid) - olyElo(a.uid) : 0));   // lichess: birinchi tur — reytingi yaqinlar, keyin — turnirdagi o'rni yaqinlar
-    const used = new Set();
+    const used = new Set(), rn = arenaRecentN(t);
     let made = false;
     // 🏳️ viloyatlar kubogi: bir viloyat o'yinchilari o'zaro umuman o'ynamaydi
     const regOf = t.flag ? (u => { try { const b = require('./flags.js').badge(u); return b ? b.reg : ''; } catch (e) { return ''; } }) : null;
     for (let i = 0; i < avail.length; i++) {
       const a = avail[i];
       if (used.has(a)) continue;
-      let pick = null;
+      let pick = null, back = null;
       const ra = regOf ? regOf(a.uid) : '';
       for (let j = i + 1; j < avail.length; j++) {
         const b = avail[j];
         if (used.has(b)) continue;
       if (a.bot && b.bot) continue;   // bot–bot keyingi bosqichda (odamlar birinchi juftlanadi)
-      const rematch = a.lastOpp === b.uid || b.lastOpp === a.uid;
-        if (t.mixArena && rematch) {
-          if (!pick && now - Math.max(a.waitingSince, b.waitingSince) >= ARENA_REMATCH_WAIT_MS) pick = b;
+        if (regOf && ra && regOf(b.uid) === ra) continue;   // bir viloyat — hech qachon juftlanmaydi
+        if (arenaIsRecent(a, b, rn)) {   // yaqinda o'ynagan — faqat boshqa raqib bo'lmasa va kutishdan keyin
+          if (!back && arenaRematchOk(t, a, b, now)) back = b;
           continue;
         }
-        if (rematch && !(now - a.waitingSince >= ARENA_REMATCH_WAIT_MS && now - b.waitingSince >= ARENA_REMATCH_WAIT_MS)) continue;
-        if (regOf && ra && regOf(b.uid) === ra) continue;   // bir viloyat — hech qachon juftlanmaydi
         pick = b; break;
       }
+      if (!pick) pick = back;
       if (!pick) continue;   // boshqa viloyatdan raqib yo'q — kutadi
       used.add(a); used.add(pick);
       startArenaGame(t, a, pick);
@@ -1827,7 +1844,7 @@ function createLobby({ send, clients, roomsApi }) {
       else { const here = room.winner === 'white' ? pw : room.winner === 'black' ? pb : null; if (here) here.arenaNoshows = 0; }
     }
     if (!(pw && pw.bot) && !(pb && pb.bot)) payWin(room, b.white, b.black, t.id); else if (!(pw && pw.bot && pb && pb.bot)) botRated(room);   // ⭐ arenada bot bilan o'yin ham reytingli
-    pw.lastOpp = pb.uid; pb.lastOpp = pw.uid;
+    arenaRemember(pw, pb); arenaRemember(pb, pw);
     pw.busy = false; pb.busy = false;
     pw.waitingSince = now; pb.waitingSince = now;
     push();
