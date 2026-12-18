@@ -65,7 +65,8 @@ function start(tg){
 }
 function get(){return singleton;}
 function cardDue(card,at=Date.now()){
-  if(card.text.startsWith('🏁'))return {kind:'result',due:at+(card.cancelled?CANCEL_MS:RESULT_MS)};
+  // natija guruhda doimiy qoladi; faqat bekor qilingan o'yin kartasi o'chadi
+  if(card.text.startsWith('🏁'))return {kind:'result',due:card.cancelled?at+CANCEL_MS:null};
   if(card.text.startsWith('🔴'))return {kind:'live',due:at+24*HOUR}; // abandoned server session fallback
   return {kind:'search',due:at+5*60000+15000};
 }
