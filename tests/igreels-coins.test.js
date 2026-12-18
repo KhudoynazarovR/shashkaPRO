@@ -104,7 +104,7 @@ test('/api/ig/reels: videolar, kod va olingan belgisi; kalit va izohlar chiqmayd
 test('server: igreels.js sahifaga ulanadi, igsync.js tashqaridan o‘qilmaydi', () => {
   const src = require('node:fs').readFileSync(path.join(root, 'server.js'), 'utf8');
   assert.match(src, /<script src="\/igreels\.js" defer><\/script>/);
-  assert.match(src, /const BLOCKED = new Set\(\[\s*"igsync\.js"/);
+  assert.match(src, /const BLOCKED = new Set\(\[[^\]]*"igsync\.js"/);
   const eco = require('node:fs').readFileSync(path.join(root, 'economy.js'), 'utf8');
   assert.match(eco, /p\.startsWith\('\/api\/ig\/'\)\) return require\('\.\/igsync'\)\.http/);
 });
