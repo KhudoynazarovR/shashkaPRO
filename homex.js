@@ -308,6 +308,7 @@
     sn.incoming.forEach(function (c) { L.push({ k: 'inv', id: c.id, ic: '🎮', t: '<b>' + esc(c.fromName || '?') + '</b> sizni o‘yinga taklif qildi', s: esc(c.tc || '') + (c.stake ? ' · ' + c.stake + ' 🪙' : '') }); });
     sn.freqIn.forEach(function (r) { L.push({ k: 'fr', id: r.uid, ic: '🤝', t: '<b>' + esc(r.name || '?') + '</b> do‘st bo‘lishni taklif qildi', s: '' }); });
     var dq = document.querySelector('#dqCard .dot'), dn = dq ? parseInt(dq.textContent, 10) || 0 : 0;
+    try { var igb = window.spIgBell ? window.spIgBell() : []; if (igb.length) L.push({ k: 'ig', ic: '🪙', t: 'Instagram izohingiz uchun <b>+' + (igb.length * 50) + ' tanga</b> tushdi', s: 'Boshqa videolarga ham yozing' }); } catch (e) {}
     if (dn) L.push({ k: 'dq', ic: '📋', t: 'Kunlik vazifalar: <b>' + dn + ' ta</b> mukofot olinmagan', s: 'Bosib oling' });
     (sn.tournaments || []).filter(function (t) { return t.status === 'reg' && t.startAt > now && t.startAt - now < 3600e3; }).slice(0, 3).forEach(function (t) {
       var mine = (t.players || []).some(function (p) { return p.uid === me; });
@@ -337,6 +338,7 @@
       if (!x) return;
       if (x.k === 'inv' && (n === 'ok' || n === 'no')) { window.lbPlay.respond(x.id, n === 'ok'); ov.remove(); return; }
       if (x.k === 'fr' && (n === 'ok' || n === 'no')) { window.lbPlay.friendResp(x.id, n === 'ok'); setTimeout(render, 600); return; }
+      if (x.k === 'ig') { ov.remove(); if (window.spIgBellClear) window.spIgBellClear(); if (window.spIgOpen) window.spIgOpen(); return; }
       if (x.k === 'dq') { ov.remove(); var c = $('dqCard'); if (c) c.click(); return; }
       if (x.k === 't') { ov.remove(); nav(/Turnir|Турнир|Tournament/); }
     };
@@ -563,6 +565,7 @@
       // 💬 havola orqali kirish: startapp=pchat — chat, startapp=pc_<id> — chatning o'sha xabari
       try {
         var sp0 = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('tgWebAppStartParam') || '', pm = /^pc_(\d{1,20})$/.exec(sp0);
+        if (sp0 === 'igr' && !window.__igDeep) { window.__igDeep = 1; setTimeout(function () { if (window.spIgOpen) window.spIgOpen(); }, 1200); }
         if ((sp0 === 'pchat' || pm) && !window.__pcDeep) {
           window.__pcDeep = 1; var at0 = pm ? pm[1] : 0;
           setTimeout(function () { if (window.spPChat) return window.spPChat({ at: at0 }); var sc = document.createElement('script'); sc.src = '/pchatui.js?v=' + (window.__spD || '1'); sc.onload = function () { window.spPChat({ at: at0 }); }; document.head.appendChild(sc); }, 600);

@@ -58,11 +58,19 @@ const isVideo = m => /REELS|VIDEO/i.test(String((m && m.type) || ''));
 
 // har bir izohni ko'rib chiqadi: kod egasiga shu video uchun bir marta COIN tanga.
 // Bitta Instagram akkaunti faqat bitta Telegram akkauntiga tanga olib beradi (ko'p akkaunt bilan yig'ishning oldi olinadi).
+// 💬 umumiy chatda: «M Instagram'dagi izohi uchun +50 tanga oldi» (bir nechta bo'lsa — bitta xabar)
+function chatNews(uids) {
+  const us = store.users() || {}, names = uids.map(u => String((us[u] && us[u].name) || 'O‘yinchi').replace(/\s+/g, ' ').trim().slice(0, 24));
+  const link = (process.env.TG_APP_LINK || process.env.APP_LINK || 'https://t.me/DraughtsPRObot/play').replace(/\/$/, '') + '?startapp=igr';
+  const text = names.length === 1 ? names[0] + ' Instagram’dagi izohi uchun +' + COIN + ' tanga oldi! Siz ham videoga shaxsiy kodingizni yozib tanga oling.'
+    : names.length + ' kishi Instagram izohi uchun ' + COIN + ' tangadan oldi: ' + names.slice(0, 6).join(', ') + (names.length > 6 ? ' va boshqalar' : '') + '. Siz ham oling!';
+  require('./pchat.js').announce('igaw:' + uids.join(','), text, link);
+}
 async function award() {
   await load(); await cLoad();
   if (!Object.keys(C.byCode).length) return 0;   // hali hech kim kod olmagan
   const vids = new Map((S.media || []).filter(isVideo).map(m => [m.id, m]));
-  let econ = null, n = 0;
+  let econ = null, n = 0; const got = [];
   for (const [cid, c] of Object.entries(S.cm || {})) {
     if (!vids.has(c.m) || !c.u) continue;
     for (const k of findCodes(c.t)) {
@@ -73,12 +81,13 @@ async function award() {
       const key = c.m + ':' + uid; if (C.aw[key]) continue;
       if (!econ) { try { econ = require('./economy.js'); } catch (e) { return n; } }
       if (!econ.add(uid, COIN, 'Instagram izohi')) continue;
-      C.ig[iu] = uid; C.igOf[uid] = iu; C.aw[key] = Date.now(); n++;
+      C.ig[iu] = uid; C.igOf[uid] = iu; C.aw[key] = Date.now(); n++; if (!got.includes(uid)) got.push(uid);
       if (!C.rd[cid]) C.rq.push({ id: cid, t: '@' + c.u + ' ' + REPLY_OK });
       tg('sendMessage', { chat_id: uid, text: '🪙 Instagram’dagi izohingiz uchun +' + COIN + ' tanga!\n@' + c.u + ' · «' + String((vids.get(c.m).cap || 'video')).split('\n')[0].slice(0, 40) + '»' });
     }
   }
   if (n) await cSave();
+  if (got.length) { try { chatNews(got); } catch (e) {} }
   return n;
 }
 
