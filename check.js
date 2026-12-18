@@ -741,11 +741,7 @@ function updateStatus(){
 
  if(turn===WHITE){
 
-  if(forcedPiece){
-   $("status").textContent="🔴 Yana urish majburiy!";
-  }else{
-   $("status").textContent="⚪ Sizning navbatingiz";
-  }
+  $("status").textContent="⚪ Sizning navbatingiz";
 
  }else{
   $("status").textContent="⚫ AI o‘ylayapti...";

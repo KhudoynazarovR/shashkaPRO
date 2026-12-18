@@ -1654,8 +1654,7 @@
       else if (st.vsBot && !st.botStarted && st.color !== "spectator") t = "⚙️ Vaqt, rang va pozitsiyani tanlang, so‘ng ‘Boshlash’ ni bosing";
       else if (!bothIn()) t = "⏳ Raqib kutilmoqda…";
       else if (st.color === "spectator") t = "";   // tomoshabinda tepada «‹ Jonli tomosha» qatori bor
-      else if (st.turn === st.color) t = st.forced ? "🔴 Yana urish majburiy!" : "";
-      else t = "";
+      else t = "";   // «Yana urish majburiy» yozuvi chiqmaydi — urish kerak bo‘lgan tosh rang bilan belgilanadi
       if (st.color === "spectator" && st.finished && !st.etude) t = "";   // natija tepadagi qatorda
       if (st.arena && st.finished && st.color !== "spectator") t = "";
       elStatus.textContent = t;
