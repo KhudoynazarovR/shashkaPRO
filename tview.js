@@ -69,19 +69,73 @@
   ".tvCE{background:rgba(255,215,106,.15)!important;color:#ffd76a!important;border:1px solid rgba(255,215,106,.55)!important}";
 
   var HTML =
-  '<div class="tvHead"><button class="tvIc" id="tvBack">←</button><div class="tvTit"><b id="tvName"></b><small id="tvSub"></small></div><button class="tvIc" id="tvRef">🔄</button></div>' +
+  '<div class="tvHead"><button class="tvIc" id="tvBack">←</button><div class="tvTit"><b id="tvName"></b><small id="tvSub"></small></div><button class="tvIc" id="tvRef">🔄</button><b class="tvSwCd" id="tvSwCd"></b></div>' +
+  '<div class="tvSwTabs" id="tvSwTabs"></div>' +
   '<div id="tvBody">' +
     '<div class="tvInfo" id="tvInfo"></div>' +
-    '<div class="tvSec"><div class="tvSh" id="tvChatH">💬 Chat <span id="tvChatN"></span><i id="tvChatArr">▾</i></div>' +
+    '<div class="tvSec" id="tvChatSec"><div class="tvSh" id="tvChatH">💬 Chat <span id="tvChatN"></span><i id="tvChatArr">▾</i></div>' +
       '<div id="tvChatBox"><div id="tvMsgs"></div><div class="tvIn"><input id="tvTxt" maxlength="200" placeholder="Xabar yozing..."><button id="tvSend">➤</button></div></div></div>' +
     '<div class="tvSec"><div class="tvSh">🔴 Live o‘yinlar <span id="tvLiveN"></span></div><div id="tvLive" class="tvLive"></div></div>' +
     '<div id="tvPod"></div>' + '<div class="tvSec"><div class="tvSh">🏅 Jadval</div><div id="tvTable"></div></div>' +
+    '<div id="tvSwT" class="tvSwPane"></div><div id="tvSwPr" class="tvSwPane"></div>' +
   '</div>' +
   '<div class="tvFoot" id="tvFoot"></div>';
 
+
+  // ♟ Swiss joylashuvi (#tvP.sw) — bosh sahifa ranglari (to'q ko'k + oltin), to'liq kenglik, chiziqli belgilar (emoji emas)
+  var SWI = 'html body #tvP.sw ', NV = '#0b1046', NV2 = '#111a5c', LN = 'rgba(140,150,235,.16)', MU2 = '#9aa3dc', GD = '#a78bfa';
+  CSS +=
+  ".tvSwCd,.tvSwTabs,.tvSwPane{display:none}" +
+  "html body #tvP.sw{background:" + NV + "!important;color:#fff!important}" +
+  SWI + "#tvRef," + SWI + "#tvLive," + SWI + "#tvTable," + SWI + "#tvPod," + SWI + "#tvInfo{display:none!important}" +
+  SWI + "#tvBody>.tvSec{display:none!important}" +
+  SWI + "#tvBody{padding:0 0 90px!important}" +
+  SWI + ".tvHead{background:" + NV2 + "!important;border-bottom:1px solid " + LN + "!important;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px!important}" +
+  SWI + ".tvIc{background:rgba(255,255,255,.07)!important;border:1px solid " + LN + "!important;box-shadow:none!important;color:#dfe4ff!important}" +
+  SWI + "#tvChatBtn{font-size:0!important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dfe4ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z'/%3E%3C/svg%3E\")!important;background-repeat:no-repeat!important;background-position:center!important;background-size:21px!important}" + SWI + "#tvChatBtn b{font-size:11px}" +
+  SWI + ".tvTit b{color:" + GD + "!important;display:flex!important;align-items:center;gap:6px}" + SWI + ".tvTit b svg{flex:none;width:18px;height:18px}" +
+  SWI + ".tvTit small{color:" + MU2 + "!important}" +
+  SWI + ".tvSwCd{display:block;flex:none;font-size:14px;font-weight:800;color:#dfe4ff;border:1px solid rgba(140,150,235,.45);background:rgba(255,255,255,.05);border-radius:999px;padding:6px 12px}" +
+  SWI + ".tvSwCd.t{color:#1a1200;background:" + GD + ";border-color:" + GD + "}" +
+  SWI + ".tvSwTabs{display:flex;gap:8px;padding:10px 12px;background:" + NV + "}" +
+  SWI + ".tvSwTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:0!important;padding:11px 0!important;border-radius:14px!important;background:" + NV2 + "!important;border:1px solid " + LN + "!important;box-shadow:none!important;color:" + MU2 + "!important;font-weight:800;font-size:14px;letter-spacing:.3px}" +
+  SWI + ".tvSwTabs button svg{width:17px;height:17px}" +
+  SWI + ".tvSwTabs button.on{color:" + GD + "!important;border-color:" + GD + "!important;background:rgba(167,139,250,.12)!important}" +
+  SWI + ".tvSwTabs button u{text-decoration:none;font-size:12px;min-width:22px;padding:1px 6px;border-radius:999px;background:" + GD + ";color:#1a1200}" +
+  "html body #tvP.sw[data-swt=tb] #tvSwT,html body #tvP.sw[data-swt=pr] #tvSwPr{display:block}" +
+  SWI + ".tvSwR{display:grid;grid-template-columns:22px 44px minmax(0,1fr);gap:10px;align-items:start;padding:11px 14px 11px 8px;border-bottom:1px solid " + LN + "}" +
+  SWI + ".tvSwR.me{background:rgba(167,139,250,.12);box-shadow:inset 3px 0 0 " + GD + "}" + SWI + ".tvSwR.wd{opacity:.5}" +
+  SWI + ".tvSwRk{font-size:14px;color:" + MU2 + ";text-align:center;line-height:44px;font-weight:700}" +
+  SWI + ".tvSwRk.m1{color:#f5c242}" + SWI + ".tvSwRk.m2{color:#cfd6e0}" + SWI + ".tvSwRk.m3{color:#d58a52}" +
+  SWI + ".tvSwAv{width:44px;height:44px;border-radius:3px;overflow:hidden;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#2b3a9e;color:#fff;font-weight:800;font-size:18px}" +
+  SWI + ".tvSwAv img{width:100%;height:100%;object-fit:cover}" +
+  SWI + ".tvSwM{min-width:0}" + SWI + ".tvSwNl{display:flex;align-items:baseline;gap:8px}" +
+  SWI + ".tvSwNl b{flex:1;min-width:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  SWI + ".tvSwNl em{font-style:normal;font-size:20px;font-weight:800;color:" + GD + "}" + SWI + ".tvSwBz{font-size:11px;color:#4ade80;font-weight:700}" +
+  SWI + ".tvSwSub{font-size:13px;color:" + MU2 + ";margin-top:1px}" +
+  SWI + ".tvSwG{display:flex;gap:10px;margin-top:5px;font-size:15px;font-weight:700;line-height:22px}" +
+  SWI + ".tvSwG i{font-style:normal;min-width:10px;text-align:center}" + SWI + ".tvSwG .w{color:#4ade80}" + SWI + ".tvSwG .d{color:#e5e7ff}" + SWI + ".tvSwG .l{color:#6f78b8}" + SWI + ".tvSwG .b{color:#4ade80}" + SWI + ".tvSwG .n{color:#39408a}" +
+  SWI + ".tvSwH{padding:4px 14px 8px;font-size:12px;font-weight:800;color:" + MU2 + ";letter-spacing:.4px}" +
+  // juftlik: ikki o'yinchi ustma-ust (ism kesilmaydi), g'olibda «yutdi», o'ngda «Kuzatish»
+  SWI + ".tvSwP{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px 10px 8px;border-bottom:1px solid " + LN + "}" +
+  SWI + ".tvSwP.me{background:rgba(167,139,250,.12);box-shadow:inset 3px 0 0 " + GD + "}" +
+  SWI + ".tvSwBn{font-size:14px;color:" + MU2 + ";text-align:center;font-weight:700}" +
+  SWI + ".tvSwPs{min-width:0}" + SWI + ".tvSwPs>div{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 0}" + SWI + ".tvSwPs>div+div{border-top:1px solid " + LN + "}" +
+  SWI + ".tvSwPs .tvSwAv{width:28px;height:28px;font-size:12px}" +
+  SWI + ".tvSwPs b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:700}" +
+  SWI + ".tvSwPs small{flex:none;color:" + MU2 + ";font-size:12px}" +
+  SWI + ".tvSwPs i{flex:none;width:9px;height:9px;border-radius:2px}" + SWI + ".tvSwPs .cw{background:#fff}" + SWI + ".tvSwPs .cb{background:#000;border:1px solid #8f98d6}" +
+  SWI + ".tvSwW{flex:none;font-size:11.5px;font-weight:800;padding:1px 7px;border-radius:6px;background:" + GD + ";color:#1a1200}" + SWI + ".tvSwW.d{background:rgba(255,255,255,.14);color:#e5e7ff}" +
+  SWI + ".tvSwPc button{display:flex;align-items:center;gap:6px;min-height:0!important;padding:8px 12px!important;border-radius:10px!important;background:#1e3a8a!important;color:#cfe0ff!important;border:1px solid rgba(110,160,255,.45)!important;box-shadow:none!important;font-weight:800;font-size:13px}" +
+  SWI + ".tvSwPc button svg{width:16px;height:16px}" +
+  SWI + ".tvSwBy{flex:none;font-size:12px;font-weight:800;padding:4px 10px;border-radius:8px;background:rgba(110,160,255,.14);color:#9cc0ff}" +
+  SWI + ".tvSwE{padding:12px 14px;color:" + MU2 + ";font-size:13px}" +
+  SWI + ".tvSwLv{padding:18px 14px 8px;text-align:center}" +
+  SWI + ".tvSwLv button{min-height:0!important;background:none!important;border:0!important;box-shadow:none!important;color:#f87171!important;font-weight:700;font-size:13px;text-decoration:underline;padding:6px!important}" +
+  SWI + ".tvFoot{background:linear-gradient(180deg,transparent," + NV + " 35%)!important}";
   var st = document.createElement('style'); st.id = 'tvCss'; st.textContent = CSS; document.head.appendChild(st);
 
-  var P = null, curId = null, chatOpen = true, lastMain = '', lastChat = '', timer = null;
+  var P = null, curId = null, chatOpen = true, lastMain = '', lastChat = '', timer = null, swTab = '';
 
   function build(){
     if (P) return;
@@ -93,6 +147,7 @@
     g('tvTxt').onkeydown = function(e){ if (e.key === 'Enter') sendChat(); };
     P.addEventListener('dblclick', function(e){ var x = e.target.closest('.tvM[data-mid]'); if (x) send({ type: 'lbTChatLike', tid: curId, mid: x.getAttribute('data-mid') }); }); /*TVDBL*/
     P.addEventListener('click', function(e){
+      var tb = e.target.closest('[data-swt]'); if (tb) { swTab = tb.getAttribute('data-swt'); lastMain = ''; render(); return; }
       var b = e.target.closest('[data-tv]'); if (!b) return;
       var a = b.getAttribute('data-tv');
       if (a === 'join') send({ type: 'lbTJoin', tid: curId });
@@ -120,7 +175,14 @@
       t.status === 'reg' ? (t.startAt ? '⏳ Boshlanishiga ' + fmt(t.startAt - now) : '📝 Ro‘yxat ochiq') :
       t.status === 'running' ? (ar ? (t.ending ? '⌛ Yakunlanmoqda' : '🔥 Tugashiga ' + fmt(t.endAt - now)) : '♟ Tur ' + t.round + '/' + t.rounds + (t.nextAt ? ' · keyingisi ' + fmt(t.nextAt - now) : '')) :
       '🏁 Turnir tugagan';
-    var sig = JSON.stringify([t.status, t.players, t.boards, t.name, t.ending, meUid()]);
+    var sw = isSw(t);
+    if (sw) {   // ♟ Swiss: o'ngda yashil taymer (keyingi turgacha) yoki tur raqami — Arena sahifasidagidek
+      var cd = g('tvSwCd'), nx = t.status === 'running' && t.nextAt > now ? fmt(t.nextAt - now) : (t.status === 'reg' && t.startAt > now ? fmt(t.startAt - now) : '');
+      cd.textContent = nx || (t.status === 'running' ? t.round + ' / ' + t.rounds + ' tur' : ''); cd.classList.toggle('t', !!nx);
+      cd.style.display = cd.textContent ? '' : 'none';
+      g('tvSub').textContent = (t.status === 'reg' ? (t.startAt ? 'Boshlanishiga' : 'Ro‘yxat ochiq') : t.status === 'running' ? t.round + '-tur / ' + t.rounds + (nx ? ' · keyingi tur' : '') : 'Turnir tugadi') + ' · ' + (t.players || []).length + ' o‘yinchi';
+    }
+    var sig = JSON.stringify([t.status, t.players, t.boards, t.name, t.ending, meUid(), t.round, t.bye, swTab]);
     if (sig !== lastMain) { lastMain = sig; renderMain(t); }
     var cs = JSON.stringify(t.chat || []);
     if (cs !== lastChat) { lastChat = cs; renderChat(t); }
@@ -160,7 +222,64 @@
       f += joined(t) ? '<button class="tvL" data-tv="leave">🚪 Chiqish</button>' : '<button class="tvJ" data-tv="join">✅ Qo‘shilish</button>';
     }
     g('tvFoot').innerHTML = f;
+    swiss(t);
   }
+
+  // ♟ SWISS — Arena sahifasi bilan bir xil joylashuv: to'liq kenglik, ikki bo'lim (Jadval / Juftliklar), chat — tepadagi 💬,
+  // qatorda kvadrat avatar, ism, reyting, tur natijalari (1 ½ 0), o'ngda ochko. «Chiqish» — kichik, jadval ostida.
+  function isSw(t){ return !!t && (t.type || 'swiss') === 'swiss' && !t.mix; }
+  function avH(uid, nm){ var ch = esc(String(nm || '?').trim().charAt(0).toUpperCase() || '?'); return '<span class="tvSwAv">' + (uid ? '<img src="/api/av/' + encodeURIComponent(uid) + '" alt="" onerror="this.outerHTML=\'' + ch + '\'">' : ch) + '</span>'; }
+  function ptsH(x){ return x === 1 ? '1' : x === 0.5 ? '½' : '0'; }
+  var SVG = {
+    cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+    medal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5"/><path d="M8.5 11 6 3h4l2 4 2-4h4l-2.5 8"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
+  };
+  function swiss(t){
+    var on = isSw(t); P.classList.toggle('sw', on);
+    if (!on) return;
+    var bs0 = t.boards || [], live = bs0.filter(function(b){ return !b.done; }).length;
+    if (swTab !== 'tb' && swTab !== 'pr') swTab = t.status === 'running' && bs0.length ? 'pr' : 'tb';   // ketayotgan turnir — avval juftliklar
+    g('tvName').innerHTML = SVG.cup + '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(t.name) + '</span>';
+    g('tvSwTabs').innerHTML =
+      '<button data-swt="pr" class="' + (swTab === 'pr' ? 'on' : '') + '">' + SVG.list + 'JUFTLIKLAR' + (live ? '<u>' + live + '</u>' : '') + '</button>' +
+      '<button data-swt="tb" class="' + (swTab === 'tb' ? 'on' : '') + '">' + SVG.medal + 'JADVAL</button>';
+    P.setAttribute('data-swt', swTab);
+    var me = meUid(), fin = t.status === 'finished', ps = t.players || [], R = Math.max(t.rounds || 0, 1), byU = {};
+    ps.forEach(function(p){ byU[String(p.uid)] = p; });
+    // 🏅 Jadval
+    var h = ps.length ? '' : '<div class="tvSwE">Hali ishtirokchi yo‘q</div>';
+    ps.slice(0, 200).forEach(function(p, i){
+      var rd = {}; (p.grid || []).forEach(function(x){ rd[x.rd] = x; });
+      var cells = '';
+      for (var k = 1; k <= R; k++) { var x = rd[k]; cells += x ? '<i class="' + (x.bye ? 'b' : x.pts === 1 ? 'w' : x.pts === 0.5 ? 'd' : 'l') + '">' + (x.bye ? '+' : ptsH(x.pts)) + '</i>' : '<i class="n">·</i>'; }
+      var medal = fin && i < 3 && p.score > 0 ? ' m' + (i + 1) : '';
+      h += '<div class="tvSwR' + (String(p.uid) === me ? ' me' : '') + (p.withdrawn ? ' wd' : '') + '"><span class="tvSwRk' + medal + '">' + (i + 1) + '</span>' + avH(p.uid, p.name) +
+        '<div class="tvSwM"><div class="tvSwNl"><b>' + esc(p.name) + (p.busy ? ' <small class="tvSwBz">o‘ynamoqda</small>' : '') + '</b><em>' + (p.score || 0) + '</em></div>' +
+        '<div class="tvSwSub">' + (p.elo ? p.elo + ' · ' : '') + 'Bx ' + (p.buch || 0) + '</div><div class="tvSwG">' + cells + '</div></div></div>';
+    });
+    if (!fin && joined(t)) h += '<div class="tvSwLv"><button data-tv="leave">Turnirdan chiqish</button></div>';
+    g('tvSwT').innerHTML = h;
+    // ⚔️ Juftliklar — ikki o'yinchi ustma-ust; o'ynalayotganlari tepada
+    var bs = bs0.slice().sort(function(a, b){ return (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.board || 0) - (b.board || 0); });
+    function line(uid, nm, col, badge){ var p = byU[String(uid)] || {}; return '<div><i class="' + col + '"></i>' + avH(uid, nm) + '<b>' + esc(nm) + '</b>' + (p.elo ? '<small>' + p.elo + '</small>' : '') + (badge || '') + '</div>'; }
+    var pr = '<div class="tvSwH">' + (t.status === 'running' ? t.round + '-TUR' : fin ? 'OXIRGI TUR' : 'JUFTLIKLAR TUR BOSHLANGANDA CHIQADI') + '</div>';
+    bs.forEach(function(b, i){
+      var ww = b.done && b.winner === b.white, bw = b.done && b.winner === b.black, dr = b.done && !b.winner;
+      var W = '<span class="tvSwW">yutdi</span>', D = '<span class="tvSwW d">durang</span>';
+      pr += '<div class="tvSwP' + (String(b.white) === me || String(b.black) === me ? ' me' : '') + '"><span class="tvSwBn">' + (b.board || i + 1) + '</span><div class="tvSwPs">' +
+        line(b.white, b.whiteName, 'cw', ww ? W : dr ? D : '') + line(b.black, b.blackName, 'cb', bw ? W : dr ? D : '') + '</div>' +
+        '<div class="tvSwPc">' + (b.done ? '' : '<button data-tv="watch" data-room="' + esc(b.roomId) + '">' + SVG.eye + 'Kuzatish</button>') + '</div></div>';
+    });
+    if (t.bye && byU[String(t.bye)]) { var by = byU[String(t.bye)]; pr += '<div class="tvSwP"><span class="tvSwBn">' + (bs.length + 1) + '</span><div class="tvSwPs"><div>' + avH(by.uid, by.name) + '<b>' + esc(by.name) + '</b>' + (by.elo ? '<small>' + by.elo + '</small>' : '') + '</div></div><span class="tvSwBy">BYE</span></div>'; }
+    if (!bs.length && t.status === 'running') pr += '<div class="tvSwE">Juftlash kutilmoqda…</div>';
+    g('tvSwPr').innerHTML = pr;
+    // pastki katta tugma: faqat qo'shilmaganlarga «Qo'shilish» va yaratuvchi/admin tugmalari; «Chiqish» jadval ostiga o'tdi
+    var lv = g('tvFoot').querySelector('[data-tv="leave"]'); if (lv) lv.parentNode.removeChild(lv);
+    g('tvFoot').style.display = g('tvFoot').children.length ? '' : 'none';
+  }
+
 
   function renderChat(t){
     var c = t.chat || [], me = meUid(), box = g('tvMsgs');
@@ -175,7 +294,7 @@
   }
 
   function open(id){
-    build(); curId = String(id); lastMain = ''; lastChat = ''; g('tvMsgs').__init = 0;
+    build(); curId = String(id); lastMain = ''; lastChat = ''; swTab = ''; g('tvMsgs').__init = 0;
     P.classList.add('on'); render();
     if (timer) clearInterval(timer); timer = setInterval(render, 1000);
   }
