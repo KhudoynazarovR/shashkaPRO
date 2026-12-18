@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const theme = fs.readFileSync(path.join(__dirname, '..', 'theme.js'), 'utf8');
 const menu = fs.readFileSync(path.join(__dirname, '..', 'menu.js'), 'utf8');
-function boot(initial = {}, platform, tg = 'dark') {
+function boot(initial = {}, platform, tg = 'dark', blocked = false) {
   const data = {...initial}, styles = {}, events = {};
   const document = {
     head: {appendChild(n) { styles[n.id] = n; n.parentNode = this; }},
@@ -12,7 +12,7 @@ function boot(initial = {}, platform, tg = 'dark') {
   const window = {spPlatformTheme: platform, addEventListener() {}, Telegram: {WebApp: {
     colorScheme: tg, onEvent(k, f) {events[k] = f;}, isVersionAtLeast() {return false;}
   }}};
-  const localStorage = {getItem(k) {return data[k] || null;}, setItem(k,v) {data[k] = String(v);}};
+  const localStorage = {getItem(k) {if (blocked) throw Error('blocked'); return data[k] || null;}, setItem(k,v) {if (blocked) throw Error('blocked'); data[k] = String(v);}};
   vm.runInNewContext(theme, {window, document, localStorage, Telegram: window.Telegram,
     MutationObserver: class {observe() {} disconnect() {}}, setTimeout() {}, setInterval() {}});
   return {data, window, css: () => styles.spThemeCss.textContent, events};
@@ -73,4 +73,19 @@ test('Menu toggle delegates without writing background storage', () => {
   window.mnTheme();
   assert.equal(toggles,1);
   assert.equal(renders,1);
+});
+
+test('Samarqand explicitly paints the menu panel, not just home', () => {
+  const h = boot({spTheme:'w',spThUser:'1'});
+  h.window.spThemeSet('e');
+  assert.match(h.css(), /#mnPanel#mnPanel[^}]*#121c63/);
+  assert.ok(!h.css().includes('wood.webp'));
+});
+test('Background selection works in session even when storage is blocked', () => {
+  const h = boot({},undefined,'dark',true);
+  h.window.spThemeSet('e');
+  assert.match(h.css(), /#121c63/);
+  h.window.spThemeToggle();
+  assert.equal(h.window.spThemeMode(),'light');
+  assert.match(h.css(), /#121c63/);
 });
