@@ -351,6 +351,8 @@ function createLobby({ send, clients, roomsApi }) {
   }
   const quickAdGroups = require('./quickadgroups');
   const quickGroupAllowed = chat => quickAdGroups.allowed(require('./store').db,chat);
+  // natija rasmidagi «Keyingi turnir» qatori uchun: eng yaqin ochiq (ro'yxatdagi) turnir, 24 soat ichida
+  global.__spNextTour = (exceptId) => { const now = Date.now(); let b = null; for (const t of tournaments.values()) if (t.id !== exceptId && !t.hiddenAt && t.status === 'reg' && t.startAt > now && t.startAt < now + 24 * 3600e3 && (!b || t.startAt < b.startAt)) b = t; return b ? { name: b.name, startAt: b.startAt, tc: b.tc } : null; };
   global.__spQuickGroupsChanged = () => {
     for(const ad of groupQuick.values()) ad.messages = ad.messages.filter(x=>{ if(quickGroupAllowed(x.chat)) return true; deleteQuickAd(x.chat,x.mid); return false; });
   };
