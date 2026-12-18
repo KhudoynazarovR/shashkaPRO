@@ -1,6 +1,6 @@
 'use strict';
 // seo.js — Google uchun: /robots.txt va /sitemap.xml (server.js ulaydi).
-// Matnli sahifalar ildizdagi oddiy .html fayllar: shashka-online.html (uz), shashki-online.html (ru), qoidalar.html.
+// Matnli sahifalar ildizdagi oddiy .html fayllar: shashka-online.html (uz), shashki-online.html (ru), russian-checkers.html (en), qoidalar.html.
 // Yangi ochiq sahifa qo'shilsa — PAGES ga yozing, sitemap o'zi yangilanadi.
 const fs = require('fs'), path = require('path');
 const SITE = 'https://shashkapro.uz';
@@ -8,6 +8,7 @@ const PAGES = [
   { loc: '/', file: 'index.html', pri: '1.0', freq: 'daily' },
   { loc: '/shashka-online.html', file: 'shashka-online.html', pri: '0.9', freq: 'weekly' },
   { loc: '/shashki-online.html', file: 'shashki-online.html', pri: '0.9', freq: 'weekly' },
+  { loc: '/russian-checkers.html', file: 'russian-checkers.html', pri: '0.8', freq: 'weekly' },
   { loc: '/qoidalar.html', file: 'qoidalar.html', pri: '0.8', freq: 'monthly' }
 ];
 
