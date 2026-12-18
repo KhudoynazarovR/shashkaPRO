@@ -37,15 +37,32 @@ async function groups() {
   for (const id of String(process.env.T_GROUPS || '').split(',').map(s => s.trim()).filter(Boolean)) set.add(id);
   return [...set].filter(id => /^-\d+$/.test(id));
 }
-// rasm bir marta yuklanadi, keyin file_id ishlatiladi
-async function sendPhoto(chat, photo, caption, kb, cat) {
-  const p = { chat_id: chat, photo, caption, parse_mode: 'HTML', reply_markup: kb }; if (cat) p._cat = cat;
-  let r = await tg('sendPhoto', p);
-  if (r && r.error_code === 429) { await new Promise(res => setTimeout(res, ((r.parameters || {}).retry_after || 2) * 1000 + 200)); const p2 = { chat_id: chat, photo, caption, parse_mode: 'HTML', reply_markup: kb }; if (cat) p2._cat = cat; r = await tg('sendPhoto', p2); }
-  if (r && !r.ok && r.error_code === 400 && /photo|wrong file|failed to get/i.test(r.description || '')) { const p3 = { chat_id: chat, text: caption, parse_mode: 'HTML', reply_markup: kb }; if (cat) p3._cat = cat; r = await tg('sendMessage', p3); }
+// videoning o'zi yuboriladi (Telegram ichida o'ynaydi); bir marta yuklangach file_id qayta ishlatiladi.
+// Video yuklanmasa (havola eskirgan, 20 MB dan katta) — muqova rasmi, u ham bo'lmasa — matn.
+const wait = ms => new Promise(res => setTimeout(res, ms));
+async function call(method, base, field, value, cat) {
+  const mk = () => { const p = Object.assign({ caption: base.caption, parse_mode: 'HTML', reply_markup: base.reply_markup, chat_id: base.chat_id }, { [field]: value }); if (field === 'video') p.supports_streaming = true; if (cat) p._cat = cat; return p; };
+  let r = await tg(method, mk());
+  if (r && r.error_code === 429) { await wait(((r.parameters || {}).retry_after || 2) * 1000 + 200); r = await tg(method, mk()); }
   return r;
 }
-const fileIdOf = r => { try { const ph = r.result.photo; return ph[ph.length - 1].file_id; } catch (e) { return ''; } };
+const mediaErr = r => r && !r.ok && r.error_code === 400 && !/chat not found|not enough rights|have no rights|bot was blocked|user is deactivated/i.test(r.description || '');
+async function sendMedia(chat, M, caption, kb, cat) {
+  const base = { chat_id: chat, caption, reply_markup: kb };
+  if (M.kind !== 'photo' && (M.video || M.vu)) {
+    const r = await call('sendVideo', base, 'video', M.video || M.vu, cat);
+    if (r && r.ok) { try { M.video = r.result.video.file_id; M.kind = 'video'; } catch (e) {} return r; }
+    if (r === null || !mediaErr(r)) return r;
+    M.kind = 'photo';   // video bo'lmadi — keyingilarga ham rasm
+  }
+  if (M.photo || M.th) {
+    const r = await call('sendPhoto', base, 'photo', M.photo || M.th, cat);
+    if (r && r.ok) { try { const ph = r.result.photo; M.photo = ph[ph.length - 1].file_id; } catch (e) {} return r; }
+    if (r === null || !mediaErr(r)) return r;
+  }
+  const p = { chat_id: chat, text: caption, parse_mode: 'HTML', reply_markup: kb }; if (cat) p._cat = cat;
+  return tg('sendMessage', p);
+}
 
 function recipients() {
   const us = store.users() || {};
@@ -57,13 +74,13 @@ async function runJob() {
   if (running) return; running = true;
   try {
     await load(); const j = P.job; if (!j) return;
-    const ig = require('./igsync.js'); const m = j.m;
+    const ig = require('./igsync.js'); const m = j.m; j.M = j.M || { vu: m.vu, th: m.th };
     while (j.pos < j.ids.length) {
       const uid = j.ids[j.pos];
       try {
         const code = await ig.codeOf(uid, true);
-        const r = await sendPhoto(uid, j.photo || m.th, dmText(m, code), dmKb(m, code), 'ig');
-        if (r && r.ok) { j.sent++; if (!j.photo) j.photo = fileIdOf(r); } else if (r === null) j.skipped++; else j.failed++;
+        const r = await sendMedia(uid, j.M, dmText(m, code), dmKb(m, code), 'ig');
+        if (r && r.ok) j.sent++; else if (r === null) j.skipped++; else j.failed++;
       } catch (e) { j.failed++; }
       j.pos++;
       if (j.pos % 50 === 0) await save();
@@ -77,13 +94,13 @@ async function runJob() {
 // guruh va kanalga e'lon, keyin a'zolarga navbat
 async function announce(m, opts) {
   opts = opts || {}; await load();
-  const out = { groups: 0, channel: false, users: 0 };
+  const out = { groups: 0, channel: false, users: 0, kind: '' }, M = { vu: m.vu || '', th: m.th || '' };
   if (!opts.onlyUid) {
-    for (const g of await groups()) { const r = await sendPhoto(g, m.th, groupText(m), groupKb(m)); if (r && r.ok) out.groups++; await new Promise(res => setTimeout(res, 120)); }
-    const rc = await sendPhoto(CHANNEL(), m.th, groupText(m), groupKb(m)); out.channel = !!(rc && rc.ok);
+    for (const g of await groups()) { const r = await sendMedia(g, M, groupText(m), groupKb(m)); if (r && r.ok) out.groups++; await new Promise(res => setTimeout(res, 120)); }
+    const rc = await sendMedia(CHANNEL(), M, groupText(m), groupKb(m)); out.channel = !!(rc && rc.ok);
   }
   const ids = opts.onlyUid ? [String(opts.onlyUid)] : recipients();
-  P.job = { m: { id: m.id, url: m.url, th: m.th, cap: m.cap }, ids, pos: 0, sent: 0, failed: 0, skipped: 0, at: Date.now(), photo: '' };
+  out.kind = M.kind || ''; P.job = { m: { id: m.id, url: m.url, th: m.th, vu: m.vu || '', cap: m.cap }, M, ids, pos: 0, sent: 0, failed: 0, skipped: 0, at: Date.now() };
   out.users = ids.length; await save(); runJob().catch(e => console.log('[igpost]', e.message));
   return out;
 }
@@ -125,4 +142,4 @@ async function cmd(msg, text) {
   return true;
 }
 
-module.exports = { check, announce, runJob, sendCode, cmd, _t: { dmText, groupText, dmKb, groupKb, recipients, dayKey, reset: () => { P = null; running = false; } } };
+module.exports = { check, announce, runJob, sendCode, cmd, _t: { sendMedia, dmText, groupText, dmKb, groupKb, recipients, dayKey, reset: () => { P = null; running = false; } } };

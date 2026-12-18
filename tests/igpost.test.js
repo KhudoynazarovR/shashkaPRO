@@ -4,11 +4,12 @@ const test = require('node:test'), assert = require('node:assert/strict'), Modul
 const kv = {}, calls = [];
 const users = { '1001': { name: 'A' }, '1002': { name: 'B', nf: { ig: false } }, '1003': { name: 'C', ntfOff: true }, 'g55': { name: 'Mehmon' }, 'bot7': { bot: true } };
 const store = { users: () => users, db: { groups: ['-1001111'] }, kvGet: async k => kv[k] ? JSON.parse(JSON.stringify(kv[k])) : null, kvSet: async (k, v) => { kv[k] = JSON.parse(JSON.stringify(v)); }, save() {} };
-const gcard = { tg: async (m, p) => { calls.push([m, p]); return { ok: true, result: { message_id: 1, photo: [{ file_id: 'FID' }] } }; } };
+let videoFails = false;
+const gcard = { tg: async (m, p) => { calls.push([m, p]); if (m === 'sendVideo' && videoFails) return { ok: false, error_code: 400, description: 'Bad Request: failed to get HTTP URL content' }; return { ok: true, result: { message_id: 1, photo: [{ file_id: 'PFID' }], video: { file_id: 'VFID' } } }; } };
 const orig = Module._load;
 Module._load = function (r) { if (/store(\.js)?$/.test(r) && r.startsWith('./')) return store; if (/gcard(\.js)?$/.test(r)) return gcard; return orig.apply(this, arguments); };
 const ig = require('../igsync.js'), P = require('../igpost.js');
-const v = (id) => ({ id, type: 'REELS', url: 'https://instagram.com/reel/' + id, th: 'https://img/' + id, cap: 'King Kong yutdi\n#shashka' });
+const v = (id) => ({ id, vu: 'https://cdn/' + id + '.mp4', type: 'REELS', url: 'https://instagram.com/reel/' + id, th: 'https://img/' + id, cap: 'King Kong yutdi\n#shashka' });
 const wait = () => new Promise(r => setTimeout(r, 400));
 test('birinchi ishga tushish — eski videolar tarqatilmaydi', async () => { assert.equal(await P.check([v('a'), v('b')]), null); assert.equal(calls.length, 0); });
 test('yangi video — guruh, kanal va faqat ruxsat bergan a\'zo', async () => {
@@ -22,3 +23,13 @@ test('yangi video — guruh, kanal va faqat ruxsat bergan a\'zo', async () => {
 });
 test('shu kuni ikkinchi video — tarqatilmaydi', async () => { const n = calls.length; assert.equal(await P.check([v('d'), v('c'), v('a'), v('b')]), null); await wait(); assert.equal(calls.length, n); });
 test('Kodni olish — shaxsiy kod yuboriladi', async () => { calls.length = 0; await P.sendCode(1001, { id: 1001 }); assert.match(calls[0][1].text, /SP-/); assert.ok(calls[0][1].reply_markup.inline_keyboard[0][0].copy_text); });
+
+test('videoning o\'zi yuboriladi, keyin file_id qayta ishlatiladi', async () => {
+  calls.length = 0; await P.announce(v('z')); await wait();
+  const vc = calls.filter(c => c[0] === 'sendVideo'); assert.ok(vc.length >= 2); assert.equal(vc[0][1].video, 'https://cdn/z.mp4'); assert.equal(vc[vc.length - 1][1].video, 'VFID'); assert.equal(vc[0][1].supports_streaming, true);
+});
+test('video yuklanmasa — muqova rasmi', async () => {
+  calls.length = 0; videoFails = true; const M = { vu: 'https://cdn/x.mp4', th: 'https://img/x' };
+  const r = await P._t.sendMedia('-1001111', M, 'matn', { inline_keyboard: [] }); assert.ok(r.ok); assert.equal(calls[0][0], 'sendVideo'); assert.equal(calls[1][0], 'sendPhoto'); assert.equal(M.kind, 'photo');
+  videoFails = false;
+});
