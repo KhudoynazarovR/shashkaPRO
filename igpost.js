@@ -99,7 +99,9 @@ async function announce(m, opts) {
     for (const g of await groups()) { const r = await sendMedia(g, M, groupText(m), groupKb(m)); if (r && r.ok) out.groups++; await new Promise(res => setTimeout(res, 120)); }
     const rc = await sendMedia(CHANNEL(), M, groupText(m), groupKb(m)); out.channel = !!(rc && rc.ok);
   }
-  const ids = opts.onlyUid ? [String(opts.onlyUid)] : recipients();
+  // a'zolarga shaxsiy tarqatma o'chirilgan (faqat guruh va kanal); qaytadan yoqish: IG_POST_DM=1
+  const ids = opts.onlyUid ? [String(opts.onlyUid)] : process.env.IG_POST_DM === '1' ? recipients() : [];
+  if (!ids.length) { out.kind = M.kind || ''; return out; }
   out.kind = M.kind || ''; P.job = { m: { id: m.id, url: m.url, th: m.th, vu: m.vu || '', cap: m.cap }, M, ids, pos: 0, sent: 0, failed: 0, skipped: 0, at: Date.now() };
   out.users = ids.length; await save(); runJob().catch(e => console.log('[igpost]', e.message));
   return out;
@@ -136,7 +138,7 @@ async function cmd(msg, text) {
   const say = t => tg('sendMessage', { chat_id: msg.chat.id, text: t });
   const m = ((await require('./igsync.js').media()) || []).find(x => /REELS|VIDEO/i.test(String(x.type || '')) && x.url);
   if (/^sinov$/i.test(arg)) { if (!m) return say('Video topilmadi'), true; await announce(m, { onlyUid: from }); await say('Sinov xabari sizga yuborildi.'); return true; }
-  if (/^yubor$/i.test(arg)) { if (!m) return say('Video topilmadi'), true; if (P.job) return say('Tarqatma davom etmoqda: ' + P.job.pos + '/' + P.job.ids.length), true; P.day = dayKey(Date.now()); const r = await announce(m); await say('Yuborilmoqda: ' + r.groups + ' guruh, kanal ' + (r.channel ? 'ha' : 'yo‘q') + ', ' + r.users + ' a’zo (~' + Math.ceil(r.users * RATE_MS / 1000) + ' soniya)'); return true; }
+  if (/^yubor$/i.test(arg)) { if (!m) return say('Video topilmadi'), true; if (P.job) return say('Tarqatma davom etmoqda: ' + P.job.pos + '/' + P.job.ids.length), true; P.day = dayKey(Date.now()); const r = await announce(m); await say('Yuborilmoqda: ' + r.groups + ' guruh, kanal ' + (r.channel ? 'ha' : 'yo‘q') + ', ' + r.users + ' a’zo'); return true; }
   const j = P.job, l = P.last;
   await say('Video xabarlari\n' + (j ? 'Hozir: ' + j.pos + '/' + j.ids.length + ' (' + j.sent + ' yuborildi)\n' : '') + (l ? 'Oxirgi: ' + l.sent + ' yuborildi, ' + l.failed + ' xato, ' + l.skipped + ' o‘chirgan\n' : '') + 'Oxirgi tarqatma kuni: ' + (P.day || '—') + '\n\n/igpost sinov — o‘zingizga sinov\n/igpost yubor — hammaga hozir');
   return true;
