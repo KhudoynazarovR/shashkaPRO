@@ -6,7 +6,7 @@ const store = require('./store.js');
 const tg = (m, p) => { try { return require('./gcard.js').tg(m, p); } catch (e) { return Promise.resolve(null); } };
 const BOT = () => (process.env.BOT_USERNAME || 'DraughtsPRObot').replace(/^@/, '');
 const CHANNEL = () => process.env.IG_POST_CHANNEL || process.env.T_CHANNEL || '@Draughts_uz';
-const RATE_MS = 50;   // ~20 xabar/soniya — Telegram cheklovidan (30/s) past
+const RATE_MS = 80;   // ~12 xabar/soniya — Telegram va bazaga yengil
 const DAY_OFF = 5 * 3600e3;
 const dayKey = t => new Date(t + DAY_OFF).toISOString().slice(0, 10);
 const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -78,15 +78,15 @@ async function runJob() {
     while (j.pos < j.ids.length) {
       const uid = j.ids[j.pos];
       try {
-        const code = await ig.codeOf(uid, true);
+        const code = await ig.codeOf(uid, true, true);
         const r = await sendMedia(uid, j.M, dmText(m, code), dmKb(m, code), 'ig');
         if (r && r.ok) j.sent++; else if (r === null) j.skipped++; else j.failed++;
       } catch (e) { j.failed++; }
       j.pos++;
-      if (j.pos % 50 === 0) await save();
+      if (j.pos % 100 === 0) { await ig.flushCodes(); await save(); }
       await new Promise(res => setTimeout(res, RATE_MS));
     }
-    j.done = Date.now(); console.log('[igpost] tarqatma tugadi:', j.sent, 'yuborildi,', j.failed, 'xato,', j.skipped, 'o‘chirilgan');
+    await ig.flushCodes(); j.done = Date.now(); console.log('[igpost] tarqatma tugadi:', j.sent, 'yuborildi,', j.failed, 'xato,', j.skipped, 'o‘chirilgan');
     P.last = { id: m.id, sent: j.sent, failed: j.failed, skipped: j.skipped, at: j.done }; P.job = null; await save();
   } finally { running = false; }
 }

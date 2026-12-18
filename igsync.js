@@ -40,12 +40,15 @@ async function cSave() { if (C) { try { await store.kvSet('igcoin', C); } catch 
 
 // shaxsiy kod: SP-XXXX (chalkash belgilarsiz: 0/O, 1/I/L yo'q)
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-async function codeOf(uid, make) {
+// lazy: tarqatmada har kodda bazaga yozilmaydi (baza band bo'lmasin) — flushCodes() bilan to'plab yoziladi
+let cDirty = false;
+async function flushCodes() { if (cDirty) { cDirty = false; await cSave(); } }
+async function codeOf(uid, make, lazy) {
   await cLoad(); uid = String(uid);
   if (C.code[uid] || !make) return C.code[uid] || '';
   let k = '';
   for (let i = 0; i < 50 && (!k || C.byCode[k]); i++) { k = 'SP-'; for (let j = 0; j < 4; j++) k += ABC[Math.floor(Math.random() * ABC.length)]; }
-  C.code[uid] = k; C.byCode[k] = uid; await cSave();
+  C.code[uid] = k; C.byCode[k] = uid; if (lazy) cDirty = true; else await cSave();
   return k;
 }
 // izoh matnidan kodni topish: «SP-4KX9», «sp 4kx9», «SP4KX9» — hammasi bir xil
@@ -266,4 +269,4 @@ async function http(req, res, url, { send, verifyInitData }) {
   return true;
 }
 
-module.exports = { cmd, start, poll, refresh, status, media, comments, award, questions, sendReplies, perms, codeOf, findCodes, http, COIN, _t: { reset: () => { S = null; loading = null; busy = false; C = null; cLoading = null; } } };
+module.exports = { flushCodes, cmd, start, poll, refresh, status, media, comments, award, questions, sendReplies, perms, codeOf, findCodes, http, COIN, _t: { reset: () => { S = null; loading = null; busy = false; C = null; cLoading = null; } } };
