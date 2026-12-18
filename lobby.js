@@ -295,6 +295,21 @@ function createLobby({ send, clients, roomsApi }) {
     kb.push(finalRow);
     return { cancelled, text:'🏁 SHASHKAPRO — NATIJA\n\n'+label+'\n\n⚪ '+side(W,'white',meta.we)+'\n⚫ '+side(B,'black',meta.be)+'\n\n'+score+' · '+status+(why?'\n'+why:'')+(!d?'\nReyting o‘zgarmadi':'')+'\n\n⏱ '+dur+' · '+Math.ceil((room.plies||0)/2)+' yurish\n👁 '+(room.quickViewers ? room.quickViewers.size : 0)+' ta tomoshabin', reply_markup:{inline_keyboard:kb} };
   }
+  // har guruhdagi «O'yinga qo'shilish» havolasiga shu guruh kodi qo'shiladi: lbf_<ad>_g<chat raqami>
+  function chatCard(card, ad, chat) {
+    const m = /^-(\d{5,16})$/.exec(String(chat || '')); if (!m || !card || !card.reply_markup) return card;
+    const tail = '?startapp=lbf_' + ad.id;
+    return Object.assign({}, card, { reply_markup: { inline_keyboard: card.reply_markup.inline_keyboard.map(r => r.map(b => b.url && b.url.endsWith(tail) ? Object.assign({}, b, { url: b.url + '_g' + m[1] }) : b)) } });
+  }
+  // o'yin qaysi guruhga tegishli bo'lsa, karta faqat o'sha guruhda qoladi; qolganlari o'chiriladi.
+  // keep: { [ad.id]: chat } — guruh tugmasi orqali kirilganda; aks holda buyruq bilan ochilgan e'lon o'z guruhida qoladi.
+  function narrowAds(ads, keep) {
+    return (ads || []).filter(ad => {
+      const k = keep && keep[ad.id], chat = k === '*' ? null : (k || ad.origin || '');
+      ad.messages = ad.messages.filter(x => { if (k === '*' || x.chat === chat) return true; deleteQuickAd(x.chat, x.mid); return false; });
+      return ad.messages.length > 0;
+    });
+  }
   function editGroupQuick(ad, x) {
     const card = ad.card;
     if (!card) return;
@@ -305,7 +320,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (ad.card !== card) return;
         if (!quickGroupAllowed(x.chat)) {deleteQuickAd(x.chat,x.mid);return;}
         let r;
-        const {cancelled,...payload}=card;
+        const {cancelled,...payload}=chatCard(card,ad,x.chat);
         try { r = await tgCall('editMessageText',{chat_id:x.chat,message_id:x.mid,...payload}); } catch (_) { continue; }
         if (r && (r.ok || /message is not modified/i.test(r.description||''))) return;
         if (r && r.error_code===429) {
@@ -351,7 +366,7 @@ function createLobby({ send, clients, roomsApi }) {
       try {
         const searchCard = groupQuickSearchCard(ad, link);
         const sentCard = ad.card || searchCard;
-        const {cancelled,...payload}=sentCard;
+        const {cancelled,...payload}=chatCard(sentCard,ad,chat);
         const r = await tgCall('sendMessage', { chat_id: chat, disable_notification:true, ...payload });
         const mid = r && r.ok && r.result && r.result.message_id;
         if (mid) {
@@ -413,7 +428,8 @@ function createLobby({ send, clients, roomsApi }) {
     ad.row.groupAd=ad; groupQuick.set(ad.id,ad); renderCommandAd(ad);
     const sentCard=ad.card;
     try {
-      const r=await tgCall('sendMessage',{chat_id:chat,disable_notification:true,...sentCard});
+      const {cancelled:_c,...pl}=chatCard(sentCard,ad,chat);
+      const r=await tgCall('sendMessage',{chat_id:chat,disable_notification:true,...pl});
       const mid=r&&r.ok&&r.result&&r.result.message_id;
       if (!mid) {console.log('[shashkapro send]',r&&r.error_code,r&&r.description);closeCommandAd(ad);return 'Telegram xabarni yubormadi. Qayta bosing';}
       if (!quickGroupAllowed(chat)||(!groupQuickActive(ad)&&!ad.claimed)) {deleteQuickAd(chat,mid);if(!ad.claimed)closeCommandAd(ad);return '';}
@@ -439,11 +455,11 @@ function createLobby({ send, clients, roomsApi }) {
     if(queue.has(me.uid))dropQuick(me.uid);
     ad.pending=false;ad.name=me.name;ad.pickTime=false;queue.set(me.uid,ad.row);renderCommandAd(ad);
     const other=[...queue.values()].find(x=>x.uid!==me.uid&&x.tc===ad.row.tc&&x.pos==='std'&&x.games===1&&!x.voice&&!x.stake&&quickAvailable(x.uid)&&!quickBlocked(me.uid,x.uid)&&!require('./mod.js').playText(x.uid));
-    if(other){const ads=takeQuickAds(other.uid,me.uid);makeMatch({uid:other.uid,name:connsOf(other.uid)[0].lb.name},{uid:me.uid,name:me.name},ad.row.tc,'quick',{pos:'std',games:1,voice:false,stake:0,groupAds:ads});}
+    if(other){const ads=narrowAds(takeQuickAds(other.uid,me.uid));makeMatch({uid:other.uid,name:connsOf(other.uid)[0].lb.name},{uid:me.uid,name:me.name},ad.row.tc,'quick',{pos:'std',games:1,voice:false,stake:0,groupAds:ads});}
     else {push();toast(me.uid,'Raqib kutilmoqda');publishGroupQuick(ad).catch(e=>console.log('[group command]',e.message));}
     return true;
   }
-  function joinGroupQuick(c, id) {
+  function joinGroupQuick(c, id, chat) {
     const me = c.lb, ad = groupQuick.get(id);
     if (!ad || !groupQuickActive(ad)) { err(c, 'Qidiruv tugagan yoki raqib topilgan'); return true; }
     if (!me.tg) { err(c,'Telegram hisobingiz bilan kiring'); return true; }
@@ -457,7 +473,9 @@ function createLobby({ send, clients, roomsApi }) {
     const host = connsOf(ad.uid)[0].lb;
     const opts = ad.row;
     // Claim synchronously before opening the room; subsequent clicks cannot claim it again.
-    const ads = takeQuickAds(ad.uid, me.uid);
+    // guruh kodi bo'lsa — o'yin faqat o'sha guruhda; eski havola (kodsiz) — hozirgidek hamma joyda
+    const via = chat && ad.messages.some(x => x.chat === chat) ? chat : (ad.origin || '*');
+    const ads = narrowAds(takeQuickAds(ad.uid, me.uid), { [ad.id]: via });
     makeMatch({ uid: host.uid, name: host.name }, { uid: me.uid, name: me.name }, opts.tc, 'quick', {...opts, groupAds:ads});
     return true;
   }
@@ -2590,7 +2608,7 @@ function createLobby({ send, clients, roomsApi }) {
         dropQuick(me.uid);
         const other = [...queue.values()].find(x => x.uid !== me.uid && guests.isGuest(x.uid) === guests.isGuest(me.uid) && x.tc === tc && x.pos === o.pos && x.games === o.games && !!x.voice === o.voice && (x.stake || 0) === o.stake && quickAvailable(x.uid) && !quickBlocked(me.uid, x.uid));
         if (other) {
-          const ads = takeQuickAds(other.uid, me.uid);
+          const ads = narrowAds(takeQuickAds(other.uid, me.uid));
           makeMatch({ uid: other.uid, name: connsOf(other.uid)[0].lb.name }, { uid: me.uid, name: me.name }, tc, 'quick', {...o, groupAds:ads});
         } else {
           const row = { uid: me.uid, tc, pos: o.pos, games: o.games, voice: o.voice, stake: o.stake };
@@ -3079,9 +3097,10 @@ function createLobby({ send, clients, roomsApi }) {
         break;
       }
       case 'lbFriendJoin': {
-        if (/^q[0-9a-f]{24}$/.test(String(m.id || ''))) {
+        const gq = /^(q[0-9a-f]{24})(?:_g(\d{5,16}))?$/.exec(String(m.id || ''));
+        if (gq) {
           if (guests.isGuest(me.uid)) return err(c, 'Guruh e’lonidan o‘ynash uchun hisobingizga kiring'), true;
-          return joinGroupQuick(c, String(m.id));
+          return joinGroupQuick(c, gq[1], gq[2] ? '-' + gq[2] : '');
         }
         const fr = friends.get(String(m.id || ''));
         if (!fr || Date.now() - fr.at > 1800000) return err(c, 'Havola eskirgan. Do‘stingizdan yangisini so‘rang'), true;
