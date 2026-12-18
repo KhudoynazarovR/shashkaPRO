@@ -1,6 +1,6 @@
 /* theme.js — 🎨 platforma mavzusi: bitta shrift, bir xil fon (yengil gradient + xira shashka katakchalari) va 3 ta tungi mavzu.
    W · Yog‘och (standart: chess.com uslubidagi to‘q yog‘och), E · Samarqand (to‘q ko‘k, xira oltin naqsh), A · Tungi ko'k, B · Grafit, C · Zumrad.
-   Tanlov localStorage('spTheme') da. Kartalar ranglari --spCard, --spLine, --spMute … o‘zgaruvchilarida (homex.js va navbar.js ishlatadi).
+   Fon localStorage('spTheme'), kun/tun rejimi localStorage('spThMode') da. Kartalar ranglari --spCard, --spLine, --spMute … o‘zgaruvchilarida (homex.js va navbar.js ishlatadi).
    B va C uchun: sahifadagi binafsha/ko'k to'q ranglar (fon, chegara, gradient) yorug'ligi saqlangan holda mavzu rangiga almashtiriladi —
    doska kataklari, donalar, oltin va yashil urg'ular o'zgarmaydi. Eski «Fon rasmi» (spBgPicker) qo'shimcha sifatida qoladi. */
 ;(function () {
@@ -20,19 +20,21 @@
   function tgLight() { try { var W = window.Telegram && Telegram.WebApp; return !!(W && W.colorScheme === 'light'); } catch (e) { return false; } }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } }
   var DEF = 'w';   // tanlanmagan bo'lsa (standart)
-  // bir martalik: eski standart «Tungi ko‘k» saqlangan telefonlar yangi «Samarqand»ga o‘tadi (keyin xohlasa qayta tanlaydi)
-  if (!ls('spThMig')) { if (ls('spTheme') === 'a') ls('spTheme', 'e'); ls('spThMig', '1'); }
-  // bir martalik: «Yog‘och» hamma uchun standart — avvalgi standartlar (Tungi ko‘k, Samarqand) saqlangan telefonlar ham o‘tadi
-  if (!ls('spThMig2')) { var _k = ls('spTheme'); if (_k === 'a' || _k === 'e') ls('spTheme', 'w'); ls('spThMig2', '1'); }
-  // 🎨 Standart mavzu: admin platforma fonini belgilagan bo'lsa — o'sha.
-  // Foydalanuvchi o'zi tanlagan bo'lsa (spThUser), uniki ustun turadi; eski ko'chirishlar
-  // saqlab qo'ygan qiymat tanlov hisoblanmaydi, aks holda admin foni hech kimga tegmasdi.
+  // Fon va yorug'lik rejimi mustaqil. Eski d/auto tanlovlari rejim sifatida o'qiladi.
   function platDef() { var p = window.spPlatformTheme; return (p && T[p]) ? p : DEF; }
-  function cur() {
-    var own = ls('spThUser') === '1', k = (own && ls('spTheme')) || platDef();
-    if (k === 'auto') return tgLight() ? 'd' : platDef();
-    return T[k] ? k : platDef();
+  function mode() {
+    var v = ls('spThMode');
+    if (v === 'light' || v === 'dark' || v === 'auto') return v;
+    var k = ls('spThUser') === '1' ? ls('spTheme') : '';
+    return k === 'd' ? 'light' : k === 'auto' ? 'auto' : (!T[k] && platDef() === 'd' ? 'light' : 'dark');
   }
+  function isLight() { var v = mode(); return v === 'light' || (v === 'auto' && tgLight()); }
+  function cur() {
+    var k = ls('spThUser') === '1' ? ls('spTheme') : '';
+    if (!T[k] || k === 'd') k = platDef();
+    return k === 'd' && !isLight() ? DEF : k;
+  }
+  function paintTheme() { var t = T[cur()]; return isLight() ? Object.assign({}, t, {mode:'light'}) : t; }
   var FONT = '"Roboto","Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Text","Noto Sans",system-ui,Arial,sans-serif';
 
   // ---- asosiy CSS: shrift, fon, pastki menyu
@@ -130,8 +132,10 @@
     var bg = cs.backgroundColor, bi = cs.backgroundImage, bc = cs.borderTopColor, co = cs.color, sh = cs.boxShadow, ts = cs.textShadow;
     var hasBi = bi && bi !== 'none' && bi.indexOf('url(') < 0;
     var nbg = light ? lightBg(bg) : hueMap(bg, t), nbi = hasBi ? (light ? lightBg(bi) : hueMap(bi, t)) : bi, nbc = light ? lightBg(bc, true) : hueMap(bc, t);
-    if (nbg !== bg) { setP(el, 'background-color', nbg); ch = 1; }
-    if (nbi !== bi) { setP(el, 'background-image', nbi); ch = 1; }
+    // Asosiy fon va naqshlar rejim almashtirilganda saqlanadi.
+    var shell = el.matches && el.matches('html,body,#nvPg,#nvPlay,#lbPanel,#taP,#tvP,#mnPanel,#rkPanel,#spPz,#nvBar');
+    if (!shell && nbg !== bg) { setP(el, 'background-color', nbg); ch = 1; }
+    if (!shell && nbi !== bi) { setP(el, 'background-image', nbi); ch = 1; }
     if (nbc !== bc && parseFloat(cs.borderTopWidth) > 0) { setP(el, 'border-color', nbc); ch = 1; }
     if (light) {
       var bl = bgLumOf(el);
@@ -151,10 +155,10 @@
   function unpaint() {
     [].forEach.call(document.querySelectorAll('[data-spth]'), function (el) { restore(el); el.removeAttribute('data-spth'); el.__spS = null; });
   }
-  function active() { var t = T[cur()]; return t.h != null || t.mode === 'light'; }
+  function active() { var t = paintTheme(); return t.h != null || t.mode === 'light'; }
   var q = [], qT = null;
   function sweep(root) {
-    var t = T[cur()]; if (!active()) return;
+    var t = paintTheme(); if (!active()) return;
     if (root && root.nodeType === 1) paint(root, t);
     var all = (root || document.body).getElementsByTagName('*');
     for (var i = 0; i < all.length; i++) paint(all[i], t);
@@ -172,7 +176,7 @@
           if (m.attributeName === 'data-spth') continue;
           // ilova uslubni o'zgartirdi (masalan har 400ms tugmani yangilaydi) — darhol, kadr chizilishidan oldin qayta bo'yaymiz (pirpiramasin)
           if (m.attributeName === 'style') settle(el); else restore(el);
-          el.removeAttribute('data-spth'); paint(el, T[cur()]);
+          el.removeAttribute('data-spth'); paint(el, paintTheme());
           continue;
         }
         for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) q.push(m.addedNodes[j]);
@@ -183,11 +187,21 @@
     sweep();
   }
   // spThUser — foydalanuvchi mavzuni o'zi tanlaganining belgisi (admin fonidan ustun turadi)
-  function set(k) { ls('spTheme', k); ls('spThUser', '1'); st.textContent = css(cur()); unpaint(); watch(); tgColors(); }
+  function refresh() { if (mo) { mo.disconnect(); mo = null; } unpaint(); st.textContent = css(cur()); watch(); tgColors(); }
+  function setMode(v) { if (v !== 'light' && v !== 'dark' && v !== 'auto') return; ls('spThMode', v); refresh(); }
+  function set(k) {
+    if (k === 'd' || k === 'auto') { setMode(k === 'd' ? 'light' : 'auto'); return; }
+    if (!T[k]) return;
+    var oldMode = mode();
+    ls('spTheme', k); ls('spThUser', '1'); ls('spThMode', oldMode); refresh();
+  }
+  window.spThemeMode = mode;
+  window.spThemeToggle = function () { setMode(isLight() ? 'dark' : 'light'); };
+
   function start() {
     if (!document.body) return setTimeout(start, 50);
     watch(); setInterval(function () { if (active()) sweep(); }, 4000);
-    try { var W = window.Telegram && Telegram.WebApp; if (W && W.onEvent) W.onEvent('themeChanged', function () { tgColors(); if (ls('spTheme') === 'auto' || !ls('spTheme')) { st.textContent = css(cur()); unpaint(); watch(); } }); } catch (e) {}
+    try { var W = window.Telegram && Telegram.WebApp; if (W && W.onEvent) W.onEvent('themeChanged', function () { tgColors(); if (mode() === 'auto') refresh(); }); } catch (e) {}
   }
   start();
 
@@ -196,17 +210,18 @@
     var old = document.getElementById('spThSheet'); if (old) { old.remove(); return; }
     var ov = document.createElement('div'); ov.id = 'spThSheet'; ov.setAttribute('data-nott', '1');
     ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:flex-end';
-    var k0 = cur(), h = '<div style="width:100%;background:#17133f;color:#fff;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box">' +
+    var k0 = cur(), selectedMode = mode(), h = '<div style="width:100%;background:#17133f;color:#fff;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box">' +
       '<div style="display:flex;align-items:center;margin-bottom:12px"><b style="font-size:19px">🎨 Mavzu</b><span id="spThX" style="margin-left:auto;font-size:22px;padding:2px 8px;cursor:pointer">✕</span></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">';
     ['auto', 'w', 'e', 'a', 'b', 'c', 'd'].forEach(function (k) {
       var t = k === 'auto' ? { name: 'Avto', icon: '🌗', bg1: '#f6f7fb', bg2: '#110e33', acc: '#3fa34d' } : T[k];
+      var selected = k === 'auto' ? selectedMode === 'auto' : k === 'd' ? selectedMode === 'light' : k === k0;
       h += '<div data-th="' + k + '" style="cursor:pointer;text-align:center">' +
-        '<div style="height:96px;border-radius:14px;background:' + (k === 'auto' ? 'linear-gradient(135deg,#f6f7fb 0 50%,#1c1854 50% 100%)' : 'linear-gradient(180deg,' + t.bg1 + ',' + t.bg2 + ')') + ';border:3px solid ' + (k === k0 ? t.acc : 'rgba(255,255,255,.15)') + ';position:relative;overflow:hidden">' +
+        '<div style="height:96px;border-radius:14px;background:' + (k === 'auto' ? 'linear-gradient(135deg,#f6f7fb 0 50%,#1c1854 50% 100%)' : 'linear-gradient(180deg,' + t.bg1 + ',' + t.bg2 + ')') + ';border:3px solid ' + (selected ? t.acc : 'rgba(255,255,255,.15)') + ';position:relative;overflow:hidden">' +
         '<div style="position:absolute;left:10px;right:10px;top:14px;height:12px;border-radius:6px;background:rgba(255,255,255,.14)"></div>' +
         '<div style="position:absolute;left:10px;right:30px;top:34px;height:10px;border-radius:5px;background:rgba(255,255,255,.08)"></div>' +
         '<div style="position:absolute;left:10px;bottom:12px;width:46px;height:20px;border-radius:8px;background:' + t.acc + '"></div>' +
-        (k === k0 ? '<div style="position:absolute;right:8px;bottom:8px;font-size:18px">✅</div>' : '') + '</div>' +
+        (selected ? '<div style="position:absolute;right:8px;bottom:8px;font-size:18px">✅</div>' : '') + '</div>' +
         '<div style="margin-top:6px;font-size:13px;font-weight:600">' + (t.icon ? t.icon + ' ' : '') + t.name + (k === 'auto' ? '<br><small style="opacity:.6;font-weight:400">Telegram bo‘yicha</small>' : k === DEF ? '<br><small style="opacity:.6;font-weight:400">standart</small>' : '') + '</div></div>';
     });
     h += '</div><button id="spThBg" style="margin-top:16px;width:100%;border:0;border-radius:12px;padding:13px;background:#2d2775;color:#fff;font-size:15px;font-weight:600">🖼 Fon rasmi va boshqa fonlar</button>' +
@@ -250,7 +265,7 @@
           if (d.error) { msg.textContent = 'Xato: ' + d.error; return; }
           window.spPlatformTheme = k;
           msg.textContent = k ? 'Saqlandi. Yangi ochganlar shu fonni ko‘radi.' : 'Bekor qilindi.';
-          st.textContent = css(cur()); unpaint(); watch(); tgColors();
+          refresh();
           setTimeout(function () { ov.remove(); }, 900);
         })
         .catch(function () { msg.textContent = 'Serverga ulanib bo‘lmadi.'; });
