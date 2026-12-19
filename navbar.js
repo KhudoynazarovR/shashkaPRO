@@ -153,13 +153,14 @@
   var cssC = document.createElement('style');
   cssC.textContent = '#nvPlayBtn{right:116px!important}#nvTcChip{position:fixed;right:16px;width:92px;bottom:calc(68px + env(safe-area-inset-bottom));height:54px;border:0;border-radius:14px;background:#1f2147;color:#fff;font:800 16px system-ui,sans-serif;box-shadow:0 5px 0 #0e0f2a;display:flex;align-items:center;justify-content:center}';
   document.head.appendChild(cssC);
-  var gameOpts = { sh: ['Shashka', ['3+2']], ug: ['Ugolki', ['3+2','5+3','10+0']], mm: ['Xotira', ['30','2+2','3+2','5+3']], gomoku: ['Gomoku', ['1+1','3+2','5+3']], go: ['Go 9×9', ['3+2','5+3','10+5']] };
+  var gameOpts = { sh: ['Shashka', ['3+2']], intl: ['100 katakli', ['1+0','1+1','3+0','3+2','5+0','5+3','10+0','10+5','15+10','30+0']], ug: ['Ugolki', ['3+2','5+3','10+0']], mm: ['Xotira', ['30','2+2','3+2','5+3']], gomoku: ['Gomoku', ['1+1','3+2','5+3']], go: ['Go 9×9', ['3+2','5+3','10+5']] };
   var game = 'sh', miniLoading = false;
   try { var savedGame = localStorage.getItem('nvGame'); if (Object.prototype.hasOwnProperty.call(gameOpts,savedGame)) game = savedGame; } catch(e) {}
   // Self-contained vector previews: no downloads or extra requests on home.
   function dockGameIcon(g) {
     var h='<svg class="nvGameIcon" viewBox="0 0 80 80" aria-hidden="true" focusable="false">';
-    if(g==='sh'||g==='ug'){
+    if(g==='intl'){h+='<rect width="80" height="80" rx="5" fill="#684727"/>';for(var z=0;z<100;z++){var xx=z%10,yy=z/10|0,dd=(xx+yy)%2===1;h+='<rect x="'+(2+xx*7.6)+'" y="'+(2+yy*7.6)+'" width="7.6" height="7.6" fill="'+(dd?'#b48761':'#efd9b1')+'"/>';if(dd&&(yy<4||yy>=6))h+='<circle cx="'+(5.8+xx*7.6)+'" cy="'+(5.8+yy*7.6)+'" r="3.2" fill="'+(yy<4?'#242428':'#fffaf2')+'"/>';}}
+    else if(g==='sh'||g==='ug'){
       h+='<rect width="80" height="80" rx="5" fill="#684727"/>';
       for(var i=0;i<64;i++){
         var x=i%8,y=i>>3,dark=(x+y)%2===1;
@@ -375,6 +376,7 @@
   }
   setInterval(pbDraw, 400);
   pb.onclick = function () {
+    if(game==='intl'){if(window.sp100Open)window.sp100Open(miniTime(game));else if(!miniLoading){miniLoading=true;var a=document.createElement('script');a.src='/intl100.js?v=1';a.onerror=function(){miniLoading=false;};a.onload=function(){var b=document.createElement('script');b.src='/intlview.js?v=1';b.onerror=function(){miniLoading=false;};b.onload=function(){miniLoading=false;if(window.sp100Open&&game==='intl')window.sp100Open(miniTime(game));};document.head.appendChild(b);};document.head.appendChild(a);}return;}
     if(game!=='sh'){miniQuick();return;}
     if(window.spMgQuickState&&window.spMgQuickState()&&window.spMgCancelQuick)window.spMgCancelQuick();
     if (!window.lbPlay) { drawPlay(); po.style.display = 'block'; return; }

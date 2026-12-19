@@ -321,6 +321,7 @@
     window.lbEtOpen = function () { try { if (!inRoom && localStorage.getItem("etOpen") === "1") { localStorage.removeItem("etOpen"); setTimeout(function () { var se = document.createElement("script"); se.src = "/etudeview.js?v=1"; se.onload = function () { window.spEtudes(); }; document.head.appendChild(se); }, 300); } } catch (e) {} };
     try { if (!inRoom && localStorage.getItem("etOpen") === "1") { localStorage.removeItem("etOpen"); setTimeout(function () { var se = document.createElement("script"); se.src = "/etudeview.js?v=1"; se.onload = function () { window.spEtudes(); }; document.head.appendChild(se); }, 900); } } catch (e) {}
     window.__lbSend = function (m) { sendMsg(m); };
+    window.__i100Send = function(m){if(ws&&ws.readyState===1&&ready){try{ws.send(JSON.stringify(m));return true;}catch(e){}}return false;};
     // 🟢 «Jonli stollar» uchun: faqat ulanish tayyor bo'lsa (navbatga yig'ilmaydi — keyingi so'rov baribir keladi)
     window.__lbLiveAsk = function () { if (ws && ws.readyState === 1 && ready) { try { ws.send('{"type":"roomLive"}'); } catch (e) {} } };
     function sendMsg(m) {
@@ -428,6 +429,7 @@
         var _go = function () { clearInterval(_gt); if (window.mxOpen) window.mxOpen(_gid); };
         toast("<b>" + esc(m.name) + "</b> " + esc(m.gn || "") + (m.k === "host" ? " o‘yinida sizni kutyapti!" : " o‘yiningizga qo‘shildi!") + (_gb ? "" : "<br><span id=\"gmCd\">3</span> soniyadan so‘ng o‘yinga o‘tasiz…"), [["▶ O‘yinga kirish", _go]], _gb ? 30000 : 4000);
         if (!_gb) _gt = setInterval(function () { _gl--; var e = $("gmCd"); if (e) e.textContent = _gl; if (_gl <= 0) _go(); }, 1000);
+      } else if (/^i100[A-Z]/.test(m.type)) { if(window.sp100Msg)window.sp100Msg(m);
       } else if (/^mg[A-Z]/.test(m.type)) {   // 🎮 Mini o'yinlar markazi (mghub.js): navbat, chaqiruv, reyting — kerak bo'lsa skript yuklanadi
         var _mgQ = window.__mgQ = window.__mgQ || [];
         if (window.spMgMsg) { try { window.spMgMsg(m); } catch (e) {} }

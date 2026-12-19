@@ -1,0 +1,30 @@
+name: Scan 100 integration
+on:
+  pull_request:
+    paths:
+      - 'intl100.js'
+      - 'scan100.js'
+      - 'tests/intl100.test.js'
+      - '.github/workflows/scan100-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: rhalbersma/scan
+          ref: 7aae17e7b7bfc47744601afb1ee7655e18983ce5
+          path: .scan-upstream
+          persist-credentials: false
+      - name: Build upstream engine
+        run: make -C .scan-upstream/src -j2
+      - name: Rules and real Scan integration tests
+        run: SCAN100_BIN="$PWD/.scan-upstream/src/scan" SCAN100_DIR="$PWD/.scan-upstream" node --test tests/intl100.test.js
