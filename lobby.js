@@ -142,6 +142,7 @@ function pickOpening() {
 }
 
 function createLobby({ send, clients, roomsApi }) {
+  let pairSvc = null;
   // === PRESENCE: kim nima qilyapti (patch-presence.js) ===
   const _uidRooms = new Map();   // uid -> Set(roomId)  (lobbi orqali ochilgan xonalar)
   const _actSince = new Map();   // uid -> { act, since }
@@ -235,6 +236,7 @@ function createLobby({ send, clients, roomsApi }) {
   const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
   function quickAvailable(uid) {
     const id = String(uid);
+    if (typeof pairSvc !== 'undefined' && pairSvc && pairSvc.playing(id)) return false;
     if (guests.linked(id)) return false;
     const cs = connsOf(uid);
     if (!cs.some(c => c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return false;
@@ -782,7 +784,7 @@ function createLobby({ send, clients, roomsApi }) {
   function statePerFull(c, onSet) {
     const uid = c.lb.uid;
     return {
-      type: 'lbState', now: Date.now(), masterPrivate:smPrivate(uid), masterChatUnread:c.lb.tg?Object.fromEntries([...simuls.values()].filter(s=>s.master&&!s.test&&['reg','running','finished'].includes(s.status)&&(smCanManage(s,uid)||s.players.has(String(uid)))).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,60).map(s=>[s.id,(s.chat||[]).filter(x=>x.uid!==String(uid)).map(x=>Number(x.at)||0)])):{}, ...(economy.isAdmin(uid)?{testSimuls:visibleSimuls(true)}:{}),
+      type: 'lbState', now: Date.now(), pairPrivate: c.lb.tg && pairSvc ? safePart('pair-private',()=>pairSvc.snapshot(String(uid)),null):null, masterPrivate:smPrivate(uid), masterChatUnread:c.lb.tg?Object.fromEntries([...simuls.values()].filter(s=>s.master&&!s.test&&['reg','running','finished'].includes(s.status)&&(smCanManage(s,uid)||s.players.has(String(uid)))).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,60).map(s=>[s.id,(s.chat||[]).filter(x=>x.uid!==String(uid)).map(x=>Number(x.at)||0)])):{}, ...(economy.isAdmin(uid)?{testSimuls:visibleSimuls(true)}:{}),
       me: { uid, name: c.lb.name, adm: economy.isAdmin(uid) || undefined, prem: (() => { try { const st = require('./store'); return !!st.isPremium(st.users()[String(uid)] || {}); } catch (e) { return false; } })() }, ...friendState(uid, onSet),
       inQueue: queue.has(uid), myQueueTc: (queue.get(uid) || {}).tc || null,
       seekers: [...queue.values()].reduce((o, x) => { if (x.uid !== uid && onSet.has(String(x.uid))) { const k = x.tc + (x.voice ? 'v' : '') + (x.stake ? 's' + x.stake : ''); o[k] = (o[k] || 0) + 1; } return o; }, {}),
@@ -1344,6 +1346,7 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   function onRoomFinished(room) {
+    if (pairSvc && pairSvc.onFinish(room)) return;
     if (room.vsBot && !room.masterTest && !room.arena && !roomToBoard.has(room.id)) botRated(room);
     const sim = roomToSimul.get(room.id);
     if (sim) { roomToSimul.delete(room.id); return simulGameDone(sim, room); }
@@ -2209,7 +2212,7 @@ function createLobby({ send, clients, roomsApi }) {
     for (const t of tournaments.values()) { try { const p = t.players.get(uid); if (p) p.name = name; } catch (e) { lbFail('hello-name', e); } }
     stateNow(c);   // o'yinchilar ro'yxati darhol (ilgari push taymeri 250–1500 ms kutilardi)
     push();
-    if (!c.lb.inRoom) safePart('resume', () => resumeDraughtsArena(c), false);
+    if (!c.lb.inRoom) { safePart('resume', () => resumeDraughtsArena(c), false); if(pairSvc)safePart('pair-resume',()=>pairSvc.resume(String(uid)),null); }
     safePart('pending', () => pendingGame(c), null);
   }
   // Re-send the actual assignment on lobby return/reconnect, not a spectator board.
@@ -2297,6 +2300,11 @@ function createLobby({ send, clients, roomsApi }) {
   function handle(c, m) {
     if (!m || typeof m.type !== 'string' || !c.lb) return handleInner(c, m);
     const uid = c.lb.uid;
+    if (m.type.startsWith('lbPair')) {
+      if (!c.lb.tg || !pairSvc) return err(c,'Juftlik sinovi mavjud emas'),true;
+      try { pairSvc.action(String(uid),economy.isAdmin(uid),m); } catch(e) { err(c,e.message); } return true;
+    }
+    if (pairSvc && pairSvc.playing(String(uid)) && ['lbQuick','lbQuickRetry','lbChallenge','lbRespond','lbTCreate','lbTJoin','lbSCreate','lbSJoin','lbTblNew','lbTblSit','lbTblReady','lbFreeTblNew','lbFreeTblJoin','lbFriendNew','lbFriendJoin'].includes(m.type)) return err(c,'Juftlik turnirida o‘ynayapsiz'),true;
     if (m.type.startsWith('lb') && guests.isGuest(uid) && m.type !== 'lbHello') {
       if (guests.linked(uid)) return send(c.ws, { type: 'spGuestExpired' }), true;
       if (!GUEST_LOBBY_ACTIONS.has(m.type)) return err(c, 'Bu amal uchun Google yoki Telegram orqali kiring'), true;
@@ -3555,6 +3563,13 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   const pushUid = (uid, msg) => { const cs = connsOf(String(uid)).filter(c => !c.lb.inRoom); cs.forEach(c => send(c.ws, msg)); return cs.length; };   // 📲 ilova ichidagi xabar (masalan: guruh kartasidagi o'yinga do'st qo'shildi)
+  // Admin-created free pilot. Set PAIR_TOURNAMENTS=0 to disable.
+  pairSvc = process.env.PAIR_TOURNAMENTS!=='0' ? require('./pairtour').createService({store:require('./store'),rooms:roomsApi,notify:toast,go:(uid,m)=>sendUid(uid,{type:'lbGo',reason:'tournament',...m}),changed:push,opening:pickOpening,idle:forfeitIdle,
+    eligible:uid=>!guests.isGuest(uid)&&!/^bot(_|$)/.test(uid)&&Object.hasOwn(require('./store').users(),uid)&&!economy.isHidden(uid)&&!require('./mod.js').playText(uid),
+    blocked:(a,b)=>(require('./store').users()[a]?.blocked||[]).includes(b),
+    available:uid=>!require('./mod.js').playText(uid)&&!queue.has(uid)&&!tblOf(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid))
+  }):null;
+  if(pairSvc)setInterval(()=>{try{pairSvc.tick();}catch(e){console.error('[pair]',e.message);}},1000).unref();
   return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
 }
 
