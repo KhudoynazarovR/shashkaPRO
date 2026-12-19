@@ -38,3 +38,23 @@ test('home interleaves live boards and uses mini-game spectator route',()=>{
  assert(s.includes('ugList = (m && m.ugList) || []'));
  assert(s.includes('if (/^mx:ug:/.test(id) && window.mxOpen) window.mxOpen(id)'));
 });
+
+test('dock uses distinct accurate board previews and a shared responsive button height',()=>{
+ const s=src('navbar.js');
+ const icon=vm.runInNewContext(section(s,'  function dockGameIcon(g) {','  function miniTime(g) {')+'\ndockGameIcon',{});
+ for(const g of ['sh','ug','mm','gomoku','go']){
+  const h=icon(g);assert(h.startsWith('<svg'));assert(h.endsWith('</svg>'));assert(!h.includes('<img'));
+ }
+ const sh=icon('sh'),ug=icon('ug');
+ assert.notEqual(sh,ug);
+ for(const h of [sh,ug]){
+  assert.equal((h.match(/r="4"/g)||[]).length,24);
+  assert.equal((h.match(/fill="#fffaf2"/g)||[]).length,12);
+  assert.equal((h.match(/fill="#242428"/g)||[]).length,12);
+ }
+ assert(s.includes('dockGameIcon(game)'));assert(s.includes('dockGameIcon(g)+'));
+ assert(s.includes('chip.classList.toggle(\'nvSearching\',q)'));
+ assert(s.includes('width:clamp(68px,20vw,82px)'));
+ assert(s.includes('width:clamp(74px,21vw,84px)'));
+ assert(s.includes('aria-pressed'));
+});
