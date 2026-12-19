@@ -329,7 +329,7 @@ function serveFile(req, res) {
     if (!html.includes("lobbyclient.js")) {
       html = html.replace("</body>", '<script src="/lobbyclient.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
     }
-    if (process.env.PAIR_TOURNAMENTS==="1" && !html.includes("/pairview.js")) html = html.replace("</body>", '<script src="/pairview.js" defer></script>\n</body>');
+    if (process.env.PAIR_TOURNAMENTS!=="0" && !html.includes("/pairview.js")) html = html.replace("</body>", '<script src="/pairview.js" defer></script>\n</body>');
     if (!html.includes("/homex.js")) html = html.replace("</body>", '<script src="/homex.js" defer></script>\n</body>');
     if (!html.includes("/igreels.js")) html = html.replace("</body>", '<script src="/igreels.js" defer></script>\n</body>');   // 🎬 Instagram videolari (bosh sahifa)
     if (typeof req !== "undefined" && /[?&]pad=1/.test(req.url || "")) html = html.replace(/<script src="\/(navbar|menu|lobbyclient|roomclient|profile|ratings|dailyq|sharecard|voice|arenaview|homex|pairview)\.js[^"]*"><\/script>\n?/g, "");
