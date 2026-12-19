@@ -659,9 +659,10 @@ function createLobby({ send, clients, roomsApi }) {
   function arenaPerf(p) { const n = p.games || 0; if (!n || !p.oppSum) return 0; return Math.round(p.oppSum / n + 400 * ((p.wins || 0) - (p.losses || 0)) / n); }
   function bhN(uid) { try { const u = require('./store').users()[String(uid)]; return u && u.bhunt ? u.bhunt.length : 0; } catch (e) { return 0; } }
   function arenaStandings(t) {
+    const online = new Set(lbClients().map(c => c.lb.uid));
     const arr = [...t.players.values()].map(p => ({
       uid: p.uid, name: p.name, score: p.score, buch: 0, withdrawn: p.withdrawn, bot: !!p.bot,
-      games: p.games, wins: p.wins, fire: !t.mixArena && p.streak >= ARENA_FIRE_AFTER, busy: p.busy, at: p.lastScoreAt, on: !!(p.bot || connsOf(p.uid).length),   // on: ilovada (juftlash mumkin)
+      games: p.games, wins: p.wins, fire: !t.mixArena && p.streak >= ARENA_FIRE_AFTER, busy: p.busy, at: p.lastScoreAt, on: !!(p.bot || online.has(p.uid)),   // on: ilovada (juftlash mumkin)
       elo: olyElo(p.uid), d: p.elo0 ? olyElo(p.uid) - p.elo0 : 0, sheet: (p.sheet || '').slice(-120), perf: arenaPerf(p), bh: bhN(p.uid)
     }));
     // lidraughts: ochko, teng bo'lsa turnirdagi samaradorlik (performance), keyin shu ochkoga birinchi yetgan
@@ -695,6 +696,7 @@ function createLobby({ send, clients, roomsApi }) {
     return { end: st.db.promoEnd, on: Date.now() < st.db.promoEnd };
   }
   function pubT(t) {
+    const st = t.flag || t.type === 'arena' ? arenaStandings(t) : standings(t);
     return {
       id: t.id, name: t.name, tc: t.tc, status: t.status, finishedAt:t.finishedAt||0, recoveryBlocked:!!t.recoveryBlocked, pos: t.pos || 'std', game: t.game || 'sh', mixArena: !!t.mixArena,
       roundsWanted: t.roundsWanted || 0, interval: t.interval || 0, canLateJoin:swissRules.lateJoin(t),
@@ -703,12 +705,12 @@ function createLobby({ send, clients, roomsApi }) {
       type: t.type || 'swiss', durationMin: t.durationMin || 0, awards: t.awards || [], prize: t.prize || 0, places: t.places || 0, berserk: t.type === 'arena' ? t.berserk !== false : (!t.mix && (!t.type || t.type === 'swiss') && t.berserk === true), rated: t.rated !== false, tc: t.tc || "", pos: t.pos || "std", startAt: t.startAt || 0, endAt: t.endAt || 0, ending: !!t.ending,
       creatorUid: t.creatorUid, creatorName: t.creatorName, created: t.created || 0, sponsors: (t.sponsors || []).slice(-10), clubIds: t.clubIds || [], clubs: clubStandings(t),
       round: t.round, rounds: t.rounds, waitingOnline: t.status === 'running' && !!t.mixWaitUntil, nextAt: t.nextAt || 0,
-      players: t.flag ? arenaStandings(t).map(p => Object.assign({}, p, require('./flags.js').badge(p.uid) || {})) : (t.type === 'arena' ? arenaStandings(t) : standings(t)),
-      flag: !!t.flag, fire: t.fire===true, desc: t.desc || '', rec: t.rec || null, regs: t.flag ? require('./flags.js').regStandings(arenaStandings(t)).map(r => ({ r: r.r, k: r.k, c: r.c, n: r.n, score: r.score, rsum: r.rsum, best: r.best, cap: r.cap, top: (r.all || r.top || []).slice(0, 40).map(x => ({ uid: x.uid, name: x.name, score: x.score, elo: x.elo, av: !!x.av })) })) : [],   // hamma a'zo (dastlabki 5 tasi hisobga kiradi)
+      players: t.flag ? st.map(p => Object.assign({}, p, require('./flags.js').badge(p.uid) || {})) : st,
+      flag: !!t.flag, fire: t.fire===true, desc: t.desc || '', rec: t.rec || null, regs: t.flag ? require('./flags.js').regStandings(st).map(r => ({ r: r.r, k: r.k, c: r.c, n: r.n, score: r.score, rsum: r.rsum, best: r.best, cap: r.cap, top: (r.all || r.top || []).slice(0, 40).map(x => ({ uid: x.uid, name: x.name, score: x.score, elo: x.elo, av: !!x.av })) })) : [],   // hamma a'zo (dastlabki 5 tasi hisobga kiradi)
       minGames: t.minGames || 0, mix: t.mix || null,
       boards: t.cur.map(b => ({
         board: b.board, roomId: b.roomId, white: b.white, black: b.black,
-        whiteName: t.players.get(b.white).name, blackName: t.players.get(b.black).name,
+        whiteName: t.players.get(b.white)?.name || '?', blackName: t.players.get(b.black)?.name || '?',
         whiteElo: t.type === 'arena' ? olyElo(b.white) : 0, blackElo: t.type === 'arena' ? olyElo(b.black) : 0, bb: !!b.bb,
         done: b.done, winner: b.winner || null, g: b.g || null, noShow: b.noShow || null
       })),
@@ -792,9 +794,30 @@ function createLobby({ send, clients, roomsApi }) {
   // Umumiy holat ikki bo'lakda: jonli qism (har push'da) va tugagan turnirlar arxivi (30 tagacha — holatning ~90%).
   // Arxiv faqat o'zgarganda yuboriladi: aks holda har 0,25–1,5 s da hammaga ~200 KB ketib, telefon navbati tiqilardi
   // va «Qatnashish»/«Pauza» javobi kechikardi.
+  // A broken tournament must never block the shared lobby snapshot.
+  const tourPublishErrors = new WeakMap();
+  function safePublicTours(list, publish) {
+    const out = [];
+    for (const t of list) {
+      try {
+        const v = publish(t);
+        const json = JSON.stringify(v); // isolate serialization failures as well
+        if (typeof json !== 'string') throw new Error('Invalid tournament snapshot');
+        out.push(json);
+        tourPublishErrors.delete(t);
+      } catch (e) {
+        const now = Date.now(), last = tourPublishErrors.get(t);
+        if (last == null || now - last >= 60000) {
+          tourPublishErrors.set(t, now);
+          console.error('[lobby] tournament publish failed:', t.id, e.stack || e.message);
+        }
+      }
+    }
+    return out;
+  }
   function sharedParts() {
-    const live = [...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)).map(pubT);
-    const arch = ['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10)).map(pubArch);
+    const live = safePublicTours([...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)), pubT);
+    const arch = safePublicTours(['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10)), pubArch);
     const rest = JSON.stringify({
       players: playersList(), archiveEpoch, groupDirectoryRevision:groupDirectory.revision(),
       promo: promoInfo(),
@@ -802,7 +825,7 @@ function createLobby({ send, clients, roomsApi }) {
       tables: [...tables.values()].map(pubTbl),
       appLink: process.env.TG_APP_LINK || process.env.APP_LINK || ''
     }).slice(1, -1);
-    const liveJ = JSON.stringify(live), archJ = JSON.stringify(arch);
+    const liveJ = '[' + live.join(',') + ']', archJ = '[' + arch.join(',') + ']';
     const allJ = !live.length ? archJ : !arch.length ? liveJ : liveJ.slice(0, -1) + ',' + archJ.slice(1);
     return { json: rest + ',"tournaments":' + allJ, live: rest + ',"tournaments":' + liveJ, arch: archJ, archKey: require('crypto').createHash('md5').update(archJ).digest('hex') };
   }
@@ -844,7 +867,9 @@ function createLobby({ send, clients, roomsApi }) {
       const t0 = Date.now();
       const L = lbClients().filter(c => !c.isBot && c.ws && c.ws.readyState === 1);
       if (!L.length) return;
-      const sh = sharedParts(), onSet = new Set(lbClients().map(x => String(x.lb.uid)));
+      let sh;
+      try { sh = sharedParts(); } catch (e) { console.error('[lobby] shared snapshot failed:', e.stack || e.message); return; }
+      const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
       sharedCache = Object.assign({ at: t0 }, sh);
       for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) { c.lb.archKey = null; continue; } c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedFor(c, sh) + '}'); } catch (e) { if (c.lb) c.lb.archKey = null; } }
       pushMs = Date.now() - t0;
