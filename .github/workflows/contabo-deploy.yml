@@ -32,6 +32,11 @@ jobs:
           node --check mghub.js
           node --check lobbyclient.js
           node --check rooms.js
+          node --check intl100.js
+          node --check intlroom.js
+          node --check intlview.js
+          node --check intlratings.js
+          node --check scan100.js
           node --check ratings.js
           node --check economy.js
           node --check pairview.js
