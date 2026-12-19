@@ -79,7 +79,8 @@
         var p = (S.players || []).filter(function (x) { return x && !x.adm && !x.offline; }).slice(0, 80).map(function (x) {
           var o = {}; keep.forEach(function (k) { if (k === "elo" ? x.elo !== undefined : (x[k] != null && x[k] !== false && x[k] !== "")) o[k] = x[k]; }); return o;
         });
-        localStorage.setItem(PL_KEY, JSON.stringify({ at: now, me: S.me ? String(S.me.uid) : "", p: p }));
+        plCache = { at: now, me: S.me ? String(S.me.uid) : "", p: p };
+        localStorage.setItem(PL_KEY, JSON.stringify(plCache));
       } catch (e) {}
     }
     function presenceLabel(key, liveCount) {
@@ -340,14 +341,15 @@
         setTimeout(connect, Math.min(10000, 1000 + 1500 * retry++));
         refreshPresence();
       }
-      function watch() { clearDeadline(); deadline = setTimeout(disconnect, 5000); }
+      function watch(ms) { clearDeadline(); deadline = setTimeout(disconnect, ms || 5000); }
+      var receivedPresence = false;
       watch();
       socket.onopen = function () {
         if (ws !== socket) return;
         // An open transport is not yet a completed lobby handshake.
         if (inRoom) { clearDeadline(); retry = 0; } else watch();
         try {
-          socket.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 1, archV: 1 }));
+          socket.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 2, archV: 1 }));
           ready = true;
           while (outbox.length) { socket.send(outbox[0]); outbox.shift(); }
           if (typeof window !== "undefined" && window.pcReopen) window.pcReopen();   // 💬 qayta ulanganda ochiq chatni tiklash
@@ -356,8 +358,9 @@
       socket.onmessage = function (ev) {
         if (ws !== socket) return;
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m.type === "lbPresence" && !receivedPresence && deadline !== null) { receivedPresence = true; watch(20000); }
         if (m.type === "lbState") { clearDeadline(); retry = 0; }
-        onMsg(m);
+        try { onMsg(m); } catch (e) { console.error("[lobby] message", m.type, e); }
       };
       socket.onclose = disconnect;
       socket.onerror = disconnect;
@@ -368,13 +371,13 @@
       if (m.type === "spGuestExpired" && window.spGuestExpired) { window.spGuestExpired(); return; }
       if (m.type === "roomLive") { if (window.__lvLive) window.__lvLive(m); return; }   // 🟢 «Jonli stollar»
       if (m.type === "lbPresence") {
-        if (!hasLobbyState) { initialCounts = m; refreshPresence(); }
+        if (!hasLobbyState) { initialCounts = m; if (Array.isArray(m.players)) plCache = { at: Date.now(), me: m.me, p: m.players }; refreshPresence(); }
       } else if (m.type === "lbState") {
         if (m.tArch) archT = m.tArch; if (archT) { var _liveIds = {}; (m.tournaments || []).forEach(function (x) { _liveIds[x.id] = 1; }); m.tournaments = (m.tournaments || []).concat(archT.filter(function (x) { return !_liveIds[x.id]; })); delete m.tArch; }   // 📦 tugagan turnirlar faqat o‘zgarganda keladi — saqlangani qo‘shiladi
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs; if(!m.groupCups&&S&&S.groupCups)m.groupCups=S.groupCups; if(window.__tlArchive&&window.__tlArchive.epoch!==m.archiveEpoch)window.__tlArchive=null; if(window.__tlArchive){var ar=window.__tlArchive.items||[];m.tournaments=(m.tournaments||[]).concat(ar.filter(t=>!m.tournaments.some(x=>x.id===t.id)));}   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
-        hasLobbyState = true; everState = true; initialCounts = null; S = m; savePlCache(); recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if ($("freeTblOv")) renderFreeTables(false); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
+        hasLobbyState = true; everState = true; initialCounts = null; S = m; savePlCache(); refreshPresence(); recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if ($("freeTblOv")) renderFreeTables(false); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
         if (linkTid && !inRoom && !$("rcFrameOv")) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
@@ -946,7 +949,7 @@
         st.textContent = ".lbcards{display:flex;flex-direction:column;gap:10px;margin:8px 0}.lbc{border-radius:16px;padding:14px;color:#fff;cursor:pointer}.lbc b{display:block;font-size:17px}.lbc small{opacity:.85}.lbc1{background:linear-gradient(135deg,#f5873b,#e84a9b)}.lbc3{background:linear-gradient(135deg,#2fd27f,#2ee86a);display:flex;align-items:center;gap:10px}.lbmain{flex:1}.lbplay{font-size:22px;padding:0 10px}.lbgear{font-size:22px;padding:0 6px;border-left:1px solid rgba(255,255,255,.3)}.lbp{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}.lbav{width:46px;height:46px;border-radius:50%;background:#2a1fc9;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:18px}.lbinf{flex:1}.lbinf b{display:block}.lbinf small{opacity:.7}.lbpr{box-shadow:0 0 0 3px #f5b82e,0 0 12px rgba(245,184,46,.7)}.lbinv{background:#6b5cf0;color:#fff;border:0;border-radius:14px;padding:7px 12px}";
         document.head.appendChild(st);
       }
-      var fromCache = !everState && !!plCache && !window.__lbF;   // ⚡ server holati hali kelmagan — saqlangan ro'yxat (tugmalarsiz)
+      var fromCache = !hasLobbyState && !!plCache && Date.now() - plCache.at < 15 * 60000 && !window.__lbF;   // ⚡ server holati hali kelmagan — saqlangan ro'yxat (tugmalarsiz)
       var me = S.me ? S.me.uid : (fromCache ? plCache.me : "");
       window.lbFriendAdd = function (u) { sendMsg({ type: "lbFriendReq", uid: String(u) }); };
       window.lbIsOnline = function (u) { u = String(u); return (S.players || []).some(function (p) { return String(p.uid) === u && !p.offline; }); };
@@ -1016,7 +1019,8 @@
         h += "<div class=\"lbp lbin\"><div class=\"lbav\">" + esc((c.fromName || "?").charAt(0).toUpperCase()) + "</div><div class=\"lbinf\"><b>" + esc(c.fromName) + "</b><small>sizni o‘yinga taklif qildi · " + esc(c.tc) + (c.stake ? " · 💰 " + c.stake + " 🪙" : "") + "</small></div>" +
           "<button class=\"lbacc\" data-a=\"acc\" data-id=\"" + esc(c.id) + "\">Qabul</button><button class=\"lbrej\" data-a=\"rej\" data-id=\"" + esc(c.id) + "\">Rad</button></div>";
       });
-      if (!list.length) h += hasLobbyState ? "<div class=\"card muted\">Hozircha boshqa o‘yinchi yo‘q. “Tasodifiy o‘yin” ▶ ni bosib raqib kutishingiz mumkin.</div>" : "<div class=\"card muted\">Ulanmoqda…</div>";
+      if (!list.length) h += hasLobbyState ? "<div class=\"card muted\">" + (showF ? "Hozircha do‘stlar yo‘q." : "Hozircha boshqa o‘yinchi yo‘q. “Tasodifiy o‘yin” ▶ ni bosib raqib kutishingiz mumkin.") + "</div>" : "<div class=\"card muted\">Ro‘yxat yuklanmoqda…</div>";
+      if (fromCache && list.length) h += "<div class=\"muted\" style=\"padding:4px 8px;font-size:12px\">Jonli holat yangilanmoqda</div>";
       list.forEach(function (p) {
         var rating = p.elo === null ? "Reytingsiz" : "ELO " + (p.elo || 1000) + " · 🪙 " + (p.gems || 0);
         if (p.reconnecting) { h += '<div class="lbp">' + avh(p.uid,p.hasAv,p.name,p.prem) + '<div class="lbinf"><b>' + esc(p.name) + '</b><small>Aloqa tekshirilmoqda…</small></div></div>'; return; }

@@ -895,7 +895,7 @@ function createLobby({ send, clients, roomsApi }) {
       try { sh = sharedParts(); } catch (e) { console.error('[lobby] shared snapshot failed:', e.stack || e.message); return; }
       const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
       sharedCache = Object.assign({ at: t0 }, sh);
-      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) { c.lb.archKey = null; continue; } c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedFor(c, sh) + '}'); } catch (e) { if (c.lb) c.lb.archKey = null; } }
+      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) { c.lb.archKey = null; continue; } c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedFor(c, sh) + '}'); } catch (e) { if (c.lb) c.lb.archKey = null; lbFail('push-client', e); } }
       pushMs = Date.now() - t0;
       if (pushMs > 300) console.log('[lobby] holat yuborish ' + pushMs + ' ms, ' + L.length + ' kishi, jonli ' + Math.round(sh.live.length / 1024) + ' KB, arxiv ' + Math.round(sh.arch.length / 1024) + ' KB');
     }, pushMs > 150 ? 1500 : pushMs > 50 ? 700 : 250);
@@ -2176,12 +2176,14 @@ function createLobby({ send, clients, roomsApi }) {
 
   // ---------- xabarlar ----------
   // Count-only first reply; no tournament, room history or presence enrichment.
-  function initialPresence(c) {
+  function initialPresence(c, withPlayers) {
     const uid = c.lb.uid, admin = economy.isAdmin(uid);
     const players = playersList(true);
     const f = friendState(uid, new Set(lbClients().map(x => String(x.lb.uid)))).friends;
-    return { type: 'lbPresence', visible: players.filter(p => !p.adm || admin).length,
-      all: players.length, friends: f.length, friendsOnline: f.filter(p => p.online).length };
+    const visible = players.filter(p => !p.adm || admin);
+    return { type: 'lbPresence', visible: visible.length,
+      all: players.length, friends: f.length, friendsOnline: f.filter(p => p.online).length,
+      ...(withPlayers ? { me: uid, players: visible.slice(0, 80) } : {}) };
   }
 
   function hello(c, m) {
@@ -2203,7 +2205,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     c.lb = { uid, name, tg, inRoom: !!m.inRoom, archV: m.archV === 1 };
     if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name, _campaignStart:campaignStart }, false); } catch (e) {} }
-    if (m.presenceV === 1 && !c.lb.inRoom) { try { send(c.ws, initialPresence(c)); } catch (e) {} }
+    if ((m.presenceV === 1 || m.presenceV === 2) && !c.lb.inRoom) { try { send(c.ws, initialPresence(c, m.presenceV === 2)); } catch (e) { lbFail('initialPresence', e); } }
     for (const t of tournaments.values()) { try { const p = t.players.get(uid); if (p) p.name = name; } catch (e) { lbFail('hello-name', e); } }
     stateNow(c);   // o'yinchilar ro'yxati darhol (ilgari push taymeri 250–1500 ms kutilardi)
     push();
