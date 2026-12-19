@@ -695,25 +695,31 @@ function createLobby({ send, clients, roomsApi }) {
     if (!st.db.promoEnd) { st.db.promoEnd = Date.now() + 10 * 86400000; st.save(); }
     return { end: st.db.promoEnd, on: Date.now() < st.db.promoEnd };
   }
+  // 🛡 turnir kartasining har bir og'ir qismi alohida: biri xato bersa ham turnir ro'yxatdan yo'qolmaydi
+  function plainStandings(t) {
+    return [...t.players.values()].map(p => ({ uid: p.uid, name: String(p.name || '?'), score: +p.score || 0, buch: 0, withdrawn: !!p.withdrawn, bot: !!p.bot,
+      games: p.games || 0, wins: p.wins || 0, fire: false, busy: !!p.busy, at: p.lastScoreAt || 0, on: false, elo: 0, d: 0, sheet: String(p.sheet || '').slice(-120), perf: 0, bh: 0 }))
+      .sort((a, b) => b.score - a.score);
+  }
   function pubT(t) {
-    const st = t.flag || t.type === 'arena' ? arenaStandings(t) : standings(t);
+    const st = safePart('pubT-standings', () => t.flag || t.type === 'arena' ? arenaStandings(t) : standings(t), null) || safePart('pubT-plain', () => plainStandings(t), []);
     return {
       id: t.id, name: t.name, tc: t.tc, status: t.status, finishedAt:t.finishedAt||0, recoveryBlocked:!!t.recoveryBlocked, pos: t.pos || 'std', game: t.game || 'sh', mixArena: !!t.mixArena,
-      roundsWanted: t.roundsWanted || 0, interval: t.interval || 0, canLateJoin:swissRules.lateJoin(t),
+      roundsWanted: t.roundsWanted || 0, interval: t.interval || 0, canLateJoin: safePart('pubT-latejoin', () => swissRules.lateJoin(t), false),
       // 🪙 tanga taqsimoti — faqat turnir tugagach (ilovada ham ko'rinsin, nafaqat Telegramdagi posterda)
       pay: t.status === 'finished' ? { grp: t.payRegSum || [], top: t.payTop || [], mem: (t.payReg || []).filter(x => x.amt > 0).slice(0, 40) } : null,
       type: t.type || 'swiss', durationMin: t.durationMin || 0, awards: t.awards || [], prize: t.prize || 0, places: t.places || 0, berserk: t.type === 'arena' ? t.berserk !== false : (!t.mix && (!t.type || t.type === 'swiss') && t.berserk === true), rated: t.rated !== false, tc: t.tc || "", pos: t.pos || "std", startAt: t.startAt || 0, endAt: t.endAt || 0, ending: !!t.ending,
-      creatorUid: t.creatorUid, creatorName: t.creatorName, created: t.created || 0, sponsors: (t.sponsors || []).slice(-10), clubIds: t.clubIds || [], clubs: clubStandings(t),
+      creatorUid: t.creatorUid, creatorName: t.creatorName, created: t.created || 0, sponsors: (t.sponsors || []).slice(-10), clubIds: t.clubIds || [], clubs: safePart('pubT-clubs', () => clubStandings(t), []),
       round: t.round, rounds: t.rounds, waitingOnline: t.status === 'running' && !!t.mixWaitUntil, nextAt: t.nextAt || 0,
-      players: t.flag ? st.map(p => Object.assign({}, p, require('./flags.js').badge(p.uid) || {})) : st,
-      flag: !!t.flag, fire: t.fire===true, desc: t.desc || '', rec: t.rec || null, regs: t.flag ? require('./flags.js').regStandings(st).map(r => ({ r: r.r, k: r.k, c: r.c, n: r.n, score: r.score, rsum: r.rsum, best: r.best, cap: r.cap, top: (r.all || r.top || []).slice(0, 40).map(x => ({ uid: x.uid, name: x.name, score: x.score, elo: x.elo, av: !!x.av })) })) : [],   // hamma a'zo (dastlabki 5 tasi hisobga kiradi)
+      players: t.flag ? safePart('pubT-badges', () => st.map(p => Object.assign({}, p, require('./flags.js').badge(p.uid) || {})), st) : st,
+      flag: !!t.flag, fire: t.fire===true, desc: t.desc || '', rec: t.rec || null, regs: t.flag ? safePart('pubT-regs', () => require('./flags.js').regStandings(st).map(r => ({ r: r.r, k: r.k, c: r.c, n: r.n, score: r.score, rsum: r.rsum, best: r.best, cap: r.cap, top: (r.all || r.top || []).slice(0, 40).map(x => ({ uid: x.uid, name: x.name, score: x.score, elo: x.elo, av: !!x.av })) })), []) : [],   // hamma a'zo (dastlabki 5 tasi hisobga kiradi)
       minGames: t.minGames || 0, mix: t.mix || null,
-      boards: t.cur.map(b => ({
+      boards: safePart('pubT-boards', () => (t.cur || []).map(b => ({
         board: b.board, roomId: b.roomId, white: b.white, black: b.black,
         whiteName: t.players.get(b.white)?.name || '?', blackName: t.players.get(b.black)?.name || '?',
         whiteElo: t.type === 'arena' ? olyElo(b.white) : 0, blackElo: t.type === 'arena' ? olyElo(b.black) : 0, bb: !!b.bb,
         done: b.done, winner: b.winner || null, g: b.g || null, noShow: b.noShow || null
-      })),
+      })), []),
       bye: t.curBye || null, hist: (t.hist || []).slice(-40), chat: (t.chat || []).slice(-60), pin: t.pin || null, remind: t.remind || [], chatOff: !!t.chatOff
     };
   }
@@ -827,6 +833,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (last == null || now - last >= 60000) {
           tourPublishErrors.set(t, now);
           console.error('[lobby] tournament publish failed:', t.id, e.stack || e.message);
+          try { require('./alert.js').report(e, 'lobby:turnir ' + t.id); } catch (x) {}
         }
       }
     }
