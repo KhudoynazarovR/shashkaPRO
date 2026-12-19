@@ -7,7 +7,7 @@ const DAY = 86400000;
 const ADM = () => (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
 const isAdmin = id => ADM().includes(String(id));
 const REASONS = { insult: 'Haqorat / so‘kinish', cheat: 'Chiterlik', scam: 'Aldash / firibgarlik', spam: 'Spam', name: 'Nomaqbul ism yoki rasm', other: 'Boshqa' };
-const KIND = { chat: '💬 Chat', play: '🎮 O‘yin' };
+const KIND = { chat: '💬 Chat', play: '🎮 O‘yin', av: '🖼 Rasm' };
 function tg(method, params) { try { return require('./gcard.js').tg(method, params); } catch (e) { return Promise.resolve(null); } }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
 const nameOf = uid => { const u = store.users()[String(uid)]; return String((u && u.name) || 'O‘yinchi').slice(0, 30); };
@@ -26,9 +26,18 @@ function playText(uid) {
   const s = active(uid, 'play'); if (!s) return '';
   return '🎮 Siz ' + dm(s.until) + ' gacha odamlar bilan o‘ynay olmaysiz (botlar va masalalar ochiq). Sabab: ' + (s.reason || '—');
 }
+function isAvBanned(uid) { return !!active(uid, 'av'); }
+function avText(uid) {
+  const s = active(uid, 'av'); if (!s) return '';
+  return 'Rasm qo‘yish ' + dm(s.until) + ' gacha yopiq. Sabab: ' + (s.reason || '—');
+}
+function clearAvatar(uid) {
+  const u = store.users()[String(uid)]; if (!u || !u.avatar) return false;
+  delete u.avatar; store.save(); return true;
+}
 function info(uid) {
   const u = store.users()[String(uid)], o = {};
-  for (const k of ['chat', 'play']) { const s = u && u.sanc && u.sanc[k]; o[k] = { n: (s && s.n) || 0, until: s && s.until > Date.now() ? s.until : 0, reason: (s && s.reason) || '' }; }
+  for (const k of ['chat', 'play', 'av']) { const s = u && u.sanc && u.sanc[k]; o[k] = { n: (s && s.n) || 0, until: s && s.until > Date.now() ? s.until : 0, reason: (s && s.reason) || '' }; }
   return o;
 }
 
@@ -39,8 +48,11 @@ function punish(uid, kind, reason, by) {
   s.n = (s.n || 0) + 1;
   const days = s.n === 1 ? 1 : s.n === 2 ? 7 : 30;
   s.until = Date.now() + days * DAY; s.reason = String(reason || 'Qoidabuzarlik').slice(0, 80); s.by = String(by || ''); s.at = Date.now();
+  if (kind === 'av') delete u.avatar;
   store.save();
-  tg('sendMessage', { chat_id: String(uid), text: (kind === 'play'
+  tg('sendMessage', { chat_id: String(uid), text: (kind === 'av'
+    ? '🖼 Profil rasmingiz olib tashlandi va ' + days + ' kun (' + dm(s.until) + ' gacha) yangi rasm qo‘ya olmaysiz.'
+    : kind === 'play'
     ? '⛔ Sizga ' + days + ' kunlik o‘yin taqiqi qo‘yildi (' + dm(s.until) + ' gacha).\nOdamlar bilan o‘yin, turnir va kuboklar yopiq, chat ham yopiq. Botlar va masalalar ochiq.'
     : '🔇 Sizga ' + days + ' kunlik chat taqiqi qo‘yildi (' + dm(s.until) + ' gacha).') +
     '\nSabab: ' + s.reason + '\n\nTakrorlansa muddat oshadi: 1 kun → 7 kun → 30 kun.' });
@@ -49,7 +61,7 @@ function punish(uid, kind, reason, by) {
 function unpunish(uid, kind) {
   const u = store.users()[String(uid)]; if (!u || !u.sanc) return false;
   let ch = false;
-  for (const k of kind === 'all' ? ['chat', 'play'] : [kind]) {
+  for (const k of kind === 'all' ? ['chat', 'play', 'av'] : [kind]) {
     const s = u.sanc[k]; if (!s || !(s.until > Date.now())) continue;
     s.until = 0; s.n = Math.max(0, (s.n || 1) - 1); ch = true;
   }
@@ -139,7 +151,7 @@ async function onCallback(q) {
   return answer(r.st), true;
 }
 
-// ---------- HTTP: POST /api/report {uid, reason, note}, POST /api/mod {uid, act: chat|play|undo}
+// ---------- HTTP: POST /api/report {uid, reason, note}, POST /api/mod {uid, act: chat|play|av|avdel|undo|bhunt}
 function handle(req, res, p, h) {
   if (p !== '/api/report' && p !== '/api/mod') return false;
   if (req.method !== 'POST') { h.send(res, 405, { error: 'method' }); return true; }
@@ -158,11 +170,16 @@ function handle(req, res, p, h) {
       u.bhunt = []; store.save();
       h.send(res, 200, { ok: true, bhunt: [], removed: n, sanc: info(to) }); return;
     }
-    if (j.act !== 'chat' && j.act !== 'play') { h.send(res, 400, { error: 'act' }); return; }
+    if (j.act === 'avdel') {   // 🖼 rasmni olib tashlash (jazosiz)
+      const removed = clearAvatar(to);
+      if (removed) tg('sendMessage', { chat_id: to, text: '🖼 Profil rasmingiz admin tomonidan olib tashlandi.' + (j.reason ? '\nSabab: ' + String(j.reason).slice(0, 80) : '') });
+      h.send(res, 200, { ok: true, removed, sanc: info(to) }); return;
+    }
+    if (j.act !== 'chat' && j.act !== 'play' && j.act !== 'av') { h.send(res, 400, { error: 'act' }); return; }
     const pn = punish(to, j.act, String(j.reason || '').trim() || 'Admin qarori', me);
     h.send(res, 200, { ok: true, days: pn.days, until: pn.until, sanc: info(to) });
   });
   return true;
 }
 
-module.exports = { handle, punish, unpunish, isMuted, isPlayBanned, muteText, playText, censor, info, isAdmin, onCallback, report, REASONS };
+module.exports = { handle, punish, unpunish, isMuted, isPlayBanned, isAvBanned, avText, muteText, playText, censor, info, isAdmin, onCallback, report, REASONS };

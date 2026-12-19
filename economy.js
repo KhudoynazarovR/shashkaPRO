@@ -415,6 +415,7 @@ function handle(req, res, url) {
       if (p === '/api/avatar') {
         const a = String(j.img || '');
         if (!store.isPremium(u)) return send(res, 403, { error: 'premium' });   // 🖼 faqat Premium
+        { const M = require('./mod.js'); if (M.isAvBanned(u.id)) return send(res, 403, { error: 'av_ban', text: M.avText(u.id) }); }
         if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(a) || a.length > 150000) return send(res, 400, { error: 'bad_image' });
         u.avatar = a;
       } else {

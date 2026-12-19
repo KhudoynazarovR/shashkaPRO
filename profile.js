@@ -466,7 +466,7 @@
               .then(function (j) {
                 bt.disabled = false;
                 if (j && j.ok) { setAv(url); bt.textContent = '✅ Saqlandi'; setTimeout(function () { bt.textContent = '📷 Rasm qo‘yish'; }, 2000); }
-                else bt.textContent = j && j.error === 'premium' ? '👑 Rasm qo‘yish Premium uchun' : '⚠️ Xatolik, qayta urinib ko‘ring';
+                else bt.textContent = j && j.error === 'premium' ? '👑 Rasm qo‘yish Premium uchun' : j && j.error === 'av_ban' ? '⛔ ' + (j.text || 'Rasm qo‘yish vaqtincha yopiq') : '⚠️ Xatolik, qayta urinib ko‘ring';
               })
               .catch(function () { bt.disabled = false; bt.textContent = '⚠️ Server bilan aloqa yo‘q'; });
           };

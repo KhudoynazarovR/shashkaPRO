@@ -360,9 +360,10 @@
           function line(k, ic, nm) { var z = (d.sanc && d.sanc[k]) || { n: 0, until: 0 }; return "<div style=\"font-size:13px;margin:3px 0\">" + ic + " " + nm + ": " + (z.until ? "<b style=\"color:#ff6b7f\">" + dt(z.until) + " gacha</b> (" + esc(z.reason) + ")" : "ochiq") + " · " + z.n + " marta</div>"; }
           function act(a, lab, bg) { return "<button data-ma=\"" + a + "\" style=\"flex:1;border:0;border-radius:12px;padding:10px 4px;font-size:13px;color:#fff;background:" + bg + "\">" + lab + "</button>"; }
           function paint() {
-            w.innerHTML = "<div style=\"font-size:13px;color:#ff9aa8;font-weight:700;margin-bottom:4px\">🛡 Admin</div>" + line("chat", "💬", "Chat") + line("play", "🎮", "O‘yin") +
+            w.innerHTML = "<div style=\"font-size:13px;color:#ff9aa8;font-weight:700;margin-bottom:4px\">🛡 Admin</div>" + line("chat", "💬", "Chat") + line("play", "🎮", "O‘yin") + line("av", "🖼", "Rasm") +
               (d.cheat ? "<div style=\"font-size:13px;margin:3px 0\">🕵️ Dragon bilan moslik: <b style=\"color:" + (d.cheat.avg >= 80 ? "#ff6b7f" : "#7ee08a") + "\">" + d.cheat.avg + "%</b> (" + d.cheat.n + " ta g‘alaba tahlili)</div>" : "") +
-              "<div style=\"display:flex;gap:6px;margin-top:8px\">" + act("chat", "💬 Chat ⛔", "#8a5a00") + act("play", "🎮 O‘yin ⛔", "#a3263a") + act("undo", "↩️ Bekor", "#3a3f6b") + (d.bhunt && d.bhunt.length ? act("bhunt", "🎖 Ovchi ⛔", "#6b4f00") : "") + "</div>";
+              "<div style=\"display:flex;gap:6px;margin-top:8px\">" + act("chat", "💬 Chat ⛔", "#8a5a00") + act("play", "🎮 O‘yin ⛔", "#a3263a") + act("undo", "↩️ Bekor", "#3a3f6b") + (d.bhunt && d.bhunt.length ? act("bhunt", "🎖 Ovchi ⛔", "#6b4f00") : "") + "</div>" +
+              "<div style=\"display:flex;gap:6px;margin-top:6px\">" + act("avdel", "🖼 Rasmni o‘chirish", "#4b3a8f") + act("av", "🖼 Rasm ⛔", "#6b2a7a") + "</div>";
             if (d.dgw !== undefined) w.innerHTML += "<div style=\"display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px\"><span style=\"flex:1\">🐉 Dragon kuzatuvi: <b style=\"color:" + (d.dgw ? "#7ee08a" : "#ff6b7f") + "\">" + (d.dgwAdm ? "admin — doim yoniq" : d.dgw ? "yoqiq" : "o‘chiq") + "</b></span>" +
               (d.dgwAdm ? "" : "<button data-dgw=\"1\" style=\"border:0;border-radius:12px;padding:9px 12px;font-size:13px;color:#fff;background:" + (d.dgw ? "#a3263a" : "#2e7d32") + "\">" + (d.dgw ? "O‘chirish" : "Yoqish") + "</button>") + "</div>";   // 🐉 tomoshabin tahlili shu odamga
             var _dgb = w.querySelector("[data-dgw]");
@@ -377,6 +378,8 @@
               b.onclick = function () {
                 var a = b.getAttribute("data-ma"), reason = "";
                 if (a === "bhunt") { if (!confirm("“" + d.name + "” dan «Botlar ovchisi» nishoni olib tashlansinmi?")) return; }
+                else if (a === "avdel") { if (!confirm("“" + d.name + "” profil rasmi olib tashlansinmi?")) return; reason = "Nomaqbul rasm"; }
+                else if (a === "av") { reason = prompt("Sabab (rasm o‘chiriladi va yangi rasm qo‘yish yopiladi):", "Nomaqbul rasm"); if (reason === null) return; }
                 else if (a !== "undo") { reason = prompt("Sabab (masalan: so‘kinish, chiterlik):", a === "play" ? "Chiterlik" : "Haqorat / so‘kinish"); if (reason === null) return; }
                 else if (!confirm("“" + d.name + "” dan barcha faol jazolar olib tashlansinmi?")) return;
                 b.disabled = true;
