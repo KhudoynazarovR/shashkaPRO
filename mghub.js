@@ -320,6 +320,17 @@
     if (m.type === 'mgInviteRes') { if (m.why) { for (var iu in invSent) delete invSent[iu]; render(); } if (outV && (!outV.id || outV.id === m.id)) { if (m.ok) { var o2 = el('mgOut'); if (o2) o2.remove(); outV = null; } else outBox(m.why || 'declined'); } return; }
     if (m.type === 'mgErr') { toast('⚠️ ' + esc(m.msg || 'Xatolik')); render(); return; }
   };
+  // Home dock uses the same free matchmaking queue as the mini-game hub.
+  window.spMgQuickState = function () { return qSt; };
+  window.spMgCancelQuick = function () { if(qSt){send({type:'mgCancel'});qSt=null;render();} };
+  window.spMgQuick = function (g, tc) {
+    if(!Object.prototype.hasOwnProperty.call(G,g))return;
+    if(qSt && qSt.g===g){window.spMgCancelQuick();return;}
+    if(qSt)window.spMgCancelQuick();
+    var L=tcs(g); if(L.indexOf(tc)<0)tc=tcOf(g); ls('mgTc_'+g,tc);
+    qSt={g:g,tc:tc,sz:g==='mm'?szOf():'',at:Date.now()};
+    send({type:'mgQueue',g:g,tc:tc,sz:qSt.sz}); render();
+  };
   window.spMgHub = function () { cur = sel; hub(); send({ type: 'mgInfo', g: sel }); clearInterval(pollT); pollT = setInterval(function () { if (!el('mgHub')) return clearInterval(pollT); if (document.hidden) return; send({ type: 'mgInfo', g: sel }); }, 4000); };
   window.spMgGame = function (g) { if (G[g]) { sel = g; ls('mgSel', g); } window.spMgHub(); };
 })();
