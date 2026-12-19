@@ -433,7 +433,7 @@
         if (window.spMgMsg) { try { window.spMgMsg(m); } catch (e) {} }
         else if (m.type === "mgInviteIn" || m.type === "mgGo" || _mgQ.loading) {
           _mgQ.push(m);
-          if (!_mgQ.loading) { _mgQ.loading = 1; var _mgs = document.createElement("script"); _mgs.src = "/mghub.js?v=1"; _mgs.onload = function () { var q = window.__mgQ || []; window.__mgQ = []; q.forEach(function (x) { try { window.spMgMsg(x); } catch (e) {} }); }; document.head.appendChild(_mgs); }
+          if (!_mgQ.loading) { _mgQ.loading = 1; var _mgs = document.createElement("script"); _mgs.src = "/mghub.js?v=2"; _mgs.onload = function () { var q = window.__mgQ || []; window.__mgQ = []; q.forEach(function (x) { try { window.spMgMsg(x); } catch (e) {} }); }; document.head.appendChild(_mgs); }
         }
       } else if (m.type === "lbToast") {
         if ($("freeTblOv")) freeTableMessage(m.text);
@@ -2290,7 +2290,7 @@ document.head.appendChild(_as); }
 })();
 
 ;(function () {
-  var list = [], sig = "", box = null, n = 0;
+  var list = [], ugList = [], sig = "", box = null, n = 0;
   var COL = { "1+1": "#c0605f", "2+2": "#6aaed4", "3+2": "#6aaed4", "5+3": "#88aa3c", "7+5": "#88aa3c" };
   // jonli stol kartasidagi kichik emoji ikonlar
   var LVE = { bot: "🤖", rocket: "🚀", zap: "⚡", timer: "⏱️", eye: "👁" };
@@ -2303,30 +2303,31 @@ document.head.appendChild(_as); }
   }
   function render() {
     if (!box) return;
-    var s = JSON.stringify(list); if (s === sig) return; sig = s;
-    var h = "<div class=\"hzLvH\"><span>Jonli stollar</span><small>" + list.length + " ta o‘yin</small></div>";
-    if (!list.length) h += "<div class=\"hzLvE\">Hozir o‘ynalayotgan o‘yin yo‘q</div>";
+    var s = JSON.stringify([list,ugList]); if (s === sig) return; sig = s;
+    var h = "<div class=\"hzLvH\"><span>Jonli stollar</span><small>" + (list.length + ugList.length) + " ta o‘yin</small></div>";
+    if (!list.length && !ugList.length) h += "<div class=\"hzLvE\">Hozir o‘ynalayotgan o‘yin yo‘q</div>";
     else {
       h += "<div class=\"hzLvG\">";
-      list.slice(0, 10).forEach(function (r) {
-        var bot = r.vsBot || /BOT/.test(String(r.white)+String(r.black)); var tcl = bot ? (r.tc && r.tc !== "∞" ? r.tc.replace(/^0\.25\+/, "¼+").replace(/^0\.5\+/, "½+").replace(/^0\.75\+/, "¾+") : "∞") : r.tc; var c = bot ? "#8e6bd6" : (COL[r.tc] || "#6aaed4");
+      var mixed = []; for (var j=0;j<10 && mixed.length<10;j++){if(list[j])mixed.push(list[j]);if(ugList[j]&&mixed.length<10)mixed.push(ugList[j]);} mixed.slice(0,10).forEach(function (r) {
+        var ug = r.g === "ug"; var bot = !ug && (r.vsBot || /BOT/.test(String(r.white)+String(r.black))); var tcl = bot ? (r.tc && r.tc !== "∞" ? r.tc.replace(/^0\.25\+/, "¼+").replace(/^0\.5\+/, "½+").replace(/^0\.75\+/, "¾+") : "∞") : r.tc; var c = bot ? "#8e6bd6" : (COL[r.tc] || "#6aaed4");
         var bm = bot ? "" : (function (t) { var m = /^(\d+(?:\.\d+)?)(?:\+(\d+))?/.exec(String(t || "")); if (!m) return ""; var x = +m[1] * 60 + (+m[2] || 0) * 40; return x < 180 ? "🚀 Bullet " : x < 480 ? "⚡ Blits " : "⏱ Rapid "; })(r.tc);
         if (!bot) c = /Bullet/.test(bm) ? "#d9534f" : /Blits/.test(bm) ? "#3b82f6" : /Rapid/.test(bm) ? "#16a34a" : c;
         var mb = ""; if (r.bd && r.bd.length === 64) { mb = "<div class=\"hzLvB\">"; for (var q = 0; q < 64; q++) { var rr = q >> 3, cc = q & 7, dk = (rr + cc) % 2 === 1, pv = r.bd.charAt(q); mb += "<i class=\"" + (dk ? "d" : "l") + "\">" + (pv !== "0" ? "<s class=\"p" + pv + "\"></s>" : "") + "</i>"; } mb += "</div>"; }
-        var kd = bot ? ["bot", "Bot"] : /Bullet/.test(bm) ? ["rocket", "Bullet"] : /Blits/.test(bm) ? ["zap", "Blits"] : /Rapid/.test(bm) ? ["timer", "Rapid"] : null;
-        h += "<div class=\"hzLvC\" data-r=\"" + esc(r.id) + "\"><b style=\"background:" + c + "\">" + (kd ? LVI(kd[0]) + "<span>" + kd[1] + "</span> " : "") + esc(tcl) + "</b>" + mb +
-          "<div class=\"hzLp\"><span class=\"hzDw\"></span><span class=\"hzNm\">" + esc(r.white) + "</span><em>" + (r.wElo || 1000) + "</em></div>" +
-          "<div class=\"hzLp\"><span class=\"hzDb\"></span><span class=\"hzNm\">" + esc(r.black) + "</span><em>" + (r.bElo || 1000) + "</em></div>" +
+        if(ug)c="#7754bd"; var kd = ug ? null : bot ? ["bot", "Bot"] : /Bullet/.test(bm) ? ["rocket", "Bullet"] : /Blits/.test(bm) ? ["zap", "Blits"] : /Rapid/.test(bm) ? ["timer", "Rapid"] : null;
+        h += "<div class=\"hzLvC\" data-r=\"" + esc(r.id) + "\"><b style=\"background:" + c + "\">" + (ug ? "Ugolki · " : kd ? LVI(kd[0]) + "<span>" + kd[1] + "</span> " : "") + esc(tcl) + "</b>" + mb +
+          "<div class=\"hzLp\"><span class=\"hzDw\"></span><span class=\"hzNm\">" + esc(r.white) + "</span><em>" + (ug ? "" : (r.wElo || 1000)) + "</em></div>" +
+          "<div class=\"hzLp\"><span class=\"hzDb\"></span><span class=\"hzNm\">" + esc(r.black) + "</span><em>" + (ug ? "" : (r.bElo || 1000)) + "</em></div>" +
           "<u>" + LVI("eye") + (r.spectators || 0) + " · " + Math.ceil((r.moves || 0) / 2) + " yurish</u></div>";
       });
       h += "</div>";
     }
+    if(!ugList.length)h += "<div class=\"hzLvE\">Ugolki · Hozir jonli o‘yin yo‘q</div>";
     box.innerHTML = h;
   }
   // 🟢 «Jonli stollar» zal ulanishi orqali so'raladi (ilgari bu yerda ikkinchi WebSocket ochilardi — har foydalanuvchiga 2 ta ulanish).
   // Javob (roomLive) zalning onMsg'idan window.__lvLive ga keladi. Birinchi javobgacha har soniyada, keyin 5 s da bir so'raladi.
   var got = false;
-  window.__lvLive = function (m) { got = true; list = (m && m.list) || []; render(); };
+  window.__lvLive = function (m) { got = true; list = (m && m.list) || []; ugList = (m && m.ugList) || []; render(); };
   function ask() { if (window.__lbLiveAsk) window.__lbLiveAsk(); }
   setInterval(function () {
     var hero = document.getElementById("hzHero");
@@ -2338,7 +2339,7 @@ document.head.appendChild(_as); }
       box.onclick = function (e) {
         var t = e.target; while (t && t !== box && !(t.getAttribute && t.getAttribute("data-r"))) t = t.parentNode;
         var id = t && t.getAttribute ? t.getAttribute("data-r") : "";
-        if (id) { if (window.rcOpen) window.rcOpen(id); else location.href = location.pathname + "?room=" + encodeURIComponent(id); }
+        if (id) { if (/^mx:ug:/.test(id) && window.mxOpen) window.mxOpen(id); else if (window.rcOpen) window.rcOpen(id); else location.href = location.pathname + "?room=" + encodeURIComponent(id); }
       };
       sig = ""; render();
     }
