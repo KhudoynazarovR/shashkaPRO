@@ -801,8 +801,9 @@ function createLobby({ send, clients, roomsApi }) {
     for (const t of list) {
       try {
         const v = publish(t);
-        JSON.stringify(v); // isolate serialization failures as well
-        out.push(v);
+        const json = JSON.stringify(v); // isolate serialization failures as well
+        if (typeof json !== 'string') throw new Error('Invalid tournament snapshot');
+        out.push(json);
         tourPublishErrors.delete(t);
       } catch (e) {
         const now = Date.now(), last = tourPublishErrors.get(t);
@@ -824,7 +825,7 @@ function createLobby({ send, clients, roomsApi }) {
       tables: [...tables.values()].map(pubTbl),
       appLink: process.env.TG_APP_LINK || process.env.APP_LINK || ''
     }).slice(1, -1);
-    const liveJ = JSON.stringify(live), archJ = JSON.stringify(arch);
+    const liveJ = '[' + live.join(',') + ']', archJ = '[' + arch.join(',') + ']';
     const allJ = !live.length ? archJ : !arch.length ? liveJ : liveJ.slice(0, -1) + ',' + archJ.slice(1);
     return { json: rest + ',"tournaments":' + allJ, live: rest + ',"tournaments":' + liveJ, arch: archJ, archKey: require('crypto').createHash('md5').update(archJ).digest('hex') };
   }
