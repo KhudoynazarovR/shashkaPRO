@@ -4,6 +4,13 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const rules = require('./vrules')._t;
 const PAGE = 30;
+// PostgreSQL jsonb rejects NUL and unpaired UTF-16 surrogate escapes.
+// Keep the on-disk retry journal intact and normalize only the DB payload.
+function archiveJson(rows) {
+  return JSON.stringify(rows, (_, v) => typeof v === 'string'
+    ? v.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000/g, '')
+    : v);
+}
 function highlight(g) {
   try {
     let st = { b: rules.startOf({ opening: g.o ? { board: g.o } : null }), dead: [], forced: null, turn: g.f === 'black' ? 'black' : 'white' };
@@ -135,7 +142,7 @@ function createArchive(store, dir, options = {}) {
     while (pending.size) {
       const batch = Array.from(pending.values()).slice(0, 100);
       const rows = batch.map(e => ({ game_key: e.key, at: e.game.at, wu: e.game.wu, bu: e.game.bu, beautiful: !!e.game.highlight, game: e.game }));
-      await db('INSERT INTO game_archive (game_key, at, wu, bu, beautiful, game) SELECT game_key, at, wu, bu, beautiful, game FROM jsonb_to_recordset($1::jsonb) AS x(game_key text, at bigint, wu text, bu text, beautiful boolean, game jsonb) ON CONFLICT (game_key) DO NOTHING', [JSON.stringify(rows)]);
+      await db('INSERT INTO game_archive (game_key, at, wu, bu, beautiful, game) SELECT game_key, at, wu, bu, beautiful, game FROM jsonb_to_recordset($1::jsonb) AS x(game_key text, at bigint, wu text, bu text, beautiful boolean, game jsonb) ON CONFLICT (game_key) DO NOTHING', [archiveJson(rows)]);
       for (const e of batch) {
         pending.delete(e.key);
         try { fs.unlinkSync(filename(e.key)); } catch (err) { if (err.code !== 'ENOENT') log(err); }
