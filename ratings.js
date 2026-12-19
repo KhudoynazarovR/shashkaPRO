@@ -3,6 +3,7 @@
   var D = null, tab = "blits", flt = "all", q = "", panel = null, loading = false, CACHE = {};
   var TABS = [["bullet","🚀","Bullet"],["blits","⚡","Blits"],["rapid","⏱","Rapid"],["ug","🏁","Ugolki"],["mm","🧠","Xotira"],["go","⚪","Go 9×9"],["gomoku","⭕","Gomoku"],["puz","🧩","Masalalar"],["bots","🤖","Botlar"]];
   var MINI = ["ug","mm","go","gomoku"], SH = ["bullet","blits","rapid"], loadSeq=0;
+  if(window.SP100_ONLINE){TABS.splice(3,0,["intl_bullet","🚀","100 Bullet"],["intl_blits","⚡","100 Blits"],["intl_rapid","⏱","100 Rapid"]);MINI.push("intl_bullet","intl_blits","intl_rapid");}
   function isMini(t) { return MINI.indexOf(t)>=0; }
   function isSh(t) { return SH.indexOf(t)>=0; }
   function tabName(t) { var a=TABS.find(function(x){return x[0]===t;});return a?a[2]:"Reyting"; }
