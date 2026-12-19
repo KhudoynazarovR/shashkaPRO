@@ -392,3 +392,32 @@ test('replay and partial archive survive PostgreSQL failure; old cached links re
     await assert.rejects(a.find('a'.repeat(64)));
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('archive retries malformed Unicode in legacy journal without losing games or valid emoji', async () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-archive-unicode-'));
+  try {
+    const broken={...normal,id:'bad-name',w:'A\u0000B\ud800C\udc00D😀'};
+    const offline={users:()=>({}),isReady:()=>true,archiveQuery:async()=>{throw Error('offline')}};
+    const a=createArchive(offline,dir,{background:false,log:false});
+    assert.equal(a.record(broken),true);assert.equal(a.record(normal),true);
+    await assert.rejects(a.sync());
+    assert.equal(fs.readdirSync(dir).filter(x=>x.endsWith('.json')).length,2);
+    const rows=[];
+    const db=async(sql,p=[])=>{
+      if(sql.startsWith('SELECT k'))return {rows:[]};
+      if(sql.startsWith('INSERT INTO game_archive ')){
+        const batch=JSON.parse(p[0]);
+        for(const r of batch){
+          assert(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000/.test(r.game.w));
+          rows.push(r);
+        }
+      }
+      return {rows:[]};
+    };
+    const b=createArchive({...offline,archiveQuery:db},dir,{background:false});
+    await b.sync();
+    assert.equal(rows.length,2);
+    assert.equal(rows.find(r=>r.game.id==='bad-name').game.w,'ABCD😀');
+    assert.equal(fs.readdirSync(dir).filter(x=>x.endsWith('.json')).length,0);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
