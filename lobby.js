@@ -756,7 +756,24 @@ function createLobby({ send, clients, roomsApi }) {
     }
     req.splice(idx,1);return '';
   }
+  // 🛡 Zal holati hech qachon to'liq yo'qolmasin: biror qism xato bersa, o'sha qism bo'sh ketadi,
+  // xato esa adminga (/xatolar) aniq fayl:qator bilan yuboriladi. Aks holda ilova «Ulanmoqda…» da qolib, har 5 s qayta ulanadi.
+  const lbFailAt = new Map();
+  function lbFail(tag, e) {
+    const now = Date.now(); if (now - (lbFailAt.get(tag) || 0) < 60000) return; lbFailAt.set(tag, now);
+    console.error('[lobby] ' + tag + ' xato:', e && e.stack || e);
+    try { require('./alert.js').report(e, 'lobby:' + tag); } catch (x) {}
+  }
+  function safePart(tag, fn, def) { try { return fn(); } catch (e) { lbFail(tag, e); return def; } }
   function statePer(c, onSet) {
+    try { return statePerFull(c, onSet); }
+    catch (e) {
+      lbFail('statePer', e);
+      const uid = c.lb.uid;
+      return { type: 'lbState', now: Date.now(), me: { uid, name: c.lb.name }, friends: [], freqIn: [], inQueue: false, myQueueTc: null, seekers: {}, myStake: 0, incoming: [], outgoing: [], clubOne: null };
+    }
+  }
+  function statePerFull(c, onSet) {
     const uid = c.lb.uid;
     return {
       type: 'lbState', now: Date.now(), masterPrivate:smPrivate(uid), masterChatUnread:c.lb.tg?Object.fromEntries([...simuls.values()].filter(s=>s.master&&!s.test&&['reg','running','finished'].includes(s.status)&&(smCanManage(s,uid)||s.players.has(String(uid)))).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,60).map(s=>[s.id,(s.chat||[]).filter(x=>x.uid!==String(uid)).map(x=>Number(x.at)||0)])):{}, ...(economy.isAdmin(uid)?{testSimuls:visibleSimuls(true)}:{}),
@@ -819,10 +836,10 @@ function createLobby({ send, clients, roomsApi }) {
     const live = safePublicTours([...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)), pubT);
     const arch = safePublicTours(['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10)), pubArch);
     const rest = JSON.stringify({
-      players: playersList(), archiveEpoch, groupDirectoryRevision:groupDirectory.revision(),
-      promo: promoInfo(),
-      simuls: visibleSimuls(false),
-      tables: [...tables.values()].map(pubTbl),
+      players: safePart('players', () => playersList(), []), archiveEpoch, groupDirectoryRevision: safePart('groups', () => groupDirectory.revision(), 0),
+      promo: safePart('promo', () => promoInfo(), null),
+      simuls: safePart('simuls', () => visibleSimuls(false), []),
+      tables: safePart('tables', () => [...tables.values()].map(pubTbl), []),
       appLink: process.env.TG_APP_LINK || process.env.APP_LINK || ''
     }).slice(1, -1);
     const liveJ = '[' + live.join(',') + ']', archJ = '[' + arch.join(',') + ']';
@@ -858,7 +875,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (!sharedCache || now - sharedCache.at > 2000) sharedCache = Object.assign({ at: now }, sharedParts());
       const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
       c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedFor(c, sharedCache) + '}');
-    } catch (e) { if (c && c.lb) c.lb.archKey = null; console.log('[lobby] darhol holat:', e.message); }
+    } catch (e) { if (c && c.lb) c.lb.archKey = null; lbFail('stateNow', e); }
   }
   function push() {
     if (pushTimer) return;
@@ -2180,11 +2197,11 @@ function createLobby({ send, clients, roomsApi }) {
     c.lb = { uid, name, tg, inRoom: !!m.inRoom, archV: m.archV === 1 };
     if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name, _campaignStart:campaignStart }, false); } catch (e) {} }
     if (m.presenceV === 1 && !c.lb.inRoom) { try { send(c.ws, initialPresence(c)); } catch (e) {} }
-    for (const t of tournaments.values()) { const p = t.players.get(uid); if (p) p.name = name; }
+    for (const t of tournaments.values()) { try { const p = t.players.get(uid); if (p) p.name = name; } catch (e) { lbFail('hello-name', e); } }
     stateNow(c);   // o'yinchilar ro'yxati darhol (ilgari push taymeri 250–1500 ms kutilardi)
     push();
-    if (!c.lb.inRoom) resumeDraughtsArena(c);
-    pendingGame(c);
+    if (!c.lb.inRoom) safePart('resume', () => resumeDraughtsArena(c), false);
+    safePart('pending', () => pendingGame(c), null);
   }
   // Re-send the actual assignment on lobby return/reconnect, not a spectator board.
   function resumeDraughtsArena(c) {
