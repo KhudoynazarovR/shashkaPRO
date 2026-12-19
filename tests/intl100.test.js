@@ -39,7 +39,7 @@ test('winning position and draw thresholds are checked after each complete move'
  b=board([[0,1,WK],[9,8,BK]]);s=R.create(b,W);assert.equal(s.endLimit,10);
  const m=R.legal(b,W).find(x=>!x.captures.length);
  if(m){s.endPly=9;s=R.play(s,m.path);assert.equal(s.result.reason,'small-endgame');}
- b=board([[0,1,WK],[8,1,WK],[9,8,BK],[1,8,BK]]);
+ b=board([[0,1,WK],[0,3,WK],[9,0,BK],[9,2,BK]]);
  s=R.create(b,W);s.quiet=49;const q=R.legal(b,W).find(x=>!x.captures.length);
  assert(q);s=R.play(s,q.path);assert.equal(s.result.reason,'25-moves');
 });
