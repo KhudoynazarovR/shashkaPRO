@@ -32,6 +32,8 @@ jobs:
           node --check mghub.js
           node --check lobbyclient.js
           node --check rooms.js
+          node --check ratings.js
+          node --check economy.js
           node --check pairview.js
           node --check pairtour.js
           node --test tests/*.test.js
