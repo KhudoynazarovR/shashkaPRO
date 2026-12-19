@@ -23,3 +23,8 @@ test('umumiy holat qismlari va hello qadamlari himoyalangan', () => {
   assert(s.includes("lbFail('hello-name', e)"));
   assert(s.includes("lbFail('stateNow', e)"));
 });
+
+test('turnir kartasi: jadval, klub, viloyat, doskalar alohida himoyalangan', () => {
+  for (const k of ['pubT-standings', 'pubT-plain', 'pubT-clubs', 'pubT-badges', 'pubT-regs', 'pubT-boards', 'pubT-latejoin']) assert(s.includes("safePart('" + k + "'"), k);
+  assert(s.includes("require('./alert.js').report(e, 'lobby:turnir ' + t.id)"));
+});
