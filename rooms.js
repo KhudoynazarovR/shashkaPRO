@@ -805,7 +805,17 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         });
       }
       list.sort((a, b) => b.spectators - a.spectators || b.moves - a.moves);
-      liveSnapshot = { type: "roomLive", list: list.slice(0, 30) };
+      // Separate mini-game list keeps existing draughts spectators and next-game navigation compatible.
+      const ugList = [];
+      for (const r of require('./ugroom.js').rooms.values()) {
+        if (r.status !== 'play' || !r.S || r.S.over || !r.p || r.p.length !== 2 || !r.p.some(p => p.ws)) continue;
+        const w = r.p.find(p => p.side === 1), b = r.p.find(p => p.side === 2);
+        if (!w || !b) continue;
+        ugList.push({ id: 'mx:ug:' + r.code, g: 'ug', white: w.name, black: b.name, tc: r.tcK || '∞',
+          moves: r.S.ply || 0, bd: r.S.b.join(''), spectators: r.watch ? r.watch.size : 0 });
+      }
+      ugList.sort((a,b) => b.spectators-a.spectators || b.moves-a.moves);
+      liveSnapshot = { type: "roomLive", list: list.slice(0, 30), ugList: ugList.slice(0, 10) };
       liveSnapshotAt = now;
       send(c.ws, liveSnapshot);
       return true;

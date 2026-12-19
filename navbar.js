@@ -153,9 +153,29 @@
   var cssC = document.createElement('style');
   cssC.textContent = '#nvPlayBtn{right:116px!important}#nvTcChip{position:fixed;right:16px;width:92px;bottom:calc(68px + env(safe-area-inset-bottom));height:54px;border:0;border-radius:14px;background:#1f2147;color:#fff;font:800 16px system-ui,sans-serif;box-shadow:0 5px 0 #0e0f2a;display:flex;align-items:center;justify-content:center}';
   document.head.appendChild(cssC);
-  chip.onclick = function () { tcSheet(); };
+  var gameOpts = { sh: ['Shashka', ['3+2']], ug: ['Ugolki', ['3+2','5+3','10+0']], mm: ['Xotira', ['30','2+2','3+2','5+3']], gomoku: ['Gomoku', ['1+1','3+2','5+3']], go: ['Go 9×9', ['3+2','5+3','10+5']] };
+  var game = 'sh', miniLoading = false;
+  try { var savedGame = localStorage.getItem('nvGame'); if (Object.prototype.hasOwnProperty.call(gameOpts,savedGame)) game = savedGame; } catch(e) {}
+  function miniTime(g) {
+    var l = gameOpts[g][1], t = ''; try { t = localStorage.getItem('mgTc_' + g); } catch(e) {}
+    return l.indexOf(t) >= 0 ? t : g === 'go' ? '5+3' : l[0];
+  }
+  function miniSheet() {
+    var old = $('nvTcS'); if (old) old.remove();
+    var d = document.createElement('div'); d.id = 'nvTcS';
+    d.innerHTML = '<div class="hd"><button data-x="1">←</button>Vaqt · ' + gameOpts[game][0] + '</div><div class="gr">' + gameOpts[game][1].map(function(t){return '<button data-t="'+t+'"'+(t===miniTime(game)?' class="on"':'')+'>'+(t==='30'?'30 s':tcLabel(t))+'</button>';}).join('')+'</div>';
+    document.body.appendChild(d);
+    d.onclick = function(e){var b=e.target.closest('[data-t],[data-x]'); if(!b)return; var t=b.getAttribute('data-t'); if(t){try{localStorage.setItem('mgTc_'+game,t);}catch(e){} chipDraw();} d.remove();};
+  }
+  function selectGame(g) {
+    if (!Object.prototype.hasOwnProperty.call(gameOpts,g) || g===game) return;
+    var s=st()||{}; if(s.inQueue && window.lbPlay) window.lbPlay.cancel();
+    if(window.spMgQuickState && window.spMgQuickState() && window.spMgCancelQuick) window.spMgCancelQuick();
+    game=g; try{localStorage.setItem('nvGame',g);}catch(e){} chipDraw(); pbDraw();
+  }
+  chip.onclick = function () { if(game==='sh') tcSheet(); else miniSheet(); };
   function chipDraw() {
-    try { window.__nvTc = TC; window.__nvPos = POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = POS; } catch (e) {} var t = '<span style="text-align:center;line-height:1.2">⏱ ' + tcLabel(TC) + (POS === 'idf' ? '<br><small style="font-size:11px;opacity:.8">IDF 780</small>' : '') + '</span>'; if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }
+    try { window.__nvTc = TC; window.__nvPos = POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = POS; } catch (e) {} var t = '<span style="text-align:center;line-height:1.2">⏱ ' + (game==='sh' ? tcLabel(TC) : miniTime(game)==='30' ? '30 s' : tcLabel(miniTime(game))) + (game==='sh' && POS === 'idf' ? '<br><small style="font-size:11px;opacity:.8">IDF 780</small>' : '') + '</span>'; if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }
     var cs = getComputedStyle(pb); chip.style.zIndex = cs.zIndex;
     chip.style.display = (cs.display === 'none' || cs.visibility === 'hidden') ? 'none' : 'flex';
   }
@@ -296,17 +316,31 @@
   }
   function ldJs(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; document.head.appendChild(sc); }
   var mb = document.createElement('button');
-  mb.id = 'nvMore'; mb.textContent = '👥'; mb.setAttribute('aria-label', 'Do‘st bilan o‘ynash'); document.body.appendChild(mb);
+  mb.id = 'nvMore'; mb.setAttribute('aria-label', 'O‘yin turini tanlash'); document.body.appendChild(mb);
   // tugmalar ortidagi to‘q tasma: ro‘yxat tugmalar orasidan ko‘rinmasin (faqat «O‘ynash» ko‘rinib turganda)
   var dk = document.createElement('div'); dk.id = 'nvDock'; document.body.appendChild(dk);
   var cssQ = document.createElement('style');
   cssQ.textContent = '#nvDock{position:fixed;left:0;right:0;bottom:0;height:calc(136px + env(safe-area-inset-bottom));z-index:99996;background:linear-gradient(180deg,transparent 0,var(--spNav,#10112a) 16px);display:none}#nvPlayBtn[style*="display: block"]~#nvDock{display:block}' +
-    '#nvPlayBtn{right:160px!important}#nvTcChip{width:84px!important;right:16px!important;font-size:14px!important;padding:0!important}#nvMore{position:fixed;right:108px;width:44px;bottom:calc(68px + env(safe-area-inset-bottom));height:54px;border:0;border-radius:14px;background:#1f2147;color:#fff;font:800 22px system-ui,sans-serif;box-shadow:0 5px 0 #0e0f2a;display:flex;align-items:center;justify-content:center}';
+    '#nvPlayBtn{right:178px!important;border-radius:14px 0 0 14px!important;font-size:clamp(15px,4.7vw,22px)}#nvTcChip{width:76px!important;right:102px!important;font-size:14px!important;padding:0!important;background:linear-gradient(#7fb847,#5f9a2f)!important;box-shadow:0 5px 0 #3f6f1c!important;border-left:1px solid rgba(255,255,255,.4)!important;border-radius:0 14px 14px 0!important}#nvMore{position:fixed;right:16px;width:78px;bottom:calc(68px + env(safe-area-inset-bottom));height:54px;border:0;border-radius:14px;background:linear-gradient(145deg,#454281,#282651);color:#fff;font:800 12px system-ui,sans-serif;box-shadow:0 5px 0 #0e0f2a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px}#nvMore span{font-size:18px;line-height:1}';
   document.head.appendChild(cssQ);
-  mb.onclick = function () { friendSheet(); };
+  mb.onclick = function () {
+    var old=$('nvFrS'); if(old) old.remove();
+    var d=document.createElement('div'); d.id='nvFrS';
+    d.innerHTML='<div><div style="display:flex;align-items:center"><b style="font-size:20px">O‘yin turini tanlang</b><button data-x="1" style="margin-left:auto;background:none;border:0;color:#fff;font-size:24px">✕</button></div>'+Object.keys(gameOpts).map(function(g){return '<button class="it" data-g="'+g+'">'+gameOpts[g][0]+(game===g?' ✓':'')+'</button>';}).join('')+'</div>';
+    document.body.appendChild(d);
+    d.onclick=function(e){var b=e.target.closest('[data-g],[data-x]');if(e.target===d || b){if(b&&b.hasAttribute('data-g'))selectGame(b.getAttribute('data-g'));d.remove();}};
+  };
+  function miniQuick() {
+    if(miniLoading)return;
+    var g=game, t=miniTime(g);
+    function go(){miniLoading=false;if(game===g && window.spMgQuick)window.spMgQuick(g,t);pbDraw();}
+    if(window.spMgQuick)return go();
+    miniLoading=true; var sc=document.createElement('script');sc.src='/mghub.js?v=2';sc.onload=go;sc.onerror=function(){miniLoading=false;};document.head.appendChild(sc);
+  }
   function pbDraw() {
-    var s = st() || {}, q = !!s.inQueue;
-    var t = q ? '⏳ Qidirilmoqda… (bekor)' : '▶ O‘ynash';
+    var s = st() || {}, mq=window.spMgQuickState&&window.spMgQuickState(), q=game==='sh'?!!s.inQueue:!!(mq&&mq.g===game);
+    var t = q ? '⏳ Bekor qilish' : '▶ O‘ynash';
+    var label='<span>▦</span>'+gameOpts[game][0]+' ⌄'; if(mb._label!==label){mb._label=label;mb.innerHTML=label;}
     if (pb.textContent !== t) pb.textContent = t;
     pb.style.background = q ? 'linear-gradient(#f5a524,#e07b00)' : '';
     pb.style.boxShadow = q ? '0 5px 0 #9a5300' : '';
@@ -317,6 +351,8 @@
   }
   setInterval(pbDraw, 400);
   pb.onclick = function () {
+    if(game!=='sh'){miniQuick();return;}
+    if(window.spMgQuickState&&window.spMgQuickState()&&window.spMgCancelQuick)window.spMgCancelQuick();
     if (!window.lbPlay) { drawPlay(); po.style.display = 'block'; return; }
     var s = st() || {};
     if (s.inQueue) window.lbPlay.cancel(); else { window.lbPlay.quick(TC); if (window.lbPlay.bcast) window.lbPlay.bcast(TC); }
@@ -338,7 +374,7 @@
   window.nvK = window.nvK || 'pl'; mark('pl');
   setInterval(function () {
     var inRoom = !!$('lbBack');
-    var on = !inRoom && window.nvK === 'pl' && pg.style.display !== 'block';
+    var on = !inRoom && !$('mxOv') && !$('ugOv') && !$('mgHub') && window.nvK === 'pl' && pg.style.display !== 'block';
     pb.style.display = on ? 'block' : 'none';
     if (!on) po.style.display = 'none';
   }, 400);
@@ -644,7 +680,7 @@
   // 🎮 yangi Mini o'yinlar markazi (mghub.js): Xotira, Ugolki, Gomoku, Go — reyting, shohsupa, raqib qidirish, chaqiruv, qoidalar
   function hub() {
     if (window.spMgHub) return window.spMgHub();
-    var s = document.createElement('script'); s.src = '/mghub.js?v=1'; s.onload = function () { if (window.spMgHub) window.spMgHub(); }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/mghub.js?v=2'; s.onload = function () { if (window.spMgHub) window.spMgHub(); }; document.head.appendChild(s);
   }
   function miniHomeRow() {
     var m = document.getElementById('nvMemRow');
