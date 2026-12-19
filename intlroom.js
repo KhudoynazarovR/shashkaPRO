@@ -5,7 +5,8 @@ const TIMES=['1+0','1+1','3+0','3+2','5+0','5+3','10+0','10+5','15+10','30+0'];
 function createService(opts={}){
  const now=opts.now||Date.now,send=opts.send||((c,m)=>{if(c.ws&&c.ws.readyState===1)c.ws.send(JSON.stringify(m));});
  const enabled=opts.enabled||(()=>process.env.INTL100_PILOT==='1'),allowed=opts.allowed||((u)=>{const st=require('./store');const x=st.users()[u];return st.isReady()&&!!x&&!x.banned;});
- const q=new Map(),rooms=new Map(),byUser=new Map();
+ const q=new Map(),rooms=new Map(),byUser=new Map(),bots=new Map();
+ const scanEnabled=opts.scanEnabled||(()=>!!process.env.SCAN100_BIN&&process.env.INTL100_SCAN==='1'),search=opts.search||((b,t)=>require('./scan100').search(b,t));
  const uid=c=>c&&c.lb&&c.lb.tg&&/^\d+$/.test(String(c.lb.uid))?String(c.lb.uid):null;
  const name=c=>String(c.lb.name||'O‘yinchi').slice(0,40);
  function out(c,m){try{send(c,m);}catch(e){}}
@@ -24,7 +25,31 @@ function createService(opts={}){
  function active(u){return rooms.get(byUser.get(u));}
  function handle(c,m){
   if(!m||typeof m.type!=='string'||!/^i100[A-Z]/.test(m.type))return false;
-  const u=uid(c);if(!enabled()) {err(c,'100 katakli onlayn sinov hali yoqilmagan.');return true;}
+  const u=uid(c);
+  if(m.type==='i100BotStart'||m.type==='i100Bot'){
+   if(!scanEnabled()||!u||!allowed(u)){err(c,'Scan hozir mavjud emas.');return true;}
+   if(m.type==='i100BotStart'){
+    const old=bots.get(u);if(old&&old.busy){err(c,'Scan o‘ylayapti.');return true;}
+    if(bots.size>=128&&!old){err(c,'Scan mashqlari band.');return true;}
+    bots.set(u,{state:R.create(),at:now(),busy:false});return true;
+   }
+   const a=bots.get(u);if(!a||a.busy){err(c,'Scan mashqini yangilang yoki natijani kuting.');return true;}
+   try{
+    if(a.state.turn===R.W&&!a.state.result){
+     if(!Array.isArray(m.path)||m.path.length>21)throw Error('path');
+     const next=R.play(a.state,m.path);
+     if(R.hubPosition(next.board,next.turn)!==m.position)throw Error('position');
+     a.state=next;
+    }
+    if(a.state.result||a.state.turn!==R.B||R.hubPosition(a.state.board,a.state.turn)!==m.position)throw Error('position');
+   }catch(e){err(c,'Mashq holati mos emas. Yangi o‘yin oching.');return true;}
+   a.busy=true;a.at=now();const pos=m.position;
+   Promise.resolve().then(()=>search(a.state.board,a.state.turn)).then(move=>{
+    a.state=R.play(a.state,move.path);out(c,{type:'i100BotMove',position:pos,path:move.path});
+   }).catch(()=>err(c,'Scan hozir band yoki ishlamayapti. Qayta urinib ko‘ring.')).finally(()=>{a.busy=false;a.at=now();});
+   return true;
+  }
+  if(!enabled()) {err(c,'100 katakli onlayn sinov hali yoqilmagan.');return true;}
   if(!u||!allowed(u)){err(c,'Tasdiqlangan hisob bilan kiring.');return true;}
   const r=active(u);
   if(m.type==='i100Sync'){
@@ -68,7 +93,7 @@ function createService(opts={}){
   }
   return true;
  }
- function tick(){const t=now();for(const [u,a] of q)if(t-a.at>120000){q.delete(u);out(a.c,{type:'i100Idle',queued:false});}
+ function tick(){const t=now();for(const [u,a] of bots)if(!a.busy&&t-a.at>600000)bots.delete(u);for(const [u,a] of q)if(t-a.at>120000){q.delete(u);out(a.c,{type:'i100Idle',queued:false});}
   for(const [id,r] of rooms){if(r.result){if(t-r.ended>300000)rooms.delete(id);}else timeout(r);}
  }
  function onClose(c){const u=uid(c);if(!u)return;const a=q.get(u);if(a&&a.c===c)q.delete(u);const r=active(u);if(r&&r.connections.get(u)===c)r.connections.delete(u);}
