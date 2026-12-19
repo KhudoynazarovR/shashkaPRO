@@ -987,6 +987,7 @@
     elBerserk.onclick = function () {
       if (!canBerserk() || !st.connected || !st.joined || elBerserk.disabled) return;
       elBerserk.disabled = true;
+      if (window.SPSound && window.SPSound.unlock) window.SPSound.unlock();
       send({ type: "roomBerserk", roomId: roomId });
       setTimeout(function(){elBerserk.disabled = false; updateBerserk();}, 1500);
     };
@@ -2399,7 +2400,10 @@
         render();
         if (m.declined) elInfo.textContent = "❌ Durang taklifi rad etildi";
       } else if (m.type === "roomBerserk" && m.roomId === roomId) {
+        if (m.color !== "white" && m.color !== "black") return;
+        var newBerserk = !st.berserk[m.color];
         st.berserk[m.color] = true;
+        if (newBerserk && window.SPSound) window.SPSound.play("berserk");
         if (m.color === st.color) { st.berserkAllowed = false; elBerserk.disabled = false; }
         setClock(m.clock, st.clockRunning);
         render();
