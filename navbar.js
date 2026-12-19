@@ -680,7 +680,7 @@
   // 🎮 yangi Mini o'yinlar markazi (mghub.js): Xotira, Ugolki, Gomoku, Go — reyting, shohsupa, raqib qidirish, chaqiruv, qoidalar
   function hub() {
     if (window.spMgHub) return window.spMgHub();
-    var s = document.createElement('script'); s.src = '/mghub.js?v=1'; s.onload = function () { if (window.spMgHub) window.spMgHub(); }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/mghub.js?v=2'; s.onload = function () { if (window.spMgHub) window.spMgHub(); }; document.head.appendChild(s);
   }
   function miniHomeRow() {
     var m = document.getElementById('nvMemRow');
