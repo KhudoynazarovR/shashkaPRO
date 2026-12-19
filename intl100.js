@@ -88,8 +88,9 @@ function play(s,path){
  const r=apply(s.board,s.turn,path),key=positionKey(r.board,r.turn),seen={...s.seen};
  seen[key]=(seen[key]||0)+1;
  const quiet=king(s.board[r.move.from])&&!r.move.captures.length?s.quiet+1:0;
- const limit=smallEnd(r.board),endLimit=limit?Math.min(s.endLimit||limit,limit):0;
- const endPly=limit&&s.endLimit?s.endPly+1:0;
+ const limit=smallEnd(r.board),endLimit=limit;
+ // Entering a new small material class starts its own move count.
+ const endPly=limit&&limit===s.endLimit?s.endPly+1:0;
  let result=null;
  if(!legal(r.board,r.turn).length)result={winner:s.turn,reason:'no-moves'};
  else if(seen[key]>=3)result={winner:0,reason:'repetition'};
