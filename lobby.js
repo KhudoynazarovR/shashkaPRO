@@ -142,6 +142,7 @@ function pickOpening() {
 }
 
 function createLobby({ send, clients, roomsApi }) {
+  let pairSvc = null;
   // === PRESENCE: kim nima qilyapti (patch-presence.js) ===
   const _uidRooms = new Map();   // uid -> Set(roomId)  (lobbi orqali ochilgan xonalar)
   const _actSince = new Map();   // uid -> { act, since }
@@ -235,6 +236,7 @@ function createLobby({ send, clients, roomsApi }) {
   const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
   function quickAvailable(uid) {
     const id = String(uid);
+    if (typeof pairSvc !== 'undefined' && pairSvc && pairSvc.playing(id)) return false;
     if (guests.linked(id)) return false;
     const cs = connsOf(uid);
     if (!cs.some(c => c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return false;
@@ -2302,7 +2304,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (!c.lb.tg || !pairSvc) return err(c,'Juftlik sinovi mavjud emas'),true;
       try { pairSvc.action(String(uid),economy.isAdmin(uid),m); } catch(e) { err(c,e.message); } return true;
     }
-    if (pairSvc && pairSvc.playing(String(uid)) && ['lbQuick','lbChallenge','lbRespond','lbTJoin','lbSJoin','lbTblNew','lbTblSit','lbTblReady','lbFreeTblNew','lbFreeTblJoin','lbFriendNew','lbFriendJoin'].includes(m.type)) return err(c,'Juftlik turnirida o‘ynayapsiz'),true;
+    if (pairSvc && pairSvc.playing(String(uid)) && ['lbQuick','lbQuickRetry','lbChallenge','lbRespond','lbTCreate','lbTJoin','lbSCreate','lbSJoin','lbTblNew','lbTblSit','lbTblReady','lbFreeTblNew','lbFreeTblJoin','lbFriendNew','lbFriendJoin'].includes(m.type)) return err(c,'Juftlik turnirida o‘ynayapsiz'),true;
     if (m.type.startsWith('lb') && guests.isGuest(uid) && m.type !== 'lbHello') {
       if (guests.linked(uid)) return send(c.ws, { type: 'spGuestExpired' }), true;
       if (!GUEST_LOBBY_ACTIONS.has(m.type)) return err(c, 'Bu amal uchun Google yoki Telegram orqali kiring'), true;
@@ -3561,11 +3563,11 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   const pushUid = (uid, msg) => { const cs = connsOf(String(uid)).filter(c => !c.lb.inRoom); cs.forEach(c => send(c.ws, msg)); return cs.length; };   // 📲 ilova ichidagi xabar (masalan: guruh kartasidagi o'yinga do'st qo'shildi)
-  // Isolated pair pilot: opt-in on staging, no effect on current Swiss/Arena by default.
-  const pairSvc = process.env.PAIR_TOURNAMENTS==='1' ? require('./pairtour').createService({store:require('./store'),rooms:roomsApi,notify:toast,go:(uid,m)=>sendUid(uid,{type:'lbGo',reason:'tournament',...m}),changed:push,opening:pickOpening,idle:forfeitIdle,
+  // Admin-created free pilot. Set PAIR_TOURNAMENTS=0 to disable.
+  pairSvc = process.env.PAIR_TOURNAMENTS!=='0' ? require('./pairtour').createService({store:require('./store'),rooms:roomsApi,notify:toast,go:(uid,m)=>sendUid(uid,{type:'lbGo',reason:'tournament',...m}),changed:push,opening:pickOpening,idle:forfeitIdle,
     eligible:uid=>!guests.isGuest(uid)&&!/^bot(_|$)/.test(uid)&&Object.hasOwn(require('./store').users(),uid)&&!economy.isHidden(uid)&&!require('./mod.js').playText(uid),
     blocked:(a,b)=>(require('./store').users()[a]?.blocked||[]).includes(b),
-    available:uid=>!require('./mod.js').playText(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid))
+    available:uid=>!require('./mod.js').playText(uid)&&!queue.has(uid)&&!tblOf(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid))
   }):null;
   if(pairSvc)setInterval(()=>{try{pairSvc.tick();}catch(e){console.error('[pair]',e.message);}},1000).unref();
   return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
