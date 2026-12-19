@@ -6,6 +6,7 @@ function createService(opts={}){
  const now=opts.now||Date.now,send=opts.send||((c,m)=>{if(c.ws&&c.ws.readyState===1)c.ws.send(JSON.stringify(m));});
  const enabled=opts.enabled||(()=>process.env.INTL100_PILOT==='1'),allowed=opts.allowed||((u)=>{const st=require('./store');const x=st.users()[u];return st.isReady()&&!!x&&!x.banned;});
  const q=new Map(),rooms=new Map(),byUser=new Map(),bots=new Map();
+ const rate=opts.rate||((r)=>require('./intlratings').rate(r)),visible=opts.visible||((u)=>!require('./economy').isHidden(u));
  const scanEnabled=opts.scanEnabled||(()=>!!process.env.SCAN100_BIN&&process.env.INTL100_SCAN==='1'),search=opts.search||((b,t)=>require('./scan100').search(b,t));
  const uid=c=>c&&c.lb&&c.lb.tg&&/^\d+$/.test(String(c.lb.uid))?String(c.lb.uid):null;
  const name=c=>String(c.lb.name||'O‘yinchi').slice(0,40);
@@ -14,7 +15,7 @@ function createService(opts={}){
  function clock(r,t=now()){const a=r.clock.slice();if(!r.result&&r.state.turn)a[r.state.turn]=Math.max(0,a[r.state.turn]-Math.max(0,t-r.at));return a;}
  function packet(r,u){const side=r.ids.indexOf(u);return {type:'i100State',id:r.id,tc:r.tc,side:side<1?0:side,board:r.state.board,turn:r.state.turn,ply:r.state.ply,last:r.state.last||null,clock:clock(r),result:r.result,names:r.names};}
  function push(r){for(const [u,c] of r.connections)out(c,packet(r,u));}
- function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
+ function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();try{rate(r);}catch(e){console.error('[intl100 rating]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
  function timeout(r){if(!r.result&&clock(r)[r.state.turn]===0){finish(r,3-r.state.turn,'time');return true;}return !!r.result;}
  function attach(r,u,c){r.connections.set(u,c);out(c,packet(r,u));}
  function start(a,b,tc){
@@ -59,11 +60,11 @@ function createService(opts={}){
    return true;
   }
   if(m.type==='i100Live'){
-   const list=[];for(const x of rooms.values())if(!x.result&&list.length<12)list.push({id:x.id,names:x.names,board:x.state.board,turn:x.state.turn,tc:x.tc,ply:x.state.ply,clock:clock(x)});
+   const list=[];for(const x of rooms.values())if(!x.result&&list.length<12&&x.ids.slice(1).every(visible))list.push({id:x.id,names:x.names,board:x.state.board,turn:x.state.turn,tc:x.tc,ply:x.state.ply,clock:clock(x)});
    out(c,{type:'i100Live',list});return true;
   }
   if(m.type==='i100Watch'){
-   const x=rooms.get(String(m.id||''));if(x){timeout(x);out(c,packet(x,u));}else err(c,'O‘yin topilmadi.');return true;
+   const x=rooms.get(String(m.id||''));if(x&&(x.ids.includes(u)||x.ids.slice(1).every(visible))){timeout(x);out(c,packet(x,u));}else err(c,'O‘yin topilmadi.');return true;
   }
   if(m.type==='i100Cancel'){q.delete(u);out(c,{type:'i100Idle',queued:false});return true;}
   if(m.type==='i100Queue'){
