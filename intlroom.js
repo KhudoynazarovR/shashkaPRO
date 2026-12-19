@@ -4,7 +4,7 @@ const R=require('./intl100'),crypto=require('node:crypto');
 const TIMES=['1+0','1+1','3+0','3+2','5+0','5+3','10+0','10+5','15+10','30+0'];
 function createService(opts={}){
  const now=opts.now||Date.now,send=opts.send||((c,m)=>{if(c.ws&&c.ws.readyState===1)c.ws.send(JSON.stringify(m));});
- const enabled=opts.enabled||(()=>process.env.INTL100_PILOT==='1'),allowed=opts.allowed||(()=>true);
+ const enabled=opts.enabled||(()=>process.env.INTL100_PILOT==='1'),allowed=opts.allowed||((u)=>{const st=require('./store');const x=st.users()[u];return st.isReady()&&!!x&&!x.banned;});
  const q=new Map(),rooms=new Map(),byUser=new Map();
  const uid=c=>c&&c.lb&&c.lb.tg&&/^\d+$/.test(String(c.lb.uid))?String(c.lb.uid):null;
  const name=c=>String(c.lb.name||'O‘yinchi').slice(0,40);
@@ -30,7 +30,7 @@ function createService(opts={}){
   if(m.type==='i100Sync'){
    if(r){timeout(r);attach(r,u,c);}
    else if(typeof m.id==='string'&&rooms.has(m.id)){const old=rooms.get(m.id);if(old.ids.includes(u)){out(c,packet(old,u));}else err(c,'O‘yin topilmadi.');}
-   else out(c,{type:'i100Idle',queued:q.has(u)});
+   else {const a=q.get(u);if(a)a.c=c;out(c,{type:'i100Idle',queued:!!a});}
    return true;
   }
   if(m.type==='i100Live'){
@@ -38,7 +38,7 @@ function createService(opts={}){
    out(c,{type:'i100Live',list});return true;
   }
   if(m.type==='i100Watch'){
-   const x=rooms.get(String(m.id||''));if(x)out(c,packet(x,u));else err(c,'O‘yin topilmadi.');return true;
+   const x=rooms.get(String(m.id||''));if(x){timeout(x);out(c,packet(x,u));}else err(c,'O‘yin topilmadi.');return true;
   }
   if(m.type==='i100Cancel'){q.delete(u);out(c,{type:'i100Idle',queued:false});return true;}
   if(m.type==='i100Queue'){
