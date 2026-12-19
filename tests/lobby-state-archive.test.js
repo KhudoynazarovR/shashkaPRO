@@ -16,7 +16,8 @@ test('server: archive goes once per change to new apps, always to old apps',()=>
 });
 test('client: announces archV and keeps the saved archive between states',()=>{
   const s=src('lobbyclient.js');
-  assert(s.includes('presenceV: 1, archV: 1'));
+  assert(s.includes('presenceV: 2, archV: 1'));
+  assert(src('lobby.js').includes('m.presenceV === 1 || m.presenceV === 2'));
   const line=section(s,'if (m.tArch) archT = m.tArch;','   // 📦');
   const ctx={archT:null};const run=m=>{vm.runInNewContext('(function(m){'+line+'})',ctx)(m);return m;};
   // vm konteksti archT ni o'zida saqlashi uchun global orqali
