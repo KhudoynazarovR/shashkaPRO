@@ -3,6 +3,8 @@ name: Deploy ShashkaPRO to Contabo
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +16,7 @@ concurrency:
 
 jobs:
   test:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -25,13 +27,16 @@ jobs:
       - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
       - run: |
           node --check server.js
+          node --check lobby.js
+          node --check pairview.js
+          node --check pairtour.js
           node --test tests/*.test.js
           bash -n ops/contabo-deploy.sh
           bash -n ops/configure-contabo-deploy.sh
           bash -n ops/configure-contabo-pull.sh
 
   deploy:
-    if: vars.CONTABO_HOST != ''
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CONTABO_HOST != ''
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 15
