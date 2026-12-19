@@ -593,6 +593,23 @@ function handle(req, res, url) {
     const _tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN) ||
       (url.searchParams.get('cat') === 'bots' ? guests.verify(req.headers['x-init-data']) : null);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
+    const miniCat = url.searchParams.get('cat');
+    if (['ug','mm','go','gomoku'].includes(miniCat)) {
+      const MG = require('./mgplay.js'), us = store.users(), uid = String(_tg.id);
+      const rows = MG.board(miniCat).filter(x => {
+        const u = us[x.uid];
+        return !!u && !u.banned && (String(x.uid) === uid || !isHidden(x.uid,u));
+      }).map(x => {
+        const v = MG.pub(miniCat,x.uid), u = us[x.uid];
+        return { id:String(x.uid), name:x.name, r:x.r, prov:!!x.p, n:x.n,
+          w:v.w, l:v.l, dr:v.d, pct:v.n ? Math.round(v.w*100/v.n) : 0,
+          hasAv:!!x.av, premium:!!store.isPremium(u) };
+      });
+      const m = MG.pub(miniCat,uid), pos = rows.findIndex(x => x.id === uid);
+      send(res,200,{cat:miniCat,list:rows.slice(0,100),total:rows.length,
+        me:{pos:pos<0?null:pos+1,r:m.r,prov:!!m.p,n:m.n,hasAv:!!store.avOf(us[uid]||{}),name:(us[uid]||{}).name||''}});
+      return true;
+    }
     const G = require('./glicko.js'); G.ensure();
     const _q = new URL(req.url, 'http://x').searchParams, cat = G.CATS.includes(_q.get('cat')) ? _q.get('cat') : (_q.get('cat') === 'bots' ? 'bots' : 'blits'), f = _q.get('f') || 'all';
     const _id = String(_tg.id), us = store.users(), me = us[_id] || {};
