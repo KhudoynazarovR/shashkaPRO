@@ -31,3 +31,26 @@ test('repaired tournament returns to the next snapshot', () => {
   safe([t], () => { throw Error('broken again'); });
   assert.equal(logs.length, 2);
 });
+
+test('initial presence optionally carries a bounded visible player list independent of full snapshot', () => {
+  const start=source.indexOf('  function initialPresence('),end=source.indexOf('  function hello(',start);
+  const rows=[{uid:'1'},{uid:'adminBot',adm:1},...Array.from({length:90},(_,i)=>({uid:'p'+i}))];
+  const fn=new Function('economy','playersList','friendState','lbClients',source.slice(start,end)+';return initialPresence')(
+    {isAdmin:()=>false},()=>rows,()=>({friends:[{online:true}]}),()=>[]);
+  const legacy=fn({lb:{uid:'1'}},false),preview=fn({lb:{uid:'1'}},true);
+  assert.equal(legacy.players,undefined);
+  assert.equal(preview.visible,91);assert.equal(preview.players.length,80);
+  assert(!preview.players.some(p=>p.adm));assert.equal(preview.me,'1');
+});
+test('simul publication isolates a broken record from valid records',()=>{
+  const {safe,logs}=setup();
+  assert.deepEqual(safe([{id:'bad'},{id:'good'}],t=>{if(t.id==='bad')throw Error('broken');return t},'simul'),['{"id":"good"}']);
+  assert.equal(logs[0][0],'[lobby] simul publish failed:');
+});
+test('client accepts the initial player preview but keeps it read-only until full state',()=>{
+  const client=fs.readFileSync(path.join(__dirname,'..','lobbyclient.js'),'utf8');
+  assert(client.includes('presenceV: 2, archV: 1'));
+  assert(client.includes('if (Array.isArray(m.players)) plCache ='));
+  assert(client.includes('var fromCache = !hasLobbyState && !!plCache'));
+  assert(client.includes('Jonli holat yangilanmoqda'));
+});

@@ -782,7 +782,7 @@ function createLobby({ send, clients, roomsApi }) {
     c.lb.clSent = j;
     return { clubs: cl };
   }
-  function visibleSimuls(test) { const list=[...simuls.values()].filter(x=>!x.hiddenAt&&!!x.test===test); return list.filter(x=>['reg','running'].includes(x.status)).concat(list.filter(x=>!['reg','running'].includes(x.status)).sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0)).slice(0,test?10:50)).map(pubSimul); }
+  function visibleSimuls(test) { const list=[...simuls.values()].filter(x=>!x.hiddenAt&&!!x.test===test); const selected=list.filter(x=>['reg','running'].includes(x.status)).concat(list.filter(x=>!['reg','running'].includes(x.status)).sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0)).slice(0,test?10:50)); return safePublicTours(selected, pubSimul, 'simul').map(x=>JSON.parse(x)); }
   function archivedTours(kind) {
     return [...tournaments.values()].filter(t => {
       if (t.status !== 'finished' || t.hiddenAt) return false;
@@ -796,7 +796,7 @@ function createLobby({ send, clients, roomsApi }) {
   // va «Qatnashish»/«Pauza» javobi kechikardi.
   // A broken tournament must never block the shared lobby snapshot.
   const tourPublishErrors = new WeakMap();
-  function safePublicTours(list, publish) {
+  function safePublicTours(list, publish, kind = 'tournament') {
     const out = [];
     for (const t of list) {
       try {
@@ -809,7 +809,7 @@ function createLobby({ send, clients, roomsApi }) {
         const now = Date.now(), last = tourPublishErrors.get(t);
         if (last == null || now - last >= 60000) {
           tourPublishErrors.set(t, now);
-          console.error('[lobby] tournament publish failed:', t.id, e.stack || e.message);
+          console.error('[lobby] ' + kind + ' publish failed:', t.id, e.stack || e.message);
         }
       }
     }
@@ -2151,13 +2151,15 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   // ---------- xabarlar ----------
-  // Count-only first reply; no tournament, room history or presence enrichment.
-  function initialPresence(c) {
+  // Lightweight first reply; no tournament, room history or presence enrichment.
+  function initialPresence(c, withPlayers) {
     const uid = c.lb.uid, admin = economy.isAdmin(uid);
     const players = playersList(true);
     const f = friendState(uid, new Set(lbClients().map(x => String(x.lb.uid)))).friends;
-    return { type: 'lbPresence', visible: players.filter(p => !p.adm || admin).length,
-      all: players.length, friends: f.length, friendsOnline: f.filter(p => p.online).length };
+    const visible = players.filter(p => !p.adm || admin);
+    return { type: 'lbPresence', visible: visible.length,
+      all: players.length, friends: f.length, friendsOnline: f.filter(p => p.online).length,
+      ...(withPlayers ? { me: uid, players: visible.slice(0, 80) } : {}) };
   }
 
   function hello(c, m) {
@@ -2179,7 +2181,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     c.lb = { uid, name, tg, inRoom: !!m.inRoom, archV: m.archV === 1 };
     if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name, _campaignStart:campaignStart }, false); } catch (e) {} }
-    if (m.presenceV === 1 && !c.lb.inRoom) { try { send(c.ws, initialPresence(c)); } catch (e) {} }
+    if ((m.presenceV === 1 || m.presenceV === 2) && !c.lb.inRoom) { try { send(c.ws, initialPresence(c, m.presenceV === 2)); } catch (e) {} }
     for (const t of tournaments.values()) { const p = t.players.get(uid); if (p) p.name = name; }
     stateNow(c);   // o'yinchilar ro'yxati darhol (ilgari push taymeri 250–1500 ms kutilardi)
     push();
