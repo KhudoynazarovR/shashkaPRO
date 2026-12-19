@@ -594,6 +594,7 @@ function handle(req, res, url) {
       (url.searchParams.get('cat') === 'bots' ? guests.verify(req.headers['x-init-data']) : null);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const miniCat = url.searchParams.get('cat');
+    if(process.env.INTL100_PILOT==='1'&&['intl_bullet','intl_blits','intl_rapid'].includes(miniCat)){send(res,200,require('./intlratings').view(miniCat.slice(5),String(_tg.id)));return true;}
     if (['ug','mm','go','gomoku'].includes(miniCat)) {
       const MG = require('./mgplay.js'), us = store.users(), uid = String(_tg.id);
       const rows = MG.board(miniCat).filter(x => {
