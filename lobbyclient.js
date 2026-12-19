@@ -2290,7 +2290,8 @@ document.head.appendChild(_as); }
 })();
 
 ;(function () {
-  var list = [], ugList = [], sig = "", box = null, n = 0;
+  var list = [], sig = "", box = null, n = 0;
+  var ugList = [];
   var COL = { "1+1": "#c0605f", "2+2": "#6aaed4", "3+2": "#6aaed4", "5+3": "#88aa3c", "7+5": "#88aa3c" };
   // jonli stol kartasidagi kichik emoji ikonlar
   var LVE = { bot: "🤖", rocket: "🚀", zap: "⚡", timer: "⏱️", eye: "👁" };
