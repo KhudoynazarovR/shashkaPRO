@@ -148,7 +148,7 @@
   pb.id = 'nvPlayBtn'; pb.textContent = '▶ O‘ynash';
   document.body.appendChild(pb);
   var chip = document.createElement('button');
-  chip.id = 'nvTcChip';
+  chip.id = 'nvTcChip'; chip.setAttribute('aria-label','Vaqt nazoratini tanlash');
   document.body.appendChild(chip);
   var cssC = document.createElement('style');
   cssC.textContent = '#nvPlayBtn{right:116px!important}#nvTcChip{position:fixed;right:16px;width:92px;bottom:calc(68px + env(safe-area-inset-bottom));height:54px;border:0;border-radius:14px;background:#1f2147;color:#fff;font:800 16px system-ui,sans-serif;box-shadow:0 5px 0 #0e0f2a;display:flex;align-items:center;justify-content:center}';
@@ -156,6 +156,29 @@
   var gameOpts = { sh: ['Shashka', ['3+2']], ug: ['Ugolki', ['3+2','5+3','10+0']], mm: ['Xotira', ['30','2+2','3+2','5+3']], gomoku: ['Gomoku', ['1+1','3+2','5+3']], go: ['Go 9×9', ['3+2','5+3','10+5']] };
   var game = 'sh', miniLoading = false;
   try { var savedGame = localStorage.getItem('nvGame'); if (Object.prototype.hasOwnProperty.call(gameOpts,savedGame)) game = savedGame; } catch(e) {}
+  // Self-contained vector previews: no downloads or extra requests on home.
+  function dockGameIcon(g) {
+    var h='<svg class="nvGameIcon" viewBox="0 0 80 80" aria-hidden="true" focusable="false">';
+    if(g==='sh'||g==='ug'){
+      h+='<rect width="80" height="80" rx="5" fill="#684727"/>';
+      for(var i=0;i<64;i++){
+        var x=i%8,y=i>>3,dark=(x+y)%2===1;
+        h+='<rect x="'+(2+x*9.5)+'" y="'+(2+y*9.5)+'" width="9.5" height="9.5" fill="'+(dark?'#b48761':'#efd9b1')+'"/>';
+        if(g==='sh' ? dark&&(y<3||y>=5) : (y<3&&x<4)||(y>=5&&x>=4)){
+          var white=g==='ug'?y<3:y>=5,cx=6.75+x*9.5,cy=6.75+y*9.5;
+          h+='<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="'+(white?'#fffaf2':'#242428')+'" stroke="'+(white?'#aa9e8f':'#66666b')+'" stroke-width=".6"/><circle cx="'+cx+'" cy="'+cy+'" r="2.5" fill="none" stroke="'+(white?'#d7cfc3':'#535358')+'" stroke-width=".6"/>';
+        }
+      }
+    } else if(g==='mm'){
+      for(var j=0;j<4;j++)h+='<rect x="'+(6+(j%2)*36)+'" y="'+(6+(j>>1)*36)+'" width="32" height="32" rx="5" fill="'+(j===0||j===3?'#b6a4f8':'#5a55a5')+'"/><circle cx="'+(22+(j%2)*36)+'" cy="'+(22+(j>>1)*36)+'" r="7" fill="#e9e4ff"/>';
+    } else {
+      h+='<rect width="80" height="80" rx="5" fill="#d9ad78"/>';
+      for(var k=0;k<7;k++){var a=10+k*10;h+='<path d="M10 '+a+'H70 M'+a+' 10V70" stroke="#926945" stroke-width="1"/>';}
+      h+='<circle cx="30" cy="30" r="6" fill="#26262a"/><circle cx="40" cy="40" r="6" fill="#fff8ec"/><circle cx="50" cy="30" r="6" fill="#26262a"/>';
+      if(g==='gomoku')h+='<circle cx="40" cy="30" r="6" fill="#26262a"/>';
+    }
+    return h+'</svg>';
+  }
   function miniTime(g) {
     var l = gameOpts[g][1], t = ''; try { t = localStorage.getItem('mgTc_' + g); } catch(e) {}
     return l.indexOf(t) >= 0 ? t : g === 'go' ? '5+3' : l[0];
@@ -175,7 +198,7 @@
   }
   chip.onclick = function () { if(game==='sh') tcSheet(); else miniSheet(); };
   function chipDraw() {
-    try { window.__nvTc = TC; window.__nvPos = POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = POS; } catch (e) {} var t = '<span style="text-align:center;line-height:1.2">⏱ ' + (game==='sh' ? tcLabel(TC) : miniTime(game)==='30' ? '30 s' : tcLabel(miniTime(game))) + (game==='sh' && POS === 'idf' ? '<br><small style="font-size:11px;opacity:.8">IDF 780</small>' : '') + '</span>'; if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }
+    try { window.__nvTc = TC; window.__nvPos = POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = POS; } catch (e) {} var t = '<span class="nvClockIcon" aria-hidden="true">⏱</span><span class="nvClockText">' + (game==='sh' ? tcLabel(TC) : miniTime(game)==='30' ? '30 s' : tcLabel(miniTime(game))) + ' <i aria-hidden="true">⌄</i></span>' + (game==='sh' && POS === 'idf' ? '<small>IDF 780</small>' : ''); if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }
     var cs = getComputedStyle(pb); chip.style.zIndex = cs.zIndex;
     chip.style.display = (cs.display === 'none' || cs.visibility === 'hidden') ? 'none' : 'flex';
   }
@@ -321,12 +344,12 @@
   var dk = document.createElement('div'); dk.id = 'nvDock'; document.body.appendChild(dk);
   var cssQ = document.createElement('style');
   cssQ.textContent = '#nvDock{position:fixed;left:0;right:0;bottom:0;height:calc(136px + env(safe-area-inset-bottom));z-index:99996;background:linear-gradient(180deg,transparent 0,var(--spNav,#10112a) 16px);display:none}#nvPlayBtn[style*="display: block"]~#nvDock{display:block}' +
-    '#nvPlayBtn{right:178px!important;border-radius:14px 0 0 14px!important;font-size:clamp(15px,4.7vw,22px)}#nvTcChip{width:76px!important;right:102px!important;font-size:14px!important;padding:0!important;background:linear-gradient(#7fb847,#5f9a2f)!important;box-shadow:0 5px 0 #3f6f1c!important;border-left:1px solid rgba(255,255,255,.4)!important;border-radius:0 14px 14px 0!important}#nvMore{position:fixed;right:16px;width:78px;bottom:calc(68px + env(safe-area-inset-bottom));height:54px;border:0;border-radius:14px;background:linear-gradient(145deg,#454281,#282651);color:#fff;font:800 12px system-ui,sans-serif;box-shadow:0 5px 0 #0e0f2a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px}#nvMore span{font-size:18px;line-height:1}';
+    '#nvPlayBtn{right:calc(24px + clamp(74px,21vw,84px) + clamp(68px,20vw,82px))!important;height:60px!important;border-radius:14px 0 0 14px!important;font-size:clamp(15px,4.7vw,22px)}#nvTcChip{width:clamp(68px,20vw,82px)!important;right:calc(24px + clamp(74px,21vw,84px))!important;height:60px!important;font-size:14px!important;padding:0!important;box-sizing:border-box;background:linear-gradient(#7fb847,#5f9a2f)!important;box-shadow:0 5px 0 #3f6f1c!important;border-left:1px solid rgba(255,255,255,.4)!important;border-radius:0 14px 14px 0!important;flex-direction:column;gap:1px;line-height:1.05}#nvTcChip.nvSearching{background:linear-gradient(#f5a524,#e07b00)!important;box-shadow:0 5px 0 #9a5300!important}#nvTcChip .nvClockIcon{font-size:15px}#nvTcChip .nvClockText{white-space:nowrap;font-size:13px}#nvTcChip i{font-style:normal;opacity:.85}#nvTcChip small{font-size:10px}#nvMore{position:fixed;right:16px;width:clamp(74px,21vw,84px);bottom:calc(68px + env(safe-area-inset-bottom));height:60px;border:1px solid rgba(188,185,238,.18);border-radius:14px;background:linear-gradient(145deg,#454281,#282651);color:#fff;font:800 12px system-ui,sans-serif;box-shadow:0 5px 0 #0e0f2a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;padding:2px;box-sizing:border-box}#nvMore .nvGameIcon{width:29px;height:29px;display:block;flex:none}#nvMore .nvGameName{font-size:12px;line-height:1;white-space:nowrap}#nvFrS .nvGameIcon{width:42px;height:42px;flex:none;border-radius:5px}#nvFrS .nvPickName{font-size:16px;flex:1}#nvFrS .nvPickOn{border:1px solid #818bc6;background:#353b73}#nvFrS .nvPickCheck{font-size:18px;color:#a6e379}';
   document.head.appendChild(cssQ);
   mb.onclick = function () {
     var old=$('nvFrS'); if(old) old.remove();
     var d=document.createElement('div'); d.id='nvFrS';
-    d.innerHTML='<div><div style="display:flex;align-items:center"><b style="font-size:20px">O‘yin turini tanlang</b><button data-x="1" style="margin-left:auto;background:none;border:0;color:#fff;font-size:24px">✕</button></div>'+Object.keys(gameOpts).map(function(g){return '<button class="it" data-g="'+g+'">'+gameOpts[g][0]+(game===g?' ✓':'')+'</button>';}).join('')+'</div>';
+    d.innerHTML='<div><div style="display:flex;align-items:center"><b style="font-size:20px">O‘yin turini tanlang</b><button data-x="1" style="margin-left:auto;background:none;border:0;color:#fff;font-size:24px">✕</button></div>'+Object.keys(gameOpts).map(function(g){return '<button class="it'+(game===g?' nvPickOn':'')+'" data-g="'+g+'" aria-pressed="'+(game===g)+'">'+dockGameIcon(g)+'<span class="nvPickName">'+gameOpts[g][0]+'</span>'+(game===g?'<span class="nvPickCheck">✓</span>':'')+'</button>';}).join('')+'</div>';
     document.body.appendChild(d);
     d.onclick=function(e){var b=e.target.closest('[data-g],[data-x]');if(e.target===d || b){if(b&&b.hasAttribute('data-g'))selectGame(b.getAttribute('data-g'));d.remove();}};
   };
@@ -340,11 +363,12 @@
   function pbDraw() {
     var s = st() || {}, mq=window.spMgQuickState&&window.spMgQuickState(), q=game==='sh'?!!s.inQueue:!!(mq&&mq.g===game);
     var t = q ? '⏳ Bekor qilish' : '▶ O‘ynash';
-    var label='<span>▦</span>'+gameOpts[game][0]+' ⌄'; if(mb._label!==label){mb._label=label;mb.innerHTML=label;}
+    var label=dockGameIcon(game)+'<span class="nvGameName">'+gameOpts[game][0]+' ⌄</span>'; if(mb._label!==label){mb._label=label;mb.innerHTML=label;}
     if (pb.textContent !== t) pb.textContent = t;
     pb.style.background = q ? 'linear-gradient(#f5a524,#e07b00)' : '';
     pb.style.boxShadow = q ? '0 5px 0 #9a5300' : '';
     pb.style.fontSize = q ? '15px' : '';
+    chip.classList.toggle('nvSearching',q);
     var cs = getComputedStyle(pb);
     mb.style.zIndex = cs.zIndex;
     mb.style.display = (cs.display === 'none' || cs.visibility === 'hidden') ? 'none' : 'flex';
