@@ -1,3 +1,4 @@
+(function(root){
 'use strict';
 // Original JS implementation of the published international draughts rules.
 // Reference: https://lidraughts.org/variant/standard (FMJD standard).
@@ -107,4 +108,6 @@ function hubMove(b,t,str){
  if(!matches.length)throw Error('illegal Scan move');
  return matches[0];
 }
-module.exports={W,B,WK,BK,rc,sq,initial,legal,apply,create,play,hubPosition,hubMove};
+const api={W,B,WK,BK,rc,sq,initial,legal,apply,create,play,hubPosition,hubMove};
+if(typeof module==='object'&&module.exports)module.exports=api;else root.SPIntl100=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
