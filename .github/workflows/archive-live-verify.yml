@@ -1,0 +1,21 @@
+name: Archive live read-only verification
+on:
+  push:
+    branches: [diagnostic-archive-live-20261220]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify public server and archive asset
+        run: |
+          set -eu
+          curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "https://shashkapro.uz/health?archive_check=${GITHUB_RUN_ID}" -o /tmp/health.json
+          node -e 'const h=require("/tmp/health.json"); console.log("health ok:",h.ok,"active games:",h.live ?? "unknown"); if(h.ok!==true)process.exit(1)'
+          curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "https://shashkapro.uz/menu.js?archive_check=${GITHUB_RUN_ID}" -o /tmp/menu.js
+          node --check /tmp/menu.js
+          sha256sum menu.js /tmp/menu.js
+          if cmp -s menu.js /tmp/menu.js; then echo 'Live archive asset identical to tested main'; else echo 'Live archive asset differs from tested main'; exit 1; fi
