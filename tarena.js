@@ -208,7 +208,7 @@
     P.innerHTML = '<div class="taTop"><button class="taBk" id="taBk">←</button><div class="taTt"><b id="taNm"></b><small id="taSub"></small></div><div class="taCd" id="taCd"></div></div>' +
       '<div class="taSc" id="taSc"><div id="taPod"></div><div id="taClubs"></div>' +
       '<div class="taBar"><button class="n" data-a="me" title="Meni top">🔍</button><button class="n" data-a="first">⏮</button><button class="n" data-a="prev">◀</button><span class="taPg" id="taPg"></span><button class="n" data-a="next">▶</button><button class="n" data-a="last">⏭</button><span id="taJw" class="taJwIn"></span></div><div id="taMenu" style="display:none"></div>' +
-      '<div id="taWt"></div><div id="taRows"></div>' +
+      '<div id="taWt"></div><div id="taChatTop" style="padding:6px 10px;text-align:right"><button id="taChatToggle" type="button" aria-expanded="false" style="border:0;border-radius:8px;padding:8px 12px;background:rgba(255,255,255,.10);color:inherit;font:600 13px system-ui">💬 Turnir chati</button></div><div id="taRows"></div>' +
       '<div class="taCard" id="taInfo"></div>' +
       '<div class="taCard"><details><summary>ℹ️ Arena qoidalari</summary><div class="taRl" id="taRules" style="margin-top:10px">' + RULES + '</div></details></div>' +
       '<div class="taCard" id="taFeatC" style="display:none"><h4>📺 Yetakchi o‘yin</h4><div id="taFeat"></div></div>' +
@@ -216,6 +216,15 @@
       '<div class="taCard" id="taChC"><h4 class="cHd">💬 Chat <span id="taChN"></span><label class="cSw" title="Chatni yoqish/o‘chirish"><input type="checkbox" id="taChX" checked><i></i></label></h4><div class="taCh" id="taCh"></div><div id="taRp" class="cRp" style="display:none"></div><div class="taCi"><input id="taTx" maxlength="200" placeholder="Xabar yozing…"><button id="taSd">➤</button></div><div class="cFt">Chatda odob saqlang!</div></div>' +
       '</div>';
     document.body.appendChild(P);
+    g('taChatTop').insertAdjacentElement('afterend',g('taChC'));
+    var chatCard=g('taChC'),chatToggle=g('taChatToggle');
+    chatCard.hidden=true;chatCard.style.margin='0 10px 6px';
+    chatToggle.onclick=function(){
+      chatCard.hidden=!chatCard.hidden;chatToggle.setAttribute('aria-expanded',String(!chatCard.hidden));
+      chatToggle.textContent=chatCard.hidden?'💬 Turnir chati':'✕ Chatni yopish';
+      if(!chatCard.hidden){g('taChX').checked=true;chatCard.classList.remove('cols');g('taCh').scrollTop=g('taCh').scrollHeight;}
+    };
+    var chatStyle=document.createElement('style');chatStyle.textContent='#taP #taChC[hidden],#taP #taChatTop[hidden]{display:none!important}';document.head.appendChild(chatStyle);
     g('taBk').onclick = close;
     g('taSd').onclick = chat;
     g('taChX').onchange = function () { g('taChC').classList.toggle('cols', !this.checked); };
@@ -554,7 +563,7 @@
 
   function renderChat(t) {
     window.__taLastT = t;
-    var cc0 = g('taChC'); if (cc0) cc0.style.display = t.chatOff ? 'none' : '';
+    var cc0 = g('taChC'); if (cc0) cc0.style.display = t.chatOff ? 'none' : ''; g('taChatTop').hidden=!!t.chatOff;
     var c = t.chat || [], u = me(), box = g('taCh'), isCr = String(t.creatorUid) === u || !!window.__isAdmin;
     g('taChN').textContent = c.length ? '(' + c.length + ')' : '';
     var bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -630,6 +639,7 @@
   function open(id) {
     if(cur)close();
     build(); cur = String(id); pauseGuardUntil=0; hallEpoch=null;hallEnabled=false;hallPaused=false;hallSentAt=0; window.__tvCur = cur; page = -1; sigMain = ''; sigChat = ''; sigFeat = ''; peek = null;
+    g('taChC').hidden=true;g('taChatToggle').textContent='💬 Turnir chati';g('taChatToggle').setAttribute('aria-expanded','false');
     GSK = null; document.body.classList.add('taOn'); P.classList.add('on'); g('taSc').scrollTop = 0; render();
     if (timer) clearInterval(timer);
     var k = 0; timer = setInterval(function () { render(); if (++k % 3 === 0) askPeek(); }, 1000);
