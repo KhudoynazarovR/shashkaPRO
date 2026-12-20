@@ -84,11 +84,11 @@
     '#taP .taPav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:1}' +
     '#taP .taPav em{position:absolute;right:-4px;bottom:-4px;z-index:2;font-size:20px;display:block;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}' +
     '#taP .taPod .p1 .taPav{width:66px;height:66px;box-shadow:0 0 0 3px rgba(255,215,106,.55)}' +
-    '#taP .taFt{display:grid;grid-template-columns:repeat(8,1fr);width:100%;max-width:360px;margin:6px auto;border:4px solid #7a4016;border-radius:4px;box-sizing:border-box}' +
+    '#taP #taFeatC{margin:10px 0 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}#taP #taFeatC h4{padding:0 8px}#taP .taFt{display:grid;grid-template-columns:repeat(8,1fr);width:100%;max-width:560px;aspect-ratio:1;margin:0 auto;border:0;border-radius:0;box-shadow:none;box-sizing:border-box}' +
     '#taP .taFt i{aspect-ratio:1;display:flex;align-items:center;justify-content:center}#taP .taFt i.l{background:#f3bb86}#taP .taFt i.d{background:#7b2f13}' +
     '#taP .taFt u{display:block;width:80%;height:80%;border-radius:50%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35),0 1px 2px #0008;position:relative}' +
     '#taP .taFt u.w{background:#efefeb}#taP .taFt u.b{background:#232327}#taP .taFt u.k::after{content:"K";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:70%;color:#f5b72b}' +
-    '#taP .taFp{display:flex;justify-content:space-between;align-items:center;font-size:14px;max-width:360px;margin:0 auto}' +
+    '#taP .taFp{display:flex;justify-content:space-between;align-items:center;font-size:14px;max-width:560px;margin:0 auto;padding:3px 6px;box-sizing:border-box}' +
     '#taP .taFp b{font-weight:600}#taP .taFp small{color:var(--spMute,#b9ab98)}#taP .taFp .c{background:rgba(0,0,0,.35);border-radius:6px;padding:2px 8px;font-weight:700}' +
     '#taP .taW{display:block;width:100%;max-width:360px;margin:10px auto 0;border:0;border-radius:10px;padding:10px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;font-size:14px}' +
     '#taP .taTg{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.09)}' +
@@ -260,6 +260,7 @@
       else if (a === 'join') {
         // ⏳ ikki marta bosish: javob kelguncha tugma qulf (aks holda o'sha joyda paydo bo'lgan PAUZA bosilib ketardi)
         if (joinWait && Date.now() - joinWait.at < 6000) return;
+        hallEpoch=null;hallSentAt=0;hallPaused=false;
         joinWait = { tid: cur, at: Date.now() };
         setTimeout(function () { if (joinWait && Date.now() - joinWait.at >= 6000) { joinWait = null; sigMain = ''; render(); } }, 6100);
         if (t.flag) {   // 🏳️ bayroqli: viloyat tanlanmagan bo'lsa — avval tanlash
@@ -274,7 +275,11 @@
           }).catch(function () { send({ type: 'lbTJoin', tid: tid0 }); });
         } else send({ type: 'lbTJoin', tid: cur });
       }
-      else if (a === 'pause') { if (confirm('Pauza qilasizmi? Yangi o‘yinga juftlanmaysiz, ochkolaringiz saqlanadi.')) send({ type: 'lbTLeave', tid: cur }); }
+      else if(a==='pause'){
+        hallPaused=true;var l0=L();if(l0&&l0.arenaHall)l0.arenaHall(cur,false,hallEpoch);
+        hallEnabled=false;hallEpoch=null;hallSentAt=0;
+        send({type:'lbTLeave',tid:cur});
+      }
       else if (a === 'invite' && St()?.me?.adm) { send({ type: 'lbTInvite', tid: cur }); }
       else if (a === 'ann' && St()?.me?.adm) { send({ type: 'lbTAnnList', tid: cur }); }
       else if (a === 'cancel') { if (confirm('Turnir o‘chirilsinmi? E’lon kanal va guruhlardan ham o‘chiriladi.')) send({ type: 'lbTCancel', tid: cur }); }
@@ -314,10 +319,25 @@
   function plist(t) { var ps = t.players || []; if (t.status !== 'finished') return ps; return ps.filter(function (p) { return p.games > 0; }).concat(ps.filter(function (p) { return !(p.games > 0); })); }   // tugaganda: o‘ynaganlar oldin, o‘ynamaganlar o‘rinsiz
   function myIdx(t) { var u = me(), ps = plist(t); for (var i = 0; i < ps.length; i++) if (String(ps[i].uid) === u) return i; return -1; }
 
+  var hallEpoch=null,hallSentAt=0,hallEnabled=false,hallPaused=false;
+  function syncArenaHall(t,force) {
+    var l=L(),u=me();
+    if(!l||!l.arenaHall||!t||t.mixArena||(t.game&&t.game!=='sh'))return;
+    var p=(t.players||[]).find(function(x){return String(x.uid)===u;});
+    if(p&&!p.withdrawn&&!p.busy&&hallEpoch===null)hallEpoch=Number(p.hallEpoch)||0;
+    var enabled=!!(P&&P.classList.contains('on')&&!document.hidden&&!document.getElementById('rcFrameOv')&&
+      !hallPaused&&p&&!p.withdrawn&&!p.busy&&hallEpoch===(Number(p.hallEpoch)||0)&&!t.ending&&(t.status==='reg'||t.status==='running'));
+    var now=Date.now();
+    if(force||enabled!==hallEnabled||(enabled&&now-hallSentAt>=2500)){
+      if(l.arenaHall(t.id,enabled,hallEpoch)){hallEnabled=enabled;hallSentAt=now;}
+    }
+  }
+  document.addEventListener('visibilitychange',function(){if(cur)syncArenaHall(findT(cur),true);});
   function render() {
     if (!P || !cur) return;
     var t = findT(cur), now = Date.now();
     if (!t) { g('taSub').textContent = 'Turnir topilmadi yoki bekor qilingan'; return; }
+    syncArenaHall(t,false);
     g('taNm').textContent = '🏆 ' + t.name;
     var cd = '', sub = '';
     if (t.status === 'reg') { cd = t.startAt ? fmt(t.startAt - now) : ''; sub = t.startAt ? 'Boshlanishiga' : 'Ro‘yxat ochiq'; }
@@ -491,7 +511,7 @@
     var wt = '', SPIN = '<span class="taSp">' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (k) { return '<i style="transform:rotate(' + k * 45 + 'deg);opacity:' + (1 - k * 0.12).toFixed(2) + '"></i>'; }).join('') + '</span>';
     if (t.status === 'running' && mp && mp.withdrawn && !t.ending) wt = '⏸ <b>Siz pauzadasiz.</b> Yangi o‘yinga juftlanmaysiz, ochkolaringiz saqlanadi. Qaytish uchun «Qatnashish»ni bosing.';
     else if (t.status === 'running' && mp && !mp.withdrawn && !mp.busy) {
-      var free = ps.filter(function (p) { return String(p.uid) !== u && !p.withdrawn && !p.busy && p.on; }).length;
+      var free = ps.filter(function (p) { return String(p.uid) !== u && !p.withdrawn && !p.busy && p.on && p.ready!==false; }).length;
       if (t.mixArena && t.ending) wt = 'Oxirgi partiyalar tugashi kutilmoqda';
       else if (!t.mixArena && (t.ending || (t.endAt && t.endAt - Date.now() < 60000))) wt = '⌛ <b>Oxirgi daqiqa</b> — yangi o‘yinlar boshlanmaydi.';
       else if (!free) wt = SPIN + 'Raqib kutilmoqda';
@@ -581,6 +601,7 @@
     var sig = feat.roomId + ':' + (pk ? (pk.moves || []).length + ':' + JSON.stringify(pk.clock) : '-');
     if (sig === sigFeat) return; sigFeat = sig;
     var b = pk ? boardOf(pk) : null, cells = '', GS = skin();
+    if(!pk && g('taFeat').dataset.room===String(feat.roomId))return;
     for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
       var v = b ? b[r][c] : 0, pc = '';
       if (v) { var w = v === 1 || v === 3, k = v > 2, u = window.spEqId ? '/api/shop/img?id=' + encodeURIComponent(window.spEqId) + '&k=' + (w ? 'w' : 'b') + (k ? 'k' : '') : '';
@@ -592,11 +613,20 @@
       var uid = col === 'w' ? feat.white : feat.black, n = col === 'w' ? feat.whiteName : feat.blackName, e = col === 'w' ? feat.whiteElo : feat.blackElo, t = col === 'w' ? ck.white : ck.black;
       return '<div class="taFp"><span><small>#' + (featRk[String(uid)] || '–') + '</small> <b>' + nm(n) + '</b> <small>' + (e || '') + '</small></span><span class="c">' + clk(t) + '</span></div>';
     }
+    var host=g('taFeat'),oldBoard=g('taFtB');
+    if(host.dataset.room===String(feat.roomId)&&oldBoard&&oldBoard.children.length===64&&host.querySelectorAll('.taFp').length===2){
+      var next=document.createElement('div');next.innerHTML=cells;
+      for(var i=0;i<64;i++){var cell=oldBoard.children[i],other=next.children[i];if(cell&&other&&cell.innerHTML!==other.innerHTML)cell.innerHTML=other.innerHTML;}
+      var labels=host.querySelectorAll('.taFp');labels[0].outerHTML=line('b');labels[1].outerHTML=line('w');
+      return;
+    }
+    host.dataset.room=String(feat.roomId);
     g('taFeat').innerHTML = line('b') + '<div class="taFt" id="taFtB" data-th="' + GS.th + '" data-ps="' + GS.ps + '" style="--pz:' + GS.pz + '%;--km:\'' + GS.km + '\'">' + cells + '</div>' + line('w') + (feat.bb ? '<div style="text-align:center;color:var(--spMute,#b9ab98);font-size:13px;margin-top:8px">🤖 Botlar o‘yini — jonli</div>' : '<button class="taW" data-a="watch" data-room="' + esc(feat.roomId) + '">' + (ownBoard(feat) ? '▶ O‘yinga kirish' : '👁 Tomosha qilish') + '</button>');
   }
 
   function open(id) {
-    build(); cur = String(id); window.__tvCur = cur; page = -1; sigMain = ''; sigChat = ''; sigFeat = ''; peek = null;
+    if(cur)close();
+    build(); cur = String(id); hallEpoch=null;hallEnabled=false;hallPaused=false;hallSentAt=0; window.__tvCur = cur; page = -1; sigMain = ''; sigChat = ''; sigFeat = ''; peek = null;
     GSK = null; document.body.classList.add('taOn'); P.classList.add('on'); g('taSc').scrollTop = 0; render();
     if (timer) clearInterval(timer);
     var k = 0; timer = setInterval(function () { render(); if (++k % 3 === 0) askPeek(); }, 1000);
@@ -623,6 +653,8 @@
   // 🎮 o'yinga tushganda (xona ochilsa) arena sahifasi yopiladi — aks holda o'yin orqada qoladi
   setInterval(function () { if (P && P.classList.contains('on') && (document.getElementById('lbBack') || document.getElementById('rcFrameOv'))) close(); }, 300);   // o'yin xonasi ochildi (o'zida yoki oyna ichida)
   function close() {
+    var l=L();if(cur&&l&&l.arenaHall)l.arenaHall(cur,false,hallEpoch);
+    hallEpoch=null;hallEnabled=false;hallPaused=false;hallSentAt=0;
     pinR = ''; psClose();
     document.body.classList.remove('taOn'); if (P) P.classList.remove('on'); cur = null; window.__tvCur = null;
     if (timer) { clearInterval(timer); timer = null; }

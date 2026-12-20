@@ -272,6 +272,9 @@
       '<button id="rcSend">➤</button></div></div>' +
       '<div id="rcInfo" style="margin-top:10px;font-size:13px;opacity:.7;text-align:center"></div>';
     document.body.appendChild(root);
+    var arenaCss=document.createElement("style");
+    arenaCss.textContent=".rcArenaFlat{padding-left:0!important;padding-right:0!important;overflow-y:auto!important;overflow-x:hidden!important;justify-content:flex-start!important;box-sizing:border-box!important}.rcArenaFlat #rcBoard{width:min(100vw,560px)!important;height:min(100vw,560px)!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}.rcArenaFlat #rcTop,.rcArenaFlat #rcBottom{width:min(100vw,560px)!important;box-sizing:border-box!important;flex:none}.rcArenaFlat #spAE [data-a=z]{background:#7042c5;padding:14px 6px}.rcArenaFlat #spAE button:disabled{opacity:.5}.rcArenaFlat.spAEon{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 220px)!important}#rcArenaStandings{width:min(100vw,560px);box-sizing:border-box;flex:none;margin:6px auto 12px;background:rgba(40,28,60,.85);color:#fff;font:13px system-ui;border-radius:5px;overflow:hidden}#rcArenaStandings[hidden]{display:none!important}#rcArenaStandings .asTitle{padding:6px 9px;font-weight:700}#rcArenaStandings .asRows{max-height:150px;overflow-y:auto}#rcArenaStandings .asRow{display:grid;grid-template-columns:24px minmax(0,1fr) 46px 40px;align-items:center;padding:4px 9px;gap:4px;border-top:1px solid #ffffff18}#rcArenaStandings .asName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rcArenaStandings .asMe{background:#7042c5}#rcArenaStandings .asNum{text-align:right;font-variant-numeric:tabular-nums}";
+    document.head.appendChild(arenaCss);
 
     // Host-only compact controls, in normal flow below the existing board and clocks.
     var mdock=document.createElement("section");mdock.id="rcMasterDock";mdock.hidden=true;
@@ -723,10 +726,12 @@
     // 📐 Doska ekranga sig'sin: balandlik yetmasa (durang hisoblagichi, kichik ekran, Telegram paneli)
     // doska kichrayadi, pastki karta va tugmalar ostida qolmaydi.
     var rcFitQ = 0;
+    function rcArenaFlat(){return /^A.+?G\d+$/.test(String(roomId))&&!root.classList.contains("rcMasterActive");}
     function rcFit() {
       rcFitQ = 0;
       try {
         if (root.classList.contains("rcMasterActive")) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); } return; }
+        if(rcArenaFlat()){root._fitSm=0;root.style.removeProperty("--mdBoardSize");elBoard.style.setProperty("margin-left","0","important");return;}
         var vh = root.clientHeight, used = parseFloat(getComputedStyle(root).paddingTop) || 0;
         ["rcStatus", "rcDrawInfo", "rcTc", "rcTop", "rcBottom"].forEach(function (id) {
           var el = root.querySelector("#" + id); if (!el || !el.getClientRects().length) return;
@@ -1578,9 +1583,10 @@
 
       if (st.pre && !st.pre.to && st.turn === st.color && !st.pending) { if (!st.forced && sameSide(st.board[st.pre.from.r][st.pre.from.c], myCode())) { st.selected = st.pre.from; if (!options().length) st.selected = null; } st.pre = null; }
       var opts = options();
+      root.classList.toggle("rcArenaFlat",rcArenaFlat());
       applySkin();
       var lastMv = st.moves.length ? st.moves[st.moves.length - 1] : null;
-      if (!elBoard._big) { elBoard._big = 1; var _bs = elBoard.style; _bs.setProperty("width", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("height", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("max-width", "none", "important"); _bs.setProperty("margin-left", root.classList.contains("rcMasterActive") ? "0" : "calc(50% - min(50vw, 280px))", "important"); _bs.setProperty("margin-right", "0", "important"); _bs.setProperty("border", "0", "important"); _bs.setProperty("border-radius", "0", "important"); _bs.setProperty("box-sizing", "border-box", "important"); try { elBoard.parentNode.style.setProperty("overflow", root.classList.contains("rcMasterActive") ? "auto" : "visible", "important"); } catch (e) {} }
+      if (!elBoard._big) { elBoard._big = 1; var _bs = elBoard.style; _bs.setProperty("width", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("height", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("max-width", "none", "important"); _bs.setProperty("margin-left", (root.classList.contains("rcMasterActive")||rcArenaFlat()) ? "0" : "calc(50% - min(50vw, 280px))", "important"); _bs.setProperty("margin-right", "0", "important"); _bs.setProperty("border", "0", "important"); _bs.setProperty("border-radius", "0", "important"); _bs.setProperty("box-sizing", "border-box", "important"); try { elBoard.parentNode.style.setProperty("overflow", (root.classList.contains("rcMasterActive")||rcArenaFlat()) ? "auto" : "visible", "important"); } catch (e) {} }
       // 🧱 Doskani har safar qaytadan yasamaymiz: 64 katak bir marta yaratiladi, keyin faqat
       // o'zgargan joy yangilanadi. Shunda donalar DOM da saqlanib qoladi — rasm qayta
       // yuklanmaydi, animatsiya uzilmaydi, arzon telefonda ham silliq ishlaydi.
@@ -2158,12 +2164,15 @@
     /* ARENA: o'yin tugagach tugmalar + birinchi yurish chizig'i */
     function spBeep() { try { var C = window.AudioContext || window.webkitAudioContext; if (!window.__spAC) window.__spAC = new C(); var c = window.__spAC; if (c.state === "suspended") c.resume(); var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.08); } catch (e) {} }
     // 🏟 arena: o'yin tugagach pastki panel — natija, o'rin, ochko, qolgan vaqt va keyingi raqib (3 soniyada o'tiladi)
-    function spArenaT() { try { var mm = String(roomId).match(/^A(.+?)G\d+/), tid = mm ? mm[1] : "", S = window.__lb && window.__lb.S; return ((S && S.tournaments) || []).filter(function (x) { return String(x.id) === String(tid); })[0] || null; } catch (e) { return null; } }
-    function spMeUid() { try { return String(tg.initDataUnsafe.user.id); } catch (e) { return ""; } }
+    function spArenaL(){try{if(window.parent!==window&&window.parent.__lb&&window.parent.__lb.S&&window.parent.__lb.S.me)return window.parent.__lb;}catch(e){}return window.__lb;}
+    function spArenaT(){try{var mm=String(roomId).match(/^A(.+?)G\d+/),tid=mm?mm[1]:"",l=spArenaL(),S=l&&l.S;return ((S&&S.tournaments)||[]).find(function(x){return String(x.id)===String(tid);})||null;}catch(e){return null;}}
+    function spHallArena(){var t=spArenaT();return /^A.+?G\d+$/.test(String(roomId))&&!(t&&(t.mixArena||(t.game&&t.game!=="sh")));}
+    function spMeUid(){try{var l=spArenaL();if(l&&l.S&&l.S.me)return String(l.S.me.uid);return String(tg.initDataUnsafe.user.id);}catch(e){return "";}}
     function spArenaMe(t) { var u = spMeUid(), L = (t && t.players) || []; for (var i = 0; i < L.length; i++) if (String(L[i].uid) === u) return { p: L[i], rank: i + 1 }; return null; }
-    var spAG0 = -1, spAENext = null;
+    var spAG0 = -1, spAENext = null, spPausePending=0, spPauseExit=false, spPauseError=false;
     window.__spArenaNext = function (m) {   // lobbyclient: keyingi arena o'yini tayyor
       if (!document.getElementById("spAE")) return false;
+      if(spHallArena())return true;
       if (spAENext && spAENext.roomId === m.roomId) return true;
       if (window.__spArenaStop) return true;
       spAENext = { roomId: m.roomId, name: String(m.opponent || ""), color: m.color, at: Date.now() };
@@ -2172,15 +2181,25 @@
     function spArenaEnd() {
       var old = document.getElementById("spAE"); if (old) old.remove();
       var mm = String(roomId).match(/^A(.+?)G\d+/), tid = mm ? mm[1] : "";
-      spAENext = null; window.__spArenaStop = false;
+      spAENext = null; window.__spArenaStop = false; spPausePending=0;spPauseExit=false;spPauseError=false;
       var bx = document.createElement("div"); bx.id = "spAE";
       bx.innerHTML = '<div class="r1"><b class="res"></b><span class="pt"></span><span class="mt"></span></div>' +
         '<div class="r2"><div class="cd"><b></b></div><div class="nx"><small></small><b></b></div></div>' +
-        '<div class="r3"><button data-a="p">⏸ Pauza</button><button data-a="t">🔍 Tahlil</button><button data-a="z">🏟 Turnir</button></div>';
+        (spHallArena()?'<div class="r3"><button data-a="z">▶ Turnirga qaytish</button></div><div class="r3"><button data-a="p">⏸ Pauza</button><button data-a="t">Tahlil</button></div>':'<div class="r3"><button data-a="p">⏸ Pauza</button><button data-a="t">🔍 Tahlil</button><button data-a="z">🏟 Turnir</button></div>');
       bx.onclick = function (e) {
         var b = e.target && e.target.closest ? e.target.closest("[data-a]") : null; if (!b) return;
         var a = b.getAttribute("data-a");
-        if (a === "p") { if (window.__spArenaStop) return; try { if (window.__lb && window.__lb.send) window.__lb.send({ type: "lbTLeave", tid: tid }); } catch (e2) {} window.__spArenaStop = true; spAENext = null; spAEDraw(); }
+        if(a==="p"){
+          if(spHallArena()){
+            var l=spArenaL(),me=spArenaMe(spArenaT());
+            if(me&&me.p.withdrawn){rcExit();return;}
+            if(spPausePending)return;
+            spPauseError=false;
+            if(l&&l.arenaPause&&l.arenaPause(tid))spPausePending=Date.now();else spPauseError=true;
+            spAEDraw();return;
+          }
+          if (window.__spArenaStop) return; try { if (window.__lb && window.__lb.send) window.__lb.send({ type: "lbTLeave", tid: tid }); } catch (e2) {} window.__spArenaStop = true; spAENext = null; spAEDraw();
+        }
         else if (a === "t") { var an = document.getElementById("rcAn"); if (an) an.click(); }
         else if (a === "z") { try { elZal.onclick(); } catch (e2) {} }
       };
@@ -2200,6 +2219,16 @@
       bx.querySelector(".mt").textContent = me ? me.rank + "-o‘rin · " + me.p.score + " ochko" + (fin ? "" : " · " + mmss) : "";
       var cd = bx.querySelector(".cd"), cb = cd.querySelector("b"), sm = bx.querySelector(".nx small"), nb = bx.querySelector(".nx b");
       cd.classList.remove("wait"); cd.style.setProperty("--p", "0%"); cb.textContent = "";
+      if(spHallArena()){
+        cd.style.display="none";
+        var pb=bx.querySelector('[data-a="p"]'),zb=bx.querySelector('[data-a="z"]');
+        if(spPausePending&&me&&me.p.withdrawn&&!spPauseExit){spPauseExit=true;rcExit();return;}
+        if(spPausePending&&now-spPausePending>=6000){spPausePending=0;spPauseError=true;}
+        pb.disabled=!!spPausePending||fin;zb.disabled=!!spPausePending;
+        sm.textContent=fin?"Turnir tugadi":(me&&me.p.withdrawn?"Pauzadasiz":"Partiya yakunlandi");
+        nb.textContent=fin?"Natijalar — turnirda":spPausePending?"Pauza tasdiqlanmoqda…":spPauseError?"Aloqa uzildi. Pauzani qayta bosing.":"Turnirga qaytgach raqib izlanadi";
+        return;
+      }
       if (window.__spArenaStop || (me && me.p.withdrawn)) { spAENext = null; sm.textContent = "Pauzadasiz"; nb.textContent = "«Turnir» da davom etasiz"; bx.querySelector('[data-a="p"]').classList.add("on"); }
       else if (spAENext) {
         var sec = Math.max(0, 3 - Math.floor((now - spAENext.at) / 1000)), el = "";
@@ -2212,10 +2241,25 @@
       else if (left < 60000) { sm.textContent = "Oxirgi daqiqa"; nb.textContent = "Yangi juftlik berilmaydi"; }
       else { cd.classList.add("wait"); sm.textContent = "Keyingi raqib qidirilmoqda…"; nb.textContent = "O‘rningizga yaqin o‘yinchi"; }
     }
+    function spArenaStandings(){
+      var t=spArenaT(),el=root.querySelector("#rcArenaStandings");
+      if(!t||!rcArenaFlat()||!st.joined){if(el)el.hidden=true;return;}
+      if(!el){el=document.createElement("section");el.id="rcArenaStandings";el.innerHTML='<div class="asTitle"></div><div class="asRows"></div>';elBottom.insertAdjacentElement("afterend",el);}
+      el.hidden=false;
+      var ps=t.players||[],u=spMeUid(),idx=ps.findIndex(function(p){return String(p.uid)===u;}),items=ps.map(function(p,i){return {p:p,i:i};});
+      var sig=JSON.stringify([u,items.map(function(x){var p=x.p;return [p.uid,p.name,p.elo,p.score,p.fire,p.withdrawn];})]);
+      el.querySelector(".asTitle").textContent="Turnir jadvali · "+(idx>=0?(idx+1)+"-o‘rin · "+ps[idx].score+" ochko":ps.length+" ishtirokchi");
+      if(el._sig===sig)return;el._sig=sig;
+      var rows=el.querySelector(".asRows"),y=rows.scrollTop,first=!rows.children.length;
+      rows.innerHTML=items.map(function(x){var p=x.p,m=String(p.uid)===u;return '<div class="asRow'+(m?' asMe':'')+'"><span>'+(x.i+1)+'</span><span class="asName">'+(p.withdrawn?'⏸ ':'')+spEsc(p.name)+(p.fire?' 🔥':'')+'</span><span class="asNum">'+spEsc(p.elo||"")+'</span><b class="asNum">'+spEsc(p.score||0)+'</b></div>';}).join("");
+      rows.scrollTop=first&&idx>=0?Math.max(0,(idx-2)*25):y;
+    }
+    setInterval(function(){try{spArenaStandings();}catch(e){}},1000);
     setInterval(function () {   // arena: o'yin davomida o'yinlar soni (natija ochkosini aniqlash uchun); tugagach panel yangilanadi
       try {
         if (!/^A.+?G\d+/.test(String(roomId))) return;
         if (!st.finished) { var me = spArenaMe(spArenaT()); if (me) spAG0 = me.p.games; if (root.classList.contains("spAEon")) root.classList.remove("spAEon"); return; }
+        if(st.joined&&st.color!=="spectator"&&spHallArena()&&!document.getElementById("spAE"))spArenaEnd();
         spAEDraw();
       } catch (e) {}
     }, 250);
@@ -2244,6 +2288,7 @@
     function autoZalStart() {
       autoZalStop();
       if(/^Sm/.test(roomId)&&st.color!=='spectator'){var rid=roomId;setTimeout(()=>{if(roomId===rid&&st.finished){try{if(window.parent!==window&&window.parent.lbMasterFinished&&window.parent.lbMasterFinished(rid))return;}catch(e){}rcLeave();}},1800);return;}
+      if(st.color!=="spectator"&&spHallArena()){spArenaEnd();return;}
       if (st.vsBot || st.gamesTotal > 1 || st.color === "spectator") return;   // tomoshabin o'zi tanlaydi: keyingi jonli o'yin yoki zal
       if (st.rmOk) { setTimeout(function () { try { rmPanel(); } catch (e) {} }, 0); return; }   // 🔁 10 soniyalik revansh paneli o'zi stolga qaytaradi
       if (/^A.+?G\d+/.test(String(roomId))) { spArenaEnd(); return; }   // bot bilan o'yinda zalga avtomatik qaytmaymiz (qayta o'ynash bor)
