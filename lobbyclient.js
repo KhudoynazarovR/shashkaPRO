@@ -378,7 +378,7 @@
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs; if(!m.groupCups&&S&&S.groupCups)m.groupCups=S.groupCups; if(window.__tlArchive&&window.__tlArchive.epoch!==m.archiveEpoch)window.__tlArchive=null; if(window.__tlArchive){var ar=window.__tlArchive.items||[];m.tournaments=(m.tournaments||[]).concat(ar.filter(t=>!m.tournaments.some(x=>x.id===t.id)));}   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
-        hasLobbyState = true; everState = true; initialCounts = null; S = m; savePlCache(); refreshPresence(); recoverRegional(m); syncMixPause(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if ($("freeTblOv")) renderFreeTables(false); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
+        hasLobbyState = true; everState = true; initialCounts = null; S = m; savePlCache(); refreshPresence(); recoverRegional(m); syncMixPause(m); syncArenaEntry(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if ($("freeTblOv")) renderFreeTables(false); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
         if (linkTid && !inRoom && !$("rcFrameOv")) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
@@ -446,6 +446,43 @@
       }
     }
 
+    // A registered player can always find the running Arena from the lobby.
+    function arenaEntryTarget(state, now) {
+      if(!state||!state.me)return null;
+      var uid=String(state.me.uid);
+      return (state.tournaments||[]).find(function(t){
+        return t.type==="arena"&&!t.mixArena&&(!t.game||t.game==="sh")&&t.status==="running"&&!t.ending&&
+          (!t.endAt||t.endAt-now>=60000)&&(t.players||[]).some(function(p){
+            return String(p.uid)===uid&&!p.withdrawn&&!p.busy;
+          });
+      })||null;
+    }
+    var arenaEntryNotice=Object.create(null);
+    function syncArenaEntry(state) {
+      if(EMB||inRoom)return;
+      var t=arenaEntryTarget(state,Date.now()+(window.__lbSkew||0));
+      var b=$("spArenaEntry");
+      var hidden=!t||document.hidden||$("rcFrameOv")||$("mxOv")||
+        (document.body.classList.contains("taOn")||($("tvP")&&$("tvP").classList.contains("on")))||
+        (state&&state.inQueue);
+      if(hidden){if(b){b.hidden=true;b.style.display="none";}return;}
+      if(!b){
+        b=document.createElement("button");b.id="spArenaEntry";b.type="button";
+        b.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);z-index:9750;background:#7042c5;color:#fff;border:0;border-radius:12px;padding:10px 14px;box-shadow:0 3px 12px #0004;font:700 14px system-ui;text-align:center";
+        document.body.appendChild(b);
+      }
+      b.hidden=false;b.style.display="block";b.textContent="🏆 Turnir zaliga kirish · "+String(t.name||"Arena");
+      b.onclick=function(){
+        if($("rcFrameOv")||$("mxOv"))return;
+        if(window.tvOpen){window.tvOpen(t.id);b.hidden=true;b.style.display="none";}
+        else {linkTid=t.id;openLinked("t");}
+      };
+      if(!arenaEntryNotice[t.id]){
+        arenaEntryNotice[t.id]=true;
+        toast("🏆 <b>"+esc(t.name||"Arena")+"</b><br>Raqib olish uchun turnir zaliga kiring.",[["Turnir zaliga kirish",function(){b.click();}]],10000);
+      }
+    }
+    if(!EMB&&!inRoom)setInterval(function(){if(hasLobbyState)syncArenaEntry(S);},1000);
     function syncMixPause(state) {
       if (EMB || !state.me) return;
       var uid = String(state.me.uid), activePlayer;
