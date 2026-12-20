@@ -265,7 +265,7 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
     if(!canAct()||G.st.b[from]!==G.me||!UG.pieceMoves(G.st.b,from).some(function(m){return m.to===to;}))return false;
     G.sel=-1;
     if(G.mode==='bot'){G.hist.push(UG.clone(G.st));if(G.hist.length>40)G.hist.shift();UG.play(G.st,from,to);draw();if(G.st.over)fin();else botGo();}
-    else{G.pendingMove=G.st.ply+1;snd({type:'ugMove',code:G.code,from:from,to:to});draw();}
+    else{var pm=G.pendingMove=G.st.ply+1;snd({type:'ugMove',code:G.code,from:from,to:to});draw();setTimeout(function(){if(G&&G.pendingMove===pm){G.pendingMove=0;draw();}},3000);}
     return true;
   }
   // Keep a drag local to this board. A redraw, cancelled touch or second
@@ -397,7 +397,7 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
     var st = { b: m.b.split('').map(Number), turn: m.turn, ply: m.ply, last: m.last, pend: m.pend, over: m.res != null, res: m.res, why: m.why };
     G = G && G.mode === 'net' && G.code === m.code ? G : { mode: 'net', code: m.code, sel: -1, names: {} };
     if (G.st && G.st.ply !== st.ply) { G.sel = -1; if (st.turn === m.me) hap('sel'); }
-    if(G.pendingMove && (st.ply>=G.pendingMove||st.over))G.pendingMove=0; G.st = st; G.me = m.me || 1; G.watch = !m.me; G.m = m;
+    G.pendingMove=0; G.st = st; G.me = m.me || 1; G.watch = !m.me; G.m = m;
     m.players.forEach(function (p) { if (p.side) G.names[p.side] = p.name + (p.on ? '' : ' 📴'); });
     G.clkAt = Date.now(); G.clk = m.clk;
     draw();

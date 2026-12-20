@@ -364,12 +364,27 @@ function queueOpen(q) {
   return q && q.c.ws && q.c.ws.readyState === 1 && Date.now() - q.at < Q_MS &&
     !(GAD.has(q.uid) && gadTaken(GAD.get(q.uid)));
 }
+// A seat blocks a new search only while it can still return to that game:
+// connected now, inside the reconnect grace, or a room that has just been assigned.
+// Rooms nobody is attached to any more must not keep their players "busy".
+const SEAT_GRACE = 65e3;
+function seatLive(r, p, now) {
+  if (!p) return false;
+  if (p.ws) return true;
+  if (p.offAt) return now - p.offAt < SEAT_GRACE;
+  return now - (r.at || 0) < NOSHOW_MS + 10e3;
+}
 function busyPlayers() {
-  const busy = new Set();
-  // A newly assigned room is busy even before either iframe connects.
+  const busy = new Set(), now = Date.now();
+  busy.ug = new Map();   // uid -> 'mx:ug:KOD' — qaytish mumkin bo'lgan Ugolki o'yini
   for (const file of ['./ugroom.js', './duoroom.js', './memroom.js', './rpsroom.js']) {
     for (const r of require(file).rooms.values()) {
-      if (r.status === 'play') for (const p of r.p) busy.add(String(p.uid));
+      if (r.status !== 'play') continue;
+      for (const p of r.p) {
+        if (!seatLive(r, p, now)) continue;
+        busy.add(String(p.uid));
+        if (file === './ugroom.js') busy.ug.set(String(p.uid), 'mx:ug:' + r.code);
+      }
     }
   }
   return busy;
@@ -402,7 +417,7 @@ function queue(c, m) {
   if (busy && (c.lb.inRoom || !ugFree(me, busy, c))) {
     dropQueue(me);
     send(c, { type: 'mgQueueEnd', why: 'busy' });
-    return send(c, { type: 'mgErr', msg: 'Avval joriy o‘yinni yoki qidiruvni yakunlang' });
+    return send(c, { type: 'mgErr', msg: 'Avval joriy o‘yinni yoki qidiruvni yakunlang', resume: c.lb.inRoom ? undefined : busy.ug.get(me) });
   }
   dropQueue(me);
   if (GAD.has(me)) gadClose(GAD.get(me), false);
@@ -429,7 +444,7 @@ function joinQ(c, m) {
   if (q.g === 'ug') {
     const busy = busyPlayers();
     if (c.lb.inRoom || !ugFree(me, busy, c) || !ugFree(q.uid, busy, q.c) || ugBlocked(q.uid, me) || (m.offer && Q.has(me))) {
-      return send(c, { type: 'mgErr', msg: 'Hozir bu o‘yinga qo‘shilib bo‘lmaydi' });
+      return send(c, { type: 'mgErr', msg: 'Hozir bu o‘yinga qo‘shilib bo‘lmaydi', resume: c.lb.inRoom ? undefined : busy.ug.get(me) });
     }
   }
   if (!start(q.g, q.tc, q, { uid: me, name: String(c.lb.name || nameOf(me)).slice(0, 20) }, q.sz)) {

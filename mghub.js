@@ -321,6 +321,7 @@
     if (m.type === 'mgInviteRes') { if (m.why) { for (var iu in invSent) delete invSent[iu]; render(); } if (outV && (!outV.id || outV.id === m.id)) { if (m.ok) { var o2 = el('mgOut'); if (o2) o2.remove(); outV = null; } else outBox(m.why || 'declined'); } return; }
     if (m.type === 'mgErr') {
       if (outV && !outV.id) { var failed = el('mgOut'); if (failed) failed.remove(); outV = null; }
+      if (m.resume && window.mxOpen) { toast('🏁 O‘yiningiz davom etyapti — qaytilmoqda…', 2500); window.mxOpen(m.resume); render(); return; }   // band bo‘lsa o‘z o‘yiniga qaytaradi
       toast('⚠️ ' + esc(m.msg || 'Xatolik')); render(); return; }
   };
   window.spMgDisconnected = function () {

@@ -118,7 +118,9 @@ function handle(c, m) {
       if (r.p.length >= 2) { r.watch = r.watch || new Map(); r.wname = r.wname || new Map(); if (r.watch.size < 100) { r.watch.set(c.id, c.ws); r.wname.set(c.id, u); byConn.set(c.id, r.code); push(r); } else send(c.ws, view(r, '')); return true; }   // 👁 tomosha (hamma tomoshabin sonini ko'radi)
       p = { uid: u.uid, name: u.name }; r.p.push(p);
     }
+    if (p.ws && p.ws !== c.ws && p.cid !== c.id) { send(p.ws, { type: 'ugErr', msg: 'O‘yin boshqa oynada ochildi' }); byConn.delete(p.cid); }   // eski oyna jim qolib, eskirgan doskani ko‘rsatmasin
     p.ws = c.ws; p.cid = c.id; p.offAt = 0; p.j = true; byConn.set(c.id, r.code);
+    if (r.status === 'play' && r.S && r.S.ply === 0 && r.p.length === 2 && r.p.every(x => x.ws)) { r.runAt = Date.now(); r.at = Date.now(); arm(r); }   // soat ikkala o‘yinchi kirgandan keyin boshlanadi (xona oldindan ochilgan bo‘lsa)
     if (r.p.length === 2 && r.status === 'wait' && (!(r.onEnd || r.inline) || r.p.every(x => x.ws))) begin(r);   // turnir / guruh kartasi — ikkalasi ham kirganda
     else if (r.inline && r.status === 'wait' && r.p.length === 2 && !r.p[0].ws) { pingHost(r); card(r); }
     else if (r.inline && r.status === 'wait' && r.p.length === 2 && r.p[0].ws && !r.p[1].ws) pingFriend(r);   // do'st chiqib ketgan — unga xabar
@@ -141,7 +143,7 @@ function handle(c, m) {
   }
   const S = r.S;
   if (m.type === 'ugMove') {
-    if (r.status !== 'play' || S.turn !== me.side) return true;
+    if (r.status !== 'play' || S.turn !== me.side) { send(c.ws, view(r, me.uid)); return true; }   // rad etilgan yurish: mijoz doskasi qotib qolmasin
     const now = Date.now();
     const remaining = r.tc ? r.clk[me.side - 1] - (now - r.runAt) : 0;
     if (r.tc && remaining <= 0) { r.clk[me.side - 1] = 0; end(r, me.side === 1 ? 2 : 1, 'time'); return true; }
@@ -189,6 +191,7 @@ setInterval(() => {
   const now = Date.now();
   for (const [k, r] of rooms) {
     if (r.status === 'play') { const off = r.p.find(x => !x.ws && x.offAt && now - x.offAt > (r.arena ? 30e3 : 60e3)); if (off) end(r, off.side === 1 ? 2 : 1, 'left'); }
+    if (r.status === 'play' && !r.onEnd && !r.p.some(x => x.ws || x.offAt) && now - r.at > 90e3) end(r, 0, 'noshow');   // hech kim kirmagan eskirgan xona hech kimni band qilib turmasin
     if (r.inline && r.status === 'wait' && r.p.length === 2 && !r.p[1].ws && r.p[1].offAt && now - r.p[1].offAt > 180e3) { r.p.pop(); clearTimeout(r.stmr); r.pinged = 0; card(r); push(r); }
     const on = r.p.some(x => x.ws);
     if ((!on && now - r.at > 30 * 60e3) || now - r.at > 6 * 3600e3) { clearTimeout(r.tmr); rooms.delete(k); }

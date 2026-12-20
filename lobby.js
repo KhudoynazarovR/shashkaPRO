@@ -234,14 +234,16 @@ function createLobby({ send, clients, roomsApi }) {
   function trackQuick(ad,x,card){const info=cleanup.cardDue(card);if(info.kind==='search')info.due=ad.expires+15000;groupDeletes.track(x.chat,x.mid,info);groupDeletes.flush();}
   function stageQuick(ad,x,card){const info=cleanup.cardDue(card);if(info.kind==='search')info.due=ad.expires+15000;if(!groupDeletes.stage(x.chat,x.mid,info.kind,info.due))groupDeletes.track(x.chat,x.mid,info);groupDeletes.flush();}
   const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
-  function quickAvailable(uid, connection) {
+  // lenient: o'yinchi chiqib ketgan va 2 daqiqadan beri harakatsiz shashka xonasi band hisoblanmaydi (Ugolki qidiruvi uchun)
+  const staleSeat = (r, id) => { const seat = String(r.white.uid) === id ? r.white : r.black; return !clients.get(seat.clientId) && Date.now() - (r.lastActive || 0) > 120e3; };
+  function quickAvailable(uid, connection, lenient) {
     const id = String(uid);
     if (typeof pairSvc !== 'undefined' && pairSvc && pairSvc.playing(id)) return false;
     if (guests.linked(id)) return false;
     const cs = connection ? [connection] : connsOf(uid);
     if (!cs.some(c => c.lb && c.lb.uid === uid && c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return false;
     if (roomsApi.rooms) for (const r of roomsApi.rooms.values()) {
-      if (!r.finished && r.white && r.black && [String(r.white.uid), String(r.black.uid)].includes(id)) return false;
+      if (!r.finished && r.white && r.black && [String(r.white.uid), String(r.black.uid)].includes(id)) { if (lenient && staleSeat(r, id)) continue; return false; }
     }
     for (const t of tournaments.values()) {
       const p = t.players.get(uid);
@@ -251,7 +253,7 @@ function createLobby({ send, clients, roomsApi }) {
   }
   function ugAvailable(uid, connection) {
     return !queue.has(uid) && !economy.isHidden(uid) && !require('./mod.js').isPlayBanned(uid) &&
-      !require('./intlroom.js').active(uid) && quickAvailable(uid, connection);
+      !require('./intlroom.js').active(uid) && quickAvailable(uid, connection, true);
   }
   const quickRetryPairs = new Map();
   const retryPairKey = (a,b) => JSON.stringify([String(a),String(b)].sort());
