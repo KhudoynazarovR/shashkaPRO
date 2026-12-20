@@ -109,7 +109,7 @@ test('Ugolki requires piece and target even with all draughts shortcuts enabled'
   const s=fs.readFileSync(path.join(__dirname,'../ugolki.html'),'utf8');
   const part=(a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert(i>=0&&j>i);return s.slice(i,j);};
   const G={st:U.start(),me:1,mode:'net',sel:-1,code:'ABCDEF'},moves=[];
-  const context={G,UG:U,WS:{readyState:1},settings:{auto:true,tapOne:true,tapTo:true},snd:m=>moves.push(m),hap(){},draw(){}};
+  const context={setTimeout,G,UG:U,WS:{readyState:1},settings:{auto:true,tapOne:true,tapTo:true},snd:m=>moves.push(m),hap(){},draw(){}};
   const tap=vm.runInNewContext(part('  function canAct()', '  function bindDrag(')+part('  function tap(i,', '  var WHY =')+'\ntap',context);
   assert(!s.includes('setInterval(autoTick'));
   tap(3,{});assert.equal(G.sel,3);assert.equal(moves.length,0);
