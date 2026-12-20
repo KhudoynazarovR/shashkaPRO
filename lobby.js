@@ -236,25 +236,31 @@ function createLobby({ send, clients, roomsApi }) {
   const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
   // lenient: o'yinchi chiqib ketgan va 2 daqiqadan beri harakatsiz shashka xonasi band hisoblanmaydi (Ugolki qidiruvi uchun)
   const staleSeat = (r, id) => { const seat = String(r.white.uid) === id ? r.white : r.black; return !clients.get(seat.clientId) && Date.now() - (r.lastActive || 0) > 120e3; };
-  function quickAvailable(uid, connection, lenient) {
+  // Nima uchun band ekanini aytadi ('' = bo'sh). Xabar o'yinchiga aniq sababni ko'rsatadi.
+  function quickWhy(uid, connection, lenient) {
     const id = String(uid);
-    if (typeof pairSvc !== 'undefined' && pairSvc && pairSvc.playing(id)) return false;
-    if (guests.linked(id)) return false;
+    if (typeof pairSvc !== 'undefined' && pairSvc && pairSvc.playing(id)) return 'Juftlik turniridagi o‘yiningiz tugamagan';
+    if (guests.linked(id)) return 'Hisobingiz mehmon sessiyasi bilan bog‘langan';
     const cs = connection ? [connection] : connsOf(uid);
-    if (!cs.some(c => c.lb && c.lb.uid === uid && c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return false;
+    if (!cs.some(c => c.lb && c.lb.uid === uid && c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return 'Zal bilan aloqa yo‘q yoki boshqa o‘yin oynasi ochiq';
     if (roomsApi.rooms) for (const r of roomsApi.rooms.values()) {
-      if (!r.finished && r.white && r.black && [String(r.white.uid), String(r.black.uid)].includes(id)) { if (lenient && staleSeat(r, id)) continue; return false; }
+      if (!r.finished && r.white && r.black && [String(r.white.uid), String(r.black.uid)].includes(id)) { if (lenient && staleSeat(r, id)) continue; return 'Tugamagan shashka o‘yiningiz bor'; }
     }
     for (const t of tournaments.values()) {
       const p = t.players.get(uid);
-      if (t.status === 'running' && p && !p.withdrawn) return false;
+      if (t.status === 'running' && p && !p.withdrawn) return 'Davom etayotgan turnirda qatnashyapsiz';
     }
-    return true;
+    return '';
   }
-  function ugAvailable(uid, connection) {
-    return !queue.has(uid) && !economy.isHidden(uid) && !require('./mod.js').isPlayBanned(uid) &&
-      !require('./intlroom.js').active(uid) && quickAvailable(uid, connection, true);
+  function quickAvailable(uid, connection, lenient) { return !quickWhy(uid, connection, lenient); }
+  function ugWhy(uid, connection) {
+    if (queue.has(uid)) return 'Tezkor o‘yin qidiruvi ochiq';
+    if (economy.isHidden(uid)) return 'Siz yashirin rejimdasiz';
+    if (require('./mod.js').isPlayBanned(uid)) return 'O‘ynash cheklangan';
+    if (require('./intlroom.js').active(uid)) return 'Xalqaro o‘yin davom etyapti';
+    return quickWhy(uid, connection, true);
   }
+  function ugAvailable(uid, connection) { return !ugWhy(uid, connection); }
   const quickRetryPairs = new Map();
   const retryPairKey = (a,b) => JSON.stringify([String(a),String(b)].sort());
   function quickBlocked(a, b) {
@@ -3612,7 +3618,7 @@ function createLobby({ send, clients, roomsApi }) {
     available:uid=>!require('./mod.js').playText(uid)&&!queue.has(uid)&&!tblOf(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid))
   }):null;
   if(pairSvc)setInterval(()=>{try{pairSvc.tick();}catch(e){console.error('[pair]',e.message);}},1000).unref();
-  return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, ugAvailable, quickBlocked, refreshUg: push, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
+  return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, ugAvailable, ugWhy, quickBlocked, refreshUg: push, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
 }
 
 module.exports = { createLobby };

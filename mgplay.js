@@ -417,7 +417,8 @@ function queue(c, m) {
   if (busy && (c.lb.inRoom || !ugFree(me, busy, c))) {
     dropQueue(me);
     send(c, { type: 'mgQueueEnd', why: 'busy' });
-    return send(c, { type: 'mgErr', msg: 'Avval joriy o‘yinni yoki qidiruvni yakunlang', resume: c.lb.inRoom ? undefined : busy.ug.get(me) });
+    const why = c.lb.inRoom ? 'Boshqa o‘yin oynasi ochiq' : busy.has(me) ? 'Ugolki o‘yiningiz davom etyapti' : (global.spLobby && global.spLobby.ugWhy ? global.spLobby.ugWhy(me, c) : '');
+    return send(c, { type: 'mgErr', msg: why ? 'Hozir qidirib bo‘lmaydi: ' + why : 'Avval joriy o‘yinni yoki qidiruvni yakunlang', resume: c.lb.inRoom ? undefined : busy.ug.get(me) });
   }
   dropQueue(me);
   if (GAD.has(me)) gadClose(GAD.get(me), false);
