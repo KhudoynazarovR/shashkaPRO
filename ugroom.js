@@ -38,10 +38,12 @@ function view(r, uid) {
     cfg: cfgOk(r, r.p.findIndex(x => x.uid === uid)), tcs: PICK,   // ⏱ vaqtni tanlash mumkinmi
     clk: clocks(r), draw: r.draw || 0, chat: r.chat || [], tour: !!r.onEnd, again: r.again ? Object.keys(r.again).map(Number) : [],
     rt: r.rt ? MG().rtView(r.rt, uid) : null,   // ⭐ mini o'yin reytingi o'zgarishi (mgplay.js)
-    specs: specs(r)   // 👁 tomoshabinlar (shashkadagidek tepada ko'rinadi)
+    specs: specs(r),   // 👁 tomoshabinlar (shashkadagidek tepada ko'rinadi)
+    adm: isAdm(uid)   // 🗑 admin chat xabarini o'chira oladi
   };
 }
-function push(r) { r.p.forEach(x => send(x.ws, view(r, x.uid))); if (r.watch) for (const ws of r.watch.values()) send(ws, view(r, '')); }
+function isAdm(uid) { try { return !!uid && require('./mod.js').isAdmin(uid); } catch (e) { return false; } }
+function push(r) { r.p.forEach(x => send(x.ws, view(r, x.uid))); if (r.watch) for (const [id, ws] of r.watch) send(ws, view(r, ((r.wname && r.wname.get(id)) || {}).uid || '')); }
 function arenaFirst(r) {
   clearTimeout(r.firstT);
   if (!r.arena || r.status !== 'play' || r.S.ply >= 2) return;
@@ -135,6 +137,12 @@ function handle(c, m) {
     try { const M = require('./mod.js'); if (M.isMuted(me.uid)) return true; t = M.censor(t); } catch (e) {}
     me.lastChat = now; r.chat = r.chat || []; r.chatN = (r.chatN || 0) + 1; r.chat.push({ i: r.chatN, name: me.name, text: t }); if (r.chat.length > 30) r.chat.shift();
     push(r); return true;
+  }
+  if (m.type === 'ugChatDel') {   // 🗑 faqat admin: chat xabarini hammada o'chiradi
+    const u = who(m); if (!u || !isAdm(u.uid)) return true;
+    const n = (r.chat || []).length; r.chat = (r.chat || []).filter(x => x.i !== Number(m.i));
+    if (r.chat.length !== n) push(r);
+    return true;
   }
   if (m.type === 'ugCfg') {   // ⏱ stolga birinchi kirgan: 3+2 · 5+3 · 10+0
     const k = String(m.tc || '');

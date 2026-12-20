@@ -288,7 +288,7 @@ function createRooms({ send, clients, onFinish }) {
       drawInfo: (room.dr && room.dr.st && room.dr.st.info) || null,
       drawText: room.drawText || null,
       canDraw: DRAW.canOfferDraw(room.dr && room.dr.st), drawMoves: (room.dr && room.dr.st && room.dr.st.moves) ? { w: room.dr.st.moves.white, b: room.dr.st.moves.black } : null,
-      chat: room.chat, gamesTotal: room.gamesTotal || 1, played: room.played || 0, seriesScore: (room.gamesTotal > 1 ? { white: (room.white && room.pts && room.pts[room.white.uid]) || 0, black: (room.black && room.pts && room.pts[room.black.uid]) || 0 } : null), seriesDone: (room.gamesTotal > 1 && (room.played || 0) >= room.gamesTotal), nextIn: !!room.nextTimer, rematch: room.rematch || null, casual: !!room.casual
+      chat: room.chat, adm: !!(cl && cl.roomUser && require('./mod.js').isAdmin(String(cl.roomUser.id || ''))), gamesTotal: room.gamesTotal || 1, played: room.played || 0, seriesScore: (room.gamesTotal > 1 ? { white: (room.white && room.pts && room.pts[room.white.uid]) || 0, black: (room.black && room.pts && room.pts[room.black.uid]) || 0 } : null), seriesDone: (room.gamesTotal > 1 && (room.played || 0) >= room.gamesTotal), nextIn: !!room.nextTimer, rematch: room.rematch || null, casual: !!room.casual
     };
   }
 
@@ -1201,9 +1201,18 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (_cu && _M.isMuted(_cu)) return err(c, "🔇 " + _M.muteText(_cu)), true;
       c.lastChat = now;
       const msg = { uid: _cu || "", prem: !!(_cu && require("./store").isPremium(require("./store").users()[String(_cu)] || {})) || undefined, name: room.names.get(c.id) || "Mehmon", color: col || "spectator", text: _M.censor(text), at: now };
+      room.chatN = (room.chatN || 0) + 1; msg.id = room.chatN;
       room.chat.push(msg);
       if (room.chat.length > CHAT_KEEP) room.chat.shift();
       broadcast(room, { type: "roomChat", roomId, msg });
+      return true;
+    }
+
+    if (m.type === "roomChatDel") {   // 🗑 faqat admin: xabarni hammada o'chiradi
+      if (!room.members.has(c.id) || !c.roomUser || !require("./mod.js").isAdmin(String(c.roomUser.id || ""))) return true;
+      const id = Number(m.id), n = room.chat.length;
+      room.chat = room.chat.filter(x => x.id !== id);
+      if (room.chat.length !== n) broadcast(room, { type: "roomChatDel", roomId, id });
       return true;
     }
 

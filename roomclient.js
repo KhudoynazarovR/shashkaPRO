@@ -1098,6 +1098,7 @@
       var tx = document.createElement("span");
       tx.textContent = msg.text;
       row.appendChild(who); row.appendChild(tx);
+      if (st.adm && msg.id) { var dl = document.createElement("span"); dl.textContent = " 🗑"; dl.style.cssText = "cursor:pointer;opacity:.7"; dl.onclick = function () { send({ type: "roomChatDel", roomId: roomId, id: msg.id }); }; row.appendChild(dl); }
       elMsgs.appendChild(row);
     }
     function renderChat() {
@@ -2449,6 +2450,7 @@
         st.berserkAllowed = typeof m.berserkAllowed === "boolean" ? m.berserkAllowed : undefined;
         st.berserk = m.berserk || { white: false, black: false };
         st.noBerserk = !!m.noBerserk;
+        st.adm = !!m.adm;
         if (m.chat) { st.chat = m.chat; rebuildChat(); }
         setClock(m.clock, m.clockRunning);
         if(!same||st.needRebuild){st.needRebuild=false;st.anim=null;rebuild(m.position);}
@@ -2515,6 +2517,8 @@
         addMsg(m.msg);
         if (st.chatOpen) elMsgs.scrollTop = elMsgs.scrollHeight;
         else if (!_blk) { st.unread++; renderChat(); }
+      } else if (m.type === "roomChatDel" && m.roomId === roomId) {
+        st.chat = st.chat.filter(function (x) { return x.id !== m.id; }); rebuildChat();
       } else if (m.type === "botCoins" && m.roomId === roomId) { try { window.__coinFx(m.n); } catch (e) {}
       } else if (m.type === "roomFinished" && m.roomId === roomId) {
         st.finished = true;clearPending();st.voiceQueue=null;if(drag.on)dragEnd(false);

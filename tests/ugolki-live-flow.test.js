@@ -80,3 +80,18 @@ test('hidden player can search and is matched, but is not listed in the hall', (
   search(b);
   assert.equal(room.rooms.size, 1);
 });
+test('admin can delete a game chat message; others cannot', ()=>{
+  const { a, b, r } = pair();
+  for (const c of [a, b]) room.handle(c, { type:'ugJoin', init:c.id, code:r.code });
+  room.handle(a, { type:'ugChat', code:r.code, text:'salom' });
+  const id = r.chat[0].i;
+  const modF = require.resolve('../mod.js'); const real = require.cache[modF];
+  room.handle(b, { type:'ugChatDel', code:r.code, init:'22', i:id });
+  assert.equal(r.chat.length, 1);
+  const mod = require('../mod.js'); const orig = mod.isAdmin; mod.isAdmin = u => u === '22';
+  room.handle(b, { type:'ugChatDel', code:r.code, init:'22', i:id });
+  mod.isAdmin = orig;
+  assert.equal(r.chat.length, 0);
+  assert.equal(a.out.at(-1).chat.length, 0);
+  assert.ok(real);
+});

@@ -3,7 +3,7 @@
    O'yin sahifasidan tashqarida turadi (sahifa qayta chizilsa ham yozilgan matn yo'qolmaydi).
    API: GCHAT.init(sendFn) · GCHAT.set(list, myName) · GCHAT.show(true|false) */
 (function (root) {
-  var sendFn = null, list = [], seen = 0, open = false, me = '', shown = false, btn, box, ls, inp, bd;
+  var sendFn = null, delFn = null, adm = false, list = [], seen = 0, open = false, me = '', shown = false, btn, box, ls, inp, bd;
   var QUICK = ['👋 Salom!', '👍 Zo‘r!', '🍀 Omad!', '🤝 Yaxshi o‘yin!', '😅 Voy!', '🔥', '⏳ Tezroq!', '🔁 Yana?'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function css() {
@@ -25,6 +25,7 @@
     document.body.appendChild(box);
     ls = box.querySelector('#gcL'); inp = box.querySelector('#gcI'); bd = btn.querySelector('i');
     btn.onclick = function () { setOpen(true); };
+    ls.onclick = function (e) { var d = e.target.closest && e.target.closest('[data-del]'); if (d && delFn) delFn(Number(d.getAttribute('data-del'))); };
     box.querySelector('#gcC').onclick = function () { setOpen(false); };
     box.onclick = function (e) { if (e.target === box) setOpen(false); };
     box.querySelector('#gcQ').onclick = function (e) { var b = e.target.closest('button'); if (b) say(b.textContent); };
@@ -35,15 +36,15 @@
   function lastId() { return list.length ? list[list.length - 1].i || 0 : 0; }
   function badge() { var n = list.filter(function (m) { return (m.i || 0) > seen && m.name !== me; }).length; bd.textContent = n > 9 ? '9+' : n; bd.style.display = n && !open ? 'flex' : 'none'; if (root.GCHAT && root.GCHAT.onBadge) try { root.GCHAT.onBadge(open ? 0 : n); } catch (e) {} }
   function draw() {
-    ls.innerHTML = list.length ? list.map(function (m) { var mine = m.name === me; return '<div class="m' + (mine ? ' me' : '') + '">' + (mine ? '' : '<b>' + esc(m.name) + '</b>') + esc(m.text) + '</div>'; }).join('') : '<div class="e">Hali xabar yo‘q — salom bering 👋</div>';
+    ls.innerHTML = list.length ? list.map(function (m) { var mine = m.name === me; return '<div class="m' + (mine ? ' me' : '') + '">' + (mine ? '' : '<b>' + esc(m.name) + '</b>') + esc(m.text) + (adm && delFn && m.i ? ' <u data-del="' + m.i + '" style="text-decoration:none;cursor:pointer;opacity:.7">🗑</u>' : '') + '</div>'; }).join('') : '<div class="e">Hali xabar yo‘q — salom bering 👋</div>';
     ls.scrollTop = ls.scrollHeight;
   }
   root.GCHAT = {
-    init: function (fn) { if (!btn) build(); sendFn = fn; },
+    init: function (fn, del) { if (!btn) build(); sendFn = fn; delFn = del || null; },
     open: function () { if (btn) setOpen(true); },   // o'z tugmasi bo'lgan sahifalar uchun (masalan, Xotira pastki paneli); onBadge(n) — o'qilmaganlar soni
     show: function (v) { if (!btn) return; shown = !!v; btn.style.display = v ? 'block' : 'none'; document.body.style.paddingBottom = v ? 'calc(80px + env(safe-area-inset-bottom,0px))' : ''; if (!v) setOpen(false); },
-    set: function (arr, myName) {
-      if (!btn) return; arr = arr || []; me = myName || me;
+    set: function (arr, myName, isAdm) {
+      if (!btn) return; arr = arr || []; me = myName || me; adm = !!isAdm;
       var prev = lastId(); list = arr;
       var fresh = lastId() > prev && arr[arr.length - 1].name !== me;
       if (open) { seen = lastId(); draw(); }

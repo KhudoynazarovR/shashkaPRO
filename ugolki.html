@@ -363,9 +363,9 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
       (specOpen ? '<div class="spcL"><h4>Tomoshabinlar · ' + L.length + '</h4>' + L.map(function (x) { return '<div>' + esc(x.n || 'Mehmon') + '</div>'; }).join('') + '</div>' : '') + '</div>';
   }
   A.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#spcB')) { specOpen = !specOpen; draw(); } });
-  GCHAT.init(function (t) { if (NET && NET.code && G && !G.watch && !G.st.over && settings.chat) snd({ type: 'ugChat', code: NET.code, text: t }); });
+  GCHAT.init(function (t) { if (NET && NET.code && G && !G.watch && !G.st.over && settings.chat) snd({ type: 'ugChat', code: NET.code, text: t }); }, function (i) { if (NET && NET.code) snd({ type: 'ugChatDel', code: NET.code, i: i }); });
   function onNet(m) {
-    if (m.type === 'ugState' && m.status !== 'wait') { GCHAT.show(!!settings.chat && !!m.b); GCHAT.set(m.chat, (m.players[m.mi] || {}).name); }
+    if (m.type === 'ugState' && m.status !== 'wait') { GCHAT.show(!!settings.chat && !!m.b); GCHAT.set(m.chat, (m.players[m.mi] || {}).name, m.adm); }
     if (m.type === 'ugErr' && m.retry && NET && NET.code && !NET.left) {   // 🔄 server yangilanmoqda — o'zi qayta ulanadi
       clearGameUi(); var rc = NET.code; A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center">⏳ ' + esc(m.msg) + '</div>';
       setTimeout(function () { if (NET && NET.code === rc && !NET.left) net(function () { snd({ type: 'ugJoin', code: rc, init: initData() }); }); }, 2500);
