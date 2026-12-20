@@ -665,7 +665,8 @@ function createLobby({ send, clients, roomsApi }) {
     const arr = [...t.players.values()].map(p => ({
       uid: p.uid, name: p.name, score: p.score, buch: 0, withdrawn: p.withdrawn, bot: !!p.bot,
       games: p.games, wins: p.wins, fire: !t.mixArena && p.streak >= ARENA_FIRE_AFTER, busy: p.busy, at: p.lastScoreAt, on: !!(p.bot || online.has(p.uid)),   // on: ilovada (juftlash mumkin)
-      elo: olyElo(p.uid), d: p.elo0 ? olyElo(p.uid) - p.elo0 : 0, sheet: (p.sheet || '').slice(-120), perf: arenaPerf(p), bh: bhN(p.uid)
+      elo: olyElo(p.uid), d: p.elo0 ? olyElo(p.uid) - p.elo0 : 0, sheet: (p.sheet || '').slice(-120), perf: arenaPerf(p), bh: bhN(p.uid),
+      hallEpoch: p.hallEpoch || 0, ready: !p.withdrawn && !p.busy && arenaHallReady(t,p)
     }));
     // lidraughts: ochko, teng bo'lsa turnirdagi samaradorlik (performance), keyin shu ochkoga birinchi yetgan
     // o'yin boshlanmagan bo'lsa — reyting bo'yicha, keyin ochko/samaradorlik bo'yicha
@@ -1620,12 +1621,25 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   // ---------- Arena ----------
+  // Arena readiness is authenticated, bound to a hall connection and assignment epoch.
+  function arenaHallRequired(t) { return !t.mixArena && (!t.game || t.game === 'sh'); }
+  function arenaHallReady(t,p,now=Date.now()) {
+    if(p.bot || !arenaHallRequired(t)) return true;
+    return connsOf(p.uid).some(c=>c.ws && c.ws.readyState===1 && !c.lb.inRoom &&
+      c.lb.arenaHall===String(t.id) && c.lb.arenaHallEpoch===(p.hallEpoch||0) &&
+      now-(c.lb.arenaHallAt||0)<8000);
+  }
+  function arenaHallConsume(t,p) {
+    if(!arenaHallRequired(t)||p.bot)return;
+    p.hallEpoch=(p.hallEpoch||0)+1;
+    for(const c of connsOf(p.uid)){c.lb.arenaHall='';c.lb.arenaHallAt=0;}
+  }
   function newArenaPlayer(me) {
     const now = Date.now();
     return {
       uid: me.uid, name: me.name, score: 0, streak: 0, games: 0, wins: 0, draws: 0, losses: 0,
       busy: false, withdrawn: false, lastOpp: null, recent: [], colors: { w: 0, b: 0 },
-      waitingSince: now, lastScoreAt: now,
+      waitingSince: now, lastScoreAt: now, hallEpoch: 0,
       elo0: olyElo(me.uid), sheet: '', oppSum: 0   // sheet: har o'yin ochkosi (lidraughts kabi), olovdagisi katta harf
     };
   }
@@ -1662,6 +1676,7 @@ function createLobby({ send, clients, roomsApi }) {
     const roomId = nextArenaRoomId(t);
     w.colors.w++; k.colors.b++;
     w.busy = true; k.busy = true;
+    arenaHallConsume(t,w); arenaHallConsume(t,k);
     if (game !== 'sh') {
       const board = { board: t.gameNo, roomId: '', white: w.uid, black: k.uid, done: false, winner: null, g: game };
       const xid = mixRoom(game, w, k, (res, info) => {
@@ -1758,7 +1773,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     const now = Date.now();
     const avail = [...t.players.values()].filter(p => !p.withdrawn && !p.busy && !occupied.has(String(p.uid)) &&
-      now - (p.waitingSince || 0) >= ARENA_PAIR_DELAY_MS &&
+      now - (p.waitingSince || 0) >= ARENA_PAIR_DELAY_MS && arenaHallReady(t,p,now) &&
       (p.bot || connsOf(p.uid).some(c => c.ws && c.ws.readyState === 1)));
     let made = false;
     const rn = arenaRecentN(t);
@@ -1776,7 +1791,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (t.endAt && (t.mixArena ? now >= t.endAt : t.endAt - now < 60000)) return;   // oxirgi daqiqada yangi juftlik yo'q (lidraughts kabi)
     if (t.flag && !t.mixArena) return regionalArenaPair(t, u => { const b = require('./flags.js').badge(u); return b ? b.reg : ''; });
     const avail = shuffle([...t.players.values()].filter(p =>
-      !p.withdrawn && !p.busy && (t.mixArena || now - p.waitingSince >= ARENA_PAIR_DELAY_MS) && (t.mixArena ? !p.bot && connsOf(p.uid).some(c => c.ws.readyState === 1) : p.bot || connsOf(p.uid).length)
+      !p.withdrawn && !p.busy && arenaHallReady(t,p,now) && (t.mixArena || now - p.waitingSince >= ARENA_PAIR_DELAY_MS) && (t.mixArena ? !p.bot && connsOf(p.uid).some(c => c.ws.readyState === 1) : p.bot || connsOf(p.uid).length)
     )).sort((a, b) => (t.mixArena ? a.waitingSince - b.waitingSince : 0) || b.score - a.score || (!a.games && !b.games ? olyElo(b.uid) - olyElo(a.uid) : 0));   // lichess: birinchi tur — reytingi yaqinlar, keyin — turnirdagi o'rni yaqinlar
     const used = new Set(), rn = arenaRecentN(t);
     let made = false;
@@ -2593,7 +2608,20 @@ function createLobby({ send, clients, roomsApi }) {
     if (!m || typeof m.type !== 'string' || !m.type.startsWith('lb')) return false;
     if (m.type === 'lbHello') { hello(c, m); return true; }
     if (!c.lb) { err(c, 'Avval kirish kerak'); return true; }
-    if (m.type === 'lbInRoom') { const v = !!m.v; if (c.lb.inRoom !== v) { c.lb.inRoom = v; push(); } if (!v) resumeDraughtsArena(c); return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
+    if(m.type==='lbArenaHall'){
+      const tid=String(m.tid||''),old=c.lb.arenaHall||'';
+      if(!m.ready){if(old===tid){c.lb.arenaHall='';c.lb.arenaHallAt=0;push();}return true;}
+      const t=tournaments.get(tid),p=t&&t.players.get(c.lb.uid);
+      if(!t||t.type!=='arena'||!arenaHallRequired(t)||!['reg','running'].includes(t.status)||
+        t.ending||!p||p.withdrawn||p.busy||c.lb.inRoom||m.epoch!==(p.hallEpoch||0))return true;
+      if(pairSvc&&pairSvc.playing(String(c.lb.uid)))return true;
+      if(old!==tid&&require('./mod.js').playText(c.lb.uid))return true;
+      const changed=old!==tid||c.lb.arenaHallEpoch!==m.epoch||Date.now()-(c.lb.arenaHallAt||0)>=8000;
+      c.lb.arenaHall=tid;c.lb.arenaHallEpoch=m.epoch;c.lb.arenaHallAt=Date.now();
+      if(changed)push();
+      return true;
+    }
+    if (m.type === 'lbInRoom') { const v = !!m.v; if(v){c.lb.arenaHall='';c.lb.arenaHallAt=0;} if (c.lb.inRoom !== v) { c.lb.inRoom = v; push(); } if (!v) resumeDraughtsArena(c); return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
     const me = c.lb;
     {   // ⛔ o'yin taqiqi: odamlar bilan o'yin, turnir, simul yopiq (botlar va masalalar ochiq)
       const PB = ['lbQuick', 'lbChallenge', 'lbTblNew', 'lbTblSit', 'lbTblReady', 'lbFreeTblNew', 'lbFreeTblJoin', 'lbFriendNew', 'lbFriendJoin', 'lbTJoin', 'lbTCreate', 'lbSJoin', 'lbSCreate'];
@@ -2985,6 +3013,7 @@ function createLobby({ send, clients, roomsApi }) {
             if (t.status === 'reg' && t.creatorUid !== me.uid) t.players.delete(me.uid);
             else {
               p.withdrawn = true;
+              arenaHallConsume(t,p);
               for (const b of t.cur.slice()) {
                 if (t.mixArena) break; // Pause applies after the assigned game.
                 if (b.done || (b.white !== p.uid && b.black !== p.uid)) continue;
