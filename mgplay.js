@@ -389,9 +389,10 @@ function busyPlayers() {
   }
   return busy;
 }
-function ugFree(uid, busy, connection) {
+// hid=true: yashirin o'yinchi o'zi qidirsa — ruxsat (zalda ko'rsatilmaydi, faqat avto-juftlashadi)
+function ugFree(uid, busy, connection, hid) {
   const lb = global.spLobby;
-  return !busy.has(uid) && (!lb || !lb.ugAvailable || lb.ugAvailable(uid, connection));
+  return !busy.has(uid) && (!lb || !lb.ugAvailable || lb.ugAvailable(uid, connection, hid));
 }
 function ugBlocked(a, b) {
   return global.spLobby && global.spLobby.quickBlocked && global.spLobby.quickBlocked(a, b);
@@ -414,17 +415,17 @@ function queue(c, m) {
   if (!GAMES[g]) return send(c, { type: 'mgErr', msg: 'Noma’lum o‘yin' });
   const tc = tcOf(g, m.tc), sz = szOf(g, m.sz);
   const busy = g === 'ug' && busyPlayers();
-  if (busy && (c.lb.inRoom || !ugFree(me, busy, c))) {
+  if (busy && (c.lb.inRoom || !ugFree(me, busy, c, true))) {
     dropQueue(me);
     send(c, { type: 'mgQueueEnd', why: 'busy' });
-    const why = c.lb.inRoom ? 'Boshqa o‘yin oynasi ochiq' : busy.has(me) ? 'Ugolki o‘yiningiz davom etyapti' : (global.spLobby && global.spLobby.ugWhy ? global.spLobby.ugWhy(me, c) : '');
+    const why = c.lb.inRoom ? 'Boshqa o‘yin oynasi ochiq' : busy.has(me) ? 'Ugolki o‘yiningiz davom etyapti' : (global.spLobby && global.spLobby.ugWhy ? global.spLobby.ugWhy(me, c, true) : '');
     return send(c, { type: 'mgErr', msg: why ? 'Hozir qidirib bo‘lmaydi: ' + why : 'Avval joriy o‘yinni yoki qidiruvni yakunlang', resume: c.lb.inRoom ? undefined : busy.ug.get(me) });
   }
   dropQueue(me);
   if (GAD.has(me)) gadClose(GAD.get(me), false);
   const name = String(c.lb.name || nameOf(me)).slice(0, 20);
   const opp = [...Q.values()].find(x => x.g === g && x.tc === tc && x.sz === sz && x.uid !== me && queueOpen(x) &&
-    (!busy || (ugFree(x.uid, busy, x.c) && !ugBlocked(x.uid, me))));
+    (!busy || (ugFree(x.uid, busy, x.c, true) && !ugBlocked(x.uid, me))));
   if (opp && start(g, tc, opp, { uid: me, name }, sz)) {
     dropQueue(opp.uid);
     if (GAD.has(opp.uid)) gadClose(GAD.get(opp.uid), false);
@@ -444,7 +445,7 @@ function joinQ(c, m) {
   }
   if (q.g === 'ug') {
     const busy = busyPlayers();
-    if (c.lb.inRoom || !ugFree(me, busy, c) || !ugFree(q.uid, busy, q.c) || ugBlocked(q.uid, me) || (m.offer && Q.has(me))) {
+    if (c.lb.inRoom || !ugFree(me, busy, c, true) || !ugFree(q.uid, busy, q.c) || ugBlocked(q.uid, me) || (m.offer && Q.has(me))) {
       return send(c, { type: 'mgErr', msg: 'Hozir bu o‘yinga qo‘shilib bo‘lmaydi', resume: c.lb.inRoom ? undefined : busy.ug.get(me) });
     }
   }

@@ -70,3 +70,13 @@ test('second window of the same player is told the game opened elsewhere', ()=>{
   room.handle(a2, { type:'ugJoin', init:'11', code:r.code });
   assert.ok(a.out.some(m => m.type === 'ugErr'));
 });
+test('hidden player can search and is matched, but is not listed in the hall', ()=>{
+  const hidden = new Set(['11']);
+  global.spLobby.ugAvailable = (id, c, hid) => hid || !hidden.has(id);
+  const a = conn('11'), b = conn('22');
+  search(a);
+  assert.notEqual(a.out.at(-1)?.type, 'mgErr');
+  assert.deepEqual(M.ugHall()?.(b) || [], []);
+  search(b);
+  assert.equal(room.rooms.size, 1);
+});

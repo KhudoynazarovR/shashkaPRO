@@ -253,14 +253,14 @@ function createLobby({ send, clients, roomsApi }) {
     return '';
   }
   function quickAvailable(uid, connection, lenient) { return !quickWhy(uid, connection, lenient); }
-  function ugWhy(uid, connection) {
+  function ugWhy(uid, connection, hid) {
     if (queue.has(uid)) return 'Tezkor o‘yin qidiruvi ochiq';
-    if (economy.isHidden(uid)) return 'Siz yashirin rejimdasiz';
+    if (!hid && economy.isHidden(uid)) return 'Siz yashirin rejimdasiz';
     if (require('./mod.js').isPlayBanned(uid)) return 'O‘ynash cheklangan';
     if (require('./intlroom.js').active(uid)) return 'Xalqaro o‘yin davom etyapti';
     return quickWhy(uid, connection, true);
   }
-  function ugAvailable(uid, connection) { return !ugWhy(uid, connection); }
+  function ugAvailable(uid, connection, hid) { return !ugWhy(uid, connection, hid); }
   const quickRetryPairs = new Map();
   const retryPairKey = (a,b) => JSON.stringify([String(a),String(b)].sort());
   function quickBlocked(a, b) {
