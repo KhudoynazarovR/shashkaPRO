@@ -2198,7 +2198,7 @@
       var bx = document.createElement("div"); bx.id = "spAE";
       bx.innerHTML = '<div class="r1"><b class="res"></b><span class="pt"></span><span class="mt"></span></div>' +
         '<div class="r2"><div class="cd"><b></b></div><div class="nx"><small></small><b></b></div></div>' +
-        (spHallArena()?'<div class="r3"><button data-a="z">▶ Turnirga qaytish</button></div><div class="r3"><button data-a="p">⏸ Pauza</button><button data-a="t">Tahlil</button></div>':'<div class="r3"><button data-a="p">⏸ Pauza</button><button data-a="t">🔍 Tahlil</button><button data-a="z">🏟 Turnir</button></div>');
+        (spHallArena()?'<div class="r3"><button data-a="z">▶ ZALGA CHIQISH</button></div><div class="r3"><button data-a="p">⏸ Pauza</button><button data-a="t">Tahlil</button></div>':'<div class="r3"><button data-a="p">⏸ Pauza</button><button data-a="t">🔍 Tahlil</button><button data-a="z">🏟 Turnir</button></div>');
       bx.onclick = function (e) {
         var b = e.target && e.target.closest ? e.target.closest("[data-a]") : null; if (!b) return;
         var a = b.getAttribute("data-a");
@@ -2238,8 +2238,9 @@
         if(spPausePending&&me&&me.p.withdrawn&&!spPauseExit){spPauseExit=true;rcExit();return;}
         if(spPausePending&&now-spPausePending>=6000){spPausePending=0;spPauseError=true;}
         pb.disabled=!!spPausePending||fin;zb.disabled=!!spPausePending;
+        zb.textContent=fin?"▶ TURNIR NATIJALARI":"▶ ZALGA CHIQISH";
         sm.textContent=fin?"Turnir tugadi":(me&&me.p.withdrawn?"Pauzadasiz":"Partiya yakunlandi");
-        nb.textContent=fin?"Natijalar — turnirda":spPausePending?"Pauza tasdiqlanmoqda…":spPauseError?"Aloqa uzildi. Pauzani qayta bosing.":"Turnirga qaytgach raqib izlanadi";
+        nb.textContent=fin?"Natijalar — turnirda":spPausePending?"Pauza tasdiqlanmoqda…":spPauseError?"Aloqa uzildi. Pauzani qayta bosing.":"Yangi raqib bilan o‘ynash uchun turnir zaliga chiqing.";
         return;
       }
       if (window.__spArenaStop || (me && me.p.withdrawn)) { spAENext = null; sm.textContent = "Pauzadasiz"; nb.textContent = "«Turnir» da davom etasiz"; bx.querySelector('[data-a="p"]').classList.add("on"); }
