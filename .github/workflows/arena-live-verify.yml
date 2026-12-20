@@ -1,0 +1,22 @@
+name: Arena live read-only verification
+on:
+  push:
+    branches: [diagnostic-arena-live-20261220]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify production health and Arena asset
+        run: |
+          set -eu
+          curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "https://shashkapro.uz/health?arena_check=${GITHUB_RUN_ID}" -o /tmp/health.json
+          node -e 'const h=require("/tmp/health.json"); console.log("health ok:",h.ok,"active games:",h.live ?? "unknown"); if(h.ok!==true)process.exit(1)'
+          curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "https://shashkapro.uz/tarena.js?arena_check=${GITHUB_RUN_ID}" -o /tmp/arena.js
+          node --check /tmp/arena.js
+          sha256sum tarena.js /tmp/arena.js
+          if grep -Fq 'Arena compact high-contrast UI' /tmp/arena.js; then echo 'New Arena CSS marker present'; else echo 'New Arena CSS marker missing'; exit 1; fi
+          if cmp -s tarena.js /tmp/arena.js; then echo 'Live asset identical to tested main'; else echo 'Live asset differs from tested main'; exit 1; fi
