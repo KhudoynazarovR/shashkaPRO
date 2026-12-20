@@ -127,7 +127,7 @@
     click: function (a, t) { tone(a, t, 1250, 0.03, "triangle", 0.16, 900); },
     beep: function (a, t) { tone(a, t, 900, 0.09, "sine", 0.35); },
     // Original short metallic sweep; no external audio asset or download.
-    berserk: function (a,t) { tone(a,t,360,.13,"triangle",.21,710); tone(a,t+.065,720,.22,"triangle",.24,1180); tone(a,t+.13,1440,.16,"sine",.13,960); },
+    berserk: function (a,t) { tone(a,t,310,.15,"triangle",.38,670); tone(a,t+.035,670,.19,"triangle",.42,1420); tone(a,t+.09,1440,.15,"sine",.25,900); },
     go: function (a, t) { tone(a, t, 1250, 0.35, "sine", 0.45); }
   };
   var FLAG = { move: "move", capture: "capture", king: "king", low: "low", tick: "low", click: "btn", berserk: "berserk" };
@@ -145,7 +145,12 @@
       if (now - lastBoardSound[name] < 0.1) return;
       lastBoardSound[name] = now;
     }
-    try { SOUNDS[name](a, a.currentTime + 0.005); } catch (e) {}
+    function emit() { try { SOUNDS[name](a,a.currentTime+0.005); } catch(e) {} }
+    // A confirmed Berserk can arrive before the mobile WebView finishes unlocking audio.
+    if(name==="berserk" && a.state==="suspended" && a.resume) {
+      try { var start=Date.now(), resumed=a.resume(); if(resumed&&typeof resumed.then==="function"){resumed.then(function(){if(a.state==="running"&&Date.now()-start<1500&&(force||(cfg.on&&cfg.berserk)))emit();}).catch(function(){});return;} }catch(e){}
+    }
+    emit();
   }
 
   // ---------- Inglizcha sanash ----------
