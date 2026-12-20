@@ -274,6 +274,7 @@
     document.body.appendChild(root);
     var arenaCss=document.createElement("style");
     arenaCss.textContent=".rcArenaFlat{padding-left:0!important;padding-right:0!important;overflow-y:auto!important;overflow-x:hidden!important;justify-content:flex-start!important;box-sizing:border-box!important}.rcArenaFlat #rcBoard{width:min(100vw,560px)!important;height:min(100vw,560px)!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}.rcArenaFlat #rcTop,.rcArenaFlat #rcBottom{width:min(100vw,560px)!important;box-sizing:border-box!important;flex:none}.rcArenaFlat #spAE [data-a=z]{background:#7042c5;padding:14px 6px}.rcArenaFlat #spAE button:disabled{opacity:.5}.rcArenaFlat.spAEon{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 220px)!important}#rcArenaStandings{width:min(100vw,560px);box-sizing:border-box;flex:none;margin:6px auto 12px;background:rgba(40,28,60,.85);color:#fff;font:13px system-ui;border-radius:5px;overflow:hidden}#rcArenaStandings[hidden]{display:none!important}#rcArenaStandings .asTitle{padding:6px 9px;font-weight:700}#rcArenaStandings .asRows{max-height:150px;overflow-y:auto}#rcArenaStandings .asRow{display:grid;grid-template-columns:24px minmax(0,1fr) 46px 40px;align-items:center;padding:4px 9px;gap:4px;border-top:1px solid #ffffff18}#rcArenaStandings .asName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rcArenaStandings .asMe{background:#7042c5}#rcArenaStandings .asNum{text-align:right;font-variant-numeric:tabular-nums}";
+    arenaCss.textContent+="\n.rcArenaFlat{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;overflow-y:auto!important;overflow-x:hidden!important;overflow-anchor:none;gap:0!important;padding:4px 0 calc(env(safe-area-inset-bottom,0px) + 10px)!important;scroll-padding:4px 0 10px}.rcArenaFlat.spAEon{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)!important}.rcArenaFlat>*{flex-shrink:0}.rcArenaFlat #rcStatus{min-height:0!important;margin:3px 0!important;font-size:12px}.rcArenaFlat #rcStatus:empty,.rcArenaFlat #rcTc:empty,.rcArenaFlat #rcInfo:empty{display:none!important}.rcArenaFlat #rcTop,.rcArenaFlat #rcBottom{padding:0!important}.rcArenaFlat .rcPc{margin:2px 0!important;min-height:38px;padding:4px 8px!important;gap:6px}.rcArenaFlat .rcPc .av{width:32px;height:32px}.rcArenaFlat .rcPc .nm b{font-size:14px}.rcArenaFlat .rcPc .nm small{font-size:11px;margin-top:0}.rcArenaFlat .rcPc .ck{font-size:22px;min-width:72px;padding:5px 6px}.rcArenaFlat #rcH2H{display:none!important}.rcArenaFlat #rcBar{position:relative!important;inset:auto!important;z-index:1;width:min(100%,560px);box-sizing:border-box;padding:5px 8px!important;background:transparent!important;box-shadow:none!important}.rcArenaFlat #rcBar button{font-size:11px;gap:2px}.rcArenaFlat #rcBar button i{width:34px;height:34px;border-radius:8px;box-shadow:none!important}.rcArenaFlat #rcBar button i svg{width:20px;height:20px}.rcArenaFlat #rcBar [data-bb=chat]{display:none!important}.rcArenaFlat #rcChat{top:0!important;left:0!important;right:0!important;bottom:auto!important;width:100%!important;max-width:560px;max-height:65dvh;margin:0 auto;border-radius:0 0 12px 12px;box-shadow:0 8px 24px #0008}.rcArenaFlat #rcChat #rcMsgs{min-height:70px;overflow:auto}.rcArenaFlat #rcChatBd{z-index:10002}.rcArenaFlat #rcArenaHeader{display:flex!important}.rcArenaFlat #rcArenaMeta{display:flex!important}.rcArenaFlat #rcArenaMeta:empty{display:none!important}.rcArenaFlat #rcBerserk{position:static!important;transform:none!important;margin:0!important;padding:5px 8px!important;font-size:12px!important;box-shadow:none!important}.rcArenaFlat #spFM{position:static!important;inset:auto!important;transform:none!important;width:auto!important;flex:1;min-width:0;font-size:11px!important;padding:6px!important;box-shadow:none!important;margin:0!important}.rcArenaFlat #rcInfo{font-size:11px;margin:2px 0!important}.rcArenaFlat #rcAn{display:none!important}.rcArenaFlat #spAE{position:static!important;inset:auto!important;width:min(calc(100% - 16px),544px);box-sizing:border-box;margin:6px auto!important;padding:8px 10px!important;box-shadow:none!important;border-radius:9px}.rcArenaFlat #spAE .r1{margin-bottom:4px}.rcArenaFlat #spAE .r2{padding:3px 0;background:none}.rcArenaFlat #spAE .r3{margin-top:5px;gap:6px}.rcArenaFlat #spAE .r3 button{padding:8px 5px!important;font-size:13px}.rcArenaFlat #spAE .nx b{white-space:normal;font-size:12px}.rcArenaFlat #spAE .nx small{display:none}.rcArenaFlat #spAE .mt{font-size:11px}.rcArenaFlat #spAE [data-a=t]{background:#393047}.rcArenaFlat #spAE [data-a=p]{background:#514069}.rcArenaFlat #spAE [data-a=z]{background:#7042c5}.rcArenaFlat #rcArenaStandings{width:min(calc(100% - 12px),548px);margin:5px auto 7px;border-radius:8px;background:var(--rcBar,#221a2e);border:1px solid #ffffff18}.rcArenaFlat #rcArenaStandings .asTitle{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;font-size:12px}.rcArenaFlat #rcArenaStandings .asToggle{background:transparent;color:inherit;border:0;padding:3px;font:600 11px system-ui;cursor:pointer}.rcArenaFlat #rcArenaStandings .asRow{grid-template-columns:22px minmax(0,1fr) 46px 36px;font-size:12px;padding:4px 8px}.rcArenaFlat #rcArenaStandings .asMe{background:#7042c550;border-left:2px solid #ac88f4}.rcArenaFlat #rcArenaStandings .asHead{color:#cfc8e0;font-size:10px!important}.rcArenaFlat #rcArenaStandings .asRows{max-height:160px}.rcArenaFlat #spSH{margin:0 auto 2px!important}.rcArenaFlat #rcDraw{position:static!important;inset:auto!important;transform:none!important;max-width:95%;box-sizing:border-box}.rcArenaFlat #rcEx.rcExB{position:static!important;inset:auto!important;width:min(96%,544px)}";
     document.head.appendChild(arenaCss);
 
     // Host-only compact controls, in normal flow below the existing board and clocks.
@@ -723,6 +724,13 @@
       '<button data-bb="draw"><i>' + RC_ICO.hand + '</i>Durang</button>' +
       '<button data-bb="menu"><i>' + RC_ICO.menu + '</i>Menu</button>';
     root.appendChild(elBar);
+    var arenaHeader=document.createElement("div");arenaHeader.id="rcArenaHeader";
+    arenaHeader.style.cssText="display:none;width:min(100%,560px);box-sizing:border-box;align-items:center;justify-content:space-between;padding:3px 8px;gap:8px;font:700 12px system-ui;color:inherit";
+    arenaHeader.innerHTML='<span id="rcArenaName">Arena</span><button type="button" aria-label="Chat" style="border:0;border-radius:8px;background:var(--rcBar,#30243e);color:#fff;padding:6px 10px;font:600 12px system-ui">💬 Chat</button>';
+    root.insertBefore(arenaHeader,root.firstChild);
+    arenaHeader.querySelector("button").onclick=function(){if(elChatBtn.style.display!=="none")elChatBtn.click();};
+    var arenaMeta=document.createElement("div");arenaMeta.id="rcArenaMeta";arenaMeta.style.cssText="display:none;width:min(96%,544px);box-sizing:border-box;align-items:center;justify-content:center;gap:6px;margin:2px auto";
+    elBottom.insertAdjacentElement("afterend",arenaMeta);
     // 📐 Doska ekranga sig'sin: balandlik yetmasa (durang hisoblagichi, kichik ekran, Telegram paneli)
     // doska kichrayadi, pastki karta va tugmalar ostida qolmaydi.
     var rcFitQ = 0;
@@ -764,7 +772,8 @@
     };
     function rcBarUpd() {
       var bs = elBar.children, pl = rcBarPlay(), sp = st.color === "spectator";
-      bs[0].hidden = elChatBtn.style.display === "none";
+      bs[0].hidden = rcArenaFlat() || elChatBtn.style.display === "none";
+      var hb=arenaHeader.querySelector("button");hb.hidden=elChatBtn.style.display==="none";hb.style.display=hb.hidden?"none":"";hb.textContent="💬 Chat"+(st.unread?" · "+Math.min(st.unread,99):"");
       if (elBar._sp !== sp) {   // tomoshabinda Taslim/Durang o'rnida Burish va Ulashish
         elBar._sp = sp;
         bs[1].innerHTML = sp ? "<i>" + RC_ICO.flip + "</i>Burish" : "<i>" + RC_ICO.flag + "</i>Taslim";
@@ -908,6 +917,7 @@
       st.dg = m; spDgTxt(); spDgArrows();
       if (m.busy && (st._dgB = (st._dgB || 0) + 1) <= 6) spDgReq(2500);   // Dragon band — biroz kutib qayta (ko'pi bilan 6 marta)
     }
+    function roomReplayData(){var o=st.opening;return {moves:st.moves.slice(),white:nameLine("white"),black:nameLine("black"),winner:st.winner,start:o&&o.board?String(o.board):undefined,first:o&&o.side==="b"?"black":"white",openingId:o&&o.id?String(o.id):undefined,flip:flipped()};}
     function spAdmAnalyze() {   // 🔬 Dragon kuzatuvi ochiq tomoshabin (va admin): davom etayotgan o'yinni hozirgi pozitsiyadan tahlil taxtasida yurib ko'rish
       if (!st.dgOk) return;
       try { window.spBoardOpen({ moves: st.moves.slice(), white: nameLine("white"), black: nameLine("black"), start: st.opening && st.opening.board ? st.opening.board : undefined, first: st.opening && st.opening.side === "b" ? "black" : undefined, at: st.moves.length, flip: flipped(), live: !st.finished, winner: st.finished ? st.winner : null }); } catch (e) {}
@@ -1392,6 +1402,8 @@
     }
     function updateBerserk() {
       var show = canBerserk(); elBerserk.style.display = show ? "block" : "none";
+      if(rcArenaFlat()){if(elBerserk.parentNode!==arenaMeta)arenaMeta.appendChild(elBerserk);return;}
+      if(elBerserk.parentNode!==root)root.appendChild(elBerserk);
       if (!show) return;
       var draw = elBar.querySelector("[data-bb=draw]"); if (!draw) return;
       var box = draw.getBoundingClientRect(), bar = elBar.getBoundingClientRect();
@@ -1584,6 +1596,7 @@
       if (st.pre && !st.pre.to && st.turn === st.color && !st.pending) { if (!st.forced && sameSide(st.board[st.pre.from.r][st.pre.from.c], myCode())) { st.selected = st.pre.from; if (!options().length) st.selected = null; } st.pre = null; }
       var opts = options();
       root.classList.toggle("rcArenaFlat",rcArenaFlat());
+      if(rcArenaFlat()){var at=spArenaT();arenaHeader.querySelector("#rcArenaName").textContent=at?String(at.name||"Arena"):"Arena";}
       applySkin();
       var lastMv = st.moves.length ? st.moves[st.moves.length - 1] : null;
       if (!elBoard._big) { elBoard._big = 1; var _bs = elBoard.style; _bs.setProperty("width", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("height", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("max-width", "none", "important"); _bs.setProperty("margin-left", (root.classList.contains("rcMasterActive")||rcArenaFlat()) ? "0" : "calc(50% - min(50vw, 280px))", "important"); _bs.setProperty("margin-right", "0", "important"); _bs.setProperty("border", "0", "important"); _bs.setProperty("border-radius", "0", "important"); _bs.setProperty("box-sizing", "border-box", "important"); try { elBoard.parentNode.style.setProperty("overflow", (root.classList.contains("rcMasterActive")||rcArenaFlat()) ? "auto" : "visible", "important"); } catch (e) {} }
@@ -1694,7 +1707,7 @@
       if (!_tb) {
         _tb = document.createElement("button"); _tb.id = "rcAn"; _tb.textContent = "🔍 Tahlil";
         elResign.parentNode.appendChild(_tb);
-        _tb.onclick = function () { window.spBoardOpen({ moves: st.moves, white: nameLine("white"), black: nameLine("black"), winner: st.winner }); };
+        _tb.onclick = function () { window.spBoardOpen(roomReplayData()); };
       }
       _tb.style.display = (st.finished && st.moves.length) ? "" : "none";
       elDrawOffer.style.display = (playing && st.moves.length >= 2 && st.canDraw && !st.drawOffer) ? "" : "none";
@@ -2200,10 +2213,10 @@
           }
           if (window.__spArenaStop) return; try { if (window.__lb && window.__lb.send) window.__lb.send({ type: "lbTLeave", tid: tid }); } catch (e2) {} window.__spArenaStop = true; spAENext = null; spAEDraw();
         }
-        else if (a === "t") { var an = document.getElementById("rcAn"); if (an) an.click(); }
+        else if (a === "t") { window.spBoardOpen(roomReplayData()); }
         else if (a === "z") { try { elZal.onclick(); } catch (e2) {} }
       };
-      root.appendChild(bx); root.classList.add("spAEon");
+      if(spHallArena())arenaMeta.insertAdjacentElement("afterend",bx);else root.appendChild(bx); root.classList.add("spAEon");
       spAEDraw();
     }
     function spAEDraw() {
@@ -2244,15 +2257,17 @@
     function spArenaStandings(){
       var t=spArenaT(),el=root.querySelector("#rcArenaStandings");
       if(!t||!rcArenaFlat()||!st.joined){if(el)el.hidden=true;return;}
-      if(!el){el=document.createElement("section");el.id="rcArenaStandings";el.innerHTML='<div class="asTitle"></div><div class="asRows"></div>';elBottom.insertAdjacentElement("afterend",el);}
+      if(!el){el=document.createElement("section");el.id="rcArenaStandings";el.innerHTML='<div class="asTitle"><span></span><button type="button" class="asToggle">Barchasi</button></div><div class="asRow asHead"><span>№</span><span>O‘yinchi</span><span class="asNum">Reyting</span><span class="asNum">Ochko</span></div><div class="asRows"></div>';elBar.insertAdjacentElement("afterend",el);el.querySelector(".asToggle").onclick=function(){el._all=!el._all;el._sig="";spArenaStandings();};}
       el.hidden=false;
       var ps=t.players||[],u=spMeUid(),idx=ps.findIndex(function(p){return String(p.uid)===u;}),items=ps.map(function(p,i){return {p:p,i:i};});
-      var sig=JSON.stringify([u,items.map(function(x){var p=x.p;return [p.uid,p.name,p.elo,p.score,p.fire,p.withdrawn];})]);
-      el.querySelector(".asTitle").textContent="Turnir jadvali · "+(idx>=0?(idx+1)+"-o‘rin · "+ps[idx].score+" ochko":ps.length+" ishtirokchi");
+      var sig=JSON.stringify([u,!!el._all,items.map(function(x){var p=x.p;return [p.uid,p.name,p.elo,p.score,p.fire,p.withdrawn];})]);
+      el.querySelector(".asTitle span").textContent="Turnir · "+(idx>=0?(idx+1)+"-o‘rin · "+ps[idx].score+" ochko":ps.length+" ishtirokchi");
       if(el._sig===sig)return;el._sig=sig;
       var rows=el.querySelector(".asRows"),y=rows.scrollTop,first=!rows.children.length;
-      rows.innerHTML=items.map(function(x){var p=x.p,m=String(p.uid)===u;return '<div class="asRow'+(m?' asMe':'')+'"><span>'+(x.i+1)+'</span><span class="asName">'+(p.withdrawn?'⏸ ':'')+spEsc(p.name)+(p.fire?' 🔥':'')+'</span><span class="asNum">'+spEsc(p.elo||"")+'</span><b class="asNum">'+spEsc(p.score||0)+'</b></div>';}).join("");
-      rows.scrollTop=first&&idx>=0?Math.max(0,(idx-2)*25):y;
+      var shown=el._all?items:(idx>=3?[items[0],items[idx-1],items[idx]]:items.slice(0,3));
+      el.querySelector(".asToggle").textContent=el._all?"Yig‘ish":"Barchasi";el.querySelector(".asToggle").hidden=items.length<=3;
+      rows.innerHTML=shown.filter(Boolean).map(function(x){var p=x.p,m=String(p.uid)===u;return '<div class="asRow'+(m?' asMe':'')+'"><span>'+(x.i+1)+'</span><span class="asName">'+(p.withdrawn?'⏸ ':'')+spEsc(p.name)+(p.fire?' 🔥':'')+'</span><span class="asNum">'+spEsc(p.elo||"")+'</span><b class="asNum">'+spEsc(p.score||0)+'</b></div>';}).join("");
+      rows.scrollTop=el._all?y:0;
     }
     setInterval(function(){try{spArenaStandings();}catch(e){}},1000);
     setInterval(function () {   // arena: o'yin davomida o'yinlar soni (natija ochkosini aniqlash uchun); tugagach panel yangilanadi
@@ -2274,6 +2289,7 @@
         if (_fmKey !== st.moves.length) { _fmKey = st.moves.length; _fmT0 = Date.now(); _fmLast = -1; }
         var left = (st.arena || st.quickFirst) ? Math.max(0, Math.min(st.arena ? 60 : 15, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000))) : Math.max(0, 15 - Math.floor((Date.now() - _fmT0) / 1000));
         if (!bar) { bar = document.createElement("div"); bar.id = "spFM"; bar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;width:min(94vw,520px);box-sizing:border-box;border-radius:10px;text-align:center;color:#fff;font:600 15px Arial,sans-serif;padding:7px;box-shadow:0 4px 12px rgba(0,0,0,.25)"; root.appendChild(bar); }   // ekran tepasida (bo'sh joyda): doim ko'rinadi, doska va tugmalarni yopmaydi
+        if(rcArenaFlat()&&bar.parentNode!==arenaMeta)arenaMeta.insertBefore(bar,arenaMeta.firstChild);
         bar.style.background = left <= 5 ? "#cf2a2a" : "#629924";
         // kimning vaqti — o'sha tomonda: pastdagi o'yinchi (odatda siz) — pastki tugmalar ustida, tepadagi (raqib) — ekran tepasida
         var _atBot = turn === (flipped() ? "black" : "white");
