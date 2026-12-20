@@ -752,7 +752,16 @@
       if (curTab === "pl" && window.spDrawHome) window.spDrawHome();
     }
     function closePanel() { panel.style.display = "none"; panelOpen = false; smPageMode(false);updateSimulBtn(); }
-    window.__lb = { get S() { return S; }, send: function (m) { sendMsg(m); }, go: function (id) { if (typeof go === "function") go(id); } };
+    window.__lb = { get S() { return S; }, send: function (m) { sendMsg(m); },
+      arenaHall: function (tid, enabled, epoch) {
+        if (EMB || !ready || !ws || ws.readyState !== 1) return false;
+        try { ws.send(JSON.stringify({type:"lbArenaHall",tid:String(tid),ready:!!enabled,epoch:Number(epoch)||0})); return true; } catch(e) { return false; }
+      },
+      arenaPause: function (tid) {
+        if (!ready || !ws || ws.readyState !== 1) return false;
+        try { ws.send(JSON.stringify({type:"lbTLeave",tid:String(tid)})); return true; } catch(e) { return false; }
+      },
+      go: function (id) { if (typeof go === "function") go(id); } };
     window.lbNav = { open: function (tab) { if(tab==="s")smRememberBack();curTab = tab; openPanel(); }, close: function () { if (panel) closePanel(); } };
 
     function buildPanel() {
