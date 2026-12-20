@@ -42,8 +42,19 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .dot{width:30%;height:30%;border-radius:50%;background:rgba(40,150,60,.85);z-index:2}
 svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 .info{margin-top:8px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.05);font-size:12.5px;line-height:1.55;color:#d6d3f5}
-.btns{display:flex;gap:8px;margin-top:8px}.btns button{flex:1;padding:11px 4px;border-radius:12px;background:#2a2470;font-size:13.5px;font-weight:700}
-.btns button:disabled{opacity:.4}
+.btns{position:fixed;left:0;right:0;bottom:0;z-index:9990;display:flex;justify-content:space-around;align-items:flex-start;padding:10px 6px calc(env(safe-area-inset-bottom,0px) + 8px);background:var(--rcBar,#221a2e);box-shadow:0 -6px 18px rgba(0,0,0,.3)}
+.btns button{all:unset;flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;color:#cfc8e0;font:600 13px system-ui,sans-serif;-webkit-tap-highlight-color:transparent;position:relative}
+.btns button i{width:58px;height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:#fff}.btns button i svg{width:30px;height:30px;stroke-width:2.4}
+.btns [data-bb=chat] i{background:linear-gradient(135deg,#6f86f2,#7b52d6);box-shadow:0 6px 14px rgba(111,100,230,.45)}
+.btns [data-bb=res] i,.btns [data-bb=draw] i{background:linear-gradient(180deg,#ffa726,#fb8c00);box-shadow:0 6px 14px rgba(251,140,0,.42)}
+.btns [data-bb=menu] i{background:linear-gradient(135deg,#b23fd1,#8e24aa);box-shadow:0 6px 16px rgba(156,39,176,.55)}
+.btns .ugBadge{position:absolute;top:-5px;left:calc(50% + 16px);min-width:18px;height:18px;border-radius:9px;background:#e04a3a;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;padding:0 4px;box-sizing:border-box}
+.btns{z-index:40;background:#221a2e}.btns button:disabled{opacity:.38;cursor:default}.btns button i{width:min(58px,17vw);height:min(58px,17vw)}.btns button:focus-visible{outline:2px solid white;outline-offset:2px}
+body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!important}
+#gcB{display:none!important}#gcX .p::before{display:none!important}.btns .ugBadge[hidden]{display:none}
+#ugMenuSheet{position:fixed;inset:0;z-index:65;background:#0008}#ugMenuSheet .ugSheet{position:absolute;top:0;right:0;bottom:0;width:min(82vw,340px);overflow:auto;background:#262421;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 24px}
+#ugMenuSheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}#ugMenuSheet header button{background:#ffffff18;border-radius:50%;width:36px;height:36px}#ugMenuSheet .go:disabled{opacity:.4}
+@media(max-height:560px){.btns{padding-top:5px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 4px)}.btns button i{width:40px;height:40px;border-radius:10px}.btns button i svg{width:23px;height:23px}.btns button{gap:2px;font-size:11px}body.ugPlaying{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}}
 .st{text-align:center;font-weight:700;margin:6px 0;min-height:20px;font-size:14px}
 .mod{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
 .mod .cd{width:100%;max-width:360px;text-align:center}.mod h2{font-size:24px;margin:6px 0}
@@ -101,10 +112,37 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
   function tcBind(m) { var el = document.getElementById('tcp'); if (!el) return; el.onclick = function (e) { var b = e.target.closest('button'); if (!b || b.classList.contains('on')) return; var v = b.getAttribute('data-v'); LS.set('tc', v); [].forEach.call(el.children, function (x) { x.classList.toggle('on', x === b); }); hap('sel'); snd({ type: 'ugCfg', code: m.code, tc: v }); }; }
   var G = null;   // joriy o'yin: {mode:'bot'|'net', st, me, lv, hist, sel, ...}
   var WS = null, NET = null, tick = null;
+  var _sv = function (p) { return '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; };
+  var UG_ICO = {      chat: _sv('<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>'),
+      flag: _sv('<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" fill="currentColor"/><path d="M4 22v-7"/>'),
+      hand: _sv('<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>'),
+      menu: _sv('<path d="M4 6h16M4 12h16M4 18h16"/>')
+  };
+  var chatUnread = 0;
+  function syncBadge() { var b = document.getElementById('ugBadge'); if (b) { b.hidden = !chatUnread; b.textContent = chatUnread > 9 ? '9+' : chatUnread; } }
+  GCHAT.onBadge = function (n) { chatUnread = n; syncBadge(); };
+  function action(id, key, icon, label, disabled, extra) { return '<button type="button" data-bb="' + key + '" id="' + id + '"' + (disabled ? ' disabled' : '') + '><i aria-hidden="true">' + UG_ICO[icon] + '</i><span>' + label + '</span>' + (extra || '') + '</button>'; }
+  function closeGameMenu() { var el = document.getElementById('ugMenuSheet'); if (el) el.remove(); }
+  function clearGameUi() { closeGameMenu(); document.body.classList.remove('ugPlaying'); GCHAT.show(false); chatUnread = 0; }
+  function leaveGame() { if (G && !G.st.over && G.mode === 'net' && !G.watch && !confirm('O‘yindan chiqsangiz — mag‘lubiyat. Chiqasizmi?')) return; menu(); }
+  function gameMenu() {
+    if (!G || document.getElementById('ugMenuSheet')) return;
+    var el = document.createElement('div'); el.id = 'ugMenuSheet';
+    el.innerHTML = '<section class="ugSheet" role="dialog" aria-label="Menu"><header><b>Menu</b><button type="button" id="ugMenuClose" aria-label="Yopish">✕</button></header><div>Ovoz ' + GSND.btn() + '</div>' +
+      (G.mode === 'bot' ? '<button class="go g2" id="ugUndo"' + (!G.hist.length || G.st.over || G.think ? ' disabled' : '') + '>↩ Ortga</button><button class="go g2" id="ugNew">🔄 Yangi o‘yin</button>' : '') +
+      '<button class="go g2" id="ugExit">‹ Chiqish</button></section>';
+    document.body.appendChild(el); GSND.bind(el);
+    el.onclick = function (e) { if (e.target === el) closeGameMenu(); };
+    el.querySelector('#ugMenuClose').onclick = closeGameMenu;
+    el.querySelector('#ugExit').onclick = leaveGame;
+    var un = el.querySelector('#ugUndo'), nw = el.querySelector('#ugNew');
+    if (un) un.onclick = function () { if (!G || !G.hist.length || G.st.over || G.think) return; G.st = G.hist.pop(); G.sel = -1; closeGameMenu(); draw(); };
+    if (nw) nw.onclick = function () { if (!G.st.over && !confirm('Yangi o‘yinni boshlaysizmi?')) return; var lv = G.lv, me = G.me; closeGameMenu(); startBot(lv, me); };
+  }
 
   // ---------- menyu
   function menu() {
-    stopNet(); G = null; GCHAT.show(false);
+    stopNet(); G = null; clearGameUi();
     var lv = LS.get('lv', 2), side = LS.get('side', 1), tc = tcSaved();
     A.innerHTML = '<div class="top"><b>🏁 Ugolki</b><span style="margin-left:auto"></span>' + GSND.btn() + '</div>' +
       '<div class="cd" style="font-size:13px;line-height:1.55;color:#d6d3f5">🎯 12 donani raqib burchagiga <b>birinchi</b> bo‘lib olib kiring.<br>↔ 1 katak yoki ⤴ dona ustidan sakrash (ketma-ket bir necha marta) · diagonal yo‘q · urish yo‘q<br>⚠️ 40-yurishdan keyin o‘z uyingizda dona qolsa yoki uyga qaytsa — mag‘lubiyat</div>' +
@@ -130,9 +168,9 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
   }
   function botGo() {
     if (!G || G.mode !== 'bot' || G.st.over || G.st.turn === G.me) return;
-    G.think = true; draw();
+    var current = G; G.think = true; draw();
     setTimeout(function () {
-      if (!G || G.mode !== 'bot') return;
+      if (G !== current || G.st.over || G.mode !== 'bot') return;
       var m = UG.bot(G.st, G.lv); G.think = false;
       if (!m) UG.pass(G.st); else UG.play(G.st, m.from, m.to);
       hap('sel'); draw(); if (G.st.over) fin(); else if (G.st.turn !== G.me) botGo();
@@ -157,6 +195,7 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
     if (w && w.openTelegramLink) w.openTelegramLink(u); else window.open(u, '_blank');
   }
   function waitUi(code, joining) {   // kod ko'rsatilmaydi — faqat havola
+    clearGameUi();
     A.innerHTML = '<div class="top"><button class="bk" id="bk">‹</button><b>' + (joining ? '⏳ Ulanmoqda…' : '👥 Do‘st kutilmoqda') + '</b></div>' +
       '<div class="cd" style="text-align:center"><div style="font-size:42px">🏁</div>' + (joining ? '<div class="muted">O‘yinga ulanmoqda…</div>' : code ? '<div class="muted" style="margin:6px 0">Havola do‘stingizga yuborildi. U bosishi bilan o‘yin boshlanadi.</div><button class="go" id="sh">📤 Yana yuborish</button><button class="go g2" id="cp">🔗 Havolani nusxalash</button>' : '<div class="muted">Xona ochilmoqda…</div>') + '<div id="tcw"></div></div>';
     document.getElementById('bk').onclick = menu;
@@ -175,23 +214,23 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
   A.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#spcB')) { specOpen = !specOpen; draw(); } });
   GCHAT.init(function (t) { if (NET && NET.code) snd({ type: 'ugChat', code: NET.code, text: t }); });
   function onNet(m) {
-    if (m.type === 'ugState') { GCHAT.show(true); GCHAT.set(m.chat, (m.players[m.mi] || {}).name); }
+    if (m.type === 'ugState' && m.status !== 'wait') { GCHAT.show(!!m.me); GCHAT.set(m.chat, (m.players[m.mi] || {}).name); if (!m.me) chatUnread = 0; }
     if (m.type === 'ugErr' && m.retry && NET && NET.code && !NET.left) {   // 🔄 server yangilanmoqda — o'zi qayta ulanadi
-      var rc = NET.code; A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center">⏳ ' + esc(m.msg) + '</div>';
+      clearGameUi(); var rc = NET.code; A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center">⏳ ' + esc(m.msg) + '</div>';
       setTimeout(function () { if (NET && NET.code === rc && !NET.left) net(function () { snd({ type: 'ugJoin', code: rc, init: initData() }); }); }, 2500);
       return;
     }
-    if (m.type === 'ugErr') { NET = null; A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center">⚠️ ' + esc(m.msg) + '</div><button class="go g2" id="mn">☰ Menyu</button>'; document.getElementById('mn').onclick = menu; return; }
+    if (m.type === 'ugErr') { clearGameUi(); NET = null; A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center">⚠️ ' + esc(m.msg) + '</div><button class="go g2" id="mn">☰ Menyu</button>'; document.getElementById('mn').onclick = menu; return; }
     if (m.type !== 'ugState') return;
     NET = NET || {}; NET.code = m.code;
-    if (m.status === 'over' && !m.b) { A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center;line-height:1.6"><div style="font-size:42px">⌛</div>O‘yin bo‘lmadi — raqib vaqtida kirmadi.<br><span class="muted">Natija turnir jadvaliga yozildi.</span></div><button class="go g2" id="mn">☰ Menyu</button>'; document.getElementById('mn').onclick = menu; return; }   // 🔀 turnir: kelmaganlik
+    if (m.status === 'over' && !m.b) { clearGameUi(); A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center;line-height:1.6"><div style="font-size:42px">⌛</div>O‘yin bo‘lmadi — raqib vaqtida kirmadi.<br><span class="muted">Natija turnir jadvaliga yozildi.</span></div><button class="go g2" id="mn">☰ Menyu</button>'; document.getElementById('mn').onclick = menu; return; }   // 🔀 turnir: kelmaganlik
     if (m.status === 'wait' && m.inl) {   // 📣 guruh kartasi orqali
       var hn = m.players[0] ? m.players[0].name : '', fn = m.players[1] ? m.players[1].name : '', fOn = !!(m.players[1] && m.players[1].on);
       var tx = m.mi === 0 ? (fn ? (fOn ? '<b>' + esc(fn) + '</b> qo‘shildi — boshlanmoqda…' : '<b>' + esc(fn) + '</b> ilovadan chiqib ketdi — unga xabar yubordik.<br><span class="muted">Qaytishi bilan o‘yin o‘zi boshlanadi</span>') : 'Guruhdagi do‘stingiz kartani bosishini kutyapmiz…')
         : m.mi === 1 ? '<b>' + esc(hn) + '</b> kirishini kutyapmiz.<br><span class="muted">Unga xabar yuborildi · ilovadan chiqsangiz ham, u kirganda sizga xabar keladi</span>' : '👁 O‘yin boshlanishi kutilmoqda…';
       try {   // ♟ kutish paytida ham doska ko'rinadi (boshlang'ich holat) — o'yin boshlanishi bilan shu doskada davom etadi
         var mySide = m.mi === 1 ? B : W;
-        G = { mode: 'wait', code: m.code, st: UG.start(), me: mySide, watch: true, sel: -1, names: {}, m: m, hist: [] };
+        clearGameUi(); G = { mode: 'wait', code: m.code, st: UG.start(), me: mySide, watch: true, sel: -1, names: {}, m: m, hist: [] };
         G.names[mySide] = (m.players[m.mi] || {}).name || myName(); G.names[3 - mySide] = (m.mi === 1 ? hn : fn) || 'Raqib kutilmoqda…';
         draw();
         var stE = A.querySelector('.st'); if (stE) { stE.innerHTML = '⏳ ' + tx + tcPick(m); stE.style.lineHeight = '1.5'; tcBind(m); }
@@ -228,6 +267,7 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
   }
   function draw() {
     if (!G) return;
+    document.body.classList.toggle('ugPlaying', G.mode !== 'wait');
     var st = G.st, me = G.me, op = 3 - me, mv = [], last = st.last || [], lastSet = {};
     last.forEach(function (x) { lastSet[x] = 1; });
     var canMove = !st.over && st.turn === me && !G.watch && !(G.mode === 'bot' && G.think);
@@ -252,23 +292,25 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
     else s = st.turn === me ? 'Sizning navbatingiz' : (G.mode === 'bot' ? '🤖 Bot o‘ylayapti…' : 'Raqib navbati');
     if (!st.over && G.mode === 'net' && G.m && G.m.draw && G.m.draw !== me) s = '🤝 Raqib durang taklif qildi';
     { var op = (G.m && G.m.players || []).filter(function (p) { return p.side && p.side !== G.me; })[0]; if (!st.over && !G.watch && G.m && G.m.tour && op && !op.j) s = '⏳ Raqib hali kirmadi — 30 soniyada kirmasa, texnik g‘alaba sizniki'; }   // 🔀 turnir
-    h += homeBar(st, me) + '<div class="st">' + s + '</div><div class="btns">' +
-      (G.mode === 'net' ? '<button id="dr"' + (st.over || G.watch ? ' disabled' : '') + '>🤝 ' + (G.m && G.m.draw && G.m.draw !== me ? 'Qabul' : 'Durang') + '</button>' : '<button id="un"' + (G.hist.length && !st.over ? '' : ' disabled') + '>↩ Ortga</button>') +
-      '<button id="rs"' + (st.over || G.watch ? ' disabled' : '') + '>🏳 Taslim</button>' +
-      (G.mode === 'bot' ? '<button id="nw">🔄 Yangi</button>' : '') + '</div>';
-    A.innerHTML = h; GSND.bind(A); sound(st);
+    var netPlayer = G.mode === 'net' && !G.watch, drawOffer = netPlayer && G.m && G.m.draw;
+    h += homeBar(st, me) + '<div class="st">' + s + '</div>' + (G.mode === 'wait' ? '' : '<div class="btns" aria-label="O‘yin boshqaruvi">' +
+      action('ugChat', 'chat', 'chat', 'Chat', !netPlayer, '<span class="ugBadge" id="ugBadge" hidden></span>') +
+      action('rs', 'res', 'flag', 'Taslim', st.over || G.watch) +
+      action('dr', 'draw', 'hand', drawOffer && drawOffer !== me ? 'Qabul' : 'Durang', !netPlayer || st.over || st.ply < 2 || drawOffer === me) +
+      action('ugMenu', 'menu', 'menu', 'Menu', false) + '</div>');
+    A.innerHTML = h; GSND.bind(A); sound(st); syncBadge();
     // oxirgi sakrash yo'li
     if (last.length > 2) {
       var bd = document.getElementById('bd'), pts = last.map(function (x) { var vv = G.me === W ? 63 - x : x; return ((vv & 7) + .5) + ',' + ((vv >> 3) + .5); }).join(' ');
       bd.insertAdjacentHTML('beforeend', '<svg class="path" viewBox="0 0 8 8"><polyline points="' + pts + '" fill="none" stroke="#e0a800" stroke-width=".1" stroke-dasharray=".22 .12" stroke-linecap="round"/></svg>');
     }
-    document.getElementById('bk').onclick = function () { if (!G.st.over && G.mode === 'net' && !G.watch && !confirm('O‘yindan chiqsangiz — mag‘lubiyat. Chiqasizmi?')) return; menu(); };
+    document.getElementById('bk').onclick = leaveGame;
     document.getElementById('bd').onclick = function (e) { var el = e.target.closest('.c'); if (el) tap(+el.getAttribute('data-i'), tgt); };
     var b;
-    if ((b = document.getElementById('un'))) b.onclick = function () { if (!G.hist.length) return; var p = G.hist.pop(); G.st = p; G.sel = -1; draw(); };
-    if ((b = document.getElementById('rs'))) b.onclick = function () { if (!confirm('Taslim bo‘lasizmi?')) return; if (G.mode === 'bot') { G.st.over = true; G.st.res = op; G.st.why = 'resign'; draw(); fin(); } else snd({ type: 'ugResign', code: G.code }); };
-    if ((b = document.getElementById('dr'))) b.onclick = function () { snd({ type: 'ugDraw', code: G.code }); b.disabled = true; b.textContent = '⏳'; };
-    if ((b = document.getElementById('nw'))) b.onclick = function () { startBot(G.lv, G.me); };
+    if ((b = document.getElementById('ugChat'))) b.onclick = function () { if (!this.disabled) GCHAT.open(); };
+    if ((b = document.getElementById('rs'))) b.onclick = function () { if (this.disabled || !confirm('Taslim bo‘lasizmi?')) return; if (G.mode === 'bot') { G.st.over = true; G.st.res = 3 - G.me; G.st.why = 'resign'; draw(); fin(); } else snd({ type: 'ugResign', code: G.code }); };
+    if ((b = document.getElementById('dr'))) b.onclick = function () { if (this.disabled || !WS || WS.readyState !== 1) return; snd({ type: 'ugDraw', code: G.code }); this.disabled = true; this.querySelector('span').textContent = 'Kutilmoqda'; };
+    if ((b = document.getElementById('ugMenu'))) b.onclick = gameMenu;
   }
   // 🏠 40-yurish sanog'i: har kim 40 yurishgacha hamma donasini uyidan chiqarishi kerak
   function homeBar(st, me) {
@@ -302,7 +344,7 @@ svg.path{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-even
   var WHY = { goal: 'hamma donalar manzilda', both: 'ikkalasi ham manzilni to‘ldirdi', home: '40-yurish qoidasi (uyda dona qoldi)', back: '40-yurishdan keyin uyga qaytdi', limit: '80 yurish tugadi — manzildagi donalar soni', block: 'yurish qolmadi', resign: 'taslim', time: 'vaqt tugadi', left: 'raqib chiqib ketdi', agree: 'kelishuv bo‘yicha' };
   function res() { var r = G.st.res; return (r === 0 ? '🤝 Durang' : r === G.me ? '🏆 Siz yutdingiz!' : G.watch ? (r === W ? '⚪ Oq yutdi' : '⚫ Qora yutdi') : '😔 Siz yutqazdingiz') + ' — ' + (WHY[G.st.why] || ''); }
   function fin() {
-    var r = G.st.res; hap(r === G.me ? 'success' : r === 0 ? 'warning' : 'error'); setTimeout(function () { GSND.play(r === 0 ? 'draw' : r === G.me && !G.watch ? 'win' : 'lose'); }, 250);
+    closeGameMenu(); var r = G.st.res; hap(r === G.me ? 'success' : r === 0 ? 'warning' : 'error'); setTimeout(function () { GSND.play(r === 0 ? 'draw' : r === G.me && !G.watch ? 'win' : 'lose'); }, 250);
     if (G.mode === 'bot' && r === G.me) { var w = LS.get('win', {}); w[G.lv] = (w[G.lv] || 0) + 1; LS.set('win', w); }
     var d = document.createElement('div'); d.className = 'mod'; d.id = 'fin';
     d.innerHTML = '<div class="cd"><div style="font-size:48px">' + (r === 0 ? '🤝' : r === G.me ? '🏆' : '😔') + '</div><h2>' + (r === 0 ? 'Durang' : r === G.me ? 'G‘alaba!' : G.watch ? 'O‘yin tugadi' : 'Mag‘lubiyat') + '</h2><div class="muted">' + esc(WHY[G.st.why] || '') + '</div>' +
