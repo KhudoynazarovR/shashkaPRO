@@ -59,10 +59,20 @@ function arm(r) {
   const s = r.S.turn, left = r.clk[s - 1];
   r.tmr = setTimeout(() => { if (r.status === 'play' && r.S.turn === s) { r.clk[s - 1] = 0; end(r, s === 1 ? 2 : 1, 'time'); } }, Math.max(0, left) + 250);
 }
+function archiveEnd(r,res,why){
+  if(r.archiveDone||!r.S||!Array.isArray(r.S.archiveMoves)||!r.S.ply||r.S.archiveMoves.length!==r.S.ply||why==='noshow')return;
+  const w=r.p.find(x=>x.side===1),b=r.p.find(x=>x.side===2);if(!w||!b||!w.uid||!b.uid)return;
+  try{
+    const A=require('./gamearchive');
+    r.archiveDone=A.record({kind:'ug',id:'ug-'+r.code+'-'+(r.games||1),at:Date.now(),w:w.name,b:b.name,wu:w.uid,bu:b.uid,win:res===1?'white':res===2?'black':'draw',why,tc:r.tcK,f:'white',m:r.S.archiveMoves,preview:r.S.b.join('')});
+    if(!r.archiveDone)console.error('[ugolki archive] record failed',r.code);
+  }catch(e){console.error('[ugolki archive]',e.message);}
+}
 function end(r, res, why) {
   clearTimeout(r.tmr); clearTimeout(r.nsT); clearTimeout(r.firstT); r.status = 'over';
   if (r.onEnd && !r.reported) { r.reported = 1; try { r.onEnd(res, { why, plies: r.S ? r.S.ply : 0, noshow: why === 'noshow', noshowBoth: why === 'noshow' && !r.p.some(p => p.ws) }); } catch (e) { console.log('[' + 'mix]', e.message); } }
   if (r.S && !r.S.over) { r.S.over = true; r.S.res = res; r.S.why = why; }
+  archiveEnd(r,res,why);
   if (!r.arena) rateEnd(r, res, why);
   r.at = Date.now(); r.draw = 0; push(r);
   if (r.inline) { card(r); forget(r.code); }
@@ -77,7 +87,7 @@ function begin(r) {
   if (r.games) { r.p.forEach(x => { x.side = x.side === 1 ? 2 : 1; }); } else { r.p[0].side = flip ? 2 : 1; r.p[1].side = flip ? 1 : 2; }
   r.games = (r.games || 0) + 1; }
   r.rt = null;
-  r.S = U.start(); r.status = 'play'; r.draw = 0; r.again = null;
+  r.S = U.start(); r.S.archiveMoves=[]; r.archiveDone=false; r.status = 'play'; r.draw = 0; r.again = null;
   r.clk = [r.tc * 1000, r.tc * 1000]; r.runAt = Date.now(); r.at = Date.now();
   clearTimeout(r.stmr); r.pinged = 0;
   arm(r); if (r.inline) card(r);
@@ -136,6 +146,8 @@ function handle(c, m) {
     const remaining = r.tc ? r.clk[me.side - 1] - (now - r.runAt) : 0;
     if (r.tc && remaining <= 0) { r.clk[me.side - 1] = 0; end(r, me.side === 1 ? 2 : 1, 'time'); return true; }
     if (!U.play(S, +m.from, +m.to)) { send(c.ws, view(r, me.uid)); return true; }
+    if(S.ply===1&&!Array.isArray(S.archiveMoves))S.archiveMoves=[];
+    if(Array.isArray(S.archiveMoves)&&S.last)S.archiveMoves.push(S.last.slice());
     if (r.tc) { r.clk[me.side - 1] = remaining + r.inc * 1000; r.runAt = now; }
     r.draw = 0; r.at = now;
     if (S.over) { end(r, S.res, S.why); return true; }
