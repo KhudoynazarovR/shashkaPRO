@@ -463,18 +463,18 @@
       var t=arenaEntryTarget(state,Date.now()+(window.__lbSkew||0));
       var b=$("spArenaEntry");
       var hidden=!t||document.hidden||$("rcFrameOv")||$("mxOv")||
-        (document.body.classList.contains("taOn")||window.__tvCur)||
+        (document.body.classList.contains("taOn")||($("tvP")&&$("tvP").classList.contains("on")))||
         (state&&state.inQueue);
-      if(hidden){if(b)b.hidden=true;return;}
+      if(hidden){if(b){b.hidden=true;b.style.display="none";}return;}
       if(!b){
         b=document.createElement("button");b.id="spArenaEntry";b.type="button";
         b.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);z-index:9750;background:#7042c5;color:#fff;border:0;border-radius:12px;padding:10px 14px;box-shadow:0 3px 12px #0004;font:700 14px system-ui;text-align:center";
         document.body.appendChild(b);
       }
-      b.hidden=false;b.textContent="🏆 Turnir zaliga kirish · "+String(t.name||"Arena");
+      b.hidden=false;b.style.display="block";b.textContent="🏆 Turnir zaliga kirish · "+String(t.name||"Arena");
       b.onclick=function(){
         if($("rcFrameOv")||$("mxOv"))return;
-        if(window.tvOpen){window.tvOpen(t.id);b.hidden=true;}
+        if(window.tvOpen){window.tvOpen(t.id);b.hidden=true;b.style.display="none";}
         else {linkTid=t.id;openLinked("t");}
       };
       if(!arenaEntryNotice[t.id]){
