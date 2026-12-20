@@ -794,6 +794,10 @@
         if (EMB || !ready || !ws || ws.readyState !== 1) return false;
         try { ws.send(JSON.stringify({type:"lbArenaHall",tid:String(tid),ready:!!enabled,epoch:Number(epoch)||0})); return true; } catch(e) { return false; }
       },
+      arenaChatSend: function(m) {
+        if(!m||!["lbTChat","lbTChatReport"].includes(m.type)||!ready||!ws||ws.readyState!==1)return false;
+        try{ws.send(JSON.stringify(m));return true;}catch(e){return false;}
+      },
       arenaPause: function (tid) {
         if (!ready || !ws || ws.readyState !== 1) return false;
         try { ws.send(JSON.stringify({type:"lbTLeave",tid:String(tid)})); return true; } catch(e) { return false; }
