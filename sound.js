@@ -112,6 +112,12 @@
     try { fetch("/sounds/capture.wav?v=1").then(function (r) { if (!r.ok) throw new Error("capture audio"); return r.arrayBuffer(); }).then(function (ab) {
       a.decodeAudioData(ab, function (b) { capBuf = b; }, function () { capLoading = false; }); }).catch(function () { capLoading = false; });
     } catch (e) { capLoading = false; } }
+  // Berserk: lidraughts'dagi tayyor ovoz (/sounds/berserk.mp3); yuklanmasa pastdagi sintez ovoz ishlaydi
+  var berBuf = null, berLoading = false;
+  function loadBer(a) { if (berBuf || berLoading) return; berLoading = true;
+    try { fetch("/sounds/berserk.mp3?v=1").then(function (r) { if (!r.ok) throw new Error("berserk audio"); return r.arrayBuffer(); }).then(function (ab) {
+      a.decodeAudioData(ab, function (b) { berBuf = b; }, function () { berLoading = false; }); }).catch(function () { berLoading = false; });
+    } catch (e) { berLoading = false; } }
   var SOUNDS = {
     move: function (a, t) { loadCap(a); wood(a, t, 0.9, 1, 520, 0.3); },
     capture: function (a, t) { if (!capBuf) { loadCap(a); knock(a, t, 620, 0.42); return; }
@@ -145,7 +151,10 @@
       if (now - lastBoardSound[name] < 0.1) return;
       lastBoardSound[name] = now;
     }
-    function emit() { try { SOUNDS[name](a,a.currentTime+0.005); } catch(e) {} }
+    loadBer(a);
+    function emit() { try {
+      if (name === "berserk" && berBuf) { var bs = a.createBufferSource(), bg = a.createGain(); bs.buffer = berBuf; bg.gain.value = 1; bs.connect(bg); bg.connect(master); bs.start(a.currentTime + 0.005); return; }
+      SOUNDS[name](a,a.currentTime+0.005); } catch(e) {} }
     // A confirmed Berserk can arrive before the mobile WebView finishes unlocking audio.
     if(name==="berserk" && a.state==="suspended" && a.resume) {
       try { var start=Date.now(), resumed=a.resume(); if(resumed&&typeof resumed.then==="function"){resumed.then(function(){if(a.state==="running"&&Date.now()-start<1500&&(force||(cfg.on&&cfg.berserk)))emit();}).catch(function(){});return;} }catch(e){}

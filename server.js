@@ -243,7 +243,7 @@ function serveFile(req, res) {
     ".css": "text/css; charset=utf-8",
     ".png": "image/png",
     ".jpg": "image/jpeg",
-    ".wav": "audio/wav",
+    ".wav": "audio/wav", ".mp3": "audio/mpeg",
     ".webp": "image/webp",
     ".svg": "image/svg+xml",
     ".webmanifest": "application/manifest+json; charset=utf-8"
