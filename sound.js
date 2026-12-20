@@ -16,6 +16,7 @@
 
   // ---------- Web Audio ----------
   var ac = null, master = null, noiseBuf = null;
+  var pendBer = 0;   // uxlab turgan ovoz tizimida kelgan Berserk: birinchi tegishdan keyin 5 soniya ichida chaladi
   function ctx() {
     try {
       if (!ac) {
@@ -26,8 +27,10 @@
         master.connect(ac.destination);
         loadMove(ac);
         loadCap(ac);
+        try { loadBer(ac); } catch (e) {}
       }
       if (ac.state === "suspended" && ac.resume) ac.resume();
+      else if (pendBer && Date.now() - pendBer < 5000) { pendBer = 0; try { play("berserk", true); } catch (e) {} } else pendBer = 0;
       master.gain.value = Math.max(0, Math.min(1, cfg.vol));
       return ac;
     } catch (e) { return null; }
@@ -156,8 +159,10 @@
       if (name === "berserk" && berBuf) { var bs = a.createBufferSource(), bg = a.createGain(); bs.buffer = berBuf; bg.gain.value = 1; bs.connect(bg); bg.connect(master); bs.start(a.currentTime + 0.005); return; }
       SOUNDS[name](a,a.currentTime+0.005); } catch(e) {} }
     // A confirmed Berserk can arrive before the mobile WebView finishes unlocking audio.
-    if(name==="berserk" && a.state==="suspended" && a.resume) {
-      try { var start=Date.now(), resumed=a.resume(); if(resumed&&typeof resumed.then==="function"){resumed.then(function(){if(a.state==="running"&&Date.now()-start<1500&&(force||(cfg.on&&cfg.berserk)))emit();}).catch(function(){});return;} }catch(e){}
+    if(name==="berserk" && a.state==="suspended") {
+      pendBer = Date.now();
+      try { var rp = a.resume && a.resume(); if (rp && typeof rp.then === "function") rp.then(function () { if (a.state === "running" && pendBer && Date.now() - pendBer < 5000 && (force || (cfg.on && cfg.berserk))) { pendBer = 0; emit(); } }).catch(function () {}); } catch (e) {}
+      return;
     }
     emit();
   }
