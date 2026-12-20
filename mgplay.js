@@ -155,9 +155,15 @@ function invite(c, m) {
   const me = String(c.lb.uid), g = String(m.g || ''), to = String(m.to || '');
   if (!GAMES[g]) return send(c, { type: 'mgErr', msg: 'Noma’lum o‘yin' });
   if (!isTg(to) || to === me || !store.users()[to]) return send(c, { type: 'mgErr', msg: 'O‘yinchi topilmadi' });
+  if (g === 'ug') {
+    const busy = busyPlayers();
+    if (ugBlocked(me, to) || busy.has(to) || !ugFree(me, busy, c)) {
+      return send(c, { type: 'mgErr', msg: 'Hozir bu o‘yinchiga taklif yuborib bo‘lmaydi' });
+    }
+  }
   const tc = tcOf(g, m.tc), sz = szOf(g, m.sz);
   for (const v of INV.values()) if (v.from.uid === me) invClose(v, 'cancel');   // bir vaqtda bitta taklif
-  Q.delete(me);
+  dropQueue(me);
   const v = { id: invId(), g, tc, sz, from: { uid: me, name: String(c.lb.name || nameOf(me)).slice(0, 20) }, to: { uid: to, name: nameOf(to) }, at: Date.now() };
   INV.set(v.id, v);
   v.tmr = setTimeout(() => invClose(v, 'timeout'), INV_MS); if (v.tmr.unref) v.tmr.unref();
@@ -169,7 +175,16 @@ function invite(c, m) {
 function accept(v, viaTg) {
   if (!INV.has(v.id)) return null;
   INV.delete(v.id); clearTimeout(v.tmr);
-  Q.delete(v.from.uid); Q.delete(v.to.uid);
+  if (v.g === 'ug') {
+    const busy = busyPlayers();
+    if (ugBlocked(v.from.uid, v.to.uid) || busy.has(v.from.uid) || busy.has(v.to.uid)) {
+      pushUid(v.to.uid, { type: 'mgInviteGone', id:v.id });
+      pushUid(v.from.uid, { type: 'mgInviteRes', id:v.id, ok:false, why:'err', name:v.to.name });
+      invEdit(v, 'Taklif endi amal qilmaydi');
+      return null;
+    }
+  }
+  dropQueue(v.from.uid); dropQueue(v.to.uid);
   const r = start(v.g, v.tc, v.from, v.to, v.sz);
   if (!r) { pushUid(v.from.uid, { type: 'mgInviteRes', id: v.id, ok: false, why: 'err', name: v.to.name }); return null; }
   pushUid(v.from.uid, { type: 'mgInviteRes', id: v.id, ok: true, name: v.to.name });
@@ -261,7 +276,10 @@ function gadClose(ad, found) {
 }
 function gadTick() {
   for (const ad of [...GAD.values()]) {
-    if (gadTaken(ad)) { if (Q.get(ad.uid) === ad.q) { Q.delete(ad.uid); send(ad.q.c, { type: 'mgQueueEnd', why: 'group' }); } gadClose(ad, true); }
+    if (gadTaken(ad)) {
+      gadClose(ad, true);
+      if (Q.get(ad.uid) === ad.q) { dropQueue(ad.uid); send(ad.q.c, { type: 'mgQueueEnd', why: 'group' }); }
+    }
     else if (Q.get(ad.uid) !== ad.q) gadClose(ad, false);
   }
 }
@@ -327,41 +345,114 @@ function gcmdWait(g, me) {
 }
 
 // ---------------- ⏳ navbat
+// Free Ugolki searches appear in the main hall. Keep Q as the sole
+// reservation: the regular queue, hall and group card compete for one seat.
+function refreshHall() {
+  if (global.spLobby && global.spLobby.refreshUg) global.spLobby.refreshUg();
+}
+function dropQueue(uid) {
+  const q = Q.get(uid);
+  if (!q) return;
+  Q.delete(uid);
+  if (q.g === 'ug') {
+    const ad = GAD.get(uid);
+    if (ad && ad.q === q) gadClose(ad, gadTaken(ad));
+    refreshHall();
+  }
+}
+function queueOpen(q) {
+  return q && q.c.ws && q.c.ws.readyState === 1 && Date.now() - q.at < Q_MS &&
+    !(GAD.has(q.uid) && gadTaken(GAD.get(q.uid)));
+}
+function busyPlayers() {
+  const busy = new Set();
+  // A newly assigned room is busy even before either iframe connects.
+  for (const file of ['./ugroom.js', './duoroom.js', './memroom.js', './rpsroom.js']) {
+    for (const r of require(file).rooms.values()) {
+      if (r.status === 'play') for (const p of r.p) busy.add(String(p.uid));
+    }
+  }
+  return busy;
+}
+function ugFree(uid, busy, connection) {
+  const lb = global.spLobby;
+  return !busy.has(uid) && (!lb || !lb.ugAvailable || lb.ugAvailable(uid, connection));
+}
+function ugBlocked(a, b) {
+  return global.spLobby && global.spLobby.quickBlocked && global.spLobby.quickBlocked(a, b);
+}
+// Prepare once per lobby update, including for players arriving mid-search.
+function ugHall() {
+  const rows = [...Q.values()].filter(q => q.g === 'ug' && queueOpen(q));
+  if (!rows.length) return null;
+  const busy = busyPlayers();
+  const offers = rows.filter(q => ugFree(q.uid, busy, q.c)).map(q => ({ uid:q.uid, name:q.name, tc:q.tc, id:q.id }));
+  if (!offers.length) return null;
+  return c => {
+    const uid = String(c.lb.uid);
+    if (!c.lb.tg || c.lb.inRoom || c.isBot || !isTg(uid) || Q.has(uid) || !ugFree(uid, busy, c)) return [];
+    return offers.filter(x => x.uid !== uid && Q.get(x.uid)?.id === x.id && !ugBlocked(x.uid, uid)).slice(0, 10);
+  };
+}
 function queue(c, m) {
   const me = String(c.lb.uid), g = String(m.g || '');
   if (!GAMES[g]) return send(c, { type: 'mgErr', msg: 'Noma’lum o‘yin' });
   const tc = tcOf(g, m.tc), sz = szOf(g, m.sz);
-  Q.delete(me);
+  const busy = g === 'ug' && busyPlayers();
+  if (busy && (c.lb.inRoom || !ugFree(me, busy, c))) {
+    dropQueue(me);
+    send(c, { type: 'mgQueueEnd', why: 'busy' });
+    return send(c, { type: 'mgErr', msg: 'Avval joriy o‘yinni yoki qidiruvni yakunlang' });
+  }
+  dropQueue(me);
+  if (GAD.has(me)) gadClose(GAD.get(me), false);
   const name = String(c.lb.name || nameOf(me)).slice(0, 20);
-  const opp = [...Q.values()].filter(x => x.g === g && x.tc === tc && x.sz === sz && x.uid !== me && !(GAD.has(x.uid) && gadTaken(GAD.get(x.uid)))).sort((a, b) => a.at - b.at)[0];
-  if (opp) { Q.delete(opp.uid); if (start(g, tc, opp, { uid: me, name }, sz)) { if (GAD.has(opp.uid)) gadClose(GAD.get(opp.uid), false); return; } }
+  const opp = [...Q.values()].find(x => x.g === g && x.tc === tc && x.sz === sz && x.uid !== me && queueOpen(x) &&
+    (!busy || (ugFree(x.uid, busy, x.c) && !ugBlocked(x.uid, me))));
+  if (opp && start(g, tc, opp, { uid: me, name }, sz)) {
+    dropQueue(opp.uid);
+    if (GAD.has(opp.uid)) gadClose(GAD.get(opp.uid), false);
+    return;
+  }
   const q = { uid: me, name, g, tc, sz, at: Date.now(), c };
+  if (g === 'ug') q.id = crypto.randomBytes(8).toString('hex');
   Q.set(me, q);
+  if (g === 'ug') refreshHall();
   send(c, { type: 'mgQueued', g, tc, sz });
   setTimeout(() => { if (Q.get(me) === q) gadPublish(q).catch(e => console.log('[mg guruh]', e.message)); }, GAD_DELAY).unref();
 }
 function joinQ(c, m) {
   const me = String(c.lb.uid), q = Q.get(String(m.uid || ''));
-  if (!q || q.uid === me || (GAD.has(q.uid) && gadTaken(GAD.get(q.uid)))) return send(c, { type: 'mgErr', msg: 'Bu o‘yinchi endi kutmayapti' });
-  Q.delete(q.uid); Q.delete(me);
+  if (!queueOpen(q) || q.uid === me || (m.offer != null && (q.g !== 'ug' || q.id !== m.offer))) {
+    return send(c, { type: 'mgErr', msg: 'Bu taklif endi amal qilmaydi' });
+  }
+  if (q.g === 'ug') {
+    const busy = busyPlayers();
+    if (c.lb.inRoom || !ugFree(me, busy, c) || !ugFree(q.uid, busy, q.c) || ugBlocked(q.uid, me) || (m.offer && Q.has(me))) {
+      return send(c, { type: 'mgErr', msg: 'Hozir bu o‘yinga qo‘shilib bo‘lmaydi' });
+    }
+  }
+  if (!start(q.g, q.tc, q, { uid: me, name: String(c.lb.name || nameOf(me)).slice(0, 20) }, q.sz)) {
+    return send(c, { type: 'mgErr', msg: 'O‘yinni ochib bo‘lmadi' });
+  }
+  dropQueue(q.uid); dropQueue(me);
   if (GAD.has(q.uid)) gadClose(GAD.get(q.uid), false);
   if (GAD.has(me)) gadClose(GAD.get(me), false);
-  if (!start(q.g, q.tc, q, { uid: me, name: String(c.lb.name || nameOf(me)).slice(0, 20) }, q.sz)) send(c, { type: 'mgErr', msg: 'O‘yinni ochib bo‘lmadi' });
 }
 setInterval(() => {
   const now = Date.now();
-  for (const [uid, q] of Q) if (now - q.at > Q_MS || !q.c || !q.c.ws || q.c.ws.readyState !== 1) { Q.delete(uid); send(q.c, { type: 'mgQueueEnd', why: 'timeout' }); }
+  for (const [uid, q] of Q) if (now - q.at > Q_MS || !q.c || !q.c.ws || q.c.ws.readyState !== 1) { dropQueue(uid); send(q.c, { type: 'mgQueueEnd', why: 'timeout' }); }
 }, 15e3).unref();
 
 function handle(c, m) {
   if (!m || typeof m.type !== 'string' || !/^mg[A-Z]/.test(m.type)) return false;
-  if (!c.lb || !c.lb.tg || !isTg(c.lb.uid)) { send(c, { type: 'mgErr', msg: 'Mini o‘yinlar uchun Telegram orqali kiring' }); return true; }
+  if (!c.lb || !c.lb.tg || !isTg(c.lb.uid)) { if (m.type === 'mgQueue') send(c, {type:'mgQueueEnd', why:'auth'}); send(c, { type: 'mgErr', msg: 'Mini o‘yinlar uchun Telegram orqali kiring' }); return true; }
   const me = String(c.lb.uid);
   if (m.type === 'mgInfo') { info(c, String(m.g || '')); return true; }
   if (m.type === 'mgTop') { full(c, String(m.g || '')); return true; }
   if (m.type === 'mgQueue') { queue(c, m); return true; }
   if (m.type === 'mgJoinQ') { joinQ(c, m); return true; }
-  if (m.type === 'mgCancel') { Q.delete(me); if (GAD.has(me)) gadClose(GAD.get(me), false); send(c, { type: 'mgQueueEnd', why: 'cancel' }); return true; }
+  if (m.type === 'mgCancel') { dropQueue(me); if (GAD.has(me)) gadClose(GAD.get(me), false); send(c, { type: 'mgQueueEnd', why: 'cancel' }); return true; }
   if (m.type === 'mgInvite') { invite(c, m); return true; }
   const v = INV.get(String(m.id || ''));
   if (m.type === 'mgInvCancel') { if (v && v.from.uid === me) invClose(v, 'cancel'); return true; }
@@ -369,6 +460,6 @@ function handle(c, m) {
   if (m.type === 'mgDecline') { if (v && v.to.uid === me) decline(v, false); return true; }
   return true;
 }
-function onClose(c) { for (const [uid, q] of Q) if (q.c === c) Q.delete(uid); }
+function onClose(c) { for (const [uid, q] of Q) if (q.c === c) dropQueue(uid); }
 
-module.exports = { GAMES, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };
+module.exports = { GAMES, ugHall, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };

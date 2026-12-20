@@ -189,7 +189,7 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
         return S;
       }
 
-  var SET_KEY = 'rc_menu_v1', settings = {night:false,flat:false,board:-1,pieces:-1,auto:false,tapOne:false,tapTo:true,drag:true,chat:true};
+  var SET_KEY = 'rc_menu_v1', settings = {night:false,flat:false,board:-1,pieces:-1,drag:true,chat:true};
   function readSettings() { try { Object.assign(settings,JSON.parse(localStorage.getItem(SET_KEY)||'{}')); } catch(e) {} }
   function saveSetting(k,v) { settings[k]=v; try { var data=JSON.parse(localStorage.getItem(SET_KEY)||'{}'); data[k]=v; localStorage.setItem(SET_KEY,JSON.stringify(data)); } catch(e) {} applySettings(); }
   readSettings();
@@ -233,7 +233,7 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
   function gameMenu(){
     if(!G||document.getElementById('ugMenuSheet'))return;
     var el=document.createElement('div');el.id='ugMenuSheet';
-    var toggles=[['night','🌙 Tungi rejim'],['flat','◐ Oddiy toshlar'],['auto','⚡ Avtohod','Yagona qonuniy yurish bo‘lsa'],['tapOne','⚡ Bir bosishda yurish','Donaning yagona yurishi bo‘lsa'],['tapTo','🎯 Katakni bosib yurish'],['drag','✋ Sudrab yurish'],['chat','💬 Chat']];
+    var toggles=[['night','🌙 Tungi rejim'],['flat','◐ Oddiy toshlar'],['drag','✋ Sudrab yurish'],['chat','💬 Chat']];
     var mk=function(kind,id,title,style,selected,extra){return '<button type="button" class="ugPick'+(selected?' active':'')+'" data-'+kind+'="'+esc(id)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'" style="'+style+'">'+(extra||'')+'</button>';};
     var s='<section class="ugSheet" role="dialog" aria-label="Menu"><header><b>☰ Menu</b><button type="button" id="ugMenuClose" aria-label="Yopish">✕</button></header><label class="ugToggle"><span>🔊 Ovoz</span>'+GSND.btn()+'</label>';
     toggles.forEach(function(t){s+='<label class="ugToggle"><span>'+t[1]+(t[2]?'<small>'+t[2]+'</small>':'')+'</span><input type="checkbox" data-set="'+t[0]+'"'+(settings[t[0]]?' checked':'')+'></label>';});
@@ -268,10 +268,29 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
     else{G.pendingMove=G.st.ply+1;snd({type:'ugMove',code:G.code,from:from,to:to});draw();}
     return true;
   }
-  function autoTick(){if(!settings.auto||!canAct()||document.getElementById('ugMenuSheet')||Date.now()-(G.stateAt||0)<550)return;var ms=UG.moves(G.st);if(ms.length===1)doMove(ms[0].from,ms[0].to);}
-  var dragAt=null;
-  function bindDrag(bd){if(!settings.drag)return;bd.onpointerdown=function(e){if(!canAct())return;var cell=e.target.closest('.c');if(!cell)return;var from=+cell.dataset.i;if(G.st.b[from]!==G.me)return;dragAt={from:from,x:e.clientX,y:e.clientY};};bd.onpointerup=function(e){var d=dragAt;dragAt=null;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)<10)return;var el=document.elementFromPoint(e.clientX,e.clientY),cell=el&&el.closest('.c');if(cell&&doMove(d.from,+cell.dataset.i)){bd._dragDone=true; e.preventDefault();}};bd.onpointercancel=function(){dragAt=null;};}
-  applySettings(); setInterval(autoTick,350);
+  // Keep a drag local to this board. A redraw, cancelled touch or second
+  // finger must never complete a gesture started on an earlier position.
+  function bindDrag(bd) {
+    if (!settings.drag) return;
+    var drag = null;
+    bd.querySelectorAll('.p').forEach(function (piece) { piece.style.touchAction = 'none'; });
+    bd.onpointerdown = function (e) {
+      drag = null;
+      if (!e.isPrimary || e.button !== 0 || !canAct()) return;
+      var cell = e.target.closest('.c');
+      if (!cell || G.st.b[+cell.dataset.i] !== G.me) return;
+      drag = { id:e.pointerId, from:+cell.dataset.i, x:e.clientX, y:e.clientY, min:cell.clientWidth / 2 };
+      if (cell.setPointerCapture) cell.setPointerCapture(e.pointerId);
+    };
+    bd.onpointerup = function (e) {
+      var d = drag; drag = null;
+      if (!d || d.id !== e.pointerId || !bd.isConnected || Math.hypot(e.clientX-d.x,e.clientY-d.y) < d.min) return;
+      var el = document.elementFromPoint(e.clientX,e.clientY), cell = el && el.closest('.c');
+      if (cell && bd.contains(cell) && doMove(d.from,+cell.dataset.i)) e.preventDefault();
+    };
+    bd.onpointercancel = bd.onlostpointercapture = function () { drag = null; };
+  }
+  applySettings();
   // ---------- menyu
   function menu() {
     stopNet(); G = null; clearGameUi();
@@ -378,7 +397,7 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
     var st = { b: m.b.split('').map(Number), turn: m.turn, ply: m.ply, last: m.last, pend: m.pend, over: m.res != null, res: m.res, why: m.why };
     G = G && G.mode === 'net' && G.code === m.code ? G : { mode: 'net', code: m.code, sel: -1, names: {} };
     if (G.st && G.st.ply !== st.ply) { G.sel = -1; if (st.turn === m.me) hap('sel'); }
-    if(!G.st||G.st.ply!==st.ply)G.stateAt=Date.now();if(G.pendingMove && (st.ply>=G.pendingMove||st.over))G.pendingMove=0; G.st = st; G.me = m.me || 1; G.watch = !m.me; G.m = m;
+    if(G.pendingMove && (st.ply>=G.pendingMove||st.over))G.pendingMove=0; G.st = st; G.me = m.me || 1; G.watch = !m.me; G.m = m;
     m.players.forEach(function (p) { if (p.side) G.names[p.side] = p.name + (p.on ? '' : ' 📴'); });
     G.clkAt = Date.now(); G.clk = m.clk;
     draw();
@@ -437,7 +456,7 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
       bd.insertAdjacentHTML('beforeend', '<svg class="path" viewBox="0 0 8 8"><polyline points="' + pts + '" fill="none" stroke="#e0a800" stroke-width=".1" stroke-dasharray=".22 .12" stroke-linecap="round"/></svg>');
     }
     document.getElementById('bk').onclick = leaveGame;
-    var boardEl=document.getElementById('bd');boardEl.onclick = function (e) { if(boardEl._dragDone)return;var el = e.target.closest('.c'); if (el) tap(+el.getAttribute('data-i'), tgt); };bindDrag(boardEl);
+    var boardEl=document.getElementById('bd');boardEl.onclick = function (e) { if(!boardEl.isConnected)return;var el = e.target.closest('.c'); if (el) tap(+el.getAttribute('data-i'), tgt); };bindDrag(boardEl);
     var b;
     if ((b = document.getElementById('ugChat'))) b.onclick = function () { if (!this.disabled) GCHAT.open(); };
     if ((b = document.getElementById('rs'))) b.onclick = function () { if(this.disabled)return;if(G.watch){G.flip=!G.flip;draw();return;}if (!confirm('Taslim bo‘lasizmi?')) return; if (G.mode === 'bot') { G.st.over = true; G.st.res = 3 - G.me; G.st.why = 'resign'; draw(); fin(); } else snd({ type: 'ugResign', code: G.code }); };
@@ -459,12 +478,19 @@ body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.u
     if (st.ply > G.sndPly) GSND.play((st.last || []).length > 2 ? 'cap' : 'move');
     G.sndPly = st.ply;
   }
-  function tap(i,tgt){
-    if(!canAct())return;var st=G.st;
-    if(st.b[i]===G.me){var ms=UG.pieceMoves(st.b,i);if(settings.tapOne&&ms.length===1){doMove(i,ms[0].to);return;}G.sel=G.sel===i?-1:i;hap('sel');draw();return;}
-    if(G.sel>=0&&tgt[i]){doMove(G.sel,i);return;}
-    if(settings.tapTo&&!st.b[i]){var options=UG.moves(st).filter(function(m){return m.to===i;});if(options.length===1){doMove(options[0].from,i);return;}}
-    G.sel=-1;draw();
+  // Ugolki never inherits draughts' automatic or one-tap moves.
+  function tap(i, tgt) {
+    if (!canAct()) return;
+    if (G.st.b[i] === G.me) {
+      G.sel = G.sel === i ? -1 : i;
+      hap('sel');
+    } else if (G.sel >= 0 && tgt[i]) {
+      doMove(G.sel, i);
+      return;
+    } else {
+      G.sel = -1;
+    }
+    draw();
   }
   var WHY = { goal: 'hamma donalar manzilda', both: 'ikkalasi ham manzilni to‘ldirdi', home: '40-yurish qoidasi (uyda dona qoldi)', back: '40-yurishdan keyin uyga qaytdi', limit: '80 yurish tugadi — manzildagi donalar soni', block: 'yurish qolmadi', resign: 'taslim', time: 'vaqt tugadi', left: 'raqib chiqib ketdi', agree: 'kelishuv bo‘yicha' };
   function res() { var r = G.st.res; return (r === 0 ? '🤝 Durang' : r === G.me ? '🏆 Siz yutdingiz!' : G.watch ? (r === W ? '⚪ Oq yutdi' : '⚫ Qora yutdi') : '😔 Siz yutqazdingiz') + ' — ' + (WHY[G.st.why] || ''); }

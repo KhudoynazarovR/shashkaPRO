@@ -234,12 +234,12 @@ function createLobby({ send, clients, roomsApi }) {
   function trackQuick(ad,x,card){const info=cleanup.cardDue(card);if(info.kind==='search')info.due=ad.expires+15000;groupDeletes.track(x.chat,x.mid,info);groupDeletes.flush();}
   function stageQuick(ad,x,card){const info=cleanup.cardDue(card);if(info.kind==='search')info.due=ad.expires+15000;if(!groupDeletes.stage(x.chat,x.mid,info.kind,info.due))groupDeletes.track(x.chat,x.mid,info);groupDeletes.flush();}
   const GROUP_TIMES = ['1+0','2+1','3+2','5+0','5+3','10+0'];
-  function quickAvailable(uid) {
+  function quickAvailable(uid, connection) {
     const id = String(uid);
     if (typeof pairSvc !== 'undefined' && pairSvc && pairSvc.playing(id)) return false;
     if (guests.linked(id)) return false;
-    const cs = connsOf(uid);
-    if (!cs.some(c => c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return false;
+    const cs = connection ? [connection] : connsOf(uid);
+    if (!cs.some(c => c.lb && c.lb.uid === uid && c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return false;
     if (roomsApi.rooms) for (const r of roomsApi.rooms.values()) {
       if (!r.finished && r.white && r.black && [String(r.white.uid), String(r.black.uid)].includes(id)) return false;
     }
@@ -248,6 +248,10 @@ function createLobby({ send, clients, roomsApi }) {
       if (t.status === 'running' && p && !p.withdrawn) return false;
     }
     return true;
+  }
+  function ugAvailable(uid, connection) {
+    return !queue.has(uid) && !economy.isHidden(uid) && !require('./mod.js').isPlayBanned(uid) &&
+      !require('./intlroom.js').active(uid) && quickAvailable(uid, connection);
   }
   const quickRetryPairs = new Map();
   const retryPairKey = (a,b) => JSON.stringify([String(a),String(b)].sort());
@@ -774,9 +778,15 @@ function createLobby({ send, clients, roomsApi }) {
     try { require('./alert.js').report(e, 'lobby:' + tag); } catch (x) {}
   }
   function safePart(tag, fn, def) { try { return fn(); } catch (e) { lbFail(tag, e); return def; } }
-  function statePer(c, onSet) {
-    try { return statePerFull(c, onSet); }
-    catch (e) {
+  function statePer(c, onSet, ugHall) {
+    try {
+      const state = statePerFull(c, onSet);
+      if (ugHall) {
+        const offers = safePart('ug-offers', () => ugHall(c), []);
+        if (offers.length) state.ugOffers = offers;
+      }
+      return state;
+    } catch (e) {
       lbFail('statePer', e);
       const uid = c.lb.uid;
       return { type: 'lbState', now: Date.now(), me: { uid, name: c.lb.name }, friends: [], freqIn: [], inQueue: false, myQueueTc: null, seekers: {}, myStake: 0, incoming: [], outgoing: [], clubOne: null };
@@ -854,7 +864,8 @@ function createLobby({ send, clients, roomsApi }) {
     }).slice(1, -1);
     const liveJ = '[' + live.join(',') + ']', archJ = '[' + arch.join(',') + ']';
     const allJ = !live.length ? archJ : !arch.length ? liveJ : liveJ.slice(0, -1) + ',' + archJ.slice(1);
-    return { json: rest + ',"tournaments":' + allJ, live: rest + ',"tournaments":' + liveJ, arch: archJ, archKey: require('crypto').createHash('md5').update(archJ).digest('hex') };
+    const ugHall = safePart('ug-hall', () => require('./mgplay.js').ugHall(), null);
+    return { ugHall, json: rest + ',"tournaments":' + allJ, live: rest + ',"tournaments":' + liveJ, arch: archJ, archKey: require('crypto').createHash('md5').update(archJ).digest('hex') };
   }
   function sharedJson() { return sharedParts().json; }
   // Tugagan turnir ko'rinishi 5 daqiqa saqlanadi (chat/yashirish/mukofot o'zgarsa darhol yangilanadi):
@@ -884,7 +895,7 @@ function createLobby({ send, clients, roomsApi }) {
       const now = Date.now();
       if (!sharedCache || now - sharedCache.at > 2000) sharedCache = Object.assign({ at: now }, sharedParts());
       const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
-      c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedFor(c, sharedCache) + '}');
+      c.ws.send('{' + JSON.stringify(statePer(c, onSet, sharedCache.ugHall)).slice(1, -1) + ',' + sharedFor(c, sharedCache) + '}');
     } catch (e) { if (c && c.lb) c.lb.archKey = null; lbFail('stateNow', e); }
   }
   function push() {
@@ -898,7 +909,7 @@ function createLobby({ send, clients, roomsApi }) {
       try { sh = sharedParts(); } catch (e) { console.error('[lobby] shared snapshot failed:', e.stack || e.message); return; }
       const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
       sharedCache = Object.assign({ at: t0 }, sh);
-      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) { c.lb.archKey = null; continue; } c.ws.send('{' + JSON.stringify(statePer(c, onSet)).slice(1, -1) + ',' + sharedFor(c, sh) + '}'); } catch (e) { if (c.lb) c.lb.archKey = null; lbFail('push-client', e); } }
+      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) { c.lb.archKey = null; continue; } c.ws.send('{' + JSON.stringify(statePer(c, onSet, sh.ugHall)).slice(1, -1) + ',' + sharedFor(c, sh) + '}'); } catch (e) { if (c.lb) c.lb.archKey = null; lbFail('push-client', e); } }
       pushMs = Date.now() - t0;
       if (pushMs > 300) console.log('[lobby] holat yuborish ' + pushMs + ' ms, ' + L.length + ' kishi, jonli ' + Math.round(sh.live.length / 1024) + ' KB, arxiv ' + Math.round(sh.arch.length / 1024) + ' KB');
     }, pushMs > 150 ? 1500 : pushMs > 50 ? 700 : 250);
@@ -3599,7 +3610,7 @@ function createLobby({ send, clients, roomsApi }) {
     available:uid=>!require('./mod.js').playText(uid)&&!queue.has(uid)&&!tblOf(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid))
   }):null;
   if(pairSvc)setInterval(()=>{try{pairSvc.tick();}catch(e){console.error('[pair]',e.message);}},1000).unref();
-  return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
+  return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, ugAvailable, quickBlocked, refreshUg: push, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
 }
 
 module.exports = { createLobby };

@@ -338,6 +338,8 @@
       function disconnect() {
         if (ws !== socket) return;
         clearDeadline(); ws = null; ready = false; hasLobbyState = false; initialCounts = null;
+        if (typeof window !== 'undefined' && window.spMgDisconnected) window.spMgDisconnected();
+        if (typeof ugNotice !== 'undefined' && ugNotice) { ugNotice.remove(); ugNotice = null; }
         try { socket.close(); } catch (e) {}
         setTimeout(connect, Math.min(10000, 1000 + 1500 * retry++));
         refreshPresence();
@@ -378,7 +380,7 @@
         if (!m.clubs && S && S.clubs) m.clubs = S.clubs; if(!m.groupCups&&S&&S.groupCups)m.groupCups=S.groupCups; if(window.__tlArchive&&window.__tlArchive.epoch!==m.archiveEpoch)window.__tlArchive=null; if(window.__tlArchive){var ar=window.__tlArchive.items||[];m.tournaments=(m.tournaments||[]).concat(ar.filter(t=>!m.tournaments.some(x=>x.id===t.id)));}   // 👥 ro'yxat o'zgarmasa server qayta yubormaydi
         if(m.testSimuls)m.simuls=(m.simuls||[]).concat(m.testSimuls);
         (m.simuls||[]).forEach(x=>{x.private=(m.masterPrivate||{})[x.id]||{};});
-        hasLobbyState = true; everState = true; initialCounts = null; S = m; savePlCache(); refreshPresence(); recoverRegional(m); syncMixPause(m); syncArenaEntry(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if ($("freeTblOv")) renderFreeTables(false); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); updateSimulBtn();
+        hasLobbyState = true; everState = true; initialCounts = null; S = m; savePlCache(); refreshPresence(); recoverRegional(m); syncMixPause(m); syncArenaEntry(m); if (m.now) window.__lbSkew = m.now - Date.now(); renderBadge(); if ($("tblOv")) renderTables(); if ($("freeTblOv")) renderFreeTables(false); if (panelOpen && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderAll(); renderIncoming(); syncUgNotice(); updateSimulBtn();
         if (linkTid && !inRoom && !$("rcFrameOv")) openLinked("t");
         if (linkSid && !inRoom) openLinked("s");
         if (m.appLink && !window.TG_APP_LINK) window.TG_APP_LINK = m.appLink;
@@ -433,9 +435,10 @@
       } else if (/^mg[A-Z]/.test(m.type)) {   // 🎮 Mini o'yinlar markazi (mghub.js): navbat, chaqiruv, reyting — kerak bo'lsa skript yuklanadi
         var _mgQ = window.__mgQ = window.__mgQ || [];
         if (window.spMgMsg) { try { window.spMgMsg(m); } catch (e) {} }
+        else if (m.type === "mgErr" && !_mgQ.loading) toast(esc(m.msg || "Xatolik"), null, 3500);
         else if (m.type === "mgInviteIn" || m.type === "mgGo" || _mgQ.loading) {
           _mgQ.push(m);
-          if (!_mgQ.loading) { _mgQ.loading = 1; var _mgs = document.createElement("script"); _mgs.src = "/mghub.js?v=2"; _mgs.onload = function () { var q = window.__mgQ || []; window.__mgQ = []; q.forEach(function (x) { try { window.spMgMsg(x); } catch (e) {} }); }; document.head.appendChild(_mgs); }
+          if (!_mgQ.loading) { _mgQ.loading = 1; var _mgs = document.createElement("script"); _mgs.src = "/mghub.js?v=3"; _mgs.onload = function () { var q = window.__mgQ || []; window.__mgQ = []; q.forEach(function (x) { try { window.spMgMsg(x); } catch (e) {} }); }; document.head.appendChild(_mgs); }
         }
       } else if (m.type === "lbToast") {
         if ($("freeTblOv")) freeTableMessage(m.text);
@@ -669,6 +672,35 @@
       toasts.appendChild(d);
       setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, ttl || 5000);
       return d;
+    }
+
+    // An open Ugolki search is an in-app offer, not a direct challenge.
+    // Both the notice and the player row accept the same server-issued offer.
+    var ugNotice = null, ugNotified = new Set(), ugNoticeAt = 0;
+    function joinUg(id) {
+      var row = (S.ugOffers || []).find(function (r) { return r.id === id; });
+      if (!row || !hasLobbyState || inRoom || $("mxOv") || $("rcFrameOv")) return;
+      sendMsg({type:"mgJoinQ", uid:row.uid, offer:row.id});
+    }
+    function syncUgNotice() {
+      var rows = S.ugOffers || [];
+      var active = new Set(rows.map(function (r) { return r.id; }));
+      ugNotified.forEach(function (id) { if (!active.has(id)) ugNotified.delete(id); });
+      if (ugNotice && !active.has(ugNotice.dataset.offer)) { ugNotice.remove(); ugNotice = null; }
+      if (!rows.length || inRoom || document.hidden || $("mxOv") || $("rcFrameOv") || $("ugOv") || $("mgHub") || (window.nvK && window.nvK !== "pl")) return;
+      if (Date.now() - ugNoticeAt < 15000) return;
+      var row = rows.find(function (r) { return !ugNotified.has(r.id); });
+      if (!row) return;
+      ugNotified.add(row.id);
+      var btn = $("lbPl") && $("lbPl").querySelector('[data-a="ugjoin"][data-id="'+row.id+'"]');
+      if (btn && btn.offsetParent) {
+        var box = btn.getBoundingClientRect();
+        if (box.top >= 0 && box.bottom < window.innerHeight - 140) return;
+      }
+      ugNoticeAt = Date.now();
+      ugNotice = toast("<b>" + esc(row.name) + "</b> · Ugolki " + esc(row.tc) + " uchun raqib qidirmoqda<br>",
+        [["Qabul qilish", function () { joinUg(row.id); }], ["Yopish", function () {}, "no"]], 12000);
+      ugNotice.dataset.offer = row.id;
     }
 
     var shownIncoming = {};
@@ -918,6 +950,11 @@
         var sb=t.closest&&t.closest('button[data-a="smdecide"]');if(sb)t=sb;
         var act = t.getAttribute("data-a"), id = t.getAttribute("data-id");
         if (!act) return;
+        if (act === "ugjoin") { joinUg(id); return; }
+        if (act === "ch" && !/^bot/.test(id) && window.nvUgInvite) {
+          var person = (S.players || []).concat(S.friends || []).find(function (x) { return String(x.uid) === id; });
+          if (window.nvUgInvite(id, person && person.name, function (msg) { toast(esc(msg), null, 3500); })) return;
+        }
         if (act === "stk") { var _r2 = t.closest(".lbp"), _n2 = _r2 && _r2.querySelector(".lbinf b"); window.lbStakeInvite(id, _n2 ? _n2.textContent.replace(/\s+/g, " ").trim() : "", 50); return; }
         if (act === "ch" && /^bot_(champ|monster|terminator|kingkong)$/.test(id) && !(S.me && S.me.prem)) { toast("👑 Bu bot faqat Premium uchun", null, 2500); if (window.premGo) window.premGo(); return; }
         if (act === "ch" && /^bot/.test(id) && !window.__botTc && window.spBotSetup) { var _row = t.closest(".lbp"), _nm = _row && _row.querySelector(".lbinf b"); window.spBotSetup({ uid: id, name: _nm ? _nm.textContent.replace(/\s+/g, " ").trim() : id }); }
@@ -1071,7 +1108,20 @@
         h += "<div class=\"lbp lbin\"><div class=\"lbav\">" + esc((c.fromName || "?").charAt(0).toUpperCase()) + "</div><div class=\"lbinf\"><b>" + esc(c.fromName) + "</b><small>sizni o‘yinga taklif qildi · " + esc(c.tc) + (c.stake ? " · 💰 " + c.stake + " 🪙" : "") + "</small></div>" +
           "<button class=\"lbacc\" data-a=\"acc\" data-id=\"" + esc(c.id) + "\">Qabul</button><button class=\"lbrej\" data-a=\"rej\" data-id=\"" + esc(c.id) + "\">Rad</button></div>";
       });
-      if (!list.length) h += hasLobbyState ? "<div class=\"card muted\">" + (showF ? "Hozircha do‘stlar yo‘q." : "Hozircha boshqa o‘yinchi yo‘q. “Tasodifiy o‘yin” ▶ ni bosib raqib kutishingiz mumkin.") + "</div>" : "<div class=\"card muted\">Ro‘yxat yuklanmoqda…</div>";
+      var seeking = null;
+      if (hasLobbyState && S.ugOffers && S.ugOffers.length && !showF) {
+        seeking = new Set();
+        S.ugOffers.forEach(function (r) {
+          var host = list.find(function (p) { return String(p.uid) === r.uid; });
+          seeking.add(r.uid);
+          h += '<div class="lbp lbin" style="padding:10px">' + avh(r.uid, host && host.hasAv, r.name, host && host.prem) +
+            '<div class="lbinf" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(r.name) +
+            '</b><small>Ugolki · ' + esc(r.tc) + ' · Raqib qidirmoqda</small></div>' +
+            '<button type="button" class="lbacc grn" data-a="ugjoin" data-id="' + esc(r.id) + '">Qabul qilish</button></div>';
+        });
+        list = list.filter(function (p) { return !seeking.has(String(p.uid)); });
+      }
+      if (!list.length && !seeking) h += hasLobbyState ? "<div class=\"card muted\">" + (showF ? "Hozircha do‘stlar yo‘q." : "Hozircha boshqa o‘yinchi yo‘q. “Tasodifiy o‘yin” ▶ ni bosib raqib kutishingiz mumkin.") + "</div>" : "<div class=\"card muted\">Ro‘yxat yuklanmoqda…</div>";
       if (fromCache && list.length) h += "<div class=\"muted\" style=\"padding:4px 8px;font-size:12px\">Jonli holat yangilanmoqda</div>";
       list.forEach(function (p) {
         var rating = p.elo === null ? "Reytingsiz" : "ELO " + (p.elo || 1000) + " · 🪙 " + (p.gems || 0);

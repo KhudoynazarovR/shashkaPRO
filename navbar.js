@@ -189,7 +189,14 @@
     var d = document.createElement('div'); d.id = 'nvTcS';
     d.innerHTML = '<div class="hd"><button data-x="1">←</button>Vaqt · ' + gameOpts[game][0] + '</div><div class="gr">' + gameOpts[game][1].map(function(t){return '<button data-t="'+t+'"'+(t===miniTime(game)?' class="on"':'')+'>'+(t==='30'?'30 s':tcLabel(t))+'</button>';}).join('')+'</div>';
     document.body.appendChild(d);
-    d.onclick = function(e){var b=e.target.closest('[data-t],[data-x]'); if(!b)return; var t=b.getAttribute('data-t'); if(t){try{localStorage.setItem('mgTc_'+game,t);}catch(e){} chipDraw();} d.remove();};
+    d.onclick = function(e){var b=e.target.closest('[data-t],[data-x]'); if(!b)return; var t=b.getAttribute('data-t'); if(t){
+      var active = window.spMgQuickState && window.spMgQuickState();
+      try{localStorage.setItem('mgTc_'+game,t);}catch(e){}
+      if(game==='ug' && active && active.g==='ug' && active.tc!==t){
+        window.spMgCancelQuick(); window.spMgQuick('ug',t);
+      }
+      chipDraw();
+    } d.remove();};
   }
   function selectGame(g) {
     if (!Object.prototype.hasOwnProperty.call(gameOpts,g) || g===game) return;
@@ -354,12 +361,30 @@
     document.body.appendChild(d);
     d.onclick=function(e){var b=e.target.closest('[data-g],[data-x]');if(e.target===d || b){if(b&&b.hasAttribute('data-g'))selectGame(b.getAttribute('data-g'));d.remove();}};
   };
+  // Route the free player-list button using the same game and clock as the dock.
+  window.nvUgInvite = function (uid, name, report) {
+    if (game !== 'ug') return false;
+    if (!/^\d+$/.test(uid)) { report('Ugolki uchun Telegram o‘yinchisini tanlang'); return true; }
+    var tc = miniTime('ug');
+    function open() {
+      if (game !== 'ug') return;
+      if (window.spMgInviteUg) window.spMgInviteUg(uid, name || 'O‘yinchi', tc);
+      else report('Ugolki yuklanmadi. Qayta urinib ko‘ring.');
+    }
+    if (window.spMgInviteUg) open();
+    else {
+      var script = document.createElement('script'); script.src = '/mghub.js?v=3';
+      script.onload = open; script.onerror = function () { report('Ugolki yuklanmadi. Qayta urinib ko‘ring.'); };
+      document.head.appendChild(script);
+    }
+    return true;
+  };
   function miniQuick() {
     if(miniLoading)return;
     var g=game, t=miniTime(g);
     function go(){miniLoading=false;if(game===g && window.spMgQuick)window.spMgQuick(g,t);pbDraw();}
     if(window.spMgQuick)return go();
-    miniLoading=true; var sc=document.createElement('script');sc.src='/mghub.js?v=2';sc.onload=go;sc.onerror=function(){miniLoading=false;};document.head.appendChild(sc);
+    miniLoading=true; var sc=document.createElement('script');sc.src='/mghub.js?v=3';sc.onload=go;sc.onerror=function(){miniLoading=false;};document.head.appendChild(sc);
   }
   function pbDraw() {
     var s = st() || {}, mq=window.spMgQuickState&&window.spMgQuickState(), q=game==='sh'?!!s.inQueue:!!(mq&&mq.g===game);
@@ -706,7 +731,7 @@
   // 🎮 yangi Mini o'yinlar markazi (mghub.js): Xotira, Ugolki, Gomoku, Go — reyting, shohsupa, raqib qidirish, chaqiruv, qoidalar
   function hub() {
     if (window.spMgHub) return window.spMgHub();
-    var s = document.createElement('script'); s.src = '/mghub.js?v=2'; s.onload = function () { if (window.spMgHub) window.spMgHub(); }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/mghub.js?v=3'; s.onload = function () { if (window.spMgHub) window.spMgHub(); }; document.head.appendChild(s);
   }
   function miniHomeRow() {
     var m = document.getElementById('nvMemRow');

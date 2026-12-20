@@ -256,8 +256,9 @@
   }
 
   // ---------------- ⚔ chaqiruv
-  function invite(g, uid, name) {
-    var tc = tcOf(g), sz = g === 'mm' ? szOf() : '';
+  window.spMgInviteUg = function (uid, name, tc) { invite('ug', uid, name, tc); };
+  function invite(g, uid, name, clock) {
+    var tc = clock || tcOf(g), sz = g === 'mm' ? szOf() : '';
     outV = { g: g, tc: tc, sz: sz, uid: uid, name: name, at: Date.now(), ms: 60000, id: '' };
     if (qSt) { send({ type: 'mgCancel' }); qSt = null; }
     send({ type: 'mgInvite', g: g, tc: tc, sz: sz, to: uid });
@@ -318,7 +319,14 @@
     if (m.type === 'mgInviteGone') { var g2 = el('mgIn_' + m.id); if (g2) g2.remove(); delete inV[m.id]; return; }
     if (m.type === 'mgInviteSent') { if (outV) { outV.id = m.id; outV.ms = m.ms || outV.ms; outV.at = Date.now(); outBox(); } return; }
     if (m.type === 'mgInviteRes') { if (m.why) { for (var iu in invSent) delete invSent[iu]; render(); } if (outV && (!outV.id || outV.id === m.id)) { if (m.ok) { var o2 = el('mgOut'); if (o2) o2.remove(); outV = null; } else outBox(m.why || 'declined'); } return; }
-    if (m.type === 'mgErr') { toast('⚠️ ' + esc(m.msg || 'Xatolik')); render(); return; }
+    if (m.type === 'mgErr') {
+      if (outV && !outV.id) { var failed = el('mgOut'); if (failed) failed.remove(); outV = null; }
+      toast('⚠️ ' + esc(m.msg || 'Xatolik')); render(); return; }
+  };
+  window.spMgDisconnected = function () {
+    if (!qSt || qSt.g !== 'ug') return;
+    qSt = null; render();
+    toast('Aloqa uzildi. Ugolki qidiruvini qayta boshlang.');
   };
   // Home dock uses the same free matchmaking queue as the mini-game hub.
   window.spMgQuickState = function () { return qSt; };
