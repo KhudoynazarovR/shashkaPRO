@@ -30,7 +30,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .pl.turn{box-shadow:0 0 0 2px #3fa34d inset}
 .bd{display:grid;grid-template-columns:repeat(8,1fr);border:6px solid #6b3a1e;border-radius:8px;overflow:hidden;position:relative;touch-action:manipulation;user-select:none}
 .c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative}
-.l{background:#f0d9b5}.d{background:#b58863}
+.bd .l{background:var(--ugLight,#f0d9b5)}.bd .d{background:var(--ugDark,#b58863)}
 .c.zm::after{content:'';position:absolute;inset:0;background:rgba(255,90,90,.2);pointer-events:none}
 .c.zh::after{content:'';position:absolute;inset:0;background:rgba(80,140,255,.2);pointer-events:none}
 .c.lm::before{content:'';position:absolute;inset:0;background:rgba(255,220,0,.38)}
@@ -68,28 +68,12 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
 .p::before{content:'';position:absolute;inset:14%;border-radius:50%;border:3px solid #0004;box-shadow:inset 0 0 0 3px #fff3,0 0 0 3px #0002}
 .p.w::before{border-color:#8884;box-shadow:inset 0 0 0 3px #fff9,0 0 0 3px #0001}
 .p.hm{box-shadow:0 0 0 3px #e11d48,0 3px 4px #0007}
+html,body{background:var(--ugBg,#100c33)}body{background:transparent}.btns{background:var(--ugBar,#221a2e)}
+body.ugNight .pl,body.ugNight .hb,body.ugNight .cd{filter:brightness(.86)}body.ugLightBg .st,body.ugLightBg .top{color:#24212b}
+#gcX .p{height:auto;border-radius:0;box-shadow:none;transition:none}body.ugReadOnly #gcF,body.ugReadOnly #gcQ{display:none!important}
+#ugMenuSheet .ugToggle{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #ffffff19}#ugMenuSheet .ugToggle small{display:block;font-size:12px;opacity:.65}#ugMenuSheet input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#81b64c}
+#ugMenuSheet h4{margin:18px 0 8px;font-size:15px}.ugGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ugPick{aspect-ratio:1;border-radius:10px;position:relative;border:3px solid transparent;background:#ffffff13;display:flex;align-items:center;justify-content:center;gap:3px;font-size:12px;overflow:hidden}.ugPick.active{border-color:#4c8dff}.ugPick i,.ugPick img{width:42%;aspect-ratio:1;border-radius:50%;object-fit:contain}.ugPick small{position:absolute;bottom:0;left:0;right:0;background:#000a;color:#ffd27a;font-size:10px}.ugReset{background:none;opacity:.75;text-decoration:underline;font-size:12px;margin-top:8px}.ugNote{grid-column:1/-1;opacity:.65;font-size:12px}.btns button[hidden]{display:none!important}
 </style><script>
-// 🎨 shashkada tanlangan dona (Tosh do'koni) Ugolkida ham: ilovadagi amaldagi dona uslubidan olinadi (ilova kech yuklasa — 15 soniya kutiladi)
-(function () {
-  var tries = 0;
-  function cur() {
-    var css = '';
-    try { if (window.parent !== window) { var pe = window.parent.document.getElementById('spShopCss'); css = pe ? pe.textContent : ''; } else css = localStorage.getItem('spShopCss') || ''; } catch (e) { try { css = localStorage.getItem('spShopCss') || ''; } catch (e2) {} }
-    var m = /\/api\/shop\/img\?id=([^&"]+)&k=w"/.exec(css); return m ? decodeURIComponent(m[1]) : '';
-  }
-  function apply() {
-    var id = cur(), old = document.getElementById('ugPcEq');
-    if (!id) { if (++tries < 15) setTimeout(apply, 1000); return; }
-    if (old && old.getAttribute('data-id') === id) return;
-    if (old) old.remove();
-    var u = function (k) { return 'url("/api/shop/img?id=' + encodeURIComponent(id) + '&k=' + k + '")'; };
-    var st = document.createElement('style'); st.id = 'ugPcEq'; st.setAttribute('data-id', id);
-    st.textContent = '.p.w,.p.b,.av.w,.av.b{background-color:transparent!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 3px 2px #0007)}.p::before{display:none!important}' +
-      '.p.w,.av.w{background-image:' + u('w') + '!important}.p.b,.av.b{background-image:' + u('b') + '!important}.p.hm{box-shadow:0 0 0 3px #e11d48!important}';
-    (document.head || document.documentElement).appendChild(st);
-  }
-  apply();
-})();
 </script></head><body>
 <div id="app"></div>
 <script src="/ugcore.js?v=1"></script>
@@ -118,6 +102,8 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
       hand: _sv('<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>'),
       menu: _sv('<path d="M4 6h16M4 12h16M4 18h16"/>')
   };
+  Object.assign(UG_ICO, {      flip: _sv('<path d="M21 12a9 9 0 0 1-15.5 6.2L3 15.5"/><path d="M3 21v-5.5h5.5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8.5"/><path d="M21 3v5.5h-5.5"/>'),
+      share: _sv('<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/>')});
   var chatUnread = 0;
   function syncBadge() { var b = document.getElementById('ugBadge'); if (b) { b.hidden = !chatUnread; b.textContent = chatUnread > 9 ? '9+' : chatUnread; } }
   GCHAT.onBadge = function (n) { chatUnread = n; syncBadge(); };
@@ -125,21 +111,167 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
   function closeGameMenu() { var el = document.getElementById('ugMenuSheet'); if (el) el.remove(); }
   function clearGameUi() { closeGameMenu(); document.body.classList.remove('ugPlaying'); GCHAT.show(false); chatUnread = 0; }
   function leaveGame() { if (G && !G.st.over && G.mode === 'net' && !G.watch && !confirm('O‘yindan chiqsangiz — mag‘lubiyat. Chiqasizmi?')) return; menu(); }
-  function gameMenu() {
-    if (!G || document.getElementById('ugMenuSheet')) return;
-    var el = document.createElement('div'); el.id = 'ugMenuSheet';
-    el.innerHTML = '<section class="ugSheet" role="dialog" aria-label="Menu"><header><b>Menu</b><button type="button" id="ugMenuClose" aria-label="Yopish">✕</button></header><div>Ovoz ' + GSND.btn() + '</div>' +
-      (G.mode === 'bot' ? '<button class="go g2" id="ugUndo"' + (!G.hist.length || G.st.over || G.think ? ' disabled' : '') + '>↩ Ortga</button><button class="go g2" id="ugNew">🔄 Yangi o‘yin</button>' : '') +
-      '<button class="go g2" id="ugExit">‹ Chiqish</button></section>';
-    document.body.appendChild(el); GSND.bind(el);
-    el.onclick = function (e) { if (e.target === el) closeGameMenu(); };
-    el.querySelector('#ugMenuClose').onclick = closeGameMenu;
-    el.querySelector('#ugExit').onclick = leaveGame;
-    var un = el.querySelector('#ugUndo'), nw = el.querySelector('#ugNew');
-    if (un) un.onclick = function () { if (!G || !G.hist.length || G.st.over || G.think) return; G.st = G.hist.pop(); G.sel = -1; closeGameMenu(); draw(); };
-    if (nw) nw.onclick = function () { if (!G.st.over && !confirm('Yangi o‘yinni boshlaysizmi?')) return; var lv = G.lv, me = G.me; closeGameMenu(); startBot(lv, me); };
-  }
+  var RCM_BOARDS = [
+        ["Yog‘och", "#EFD9B1", "#B58863", 0], ["Ko‘k-kul", "#DEE3E6", "#8CA2AD", 0],
+        ["Yashil", "#FFFFDD", "#86A666", 0], ["Kulrang", "#DDDDDD", "#A0A0A0", 0],
+        ["Qizil", "#F1D5CC", "#B5685D", 1], ["Binafsha", "#E3DAEE", "#8B72B5", 1],
+        ["Feruza", "#D5F0EC", "#4A9A93", 1], ["Tungi", "#9AA5B8", "#3E4A5E", 1],
+        ["Oltin", "#F7E7B4", "linear-gradient(135deg,#C9A227,#8A6508)", 1, "#F7E7B4", "#A07A10"], ["Marmar", "linear-gradient(135deg,#FAFAFA,#E3E3E0 55%,#F5F5F3)", "linear-gradient(135deg,#4B5563,#1F2937)", 1, "#EEEEEC", "#374151"],
+        ["Malaxit", "#D9F2E3", "linear-gradient(135deg,#0F766E,#064E3B)", 1, "#D9F2E3", "#0B5F55"], ["Neon", "#1E1B4B", "linear-gradient(135deg,#7C3AED,#DB2777)", 1, "#1E1B4B", "#A633B5"]
+      ];
+  var RC_BGS = [
+        { k: "c", n: "Krem", p: 0, bg: "linear-gradient(180deg,#f3ebdf 0,#e6d8c3 100%)", bar: "#221a2e", l: 1 },   // hamma uchun asosiy
+        { k: "g", n: "Kulrang", p: 0, bg: "#312e2b", bar: "#262421" },
+        { k: "w", n: "Jigarrang", p: 0, bg: "radial-gradient(circle at 30% 0,#3b2a1d 0,#22180f 55%,#140e09 100%)", bar: "#1b130d" },
+        { k: "n", n: "Tun", p: 150, bg: "linear-gradient(180deg,#22314f 0,#0d1424 100%)", bar: "#0b1120" },
+        { k: "f", n: "O‘rmon", p: 150, bg: "linear-gradient(180deg,#2c4a34 0,#0f2017 100%)", bar: "#0c1a12" },
+        { k: "v", n: "Binafsha", p: 150, bg: "radial-gradient(circle at 30% 0,#5b3590 0,#2a1650 55%,#140a2a 100%)", bar: "#120925" },
+        { k: "q", n: "Qor", p: 150, bg: "linear-gradient(180deg,#f2f7fc 0,#d3e0ee 100%)", bar: "#221a2e", l: 1 },
+        { k: "o", n: "Okean", p: 200, bg: "linear-gradient(180deg,#136a86 0,#0a3a4f 55%,#06202c 100%)", bar: "#051b25" },
+        { k: "s", n: "Shafaq", p: 200, bg: "linear-gradient(180deg,#e8865a 0,#a2456a 50%,#2e1a40 100%)", bar: "#26152f" },
+        { k: "m", n: "Marmar", p: 250, bg: "linear-gradient(125deg,#fafaf8 0,#e4e4e0 40%,#f3f3f0 60%,#d9d9d4 100%)", bar: "#221a2e", l: 1 },
+        { k: "y", n: "Yog‘och", p: 300, bg: "repeating-linear-gradient(90deg,#5e4027 0,#6a4a2e 7px,#553923 13px,#664629 21px)", bar: "#3e2a19" },
+        { k: "a", n: "Oltin", p: 300, bg: "radial-gradient(circle at 50% 0,#7a5f22 0,#3a2c10 55%,#1a1408 100%)", bar: "#161108" }
+      ];
+        function rcmCrown(c) {
+        return 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27' +
+          c.replace("#", "%23") + '%27 d=%27M3 18h18v2H3zM3 7l4.5 4L12 4l4.5 7L21 7l-2 9H5z%27/%3E%3C/svg%3E") center/58% no-repeat';
+      }
+      function pieceStyles() {
+        var C = "circle closest-side";
+        // [oq fon, qora fon, oq qo'shimcha css, qora qo'shimcha css, oq damka qatlami, qora damka qatlami]
+        var S = [
+          // 1 Gambler: yaltiroq halqali, damkada markaziy nuqta
+          ["radial-gradient(" + C + ",#ddd 0 20%,#fff 21% 34%,#c9c9c9 35% 38%,#f4f4f4 39% 62%,#d6d6d6 63% 70%,#fafafa 71%)",
+           "radial-gradient(" + C + ",#222 0 20%,#000 21% 34%,#444 35% 38%,#0b0b0b 39% 62%,#333 63% 70%,#000 71%)",
+           "border:1px solid #bbb;box-shadow:0 3px 5px rgba(0,0,0,.45),inset 0 -2px 3px rgba(0,0,0,.2)",
+           "border:1px solid #000;box-shadow:0 3px 5px rgba(0,0,0,.5),inset 0 -2px 3px rgba(255,255,255,.15)",
+           "radial-gradient(" + C + ",#111 0 15%,transparent 16%)", "radial-gradient(" + C + ",#eee 0 15%,transparent 16%)"],
+          // 2 Halqa: yassi, konsentrik halqalar, damkada toj
+          ["repeating-radial-gradient(" + C + ",#f6f6f6 0 5%,#d9d9d9 5% 7%)",
+           "repeating-radial-gradient(" + C + ",#2e2e2e 0 5%,#0c0c0c 5% 7%)",
+           "border:2px solid #ececec;box-shadow:0 2px 4px rgba(0,0,0,.35)",
+           "border:2px solid #000;box-shadow:0 2px 4px rgba(0,0,0,.45)",
+           rcmCrown("#222222"), rcmCrown("#f2f2f2")],
+          // 3 3D disk: qalin disk, oltin toj
+          ["linear-gradient(#ffffff,#e4e4e4)", "linear-gradient(#444,#000)",
+           "border:1px solid #cfcfcf;box-shadow:0 5px 0 #b4b4b4,0 8px 7px rgba(0,0,0,.4)",
+           "border:1px solid #333;box-shadow:0 5px 0 #000,0 8px 7px rgba(0,0,0,.5)",
+           rcmCrown("#d4a017"), rcmCrown("#d4a017")],
+          // 4 Yog'och
+          ["radial-gradient(circle at 35% 30%,#f6e3bd,#d9b77a 60%,#b98e50)",
+           "radial-gradient(circle at 35% 30%,#7a4a2a,#4a2a14 60%,#2b160a)",
+           "border:2px solid #9a7138;box-shadow:inset 0 0 0 4px rgba(120,80,30,.25),0 3px 5px rgba(0,0,0,.4)",
+           "border:2px solid #1d0e05;box-shadow:inset 0 0 0 4px rgba(255,220,170,.15),0 3px 5px rgba(0,0,0,.5)",
+           rcmCrown("#6b4420"), rcmCrown("#f0c36b")],
+          // 5 Neon
+          ["radial-gradient(" + C + ",#0b2a33 0 60%,#06161b 100%)", "radial-gradient(" + C + ",#2e0b2a 0 60%,#170515 100%)",
+           "border:2px solid #35e0ff;box-shadow:0 0 8px #35e0ff,inset 0 0 8px rgba(53,224,255,.45)",
+           "border:2px solid #ff3dcb;box-shadow:0 0 8px #ff3dcb,inset 0 0 8px rgba(255,61,203,.45)",
+           rcmCrown("#35e0ff"), rcmCrown("#ff3dcb")],
+          // 6 Oltin va kumush (oq = kumush, qora = oltin)
+          ["radial-gradient(circle at 35% 30%,#ffffff,#cfd5dc 45%,#8d96a1)", "radial-gradient(circle at 35% 30%,#fff1a8,#e0b32e 45%,#8a6510)",
+           "border:2px solid #aab3be;box-shadow:0 3px 5px rgba(0,0,0,.4)",
+           "border:2px solid #b8891c;box-shadow:0 3px 5px rgba(0,0,0,.45)",
+           rcmCrown("#3a3f46"), rcmCrown("#5a3d06")],
+          // 7 Minimal: tekis rang, damkada halqa
+          ["linear-gradient(#f2efe6,#f2efe6)", "linear-gradient(#2a2a2a,#2a2a2a)",
+           "border:3px solid #d0cbbd", "border:3px solid #111",
+           "radial-gradient(" + C + ",transparent 0 28%,#bdb7a6 29% 40%,transparent 41%)",
+           "radial-gradient(" + C + ",transparent 0 28%,#777 29% 40%,transparent 41%)"],
+          // 8 Shisha
+          ["radial-gradient(circle at 30% 25%,rgba(255,255,255,.95) 0 12%,rgba(120,190,255,.8) 40%,rgba(40,110,220,.95))",
+           "radial-gradient(circle at 30% 25%,rgba(255,255,255,.9) 0 12%,rgba(255,120,120,.8) 40%,rgba(190,20,40,.95))",
+           "border:2px solid rgba(255,255,255,.7);box-shadow:0 3px 6px rgba(0,0,0,.4),inset 0 -4px 8px rgba(0,60,160,.5)",
+           "border:2px solid rgba(255,255,255,.6);box-shadow:0 3px 6px rgba(0,0,0,.45),inset 0 -4px 8px rgba(120,0,20,.55)",
+           rcmCrown("#ffffff"), rcmCrown("#ffffff")]
+        ];
+        return S;
+      }
 
+  var SET_KEY = 'rc_menu_v1', settings = {night:false,flat:false,board:-1,pieces:-1,auto:false,tapOne:false,tapTo:true,drag:true,chat:true};
+  function readSettings() { try { Object.assign(settings,JSON.parse(localStorage.getItem(SET_KEY)||'{}')); } catch(e) {} }
+  function saveSetting(k,v) { settings[k]=v; try { var data=JSON.parse(localStorage.getItem(SET_KEY)||'{}'); data[k]=v; localStorage.setItem(SET_KEY,JSON.stringify(data)); } catch(e) {} applySettings(); }
+  readSettings();
+  var shop=null, shopBusy=false, bgRights=null, premium=false, eq='', bgBusy=false;
+  try { if (parent !== window) { premium=parent.__prem===true; eq=parent.spEqId||''; } } catch(e) {}
+  function api(path,body) { return fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-init-data':initData()},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json();}); }
+  function localGet(k) { try{return localStorage.getItem(k)||'';}catch(e){return '';} }
+  function bgDef(k){return RC_BGS.filter(function(b){return b.k===k;})[0];}
+  function bgHas(k){var b=bgDef(k);return k==='self'?!!(bgRights&&(bgRights.self||bgRights.admin)):!!b&&(!b.p||!!(bgRights&&(bgRights.admin||(bgRights.own||[]).indexOf(k)>=0)));}
+  function currentBg(){return localGet('rcBg');}
+  function applySettings(){
+    var board=RCM_BOARDS[settings.board], bg=currentBg(), b=bgDef(bg), image=localGet('rcBgImg'), root=document.documentElement, body=document.body;
+    if(board&&board[3]&&!premium)board=null;
+    root.style.setProperty('--ugLight',board?board[1]:'#f0d9b5');root.style.setProperty('--ugDark',board?board[2]:'#b58863');
+    var custom=bg==='self'&&bgHas('self')&&/^data:image\/(?:jpeg|png|webp);base64,/.test(image), allowed=b&&bgHas(bg);
+    var bgCss=custom?'linear-gradient(#0005,#0005),url("'+image+'") center/cover fixed':allowed?b.bg:'#100c33';
+    root.style.setProperty('--ugBg',bgCss);root.style.setProperty('--ugBar',settings.night?'#0a0e1d':custom?'#151515':allowed?b.bar:'#221a2e');
+    body.classList.toggle('ugNight',!!settings.night);body.classList.toggle('ugLightBg',!!(allowed&&b.l&&!settings.night));
+    var old=document.getElementById('ugPcEq');if(old)old.remove();
+    var sty=document.getElementById('ugSettingsPc');if(!sty){sty=document.createElement('style');sty.id='ugSettingsPc';document.head.appendChild(sty);}
+    var style='', arr=pieceStyles()[settings.pieces];
+    if(settings.flat){style='.bd .p.w,.av.w{background:#f4f4f4!important;border:2px solid #bbb!important;box-shadow:none!important}.bd .p.b,.av.b{background:#222!important;border:2px solid #555!important;box-shadow:none!important}';}
+    else if(arr){style='.bd .p.w,.av.w{background:'+arr[0]+';'+arr[2]+'}.bd .p.b,.av.b{background:'+arr[1]+';'+arr[3]+'}';}
+    else if(eq){['w','b'].forEach(function(k){style+='.bd .p.'+k+',.av.'+k+'{background:transparent url("/api/shop/img?id='+encodeURIComponent(eq)+'&k='+k+'") center/contain no-repeat!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 3px 2px #0007)}';});}
+    if(style)style+='.bd .p::before{display:none!important}.bd .p.hm{outline:3px solid #e11d48!important;outline-offset:0}';
+    sty.textContent=style;
+    if(G&&G.mode==='net'){GCHAT.show(!!settings.chat);body.classList.toggle('ugReadOnly',!!G.watch||G.st.over);}
+    if(!settings.chat)chatUnread=0;
+  }
+  function refreshMenu(){if(document.getElementById('ugMenuSheet')){closeGameMenu();gameMenu();}}
+  function refreshAssets(){
+    if(!initData())return;
+    if(!shopBusy&&!shop){shopBusy=true;api('/api/shop').then(function(d){if(d&&!d.error){shop=d;eq=d.equipped==='-'?'':d.equipped||d.def||'';applySettings();}}).catch(function(){}).then(function(){shopBusy=false;refreshMenu();});}
+    if(!bgBusy&&!bgRights){bgBusy=true;api('/api/bg').then(function(d){if(d&&!d.error){bgRights=d;applySettings();}}).catch(function(){}).then(function(){bgBusy=false;refreshMenu();});}
+    api('/api/premium').then(function(d){if(d&&!d.error){premium=!!d.premium;applySettings();refreshMenu();}}).catch(function(){});
+  }
+  function bgSet(k){try{localStorage.setItem('rcBg',k);}catch(e){}applySettings();refreshMenu();}
+  function bgFile(){var f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=function(){if(!f.files||!f.files[0])return;var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var scale=Math.min(1,1280/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*scale));cv.height=Math.max(1,Math.round(im.height*scale));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);try{localStorage.setItem('rcBgImg',cv.toDataURL('image/jpeg',.7));bgSet('self');}catch(e){alert('Rasm juda katta');}};im.src=rd.result;};rd.readAsDataURL(f.files[0]);};f.click();}
+  function pickBg(k){var b=bgDef(k),cost=k==='self'?500:b&&b.p;if(k!=='self'&&!b)return;var done=function(){if(k==='self')bgFile();else bgSet(k);};if(bgHas(k))return done();if(!bgRights)return alert('Fonlar hali yuklanmagan');if(!confirm((k==='self'?'O‘z rasmingiz':b.n)+' — '+cost+' tanga. Sotib olasizmi?'))return;api('/api/bg/buy',{k:k}).then(function(d){if(!d||!d.ok)return alert(d&&d.error||'Xato');if(k==='self')bgRights.self=true;else (bgRights.own||(bgRights.own=[])).push(k);done();}).catch(function(){alert('Server bilan aloqa yo‘q');});}
+  function equip(id){api('/api/shop/equip',{id:id}).then(function(d){if(!d||!d.ok)return alert(d&&d.error||'Tosh tanlanmadi');eq=id;shop.equipped=id;try{if(parent!==window){parent.spEqId=id;parent.dispatchEvent(new parent.Event('spEq'));}}catch(e){}saveSetting('pieces',-1);saveSetting('flat',false);refreshMenu();}).catch(function(){alert('Server bilan aloqa yo‘q');});}
+  function gameMenu(){
+    if(!G||document.getElementById('ugMenuSheet'))return;
+    var el=document.createElement('div');el.id='ugMenuSheet';
+    var toggles=[['night','🌙 Tungi rejim'],['flat','◐ Oddiy toshlar'],['auto','⚡ Avtohod','Yagona qonuniy yurish bo‘lsa'],['tapOne','⚡ Bir bosishda yurish','Donaning yagona yurishi bo‘lsa'],['tapTo','🎯 Katakni bosib yurish'],['drag','✋ Sudrab yurish'],['chat','💬 Chat']];
+    var mk=function(kind,id,title,style,selected,extra){return '<button type="button" class="ugPick'+(selected?' active':'')+'" data-'+kind+'="'+esc(id)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'" style="'+style+'">'+(extra||'')+'</button>';};
+    var s='<section class="ugSheet" role="dialog" aria-label="Menu"><header><b>☰ Menu</b><button type="button" id="ugMenuClose" aria-label="Yopish">✕</button></header><label class="ugToggle"><span>🔊 Ovoz</span>'+GSND.btn()+'</label>';
+    toggles.forEach(function(t){s+='<label class="ugToggle"><span>'+t[1]+(t[2]?'<small>'+t[2]+'</small>':'')+'</span><input type="checkbox" data-set="'+t[0]+'"'+(settings[t[0]]?' checked':'')+'></label>';});
+    s+='<h4>🎨 Doska rangi</h4><div class="ugGrid">';
+    RCM_BOARDS.forEach(function(b,i){s+=mk('board',i,b[0],'background:conic-gradient('+ (b[5]||b[2])+' 25%,'+(b[4]||b[1])+' 0 50%,'+(b[5]||b[2])+' 0 75%,'+(b[4]||b[1])+' 0)',settings.board===i,b[3]?'👑':'');});
+    s+='</div><button class="ugReset" id="ugResetBoard">↺ Standart doska</button><h4>Fon</h4><div class="ugGrid">';
+    RC_BGS.forEach(function(b){s+=mk('bg',b.k,b.n,'background:'+b.bg,currentBg()===b.k,bgHas(b.k)?'':('<small>'+b.p+' 🪙</small>'));});
+    s+=mk('bg','self','O‘z rasmim','background:#555',currentBg()==='self','O‘z rasmim'+(bgHas('self')?'':'<small>500 🪙</small>'))+'</div><button class="ugReset" id="ugResetBg">↺ Standart fon</button><h4>♟ Toshlar</h4><div class="ugGrid">';
+    var names=['Gambler','Halqa','3D disk','Yog‘och','Neon','Oltin-kumush','Minimal','Shisha'];
+    pieceStyles().forEach(function(p,i){s+=mk('piece',i,names[i],'',!settings.flat&&settings.pieces===i,'<i style="background:'+p[0]+'"></i><i style="background:'+p[1]+'"></i>');});
+    s+='</div><button class="ugReset" id="ugResetPiece">↺ Do‘kondagi tanlangan tosh</button><h4>Mening toshlarim</h4><div class="ugGrid">';
+    var owned=shop&&(shop.list||[]).filter(function(x){return x.def||shop.admin||(shop.owned||[]).indexOf(x.id)>=0;});
+    if(owned&&owned.length)owned.forEach(function(x){var url='/api/shop/img?id='+encodeURIComponent(x.id)+'&k=';s+=mk('shop',x.id,x.name,'',!settings.flat&&settings.pieces<0&&eq===x.id,'<img src="'+url+'w" alt=""><img src="'+url+'b" alt="">');});else s+='<span class="ugNote">'+(shop?'Toshlar yo‘q':'Toshlar yuklanmoqda yoki Telegram orqali kiring')+'</span>';
+    s+='</div>'+(G.mode==='bot'?'<button class="go g2" id="ugUndo"'+(!G.hist.length||G.st.over||G.think?' disabled':'')+'>↩ Ortga</button><button class="go g2" id="ugNew">🔄 Yangi o‘yin</button>':'')+'<button class="go g2" id="ugExit">‹ Chiqish</button></section>';
+    el.innerHTML=s;document.body.appendChild(el);GSND.bind(el);
+    el.onclick=function(e){if(e.target===el)closeGameMenu();};el.querySelector('#ugMenuClose').onclick=closeGameMenu;el.querySelector('#ugExit').onclick=leaveGame;
+    el.querySelectorAll('[data-set]').forEach(function(i){i.onchange=function(){saveSetting(i.dataset.set,i.checked);draw();};});
+    el.querySelectorAll('[data-board]').forEach(function(i){i.onclick=function(){var n=+i.dataset.board;if(RCM_BOARDS[n][3]&&!premium)return alert('👑 Bu doska faqat Premium uchun');saveSetting('board',n);refreshMenu();};});
+    el.querySelectorAll('[data-bg]').forEach(function(i){i.onclick=function(){pickBg(i.dataset.bg);};});
+    el.querySelectorAll('[data-piece]').forEach(function(i){i.onclick=function(){saveSetting('pieces',+i.dataset.piece);saveSetting('flat',false);refreshMenu();};});
+    el.querySelectorAll('[data-shop]').forEach(function(i){i.onclick=function(){equip(i.dataset.shop);};});
+    el.querySelector('#ugResetBoard').onclick=function(){saveSetting('board',0);refreshMenu();};
+    el.querySelector('#ugResetBg').onclick=function(){bgSet('');};
+    el.querySelector('#ugResetPiece').onclick=function(){saveSetting('pieces',-1);saveSetting('flat',false);refreshMenu();};
+    var un=el.querySelector('#ugUndo'),nw=el.querySelector('#ugNew');if(un)un.onclick=function(){if(!G.hist.length||G.st.over||G.think)return;G.st=G.hist.pop();G.sel=-1;closeGameMenu();draw();};if(nw)nw.onclick=function(){if(!G.st.over&&!confirm('Yangi o‘yinni boshlaysizmi?'))return;var lv=G.lv,me=G.me;closeGameMenu();startBot(lv,me);};
+  }
+  function canAct(){return G&&!G.st.over&&!G.watch&&!G.think&&!G.pendingMove&&G.st.turn===G.me&&(G.mode==='bot'||(G.mode==='net'&&WS&&WS.readyState===1));}
+  function doMove(from,to){
+    if(!canAct()||G.st.b[from]!==G.me||!UG.pieceMoves(G.st.b,from).some(function(m){return m.to===to;}))return false;
+    G.sel=-1;
+    if(G.mode==='bot'){G.hist.push(UG.clone(G.st));if(G.hist.length>40)G.hist.shift();UG.play(G.st,from,to);draw();if(G.st.over)fin();else botGo();}
+    else{G.pendingMove=G.st.ply+1;snd({type:'ugMove',code:G.code,from:from,to:to});draw();}
+    return true;
+  }
+  function autoTick(){if(!settings.auto||!canAct()||document.getElementById('ugMenuSheet')||Date.now()-(G.stateAt||0)<550)return;var ms=UG.moves(G.st);if(ms.length===1)doMove(ms[0].from,ms[0].to);}
+  var dragAt=null;
+  function bindDrag(bd){if(!settings.drag)return;bd.onpointerdown=function(e){if(!canAct())return;var cell=e.target.closest('.c');if(!cell)return;var from=+cell.dataset.i;if(G.st.b[from]!==G.me)return;dragAt={from:from,x:e.clientX,y:e.clientY};};bd.onpointerup=function(e){var d=dragAt;dragAt=null;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)<10)return;var el=document.elementFromPoint(e.clientX,e.clientY),cell=el&&el.closest('.c');if(cell&&doMove(d.from,+cell.dataset.i)){bd._dragDone=true; e.preventDefault();}};bd.onpointercancel=function(){dragAt=null;};}
+  applySettings(); setInterval(autoTick,350);
   // ---------- menyu
   function menu() {
     stopNet(); G = null; clearGameUi();
@@ -162,7 +294,7 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
 
   // ---------- bot bilan
   function startBot(lv, side) {
-    G = { mode: 'bot', st: UG.start(), me: side, lv: lv, hist: [], sel: -1, names: {} };
+    GCHAT.show(false); G = { mode: 'bot', st: UG.start(), me: side, lv: lv, hist: [], sel: -1, names: {} };
     G.names[side] = myName(); G.names[3 - side] = LV[lv - 1][1] + ' bot';
     draw(); if (G.st.turn !== G.me) botGo();
   }
@@ -185,7 +317,7 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
     WS = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
     WS.onopen = cb;
     WS.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } onNet(m); };
-    WS.onclose = function () { WS = null; if (NET && NET.code && !NET.left) setTimeout(function () { if (NET && !NET.left) net(function () { snd({ type: 'ugJoin', code: NET.code, init: initData() }); }); }, 1500); };
+    WS.onclose = function () { WS = null; if(G)G.pendingMove=0; if (NET && NET.code && !NET.left) setTimeout(function () { if (NET && !NET.left) net(function () { snd({ type: 'ugJoin', code: NET.code, init: initData() }); }); }, 1500); };
   }
   function stopNet() { if (NET && NET.code && WS) snd({ type: 'ugLeave', code: NET.code }); if (NET) NET.left = true; NET = null; try { WS && WS.close(); } catch (e) {} WS = null; }
   function join(code) { NET = { code: code }; waitUi(code, 1); net(function () { snd({ type: 'ugJoin', code: code, init: initData() }); }); }
@@ -212,9 +344,9 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
       (specOpen ? '<div class="spcL"><h4>Tomoshabinlar · ' + L.length + '</h4>' + L.map(function (x) { return '<div>' + esc(x.n || 'Mehmon') + '</div>'; }).join('') + '</div>' : '') + '</div>';
   }
   A.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#spcB')) { specOpen = !specOpen; draw(); } });
-  GCHAT.init(function (t) { if (NET && NET.code) snd({ type: 'ugChat', code: NET.code, text: t }); });
+  GCHAT.init(function (t) { if (NET && NET.code && G && !G.watch && !G.st.over && settings.chat) snd({ type: 'ugChat', code: NET.code, text: t }); });
   function onNet(m) {
-    if (m.type === 'ugState' && m.status !== 'wait') { GCHAT.show(!!m.me); GCHAT.set(m.chat, (m.players[m.mi] || {}).name); if (!m.me) chatUnread = 0; }
+    if (m.type === 'ugState' && m.status !== 'wait') { GCHAT.show(!!settings.chat && !!m.b); GCHAT.set(m.chat, (m.players[m.mi] || {}).name); }
     if (m.type === 'ugErr' && m.retry && NET && NET.code && !NET.left) {   // 🔄 server yangilanmoqda — o'zi qayta ulanadi
       clearGameUi(); var rc = NET.code; A.innerHTML = '<div class="top"><b>🏁 Ugolki</b></div><div class="cd" style="text-align:center">⏳ ' + esc(m.msg) + '</div>';
       setTimeout(function () { if (NET && NET.code === rc && !NET.left) net(function () { snd({ type: 'ugJoin', code: rc, init: initData() }); }); }, 2500);
@@ -246,7 +378,7 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
     var st = { b: m.b.split('').map(Number), turn: m.turn, ply: m.ply, last: m.last, pend: m.pend, over: m.res != null, res: m.res, why: m.why };
     G = G && G.mode === 'net' && G.code === m.code ? G : { mode: 'net', code: m.code, sel: -1, names: {} };
     if (G.st && G.st.ply !== st.ply) { G.sel = -1; if (st.turn === m.me) hap('sel'); }
-    G.st = st; G.me = m.me || 1; G.watch = !m.me; G.m = m;
+    if(!G.st||G.st.ply!==st.ply)G.stateAt=Date.now();if(G.pendingMove && (st.ply>=G.pendingMove||st.over))G.pendingMove=0; G.st = st; G.me = m.me || 1; G.watch = !m.me; G.m = m;
     m.players.forEach(function (p) { if (p.side) G.names[p.side] = p.name + (p.on ? '' : ' 📴'); });
     G.clkAt = Date.now(); G.clk = m.clk;
     draw();
@@ -255,7 +387,7 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
   }
 
   // ---------- doska
-  function cellOf(v) { return G.me === W ? 63 - v : v; }   // o'z uyi doim pastki o'ngda
+  function cellOf(v) { return ((G.me === W) !== !!G.flip) ? 63 - v : v; }   // o'z uyi doim pastki o'ngda
   function fmt(ms) { if (ms == null) return ''; var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function clkNow(side) { if (!G.clk) return null; var v = G.clk[side - 1]; if (!G.st.over && G.st.turn === side) v -= Date.now() - G.clkAt; return Math.max(0, v); }
   function bar(side) {
@@ -270,12 +402,12 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
     document.body.classList.toggle('ugPlaying', G.mode !== 'wait');
     var st = G.st, me = G.me, op = 3 - me, mv = [], last = st.last || [], lastSet = {};
     last.forEach(function (x) { lastSet[x] = 1; });
-    var canMove = !st.over && st.turn === me && !G.watch && !(G.mode === 'bot' && G.think);
+    var canMove = canAct();
     if (G.sel >= 0 && canMove) mv = UG.pieceMoves(st.b, G.sel);
     var tgt = {}; mv.forEach(function (m) { tgt[m.to] = m; });
     var h = '<div class="top"><button class="bk" id="bk">‹</button><b>🏁 Ugolki</b><small>' + (G.mode === 'bot' ? '🤖 bot bilan' : (G.m && G.m.tc !== '0' ? G.m.tc : '∞') + ' · do‘st bilan') + '</small>' + GSND.btn() + '</div>';
     h += specRow();
-    h += bar(op) + '<div class="bd" id="bd">';
+    h += bar(G.flip ? me : op) + '<div class="bd" id="bd">';
     for (var v = 0; v < 64; v++) {
       var i = cellOf(v), r = i >> 3, c = i & 7, cls = 'c ' + ((r + c) % 2 ? 'd' : 'l');
       if (UG.goal(me, i)) cls += ' zm'; else if (UG.home(me, i)) cls += ' zh';
@@ -284,7 +416,7 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
       var hmk = st.b[i] && !st.over && st.ply >= 50 && st.ply < UG.HOME * 2 && UG.home(st.b[i], i) ? ' hm' : '';   // 🏠 15 yurish qolganda — uydan chiqmaganlar qizil
       h += '<div class="' + cls + '" data-i="' + i + '">' + (st.b[i] ? '<i class="p ' + (st.b[i] === W ? 'w' : 'b') + hmk + '"></i>' : tgt[i] ? '<i class="dot"></i>' : '') + '</div>';
     }
-    h += '</div>' + bar(me);
+    h += '</div>' + bar(G.flip ? op : me);
     var s = '';
     if (st.over) s = res();
     else if (G.watch) s = '👁 Tomosha';
@@ -294,22 +426,22 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
     { var op = (G.m && G.m.players || []).filter(function (p) { return p.side && p.side !== G.me; })[0]; if (!st.over && !G.watch && G.m && G.m.tour && op && !op.j) s = '⏳ Raqib hali kirmadi — 30 soniyada kirmasa, texnik g‘alaba sizniki'; }   // 🔀 turnir
     var netPlayer = G.mode === 'net' && !G.watch, drawOffer = netPlayer && G.m && G.m.draw;
     h += homeBar(st, me) + '<div class="st">' + s + '</div>' + (G.mode === 'wait' ? '' : '<div class="btns" aria-label="O‘yin boshqaruvi">' +
-      action('ugChat', 'chat', 'chat', 'Chat', !netPlayer, '<span class="ugBadge" id="ugBadge" hidden></span>') +
-      action('rs', 'res', 'flag', 'Taslim', st.over || G.watch) +
-      action('dr', 'draw', 'hand', drawOffer && drawOffer !== me ? 'Qabul' : 'Durang', !netPlayer || st.over || st.ply < 2 || drawOffer === me) +
+      action('ugChat', 'chat', 'chat', 'Chat', G.mode !== 'net' || !settings.chat, '<span class="ugBadge" id="ugBadge" hidden></span>') +
+      (G.watch ? action('rs','res','flip','Burish',false) : action('rs', 'res', 'flag', 'Taslim', st.over)) +
+      (G.watch ? action('dr','draw','share','Ulashish',false) : action('dr', 'draw', 'hand', drawOffer && drawOffer !== me ? 'Qabul' : 'Durang', !netPlayer || st.over || st.ply < 2 || drawOffer === me)) +
       action('ugMenu', 'menu', 'menu', 'Menu', false) + '</div>');
-    A.innerHTML = h; GSND.bind(A); sound(st); syncBadge();
+    A.innerHTML = h; GSND.bind(A); sound(st); syncBadge(); var chatBtn=document.getElementById('ugChat');if(chatBtn&&!settings.chat)chatBtn.hidden=true;applySettings();
     // oxirgi sakrash yo'li
     if (last.length > 2) {
-      var bd = document.getElementById('bd'), pts = last.map(function (x) { var vv = G.me === W ? 63 - x : x; return ((vv & 7) + .5) + ',' + ((vv >> 3) + .5); }).join(' ');
+      var bd = document.getElementById('bd'), pts = last.map(function (x) { var vv = cellOf(x); return ((vv & 7) + .5) + ',' + ((vv >> 3) + .5); }).join(' ');
       bd.insertAdjacentHTML('beforeend', '<svg class="path" viewBox="0 0 8 8"><polyline points="' + pts + '" fill="none" stroke="#e0a800" stroke-width=".1" stroke-dasharray=".22 .12" stroke-linecap="round"/></svg>');
     }
     document.getElementById('bk').onclick = leaveGame;
-    document.getElementById('bd').onclick = function (e) { var el = e.target.closest('.c'); if (el) tap(+el.getAttribute('data-i'), tgt); };
+    var boardEl=document.getElementById('bd');boardEl.onclick = function (e) { if(boardEl._dragDone)return;var el = e.target.closest('.c'); if (el) tap(+el.getAttribute('data-i'), tgt); };bindDrag(boardEl);
     var b;
     if ((b = document.getElementById('ugChat'))) b.onclick = function () { if (!this.disabled) GCHAT.open(); };
-    if ((b = document.getElementById('rs'))) b.onclick = function () { if (this.disabled || !confirm('Taslim bo‘lasizmi?')) return; if (G.mode === 'bot') { G.st.over = true; G.st.res = 3 - G.me; G.st.why = 'resign'; draw(); fin(); } else snd({ type: 'ugResign', code: G.code }); };
-    if ((b = document.getElementById('dr'))) b.onclick = function () { if (this.disabled || !WS || WS.readyState !== 1) return; snd({ type: 'ugDraw', code: G.code }); this.disabled = true; this.querySelector('span').textContent = 'Kutilmoqda'; };
+    if ((b = document.getElementById('rs'))) b.onclick = function () { if(this.disabled)return;if(G.watch){G.flip=!G.flip;draw();return;}if (!confirm('Taslim bo‘lasizmi?')) return; if (G.mode === 'bot') { G.st.over = true; G.st.res = 3 - G.me; G.st.why = 'resign'; draw(); fin(); } else snd({ type: 'ugResign', code: G.code }); };
+    if ((b = document.getElementById('dr'))) b.onclick = function () { if(this.disabled)return;if(G.watch){share(G.code);return;}if (!WS || WS.readyState !== 1) return; snd({ type: 'ugDraw', code: G.code }); this.disabled = true; this.querySelector('span').textContent = 'Kutilmoqda'; };
     if ((b = document.getElementById('ugMenu'))) b.onclick = gameMenu;
   }
   // 🏠 40-yurish sanog'i: har kim 40 yurishgacha hamma donasini uyidan chiqarishi kerak
@@ -327,19 +459,12 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
     if (st.ply > G.sndPly) GSND.play((st.last || []).length > 2 ? 'cap' : 'move');
     G.sndPly = st.ply;
   }
-  function tap(i, tgt) {
-    var st = G.st;
-    if (st.over || st.turn !== G.me || G.watch || G.think) return;
-    if (st.b[i] === G.me) { G.sel = G.sel === i ? -1 : i; hap('sel'); draw(); return; }
-    if (G.sel >= 0 && tgt[i]) {
-      var from = G.sel; G.sel = -1;
-      if (G.mode === 'bot') {
-        G.hist.push(UG.clone(st)); if (G.hist.length > 40) G.hist.shift();
-        UG.play(st, from, i); draw(); if (st.over) fin(); else botGo();
-      } else { UG.play(st, from, i); draw(); snd({ type: 'ugMove', code: G.code, from: from, to: i }); }
-      return;
-    }
-    G.sel = -1; draw();
+  function tap(i,tgt){
+    if(!canAct())return;var st=G.st;
+    if(st.b[i]===G.me){var ms=UG.pieceMoves(st.b,i);if(settings.tapOne&&ms.length===1){doMove(i,ms[0].to);return;}G.sel=G.sel===i?-1:i;hap('sel');draw();return;}
+    if(G.sel>=0&&tgt[i]){doMove(G.sel,i);return;}
+    if(settings.tapTo&&!st.b[i]){var options=UG.moves(st).filter(function(m){return m.to===i;});if(options.length===1){doMove(options[0].from,i);return;}}
+    G.sel=-1;draw();
   }
   var WHY = { goal: 'hamma donalar manzilda', both: 'ikkalasi ham manzilni to‘ldirdi', home: '40-yurish qoidasi (uyda dona qoldi)', back: '40-yurishdan keyin uyga qaytdi', limit: '80 yurish tugadi — manzildagi donalar soni', block: 'yurish qolmadi', resign: 'taslim', time: 'vaqt tugadi', left: 'raqib chiqib ketdi', agree: 'kelishuv bo‘yicha' };
   function res() { var r = G.st.res; return (r === 0 ? '🤝 Durang' : r === G.me ? '🏆 Siz yutdingiz!' : G.watch ? (r === W ? '⚪ Oq yutdi' : '⚫ Qora yutdi') : '😔 Siz yutqazdingiz') + ' — ' + (WHY[G.st.why] || ''); }
@@ -361,7 +486,7 @@ body.ugPlaying{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!impo
   }, 250);
   // havola orqali kirish: ?room=KOD yoki startapp=ug_KOD
   var w0 = tgw(), sp = (w0 && w0.initDataUnsafe && w0.initDataUnsafe.start_param) || '', qr = new URLSearchParams(location.search).get('room') || (window.parent === window && /^ug_/i.test(sp) ? sp.slice(3) : '');
-  if (qr) join(qr.toUpperCase()); else menu();
+  refreshAssets(); if (qr) join(qr.toUpperCase()); else menu();
 })();
 </script>
 </body></html>
