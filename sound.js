@@ -96,7 +96,7 @@
     if (moveBuf || moveLoading) return;
     moveLoading = true;
     try {
-      fetch("/sounds/move.wav?v=4").then(function (r) { if (!r.ok) throw new Error("move audio"); return r.arrayBuffer(); }).then(function (ab) {
+      fetch("/sounds/move.mp3?v=1").then(function (r) { return r.ok ? r : fetch("/sounds/move.wav?v=4"); }).then(function (r) { if (!r.ok) throw new Error("move audio"); return r.arrayBuffer(); }).then(function (ab) {
         a.decodeAudioData(ab, function (b) { moveBuf = b; dbg("wav yuklandi " + b.duration.toFixed(2) + "s"); }, function () { moveLoading = false; dbg("wav dekod xato"); });
       }).catch(function () { moveLoading = false; dbg("wav fetch xato"); });
     } catch (e) { moveLoading = false; }
@@ -112,7 +112,7 @@
 
   var capBuf = null, capLoading = false;
   function loadCap(a) { if (capBuf || capLoading) return; capLoading = true;
-    try { fetch("/sounds/capture.wav?v=1").then(function (r) { if (!r.ok) throw new Error("capture audio"); return r.arrayBuffer(); }).then(function (ab) {
+    try { fetch("/sounds/capture.mp3?v=1").then(function (r) { return r.ok ? r : fetch("/sounds/capture.wav?v=1"); }).then(function (r) { if (!r.ok) throw new Error("capture audio"); return r.arrayBuffer(); }).then(function (ab) {
       a.decodeAudioData(ab, function (b) { capBuf = b; }, function () { capLoading = false; }); }).catch(function () { capLoading = false; });
     } catch (e) { capLoading = false; } }
   // Berserk: lidraughts'dagi tayyor ovoz (/sounds/berserk.mp3); yuklanmasa pastdagi sintez ovoz ishlaydi
