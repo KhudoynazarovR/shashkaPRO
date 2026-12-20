@@ -191,7 +191,7 @@
   window.addEventListener('lbTPlayer', function (e) { var m = e.detail || {}; if (!PS.uid || String(m.uid) !== PS.uid || String(m.tid) !== String(cur)) return; PS.data = { wins: m.wins || 0, draws: m.draws || 0, losses: m.losses || 0, games: m.games || [], error: m.error }; psDraw(); });
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-  var P = null, cur = null, page = -1, timer = null, sigMain = '', sigChat = '', sigFeat = '', joinWait = null;
+  var P = null, cur = null, page = -1, timer = null, sigMain = '', sigChat = '', sigFeat = '', joinWait = null, pauseGuardUntil = 0;
   window.__taJoinFail = function () { if (joinWait) { joinWait = null; sigMain = ''; try { render(); } catch (e) {} } };
   var RULES = '<p>⏱ Arena belgilangan vaqt davom etadi. O‘yiningiz tugashi bilan sizga darhol yangi raqib topiladi — o‘rni yaqin o‘yinchilar bir-biriga tushadi.</p>' +
     '<p>🏅 G‘alaba — <b>2</b>, durang — <b>1</b>, mag‘lubiyat — <b>0</b> ochko.</p>' +
@@ -276,6 +276,8 @@
         } else send({ type: 'lbTJoin', tid: cur });
       }
       else if(a==='pause'){
+        // The join button becomes Pause at the same position. Ignore the trailing double-tap.
+        if(joinWait || Date.now()<pauseGuardUntil)return;
         hallPaused=true;var l0=L();if(l0&&l0.arenaHall)l0.arenaHall(cur,false,hallEpoch);
         hallEnabled=false;hallEpoch=null;hallSentAt=0;
         send({type:'lbTLeave',tid:cur});
@@ -486,7 +488,7 @@
       if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="invite">📣 CHAQIRISH</button>';
       if (t.status === 'reg' && St()?.me?.adm) adm += '<button class="taJ p" data-a="ann">GURUHGA YUBORISH</button>';
       if (t.status === 'reg' && (String(t.creatorUid) === u || window.__isAdmin)) adm += '<button class="taJ d" data-a="cancel">TURNIRNI O‘CHIRISH</button>';
-      if (joinWait && String(joinWait.tid) === String(t.id) && mp && !mp.withdrawn) joinWait = null;   // server qabul qildi
+      if (joinWait && String(joinWait.tid) === String(t.id) && mp && !mp.withdrawn) { joinWait = null; pauseGuardUntil = Date.now()+650; }   // server qabul qildi
       if (joinWait && String(joinWait.tid) === String(t.id) && (!mp || mp.withdrawn)) jb += '<button class="taJ" disabled>⏳ QO‘SHILMOQDA…</button>';
       else if (!mp || mp.withdrawn) jb += '<button class="taJ" data-a="join">▶ QATNASHISH</button>';
       else jb += t.status === 'running' ? '<button class="taJ p" data-a="pause">⏸ PAUZA</button>' : '<button class="taJ p" data-a="leave"><svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>TARK ETISH</button>';
@@ -626,7 +628,7 @@
 
   function open(id) {
     if(cur)close();
-    build(); cur = String(id); hallEpoch=null;hallEnabled=false;hallPaused=false;hallSentAt=0; window.__tvCur = cur; page = -1; sigMain = ''; sigChat = ''; sigFeat = ''; peek = null;
+    build(); cur = String(id); pauseGuardUntil=0; hallEpoch=null;hallEnabled=false;hallPaused=false;hallSentAt=0; window.__tvCur = cur; page = -1; sigMain = ''; sigChat = ''; sigFeat = ''; peek = null;
     GSK = null; document.body.classList.add('taOn'); P.classList.add('on'); g('taSc').scrollTop = 0; render();
     if (timer) clearInterval(timer);
     var k = 0; timer = setInterval(function () { render(); if (++k % 3 === 0) askPeek(); }, 1000);
