@@ -517,7 +517,7 @@
       if (t.mixArena && t.ending) wt = 'Oxirgi partiyalar tugashi kutilmoqda';
       else if (!t.mixArena && (t.ending || (t.endAt && t.endAt - Date.now() < 60000))) wt = '⌛ <b>Oxirgi daqiqa</b> — yangi o‘yinlar boshlanmaydi.';
       else if (!t.mixArena && (!t.game || t.game === 'sh') && mp.ready === false) wt = SPIN + 'Turnir zaliga ulanilmoqda…';
-      else if (!free) wt = SPIN + 'Zaldasiz. Raqib kutilmoqda — shu sahifada qoling.';
+      else if (!free) wt = SPIN + 'Raqib kutilmoqda' + ' — shu sahifada qoling.';
       else wt = SPIN + 'Zaldasiz. Raqib qidirilmoqda — tayyor turing!';
     }
     setHtml(g('taWt'), wt ? '<div class="taWt">' + wt + '</div>' : '');
