@@ -12,6 +12,7 @@ function archiveJson(rows) {
     : v);
 }
 function highlight(g) {
+  if (g && g.kind === 'ug') return null;
   try {
     let st = { b: rules.startOf({ opening: g.o ? { board: g.o } : null }), dead: [], forced: null, turn: g.f === 'black' ? 'black' : 'white' };
     let men = 0, kings = 0, start = 0, best = null;
@@ -42,10 +43,30 @@ function highlight(g) {
     return best;
   } catch (_) { return null; }
 }
+// Ugolki history is replayed by the same rule engine used in live rooms.
+function ugTrace(moves) {
+  const U=require('./ugcore'), st=U.start(); let best=null;
+  if(!Array.isArray(moves)||!moves.length||moves.length>160)return null;
+  for(let i=0;i<moves.length;i++){
+    const p=moves[i];if(!Array.isArray(p)||p.length<2||p.length>64||!p.every(x=>Number.isInteger(x)&&x>=0&&x<64))return null;
+    const side=st.turn, from=p[0],to=p[p.length-1];
+    if(!U.play(st,from,to)||String(st.last)!==String(p))return null;
+    const jumps=p.length-1, progress=(side===U.W?1:-1)*((to>>3)+(to&7)-(from>>3)-(from&7));
+    if(jumps>=4&&progress>=4&&(!best||jumps>best.jumps))best={jumps,progress,ply:i+1,side:side===U.W?'white':'black'};
+  }
+  return {preview:st.b.join(''),highlight:best,st};
+}
+function typeMatch(g,scope){
+  const ug=g.kind==='ug';
+  return scope==='ug'?ug:scope==='mine-games'||scope==='beautiful-games'?true:!ug;
+}
+function isMine(scope){return scope==='mine'||scope==='mine-games';}
+function isBeautiful(scope){return scope==='beautiful'||scope==='beautiful-games';}
 function entryOf(g) {
   if (!g || !g.id || !Number.isSafeInteger(g.at) || g.at <= 0 || !Array.isArray(g.m) || !g.m.length || !g.wu || !g.bu) return null;
   const key = crypto.createHash('sha256').update(JSON.stringify([String(g.id), g.at, String(g.wu), String(g.bu)])).digest('hex');
   const game = { id: String(g.id), at: g.at, w: String(g.w || ''), b: String(g.b || ''), wu: String(g.wu), bu: String(g.bu), we: g.we, be: g.be, win: g.win, why: g.why, tc: g.tc, o: g.o, f: g.f, m: g.m, highlight: highlight(g) };
+  if(g.kind==='ug'){const t=ugTrace(g.m);if(!t||(g.preview&&g.preview!==t.preview))return null;game.kind='ug';game.preview=t.preview;game.ugHighlight=t.highlight;}
   return { key, game };
 }
 function cursorOf(e) { return String(e.game.at) + ':' + e.key; }
@@ -58,7 +79,7 @@ function pageOf(entries, scope, uid, before) {
   const c = cursorRead(before);
   const ids = new Set([uid].flat());
   const list = entries.filter(e => (!c || e.game.at < c.at || (e.game.at === c.at && e.key < c.key)) &&
-    (scope !== 'mine' || ids.has(e.game.wu) || ids.has(e.game.bu)) && (scope !== 'beautiful' || !!e.game.highlight)).sort(compare).slice(0, PAGE + 1);
+    typeMatch(e.game,scope) && (!isMine(scope) || ids.has(e.game.wu) || ids.has(e.game.bu)) && (!isBeautiful(scope) || !!(e.game.highlight||e.game.ugHighlight))).sort(compare).slice(0, PAGE + 1);
   return response(list, scope);
 }
 function response(entries, scope) {
@@ -141,7 +162,7 @@ function createArchive(store, dir, options = {}) {
     }
     while (pending.size) {
       const batch = Array.from(pending.values()).slice(0, 100);
-      const rows = batch.map(e => ({ game_key: e.key, at: e.game.at, wu: e.game.wu, bu: e.game.bu, beautiful: !!e.game.highlight, game: e.game }));
+      const rows = batch.map(e => ({ game_key: e.key, at: e.game.at, wu: e.game.wu, bu: e.game.bu, beautiful: !!(e.game.highlight||e.game.ugHighlight), game: e.game }));
       await db('INSERT INTO game_archive (game_key, at, wu, bu, beautiful, game) SELECT game_key, at, wu, bu, beautiful, game FROM jsonb_to_recordset($1::jsonb) AS x(game_key text, at bigint, wu text, bu text, beautiful boolean, game jsonb) ON CONFLICT (game_key) DO NOTHING', [archiveJson(rows)]);
       for (const e of batch) {
         pending.delete(e.key);
@@ -180,14 +201,14 @@ function createArchive(store, dir, options = {}) {
     try { for(const e of diskEntries())add(e); } catch(e){log(e);}
     // Only the recent per-player cache is used if the authoritative store is unavailable.
     const users=store.users();
-    const pool=scope==='mine'?[uid].flat().map(id=>users[id]):Object.values(users);
+    const pool=isMine(scope)?[uid].flat().map(id=>users[id]):Object.values(users);
     for(const u of pool)for(const g of (u&&Array.isArray(u.arch)?u.arch:[])) {
       const e=entryOf(g);if(e)add(e);
     }
     return [...found.values()];
   }
   async function list(scope, uid, before) {
-    scope = ['all', 'beautiful', 'mine'].includes(scope) ? scope : 'mine';
+    scope = ['all', 'beautiful', 'mine','ug','mine-games','beautiful-games'].includes(scope) ? scope : 'mine';
     uid = [uid].flat().map(String);
     if (before && !cursorRead(before)) throw new Error('Invalid archive cursor');
     let syncError=false;
@@ -198,7 +219,7 @@ function createArchive(store, dir, options = {}) {
     }
     const c = cursorRead(before);
     try {
-      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 <> 'mine' OR wu = ANY($2::text[]) OR bu = ANY($2::text[])) AND ($1 <> 'beautiful' OR beautiful) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
+      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 NOT IN ('mine','mine-games') OR wu = ANY($2::text[]) OR bu = ANY($2::text[])) AND ($1 NOT IN ('beautiful','beautiful-games') OR beautiful) AND ($1 IN ('mine-games','beautiful-games') OR CASE WHEN $1 = 'ug' THEN game->>'kind' = 'ug' ELSE COALESCE(game->>'kind','sh') <> 'ug' END) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
       const rows=r.rows.map(e=>({key:e.game_key,game:e.game}));
       if(!syncError)return response(rows,scope);
       const combined=new Map(cachedGames(scope,uid).map(e=>[e.key,e]));
@@ -250,4 +271,4 @@ function get() {
   }
   return instance;
 }
-module.exports = { createArchive, highlight, entryOf, pageOf, record: g => get().record(g), list: (...a) => get().list(...a), find: key => get().find(key), findRoom:(...a)=>get().findRoom(...a), isMigrated: () => get().isMigrated() };
+module.exports = { createArchive, highlight, entryOf, pageOf, ugTrace, record: g => get().record(g), list: (...a) => get().list(...a), find: key => get().find(key), findRoom:(...a)=>get().findRoom(...a), isMigrated: () => get().isMigrated() };
