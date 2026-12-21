@@ -446,7 +446,7 @@ function ugHall() {
   const rows = [...Q.values()].filter(q => q.g === 'ug' && queueOpen(q));
   if (!rows.length) return null;
   const busy = busyPlayers();
-  const offers = rows.filter(q => ugFree(q.uid, busy, q.c)).map(q => ({ uid:q.uid, name:q.name, tc:q.tc, id:q.id }));
+  const offers = rows.filter(q => ugFree(q.uid, busy, q.c)).map(q => ({ uid:q.uid, name:q.name, tc:q.tc, id:q.id, r: pub('ug', q.uid).r, av: store.avOf(store.users()[q.uid]) ? 1 : 0 }));
   if (!offers.length) return null;
   return c => {
     const uid = String(c.lb.uid);

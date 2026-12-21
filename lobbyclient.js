@@ -687,20 +687,27 @@
       var active = new Set(rows.map(function (r) { return r.id; }));
       ugNotified.forEach(function (id) { if (!active.has(id)) ugNotified.delete(id); });
       if (ugNotice && !active.has(ugNotice.dataset.offer)) { ugNotice.remove(); ugNotice = null; }
+      if (ugNotice && ugNotice.alive && !ugNotice.alive()) ugNotice = null;   // karta yopilgan (javob yoki 60 s)
       if (!rows.length || inRoom || document.hidden || $("mxOv") || $("rcFrameOv") || $("ugOv") || $("mgHub") || (window.nvK && window.nvK !== "pl")) return;
-      if (Date.now() - ugNoticeAt < 15000) return;
+      if (ugNotice) return;   // bir vaqtda bitta taklif kartasi
       var row = rows.find(function (r) { return !ugNotified.has(r.id); });
       if (!row) return;
       ugNotified.add(row.id);
-      var btn = $("lbPl") && $("lbPl").querySelector('[data-a="ugjoin"][data-id="'+row.id+'"]');
-      if (btn && btn.offsetParent) {
-        var box = btn.getBoundingClientRect();
-        if (box.top >= 0 && box.bottom < window.innerHeight - 140) return;
-      }
       ugNoticeAt = Date.now();
-      ugNotice = toast("<b>" + esc(row.name) + "</b> · Ugolki " + esc(row.tc) + " uchun raqib qidirmoqda<br>",
+      ugNotice = ugCard(row);
+    }
+    // 🏁 Ugolki qidiruvi — bosh ekranda shashka chaqiruvidagi katta «Qabul / Rad etish» kartasi (spChIn)
+    function ugCard(row) {
+      var id = "ug:" + row.id;
+      if (window.spChIn) {
+        window.spChIn({ id: id, fromName: row.name, fromUid: row.uid, av: row.av, elo: row.r, tc: "Ugolki · " + row.tc, at: Date.now(), title: "UGOLKI O‘YINIGA TAKLIF",
+          onAnswer: function (yes) { if (yes) joinUg(row.id); } });
+        return { dataset: { offer: row.id }, alive: function () { return !!(window.spChOpen && window.spChOpen(id)); }, remove: function () { if (window.spChClose) window.spChClose(id); } };
+      }
+      var t = toast("<b>" + esc(row.name) + "</b> · Ugolki " + esc(row.tc) + " uchun raqib qidirmoqda<br>",
         [["Qabul qilish", function () { joinUg(row.id); }], ["Yopish", function () {}, "no"]], 12000);
-      ugNotice.dataset.offer = row.id;
+      t.dataset.offer = row.id;
+      return t;
     }
 
     var shownIncoming = {};
@@ -4778,14 +4785,14 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
   }
   function homeVisible() { var h = document.getElementById('hzHero'), p = document.getElementById('lbPanel'); if (!h || !h.offsetParent) return false; if (document.body.classList.contains('taOn')) return false; return !p || getComputedStyle(p).visibility !== 'hidden'; }
   function close(id) { var c = CUR[id]; if (!c) return; clearInterval(c.t); if (c.el && c.el.parentNode) c.el.parentNode.removeChild(c.el); delete CUR[id]; }
-  function answer(id, yes) { send({ type: 'lbRespond', id: id, accept: !!yes }); close(id); }
+  function answer(id, yes) { var o = CUR[id], c = o && o.c; if (c && c.onAnswer) { close(id); c.onAnswer(!!yes); return; } send({ type: 'lbRespond', id: id, accept: !!yes }); close(id); }
   function show(c) {
     if (CUR[c.id]) return;
     var tc = String(c.tc || '').split(' · '), t0 = c.at || Date.now(), el, home = homeVisible();
     var info = (c.elo ? c.elo + ' reyting · ' : '') + esc(tc[0]) + (tc[1] ? ' · ' + esc(tc.slice(1).join(' · ')) : '') + (c.stake ? ' · ' + c.stake + ' tanga tikish' : '');
     if (home) {
       el = document.createElement('div'); el.id = 'chCard';
-      el.innerHTML = '<div class="t">SIZNI O‘YINGA TAKLIF QILISHDI</div><div class="r">' + av(c) + '<div style="min-width:0"><div class="n">' + esc(c.fromName) + '</div><div class="s">' + info + '</div></div></div><div class="chB"><button class="no">Rad etish</button><button class="y">Qabul qilish</button></div><div class="bar"></div>';
+      el.innerHTML = '<div class="t">' + esc(c.title || 'SIZNI O‘YINGA TAKLIF QILISHDI') + '</div><div class="r">' + av(c) + '<div style="min-width:0"><div class="n">' + esc(c.fromName) + '</div><div class="s">' + info + '</div></div></div><div class="chB"><button class="no">Rad etish</button><button class="y">Qabul qilish</button></div><div class="bar"></div>';
       var hero = document.getElementById('hzHero'), pz = document.getElementById('hxPz');
       if (pz && pz.parentNode === hero) { el.style.order = getComputedStyle(pz).order; hero.insertBefore(el, pz); } else hero.insertBefore(el, hero.firstChild);
       try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
@@ -4797,12 +4804,14 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
     el.querySelector('.no').onclick = function () { answer(c.id, false); };
     el.querySelector('.y').onclick = function () { answer(c.id, true); };
     var bar = el.querySelector('.bar');
-    var o = CUR[c.id] = { el: el, t: setInterval(function () { var left = Math.max(0, TTL - (Date.now() - t0)); if (bar) bar.style.width = (left / TTL * 100) + '%'; if (left <= 0) close(c.id); }, 200) };
+    var o = CUR[c.id] = { el: el, c: c, t: setInterval(function () { var left = Math.max(0, TTL - (Date.now() - t0)); if (bar) bar.style.width = (left / TTL * 100) + '%'; if (left <= 0) close(c.id); }, 200) };
     if (bar) bar.style.width = '100%';
     beep();
   }
   window.spChIn = show;
-  window.spChSync = function (L) { var ids = {}; L.forEach(function (c) { ids[c.id] = 1; }); Object.keys(CUR).forEach(function (id) { if (!ids[id]) close(id); }); };
+  window.spChSync = function (L) { var ids = {}; L.forEach(function (c) { ids[c.id] = 1; }); Object.keys(CUR).forEach(function (id) { if (!ids[id] && !/^ug:/.test(id)) close(id); }); };   // ug: — Ugolki kartalarini lobbyclient o'zi yopadi
+  window.spChClose = close;
+  window.spChOpen = function (id) { return !!CUR[id]; };
 })();
 /* TANGA DARAXTI — bosh sahifa kartasi (daraxt.js) */
 ;(function(){var s=document.createElement("script");s.src="/daraxt.js?v=2";document.head.appendChild(s)})();

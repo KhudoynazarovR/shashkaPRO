@@ -47,6 +47,7 @@ test('free hall offers go to idle Telegram players, including late arrivals, wit
   assert.equal(refreshed,1);
   assert.deepEqual(list(a),[]);
   assert.equal(list(b)[0].tc,'3+2');
+  assert.equal(list(b)[0].r,1500);   // bosh ekrandagi katta kartada reyting ko'rinadi
   assert.equal(list(conn('44'))[0].uid,'11');
   for(const other of [{isBot:true},{lb:{...d.lb,inRoom:true}},{lb:{...d.lb,tg:false}}]) assert.deepEqual(list({...d,...other}),[]);
   unavailable.add('33'); assert.deepEqual(list(d),[]);
@@ -139,4 +140,12 @@ test('the free hall invitation uses the selected Ugolki clock, and a stale invit
   M.handle(b,{type:'mgAccept',id:inv.id});
   assert.equal(b.out.at(-1).type,'mgErr');
   assert.equal(room.rooms.size,1);
+});
+test('bosh ekran: Ugolki taklifi shashka chaqiruvidagi katta karta bilan chiqadi va lobby holati uni yopib yubormaydi',()=>{
+  const src=require('fs').readFileSync(require('path').join(__dirname,'../lobbyclient.js'),'utf8');
+  const f=src.slice(src.indexOf('function syncUgNotice()'),src.indexOf('var shownIncoming = {};'));
+  assert.ok(f.includes('window.spChIn({'));
+  assert.ok(!f.includes('offsetParent'));   // qidiruv qatori ko'rinib tursa ham karta chiqadi
+  assert.ok(src.includes("!/^ug:/.test(id)"));
+  assert.ok(src.includes('c.onAnswer(!!yes)'));
 });
