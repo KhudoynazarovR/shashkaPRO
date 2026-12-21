@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const root = path.resolve(__dirname, '..');
 const imgs = require(root+'/public/pieces/lidraughts/images.json');
 const id='lidraughts-wide-crown-v1';
-const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-template-columns:repeat(4,1fr);max-width:360px;margin:8px}.sq{height:80px;background:#b58863;display:grid;place-items:center}.pc{display:block;width:72px;height:72px;background:#eee;border-radius:50%}.pc.b{background:#222}.pc.k:after{content:'♛';color:gold}.cell{display:inline-grid}.title{margin:8px}</style>
 <div class="title">O‘yin</div><div id="board" data-th="classic" data-ps="img" class="demo">${['w','b','w k','b k'].map(c=>'<div class="sq"><i class="pc '+c+'"></i></div>').join('')}</div>
 <div class="title">Tahlil</div><div id="spBdB" class="demo">${['w','b','w k','b k'].map(c=>'<div class="sq"><i class="pc '+c+'"></i></div>').join('')}</div>
@@ -24,6 +24,7 @@ body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-templ
     }
     if(u.pathname==='/api/shop'){gets++;return route.fulfill({json:{list:[{id,name:'LiDraughts',price:0,free:true,builtin:true}],owned:[],equipped:selected,diamonds:50,admin:false}});}
     if(u.pathname==='/api/shop/equip'){selected=route.request().postDataJSON().id;equips.push(selected);return route.fulfill({json:{ok:true,equipped:selected}});}
+    if(u.pathname==='/app.css')return route.fulfill({contentType:'text/css',path:path.join(root,'app.css')});
     if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
     if(u.pathname==='/shop.js' && entry==='bundled'){const code=fs.readFileSync(path.join(root,'menu.js'),'utf8'), start=code.indexOf('  if (window.spShop) return;'), end=code.indexOf('\n})();',start);assert(start>0&&end>start);return route.fulfill({contentType:'text/javascript; charset=utf-8',body:'(function(){\n'+code.slice(start,end)+'\n})();'});}
     if(['shop.js','skin.js','intl100.js','intlview.js'].includes(u.pathname.slice(1)))return route.fulfill({contentType:'text/javascript',path:path.join(root,u.pathname.slice(1))});
@@ -49,6 +50,7 @@ body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-templ
      sp100Open();
    });
    assert.equal(await p.locator('.i100P').count(),3);
+   const bounds=await p.locator('.i100P').first().boundingBox();assert(Math.abs(bounds.width-bounds.height)<1,'100-square pieces retain square proportions');
    await p.locator('[aria-label="Katak 6"]').click();await p.locator('[aria-label="Katak 1"]').click();
    await p.waitForFunction(()=>document.querySelector('[aria-label="Katak 1"] .i100P.k'));
    const king=await p.locator('[aria-label="Katak 1"] .i100P').evaluate(e=>({url:getComputedStyle(e).backgroundImage,color:getComputedStyle(e).color,radius:getComputedStyle(e).borderRadius}));
