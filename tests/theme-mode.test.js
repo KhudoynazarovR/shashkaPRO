@@ -4,7 +4,9 @@ const theme = fs.readFileSync(path.join(__dirname, '..', 'theme.js'), 'utf8');
 const menu = fs.readFileSync(path.join(__dirname, '..', 'menu.js'), 'utf8');
 function boot(initial = {}, platform, tg = 'dark', blocked = false) {
   const data = {...initial}, styles = {}, events = {};
+  const attrs = {};
   const document = {
+    documentElement: {setAttribute(k,v) {attrs[k]=v;}},
     head: {appendChild(n) { styles[n.id] = n; n.parentNode = this; }},
     createElement() {return {};}, addEventListener() {}, querySelectorAll() {return [];},
     body: {nodeType: 1, tagName: 'BODY', hasAttribute() {return true;}, getElementsByTagName() {return [];}}
@@ -15,7 +17,7 @@ function boot(initial = {}, platform, tg = 'dark', blocked = false) {
   const localStorage = {getItem(k) {if (blocked) throw Error('blocked'); return data[k] || null;}, setItem(k,v) {if (blocked) throw Error('blocked'); data[k] = String(v);}};
   vm.runInNewContext(theme, {window, document, localStorage, Telegram: window.Telegram,
     MutationObserver: class {observe() {} disconnect() {}}, setTimeout() {}, setInterval() {}});
-  return {data, window, css: () => styles.spThemeCss.textContent, events};
+  return {data, window, attrs, css: () => styles.spThemeCss.textContent, events};
 }
 test('Samarqand background persists across day/night and reload', () => {
   let h = boot({spTheme:'e', spThUser:'1'});
@@ -88,4 +90,16 @@ test('Background selection works in session even when storage is blocked', () =>
   h.window.spThemeToggle();
   assert.equal(h.window.spThemeMode(),'light');
   assert.match(h.css(), /#121c63/);
+});
+
+test('Classic PRO mode tracks toggle and reload independently of background', () => {
+  let h = boot({spTheme:'e',spThUser:'1'});
+  assert.equal(h.attrs['data-classic-mode'],'dark');
+  h.window.spThemeToggle();
+  assert.equal(h.attrs['data-classic-mode'],'light');
+  assert.equal(h.data.spTheme,'e');
+  h=boot(h.data);
+  assert.equal(h.attrs['data-classic-mode'],'light');
+  h.window.spThemeToggle();
+  assert.equal(h.attrs['data-classic-mode'],'dark');
 });
