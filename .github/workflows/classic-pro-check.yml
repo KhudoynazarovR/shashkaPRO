@@ -1,0 +1,17 @@
+name: Classic PRO checks
+on:
+  push:
+    branches: [classic-pro-redesign]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  theme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check theme.js && node --check homex.js
+      - run: node --test tests/theme-mode.test.js
