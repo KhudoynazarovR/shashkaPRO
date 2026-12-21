@@ -82,7 +82,8 @@
     try { if (W.setBottomBarColor && W.isVersionAtLeast('7.10')) W.setBottomBarColor(t.nav); } catch (e) {}
   }
   window.spTgColors = tgColors;
-  function boot() { if (!document.head) return setTimeout(boot, 10); st.textContent = css(cur()); if (!st.parentNode) document.head.appendChild(st); tgColors(); }
+  function syncClassicMode() { if (document.documentElement) document.documentElement.setAttribute('data-classic-mode', isLight() ? 'light' : 'dark'); }
+  function boot() { syncClassicMode(); if (!document.head) return setTimeout(boot, 10); st.textContent = css(cur()); if (!st.parentNode) document.head.appendChild(st); tgColors(); }
   boot();
   document.addEventListener('DOMContentLoaded', tgColors); window.addEventListener('load', function () { tgColors(); setTimeout(tgColors, 1500); });
 
@@ -196,7 +197,7 @@
     sweep();
   }
   // spThUser — foydalanuvchi mavzuni o'zi tanlaganining belgisi (admin fonidan ustun turadi)
-  function refresh() { if (mo) { mo.disconnect(); mo = null; } unpaint(); st.textContent = css(cur()); watch(); tgColors(); }
+  function refresh() { syncClassicMode(); if (mo) { mo.disconnect(); mo = null; } unpaint(); st.textContent = css(cur()); watch(); tgColors(); }
   function setMode(v) { if (v !== 'light' && v !== 'dark' && v !== 'auto') return; ls('spThMode', v); refresh(); }
   function set(k) {
     if (k === 'd' || k === 'auto') { setMode(k === 'd' ? 'light' : 'auto'); return; }
