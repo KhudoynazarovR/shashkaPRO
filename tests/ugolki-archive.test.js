@@ -48,6 +48,6 @@ test('live room archives accepted moves, survives snapshot and creates distinct 
 });
 test('archive browser script compiles and uses four tabs and separate replay',()=>{
  const src=fs.readFileSync(path.join(__dirname,'../menu.js'),'utf8');new vm.Script(src);
- const x=src.slice(src.indexOf('function archOpen(initialScope)'),src.indexOf('window.mnClose = close;'));
+ const x=src.slice(src.indexOf('function archOpen(initialScope'),src.indexOf('window.mnClose = close;'));
  for(const tag of ["['all','Shashka']","['ug','Ugolki']","['mine-games','O‘yinlarim']","['beautiful-games','✦ Chiroyli o‘yinlar']","replayUg(g)","spBoardOpen","spWeekly.actions"])assert.ok(x.includes(tag),tag);
 });

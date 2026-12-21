@@ -209,6 +209,12 @@ async function onCallback(q) {
     if (gadTaken(ad)) { TG('answerCallbackQuery', { callback_query_id: q.id, text: 'O‘yin boshlangan' }); return true; }
     gcmdClose(ad, false); TG('answerCallbackQuery', { callback_query_id: q.id, text: 'Bekor qilindi' }); return true;
   }
+  if (/^mgN:ug:/.test(d)) {   // 🔄 Ugolki natija kartasidagi «Yangi o‘yin»: bosgan odam shu guruhda yangi taklif ochadi
+    const m = q.message, chat = m && m.chat;
+    const why = chat ? await groupCommand({ chat, from: q.from }, 'ug', d.slice(7)) : 'Faqat guruhda ishlaydi';
+    TG('answerCallbackQuery', { callback_query_id: q.id, text: why || '✅ Taklif guruhga yuborildi' });
+    return true;
+  }
   if (!/^mg[AD]:/.test(d)) return false;
   const v = INV.get(d.slice(4)), uid = String(q.from && q.from.id);
   if (!v || v.to.uid !== uid) { TG('answerCallbackQuery', { callback_query_id: q.id, text: '⌛ Taklif endi amal qilmaydi', show_alert: false }); if (q.message) TG('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }); return true; }
@@ -273,6 +279,7 @@ function gadClose(ad, found) {
     else TG('deleteMessage', { chat_id: x.chat, message_id: x.mid });
   }
   if (!found) gadForget(ad);
+  if (found) ugAttach(ad);
 }
 function gadTick() {
   for (const ad of [...GAD.values()]) {
@@ -284,6 +291,42 @@ function gadTick() {
   }
 }
 setInterval(() => { if (GAD.size) gadTick(); }, 3000).unref();
+
+
+// ---------------- 🏁 Ugolki natijasi guruhda (shashkadagi «NATIJA» kartasi kabi): «Raqib topildi» kartalari o'yin oxirida natijaga aylanadi
+function ugAttach(ad) {
+  if (ad.g !== 'ug' || !ad.msgs.length) return;
+  const r = gadRoom(ad); if (!r) return;
+  r.grp = { msgs: ad.msgs.slice(), tc: ad.tc };
+}
+const UG_WHY = { goal: 'Hamma donalar manzilda', both: 'Ikkalasi ham manzilni to‘ldirdi', home: '40-yurish qoidasi (uyda dona qoldi)', back: '40-yurishdan keyin uyga qaytdi', limit: '80 yurish tugadi — manzildagi donalar soni', block: 'Yurish qolmadi', resign: 'Taslim bo‘ldi', time: 'Vaqt bo‘yicha', left: 'Raqib chiqib ketdi', agree: 'Kelishuv bo‘yicha', noshow: 'Birinchi yurish qilinmadi' };
+function ugResultCard(r, res, why, now) {
+  const W = r.p.find(x => x.side === 1) || {}, B = r.p.find(x => x.side === 2) || {};
+  const rt = r.rt && !r.rt.capped ? r.rt : null;
+  const side = p => {
+    const c = rt && rt[String(p.uid)];
+    if (c) { const d = c.to - c.from; return esc(p.name) + ' · ' + c.to + ' (' + (d >= 0 ? '+' : '−') + Math.abs(d) + ')'; }
+    return esc(p.name) + ' · ' + pub('ug', p.uid).r;
+  };
+  const score = res === 1 ? '1 : 0' : res === 2 ? '0 : 1' : '½ : ½';
+  const status = res === 0 ? '🤝 Durang' : '🏆 G‘olib: ' + esc((res === 1 ? W : B).name);
+  const sec = Math.max(0, Math.floor((now - (r.startAt || now)) / 1000));
+  const plies = r.S ? r.S.ply : 0;
+  const views = r.wname ? new Set([...r.wname.values()].map(w => w.uid).filter(u => !r.p.some(x => x.uid === u))).size : 0;
+  const text = '🏁 <b>UGOLKI — NATIJA</b>\n\nUgolki · ' + esc(r.tcK) + (r.games > 1 ? ' · ' + r.games + '-o‘yin' : '') +
+    '\n\n⚪ ' + side(W) + '\n⚫ ' + side(B) +
+    '\n\n' + score + ' · ' + status + (UG_WHY[why] ? '\n' + UG_WHY[why] : '') + (!rt ? '\nReyting o‘zgarmadi' : '') +
+    '\n\n⏱ ' + Math.floor(sec / 60) + ' daq ' + sec % 60 + ' son · ' + Math.ceil(plies / 2) + ' yurish\n👁 ' + views + ' ta tomoshabin';
+  const row = [{ text: '🔄 Yangi o‘yin', callback_data: 'mgN:ug:' + tcOf('ug', r.tcK) }];
+  if (r.archiveKey) row.push({ text: '▶ O‘yinni ko‘rish', url: appLink('ar_' + r.archiveKey) });
+  return { text, reply_markup: { inline_keyboard: [row] } };
+}
+function ugResult(r, res, why) {
+  if (!r || !r.grp || !r.grp.msgs.length) return 0;
+  const c = ugResultCard(r, res, why, Date.now());
+  for (const x of r.grp.msgs) TG('editMessageText', { chat_id: x.chat, message_id: x.mid, parse_mode: 'HTML', text: c.text, reply_markup: c.reply_markup, link_preview_options: { is_disabled: true } }).catch(() => {});
+  return r.grp.msgs.length;
+}
 
 
 // ---------------- 💬 guruhda buyruq (shashkadagi /shashkapro kabi): /ugolki, /xotira, /gomoku, /go [vaqt]
@@ -333,6 +376,7 @@ function gcmdClose(ad, found) {
     else TG('deleteMessage', { chat_id: x.chat, message_id: x.mid });
   }
   if (!found) gadForget(ad);
+  if (found) ugAttach(ad);
 }
 function gcmdTick() {
   const now = Date.now();
@@ -479,4 +523,4 @@ function handle(c, m) {
 }
 function onClose(c) { for (const [uid, q] of Q) if (q.c === c) dropQueue(uid); }
 
-module.exports = { GAMES, ugHall, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };
+module.exports = { GAMES, ugHall, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, ugResult, ugResultCard, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };
