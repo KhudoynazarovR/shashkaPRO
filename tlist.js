@@ -725,6 +725,10 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
       catEl.scrollLeft = scroll;
       catEl.__key = ckey;
     }
+    var pairAdmin=g('tlPairAdmin');
+    if(!pairAdmin){pairAdmin=document.createElement('div');pairAdmin.id='tlPairAdmin';catEl.after(pairAdmin);}
+    pairAdmin.hidden=category!=='admin'||!isAdmin;
+    if(window.spPairMountAdmin)window.spPairMountAdmin(pairAdmin);
     var club = category === 'club', cl = g('lbClubs'), lsE = g('tlList'), tbE = g('tlTabs');
     tbE.style.display = '';   // Yangi / Tugagan har doim ko'rinadi; Guruh/Klublarda bosilsa — ro'yxatga qaytadi
     [].forEach.call(tbE.children, function (button) { button.classList.toggle('on', (category === 'all' || category === 'admin') && button.dataset.tb === tab); });

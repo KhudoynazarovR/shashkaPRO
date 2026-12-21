@@ -2335,8 +2335,12 @@ function createLobby({ send, clients, roomsApi }) {
     if (!m || typeof m.type !== 'string' || !c.lb) return handleInner(c, m);
     const uid = c.lb.uid;
     if (m.type.startsWith('lbPair')) {
-      if (!c.lb.tg || !pairSvc) return err(c,'Juftlik sinovi mavjud emas'),true;
-      try { pairSvc.action(String(uid),economy.isAdmin(uid),m); } catch(e) { err(c,e.message); } return true;
+      const reply = result => send(c.ws,{type:'lbPairResult',action:m.type,requestId:String(m.requestId||'').slice(0,80),...result});
+      if (!c.lb.tg || !pairSvc) return reply({error:'Juftlik turniri mavjud emas. Telegram orqali kirganingizni tekshiring.'}),true;
+      try {
+        const id=pairSvc.action(String(uid),economy.isAdmin(uid),m);
+        reply({tid:m.type==='lbPairCreate'?id:m.tid,pairPrivate:pairSvc.snapshot(String(uid))});
+      } catch(e) { reply({error:e.message}); } return true;
     }
     if (pairSvc && pairSvc.playing(String(uid)) && ['lbQuick','lbQuickRetry','lbChallenge','lbRespond','lbTCreate','lbTJoin','lbSCreate','lbSJoin','lbTblNew','lbTblSit','lbTblReady','lbFreeTblNew','lbFreeTblJoin','lbFriendNew','lbFriendJoin'].includes(m.type)) return err(c,'Juftlik turnirida o‘ynayapsiz'),true;
     if (m.type.startsWith('lb') && guests.isGuest(uid) && m.type !== 'lbHello') {
