@@ -68,7 +68,7 @@
   function note(m) { return m.path.map(function (x) { return sq(x[0], x[1]); }).join(m.caps.length ? ':' : '-'); }
   try { fetch('/api/balance', { headers: { 'x-init-data': (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '' } }).then(function (r) { return r.json(); }).then(function (d) { window.__prem = !!(d && d.premium); }).catch(function () {}); } catch (e) {}
   function hd() { return { 'Content-Type': 'application/json', 'x-init-data': (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '' }; }
-  var S = { t: 2, arrow: true, bar: true, engine: true, mpv: 3, pl: 8, aa: true, abk: true, alm: true };
+  var S = { t: 2, arrow: true, bar: true, engine: true, mpv: 1, pl: 8, aa: false, abk: true, alm: true };
   try { var _s = JSON.parse(localStorage.getItem('spBdS') || '{}'); for (var _k in _s) if (_k !== "t") S[_k] = _s[_k]; } catch (e) {}
   function sv() { try { localStorage.setItem('spBdS', JSON.stringify(S)); } catch (e) {} }
   function ask(h, cb, tries, tm, xo) {
