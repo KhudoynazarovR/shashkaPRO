@@ -66,7 +66,9 @@ function archiveEnd(r,res,why){
   const w=r.p.find(x=>x.side===1),b=r.p.find(x=>x.side===2);if(!w||!b||!w.uid||!b.uid)return;
   try{
     const A=require('./gamearchive');
-    r.archiveDone=A.record({kind:'ug',id:'ug-'+r.code+'-'+(r.games||1),at:Date.now(),w:w.name,b:b.name,wu:w.uid,bu:b.uid,win:res===1?'white':res===2?'black':'draw',why,tc:r.tcK,f:'white',m:r.S.archiveMoves,preview:r.S.b.join('')});
+    const g={kind:'ug',id:'ug-'+r.code+'-'+(r.games||1),at:Date.now(),w:w.name,b:b.name,wu:w.uid,bu:b.uid,win:res===1?'white':res===2?'black':'draw',why,tc:r.tcK,f:'white',m:r.S.archiveMoves,preview:r.S.b.join('')};
+    r.archiveDone=A.record(g);
+    if(r.archiveDone){const e=A.entryOf(g);r.archiveKey=e?e.key:'';}
     if(!r.archiveDone)console.error('[ugolki archive] record failed',r.code);
   }catch(e){console.error('[ugolki archive]',e.message);}
 }
@@ -76,6 +78,7 @@ function end(r, res, why) {
   if (r.S && !r.S.over) { r.S.over = true; r.S.res = res; r.S.why = why; }
   archiveEnd(r,res,why);
   if (!r.arena) rateEnd(r, res, why);
+  if (r.grp && !r.onEnd) { try { MG().ugResult(r, res, why); } catch (e) { console.log('[ugolki guruh]', e.message); } }   // 🏁 guruh kartasi → natija
   r.at = Date.now(); r.draw = 0; push(r);
   if (r.inline) { card(r); forget(r.code); }
 }
@@ -89,7 +92,7 @@ function begin(r) {
   if (r.games) { r.p.forEach(x => { x.side = x.side === 1 ? 2 : 1; }); } else { r.p[0].side = flip ? 2 : 1; r.p[1].side = flip ? 1 : 2; }
   r.games = (r.games || 0) + 1; }
   r.rt = null;
-  r.S = U.start(); r.S.archiveMoves=[]; r.archiveDone=false; r.status = 'play'; r.draw = 0; r.again = null;
+  r.S = U.start(); r.S.archiveMoves=[]; r.archiveDone=false; r.archiveKey=''; r.startAt = Date.now(); r.status = 'play'; r.draw = 0; r.again = null;
   r.clk = [r.tc * 1000, r.tc * 1000]; r.runAt = Date.now(); r.at = Date.now();
   clearTimeout(r.stmr); r.pinged = 0;
   arm(r); if (r.inline) card(r);

@@ -435,14 +435,14 @@
       if (m && m.type === "roomLive") draw(m.list || []);
     };
   }
-  function archOpen(initialScope) {
+  function archOpen(initialScope, ugGame) {
     var old=document.getElementById('mnArch');if(old)old.remove();
     var ov=document.createElement('div');ov.id='mnArch';
     ov.style.cssText='position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;overflow-y:auto;padding:10px;box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif';
     document.body.appendChild(ov);
     var dark=true;try{dark=localStorage.getItem('sp_archive_theme')!=='light';}catch(e){}
     var tabs=[['all','Shashka'],['ug','Ugolki'],['mine-games','O‘yinlarim'],['beautiful-games','✦ Chiroyli o‘yinlar']];
-    var scope=initialScope==='mine'||window.SP_GUEST?'mine-games':'all',list=[],next=null,loading=false,error='',seq=0,admin=false,partial=false,q='',onlySaved=false;
+    var scope=ugGame||initialScope==='ug'?'ug':initialScope==='mine'||window.SP_GUEST?'mine-games':'all',list=[],next=null,loading=false,error='',seq=0,admin=false,partial=false,q='',onlySaved=false;
     var bookmarks={};try{bookmarks=JSON.parse(localStorage.getItem('sp_archive_bookmarks')||'{}')||{};}catch(e){}
     function colors(){return dark?{bg:'#141720',card:'#1D2331',ink:'#FFFFFF',muted:'#CDD3E2',line:'#343C4E',soft:'#292F40',accent:'#C6A5FF',win:'#77E4A0',gold:'#FFD079'}:{bg:'#F4F5F9',card:'#FFFFFF',ink:'#171923',muted:'#454957',line:'#DCE0E8',soft:'#EDE8F6',accent:'#6129AE',win:'#126B36',gold:'#875400'};}
     function boardOf(g){
@@ -496,6 +496,7 @@
     }
     function load(){if(loading)return;loading=true;error='';var n=++seq;render();fetch('/api/archive?scope='+encodeURIComponent(scope)+(next?'&before='+encodeURIComponent(next):''),{headers:{'x-init-data':initData}}).then(function(r){if(!r.ok)throw Error('archive');return r.json();}).then(function(d){if(n!==seq||!ov.isConnected)return;list=list.concat(d.list||[]);admin=!!d.admin;partial=!!d.partial;next=d.next||null;loading=false;render();}).catch(function(){if(n!==seq)return;error='Arxivga ulanib bo‘lmadi';loading=false;render();});}
     load();
+    if(ugGame)replayUg(ugGame);   // 🏁 guruhdagi «O‘yinni ko‘rish» — Ugolki partiyasi
   }
   window.mnClose = close;
   window.mnArchOpen = archOpen;   // 🏠 bosh sahifadagi «O‘yinlarim › Arxiv»
@@ -2518,6 +2519,7 @@ window.spShop = open;
       var web=window.Telegram&&window.Telegram.WebApp;
       fetch('/api/archive/replay?key='+m[1],{cache:'no-store',headers:{'x-init-data':(web&&web.initData)||''}}).then(function(r){if(!r.ok)throw Error(String(r.status));return r.json();}).then(function(g){
         if(!ov.isConnected)return;
+        if(g&&g.kind==='ug'&&Array.isArray(g.m)&&g.m.length&&typeof window.mnArchOpen==='function'){ov.remove();window.mnArchOpen('ug',g);return;}
         if(typeof window.spBoardOpen!=='function'||!g||!Array.isArray(g.m)||!g.m.length)throw Error('player');
         var game={white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:g.m.map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})};
         window.spBoardOpen(game);ov.remove();
