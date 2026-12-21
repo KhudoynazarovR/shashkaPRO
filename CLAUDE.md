@@ -26,6 +26,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | **O'yin xonasi doskasi** (render, yurish, sudrash, premove, sozlamalar `rcm`) | `roomclient.js` |
 | AI/mahalliy doska | `appmain.js` + `app.css` + `index.html` |
 | Doska rangi/toshlar skini (`BOARDS`, Feruza, Oltin…) | `skin.js` |
+| Bepul LiDraughts donalari (4 ta PNG, SVG manbalari va litsenziya) | `builtin-pieces.js`, `public/pieces/lidraughts/`; tanlash: `shop.js`, `skin.js`, `roomclient.js` |
 | Doska mavzulari (`data-th`: classic, edeon…) | `app.css`, `edeon` — `appmain.js` ichida |
 | Profil | `profile.js` · Reytinglar | `ratings.js` |
 | Turnirlar ro'yxati / ko'rinishi | `tlist.js`, `tview.js`, `tarena.js` |

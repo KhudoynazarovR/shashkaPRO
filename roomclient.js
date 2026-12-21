@@ -604,7 +604,7 @@
       sapi("/api/shop").then(function (d) {
         if (!d || d.error) return note("Toshlar yuklanmadi");
         var eq = d.equipped === "-" ? "" : (d.equipped || d.def || "");
-        var mine = (d.list || []).filter(function (x) { return x.def || d.admin || (d.owned || []).indexOf(x.id) >= 0; });
+        var mine = (d.list || []).filter(function (x) { return x.free || x.def || d.admin || (d.owned || []).indexOf(x.id) >= 0; });
         if (!mine.length) return note("Do‘konda tosh yo‘q");
         g.innerHTML = mine.map(function (x) {
           var u = "/api/shop/img?id=" + encodeURIComponent(x.id) + "&k=", nm = String(x.name || "").replace(/[<>"']/g, "");
@@ -615,7 +615,7 @@
           el.onclick = function () {
             var id = el.getAttribute("data-sid");
             sapi("/api/shop/equip", { id: id }).then(function (r) {
-              if (r && r.ok) { window.spEqId = id; rcm.pieces = -1; rcmSave(); rcmApply(); try { render(); } catch (e) {} rcmBuild(); }
+              if (r && r.ok) { window.spEqId = id; if (window.spSetEquippedPieces) window.spSetEquippedPieces(id); rcm.pieces = -1; rcmSave(); rcmApply(); try { render(); } catch (e) {} rcmBuild(); }
             });
           };
         });

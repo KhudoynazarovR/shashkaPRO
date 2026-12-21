@@ -5,6 +5,7 @@ try { require('./lidraughts.js'); } catch (e) { console.log('[lidraughts] yuklan
 const store = require('./store');
 const { verifyInitData } = require('./auth');
 const guests = require('./guests');
+const builtinPieces = require('./builtin-pieces');
 setTimeout(() => { try { require('./pztour.js').init(store); } catch (e) { console.log('[pzt init]', e.message); } }, 3000);
 setTimeout(() => { try { require('./quests.js').init(store); } catch (e) { console.log('[quests init]', e.message); } }, 4000);
 setTimeout(() => { try { require('./leagues.js').init(store); } catch (e) { console.log('[leagues init]', e.message); } }, 4500);
@@ -1134,7 +1135,7 @@ function handle(req, res, url) {
   }
     if (p.split('?')[0] === '/api/shop/img' && req.method === 'GET') {
     const _q = new URL(req.url, 'http://x').searchParams;
-    const _it = (store.db.shop || []).find(x => _q.get('id') === 'def' ? !!x.def : x.id === _q.get('id'));
+    const _it = builtinPieces.get(_q.get('id')) || (store.db.shop || []).find(x => _q.get('id') === 'def' ? !!x.def : x.id === _q.get('id'));
     const _d = _it && _it.imgs && ['w', 'b', 'wk', 'bk'].includes(_q.get('k')) ? _it.imgs[_q.get('k')] : '';
     const _m = /^data:(image\/(?:png|webp|jpeg));base64,(.+)$/.exec(_d || '');
     if (!_m) { res.writeHead(404); res.end(); return true; }
@@ -1150,7 +1151,7 @@ function handle(req, res, url) {
     const _adm = (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean).includes(String(_tg.id));
     const _all = Object.values(store.users());
     send(res, 200, { admin: _adm, link: process.env.TG_APP_LINK || '', diamonds: _u.diamonds || 0, owned: _u.owned || [], equipped: _u.equipped || '', def: (store.db.shop.find(x => x.def) || {}).id || '',
-      cost: SHOP_MAKE, list: store.db.shop.map(x => ({ id: x.id, name: x.name, price: x.price, by: x.by || '', author: x.by ? ((store.users()[x.by] || {}).name || '') : '', def: !!x.def, sold: _all.filter(v => (v.owned || []).includes(x.id)).length })) });
+      cost: SHOP_MAKE, list: builtinPieces.list(store.db.shop).map(x => ({ id: x.id, name: x.name, price: x.price, free: !!x.free, builtin: !!x.builtin, by: x.by || '', author: x.by ? ((store.users()[x.by] || {}).name || '') : '', def: !!x.def, sold: _all.filter(v => (v.owned || []).includes(x.id)).length })) });
     return true;
   }
   if (['/api/shop/buy', '/api/shop/equip', '/api/shop/add', '/api/shop/del', '/api/shop/default'].includes(p) && req.method === 'POST') {
@@ -1179,8 +1180,8 @@ function handle(req, res, url) {
       }
       if (p === '/api/shop/equip') {
         if (j.id) {
-          if (j.id !== '-' && !arr.find(x => x.id === j.id)) return send(res, 404, { error: 'Dona topilmadi' });
-          if (j.id !== '-' && !u.owned.includes(j.id) && !adm && !arr.some(x => x.id === j.id && x.def)) return send(res, 403, { error: 'Avval sotib oling' });
+          if (j.id !== '-' && !builtinPieces.get(j.id) && !arr.find(x => x.id === j.id)) return send(res, 404, { error: 'Dona topilmadi' });
+          if (j.id !== '-' && !builtinPieces.get(j.id) && !u.owned.includes(j.id) && !adm && !arr.some(x => x.id === j.id && x.def)) return send(res, 403, { error: 'Avval sotib oling' });
         }
         u.equipped = j.id ? String(j.id) : '';
         store.save();
@@ -1188,6 +1189,7 @@ function handle(req, res, url) {
       }
       const usr = p === '/api/shop/add' && (!adm || !!j.usr);   // o'yinchi toshi (hamma uchun ochiq)
       if (!adm && !usr) return send(res, 403, { error: 'admin emassiz' });
+      if (builtinPieces.get(j.id)) return send(res, 400, { error: 'Dastur to‘plamini o‘zgartirib bo‘lmaydi' });
       if (p === '/api/shop/default') {
         arr.forEach(x => { delete x.def; });
         const t = arr.find(x => x.id === j.id);

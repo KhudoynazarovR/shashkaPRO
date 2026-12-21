@@ -28,7 +28,7 @@
   function css() {
     var el = document.getElementById('spSkinCss');
     if (!el) { el = document.createElement('style'); el.id = 'spSkinCss'; document.head.appendChild(el); }
-    var t = '.spImgPc{background-color:transparent!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;border:0!important;box-shadow:none!important;font-size:0!important;color:transparent!important;filter:drop-shadow(0 2px 2px #0007)}' +
+    var t = '.spImgPc{background-color:transparent!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;border:0!important;border-radius:0!important;box-shadow:none!important;font-size:0!important;color:transparent!important;filter:drop-shadow(0 2px 2px #0007)}' +
       '.spImgPc::before,.spImgPc::after{content:none!important;display:none!important}';
     var b = board();
     if (b >= 0 && BOARDS[b][3] && window.rcIsPremium && !window.rcIsPremium()) b = -1;   // Premium tugagan
@@ -107,7 +107,7 @@
       api('/api/shop').then(function (d) {
         if (!d || d.error) { g.innerHTML = '<div style="grid-column:1/-1;opacity:.6;font-size:13px">Toshlar yuklanmadi</div>'; return; }
         var cur = d.equipped === '-' ? '' : (d.equipped || d.def || '');
-        var mine = (d.list || []).filter(function (x) { return x.def || d.admin || (d.owned || []).indexOf(x.id) >= 0; });
+        var mine = (d.list || []).filter(function (x) { return x.free || x.def || d.admin || (d.owned || []).indexOf(x.id) >= 0; });
         if (!mine.length) { g.innerHTML = '<div style="grid-column:1/-1;opacity:.6;font-size:13px">Do‘konda tosh yo‘q</div>'; return; }
         g.innerHTML = mine.map(function (x) {
           var u = '/api/shop/img?id=' + encodeURIComponent(x.id) + '&k=';
@@ -118,7 +118,7 @@
           el.onclick = function () {
             var id = el.getAttribute('data-sid');
             api('/api/shop/equip', { id: id }).then(function (r) {
-              if (r && r.ok) { window.spEqId = id; chk(id, changed); changed(); build(); }
+              if (r && r.ok) { window.spEqId = id; if (window.spSetEquippedPieces) window.spSetEquippedPieces(id); chk(id, changed); changed(); build(); }
             });
           };
         });

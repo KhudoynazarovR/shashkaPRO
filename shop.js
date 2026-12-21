@@ -15,16 +15,34 @@
   function imgUrl(id, k) { return '/api/shop/img?id=' + encodeURIComponent(id) + '&k=' + k; }
   function applyEq() {
     var o = document.getElementById('spShopCss'); if (o) o.remove();
-    var eqId = S.equipped === '-' ? '' : (S.equipped || S.def || ''); window.spEqId = eqId; if (!eqId) { try { localStorage.removeItem('spShopCss'); } catch (e) {} } if (!eqId || !S.list.some(function (x) { return x.id === eqId; })) return;
+    var eqId = S.equipped === '-' ? '' : (S.equipped || S.def || ''); window.spEqId = eqId;
+    try { localStorage.setItem('spShopEquipped', eqId); if (!eqId) localStorage.removeItem('spShopCss'); } catch (e) {}
+    // Room and analysis boards can already contain inline image overrides.
+    Array.prototype.forEach.call(document.querySelectorAll('.pc, .i100P, .hzLvB s'), function (p) {
+      if ((p.style.backgroundImage || '').indexOf('/api/shop/img?') < 0) return;
+      if (eqId) {
+        var white = p.classList.contains('w') || p.classList.contains('pw') || p.classList.contains('p1') || p.classList.contains('p3'), king = p.classList.contains('k') || p.classList.contains('p3') || p.classList.contains('p4');
+        p.style.setProperty('background-image', 'url("' + imgUrl(eqId, (white ? 'w' : 'b') + (king ? 'k' : '')) + '")', 'important');
+      } else {
+        ['background-image', 'background-size', 'background-position', 'background-repeat', 'background-color', 'border', 'box-shadow'].forEach(function (k) { p.style.removeProperty(k); });
+        p.classList.remove('spImg', 'spImgPc');
+      }
+    });
+    if (!eqId) { if (window.spSkin) window.spSkin.refresh(); return; }
     var id = eqId, B = 'html body #board[data-th][data-ps] .sq .pc';
     var css = B + '::before,' + B + '::after{display:none!important}'
-      + B + '{background-color:transparent!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 3px 2px #0007)}'
+      + B + '{background-color:transparent!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:transparent!important;font-size:0!important;filter:drop-shadow(0 3px 2px #0007)}'
       + B + '.w{background-image:url("' + imgUrl(id, 'w') + '")!important}'
       + B + '.b{background-image:url("' + imgUrl(id, 'b') + '")!important}'
       + B + '.w.k{background-image:url("' + imgUrl(id, 'wk') + '")!important}'
       + B + '.b.k{background-image:url("' + imgUrl(id, 'bk') + '")!important}';
-    css += css.split(B).join('html body .cell.sq .pc'); try { localStorage.setItem('spShopCss', css); } catch (e) {} var st = document.createElement('style'); st.id = 'spShopCss'; st.textContent = css; document.head.appendChild(st);
+    var baseCss = css;
+    ['html body .cell.sq .pc', 'html body #spBdB .sq .pc', 'html body #i100Ov .i100P'].forEach(function (selector) { css += baseCss.split(B).join(selector); });
+    try { localStorage.setItem('spShopCss', css); } catch (e) {} var st = document.createElement('style'); st.id = 'spShopCss'; st.textContent = css; document.head.appendChild(st);
+    if (window.spSkin) window.spSkin.refresh();
   }
+  window.spSetEquippedPieces = function (id) { S.equipped = id || '-'; applyEq(); };
+  try { window.spEqId = localStorage.getItem('spShopEquipped') || ''; } catch (e) {}
   function merge(d) { S = d; applyEq(); }
 
   function open() {
@@ -44,18 +62,19 @@
     return '<div style="display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700;margin-bottom:12px"><span>🪙 Tosh do‘koni</span><span style="font-size:15px">🪙 ' + (S.diamonds || 0) + ' <button id="shBack" style="' + BG + '">⬅️</button></span></div>';
   }
   function card(it) {
-    var own = S.owned.indexOf(it.id) >= 0 || !!it.def, eq = (S.equipped === '-' ? '' : (S.equipped || S.def)) === it.id;
+    var own = S.owned.indexOf(it.id) >= 0 || !!it.def || !!it.free, eq = (S.equipped === '-' ? '' : (S.equipped || S.def)) === it.id;
     var h = '<div style="background:#161a3a;border:1px solid #262b5a;border-radius:16px;padding:10px"><b style="font-size:13px">' + esc(it.name) + '</b>';
     h += '<div style="display:grid;grid-template-columns:1fr 1fr;aspect-ratio:1;margin:8px 0;border-radius:10px;overflow:hidden">';
     KS.forEach(function (k, i) {
       var dark = (i === 1 || i === 2);
       h += '<div style="background:' + (dark ? '#b58863' : '#f0d9b5') + " center/78% no-repeat url('" + imgUrl(it.id, k) + "')\"></div>";
     });
-    h += '</div><div style="font-size:13px;opacity:.8">🪙 ' + it.price + ' · 🛒 ' + (it.sold || 0) + '</div>';
+    h += '</div><div style="font-size:13px;opacity:.8">' + (it.free ? 'Bepul' : '🪙 ' + it.price + ' · 🛒 ' + (it.sold || 0)) + '</div>';
+    if (it.builtin) h += '<a href="https://github.com/RoepStoep/lidraughts/tree/c7feaf1810c34f44f9b5f2b719a4aa795f9c7618/public/piece/wide_crown" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#b7c5ff">LiDraughts · AGPL-3.0</a>';
     if (own) h += '<button data-a="eq" data-id="' + it.id + '" style="' + (eq ? BS : BG) + ';width:92%">' + (eq ? '✅ Tanlangan' : 'Tanlash') + '</button>';
     else h += '<button data-a="buy" data-id="' + it.id + '" style="' + BO + ';width:92%">🛒 Sotib olish</button>';
     if (S.link) h += '<button data-a="sh" data-id="' + it.id + '" style="' + BG + ';width:92%">🔗 Ulashish</button>';
-    if (S.admin) h += '<button data-a="def" data-id="' + it.id + '" style="' + BG + ';width:92%">' + (it.def ? '⭐ Asosiy (bekor qilish)' : '⭐ Hamma uchun asosiy') + '</button>'; if (S.admin) h += '<button data-a="del" data-id="' + it.id + '" style="' + BG + ';width:92%">🗑 O‘chirish</button>';
+    if (S.admin && !it.builtin) h += '<button data-a="def" data-id="' + it.id + '" style="' + BG + ';width:92%">' + (it.def ? '⭐ Asosiy (bekor qilish)' : '⭐ Hamma uchun asosiy') + '</button>'; if (S.admin && !it.builtin) h += '<button data-a="del" data-id="' + it.id + '" style="' + BG + ';width:92%">🗑 O‘chirish</button>';
     return h + '</div>';
   }
   function draw() {
