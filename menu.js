@@ -2217,16 +2217,35 @@
   function imgUrl(id, k) { return '/api/shop/img?id=' + encodeURIComponent(id) + '&k=' + k; }
   function applyEq() {
     var o = document.getElementById('spShopCss'); if (o) o.remove();
-    var eqId = S.equipped === '-' ? '' : (S.equipped || S.def || ''); window.spEqId = eqId; try { localStorage.setItem('spEqIdC', eqId); } catch (e) {} try { window.dispatchEvent(new Event('spEq')); } catch (e) {} if (!eqId) { try { localStorage.removeItem('spShopCss'); } catch (e) {} } if (!eqId || !S.list.some(function (x) { return x.id === eqId; })) return;
+    var eqId = S.equipped === '-' ? '' : (S.equipped || S.def || ''); window.spEqId = eqId;
+    try { localStorage.setItem('spShopEquipped', eqId); localStorage.setItem('spEqIdC', eqId); if (!eqId) localStorage.removeItem('spShopCss'); } catch (e) {}
+    // Room and analysis boards can already contain inline image overrides.
+    Array.prototype.forEach.call(document.querySelectorAll('.pc, .i100P, .hzLvB s'), function (p) {
+      if ((p.style.backgroundImage || '').indexOf('/api/shop/img?') < 0) return;
+      if (eqId) {
+        var white = p.classList.contains('w') || p.classList.contains('pw') || p.classList.contains('p1') || p.classList.contains('p3'), king = p.classList.contains('k') || p.classList.contains('p3') || p.classList.contains('p4');
+        p.style.setProperty('background-image', 'url("' + imgUrl(eqId, (white ? 'w' : 'b') + (king ? 'k' : '')) + '")', 'important');
+      } else {
+        ['background-image', 'background-size', 'background-position', 'background-repeat', 'background-color', 'border', 'box-shadow'].forEach(function (k) { p.style.removeProperty(k); });
+        p.classList.remove('spImg', 'spImgPc');
+      }
+    });
+    if (!eqId) { if (window.spSkin) window.spSkin.refresh(); try { window.dispatchEvent(new Event('spEq')); } catch (e) {} return; }
     var id = eqId, B = 'html body #board[data-th][data-ps] .sq .pc';
     var css = B + '::before,' + B + '::after{display:none!important}'
-      + B + '{background-color:transparent!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 3px 2px #0007)}'
+      + B + '{background-color:transparent!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:transparent!important;font-size:0!important;filter:drop-shadow(0 3px 2px #0007)}'
       + B + '.w{background-image:url("' + imgUrl(id, 'w') + '")!important}'
       + B + '.b{background-image:url("' + imgUrl(id, 'b') + '")!important}'
       + B + '.w.k{background-image:url("' + imgUrl(id, 'wk') + '")!important}'
       + B + '.b.k{background-image:url("' + imgUrl(id, 'bk') + '")!important}';
-    css += css.split(B).join('html body .cell.sq .pc'); try { localStorage.setItem('spShopCss', css); } catch (e) {} var st = document.createElement('style'); st.id = 'spShopCss'; st.textContent = css; document.head.appendChild(st);
+    var baseCss = css;
+    ['html body .cell.sq .pc', 'html body #spBdB .sq .pc', 'html body #i100Ov .i100P'].forEach(function (selector) { css += baseCss.split(B).join(selector); });
+    try { localStorage.setItem('spShopCss', css); } catch (e) {} var st = document.createElement('style'); st.id = 'spShopCss'; st.textContent = css; document.head.appendChild(st);
+    if (window.spSkin) window.spSkin.refresh();
+    try { window.dispatchEvent(new Event('spEq')); } catch (e) {}
   }
+  window.spSetEquippedPieces = function (id) { S.equipped = id || '-'; applyEq(); };
+  try { window.spEqId = localStorage.getItem('spShopEquipped') || localStorage.getItem('spEqIdC') || ''; } catch (e) {}
   function merge(d) { S = d; applyEq(); }
 
   function open() {
@@ -2249,7 +2268,7 @@
     return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 10px;margin-bottom:12px;border-radius:0 0 20px 20px;background:radial-gradient(ellipse at 90% 100%,#ae3c9b88,transparent 70%),linear-gradient(135deg,#222754,#452270 70%,#753676);font-weight:700"><button id="shBack" aria-label="Orqaga" style="border:1px solid #ffffff40;border-radius:10px;background:#ffffff20;color:#fff;padding:8px 10px;font-size:17px">←</button><span style="font-size:17px;flex:1;text-align:left">Tosh do‘koni</span><span style="font-size:13px;white-space:nowrap;border-radius:20px;padding:8px;background:#ffffff20">🪙 ' + esc(S.diamonds || 0) + '</span></div>';
   }
   function card(it) {
-    var own = S.owned.indexOf(it.id) >= 0 || !!it.def, eq = (S.equipped === '-' ? '' : (S.equipped || S.def)) === it.id, id = esc(it.id);
+    var own = S.owned.indexOf(it.id) >= 0 || !!it.def || !!it.free, eq = (S.equipped === '-' ? '' : (S.equipped || S.def)) === it.id, id = esc(it.id);
     var h = '<article style="min-width:0;background:#161a32;border:1px solid #303653;border-radius:15px;padding:8px;box-sizing:border-box;overflow:hidden"><div style="min-height:18px;overflow-wrap:anywhere;font-weight:700;font-size:13px;color:#e0e3f4">' + esc(it.name) + '</div>';
     if (it.by) h += '<div style="font-size:11px;color:#a5acc5;overflow-wrap:anywhere;margin-top:2px">muallif: ' + esc(it.author || 'o‘yinchi') + '</div>';
     h += '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));aspect-ratio:2;margin:8px 0;border-radius:8px;overflow:hidden">';
@@ -2261,17 +2280,18 @@
       h += '</div>';
     }
     h += '</div><div style="font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:3px;margin:7px 0"><span style="font-weight:600;color:' + (Number(it.price) === 0 ? '#69deb0' : '#f5d06b') + '">' + (Number(it.price) === 0 ? '✓ Bepul' : '🪙 ' + esc(it.price)) + '</span><span style="color:#a5acc5">🛒 ' + esc(it.sold || 0) + '</span></div>';
+    if (it.builtin) h += '<a href="https://github.com/RoepStoep/lidraughts/tree/c7feaf1810c34f44f9b5f2b719a4aa795f9c7618/public/piece/wide_crown" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#b7c5ff">LiDraughts · AGPL-3.0</a>';
     if (own) h += '<button data-a="eq" data-id="' + id + '" style="' + (eq ? BS : BG) + ';width:100%;margin:2px 0;font-size:13px">' + (eq ? '✅ Tanlangan' : 'Tanlash') + '</button>';
     else h += '<button data-a="buy" data-id="' + id + '" style="' + BO + ';width:100%;margin:2px 0;font-size:13px">' + (Number(it.price) === 0 ? 'Olish' : 'Sotib olish') + '</button>';
     if (S.link) h += '<button data-a="sh" data-id="' + id + '" style="' + BG + ';width:100%;margin:4px 0 0;font-size:12px;color:#c2adff">🔗 Ulashish</button>';
-    if (S.admin) h += '<details style="margin-top:5px;text-align:left;color:#aeb5d2;font-size:12px"><summary style="cursor:pointer;padding:6px;text-align:center">⋮ Boshqaruv</summary><button data-a="def" data-id="' + id + '" style="' + BG + ';width:100%;margin:3px 0;font-size:12px">' + (it.def ? '⭐ Asosiyni bekor qilish' : '⭐ Hamma uchun asosiy') + '</button><button data-a="del" data-id="' + id + '" style="' + BG + ';width:100%;margin:3px 0;font-size:12px;color:#ffc1c1">🗑 O‘chirish</button></details>';
+    if (S.admin && !it.builtin) h += '<details style="margin-top:5px;text-align:left;color:#aeb5d2;font-size:12px"><summary style="cursor:pointer;padding:6px;text-align:center">⋮ Boshqaruv</summary><button data-a="def" data-id="' + id + '" style="' + BG + ';width:100%;margin:3px 0;font-size:12px">' + (it.def ? '⭐ Asosiyni bekor qilish' : '⭐ Hamma uchun asosiy') + '</button><button data-a="del" data-id="' + id + '" style="' + BG + ';width:100%;margin:3px 0;font-size:12px;color:#ffc1c1">🗑 O‘chirish</button></details>';
     return h + '</article>';
   }
   function shopItems() {
     var items = S.list.filter(function (x) { return tab === 'app' ? !x.by : !!x.by; });
     if (shopFilter === 'new') return items.reverse();
     if (shopFilter === 'free') items = items.filter(function(x){return Number(x.price) === 0;});
-    if (shopFilter === 'owned') return items.filter(function(x){return !!x.def || S.owned.indexOf(x.id) >= 0;});
+    if (shopFilter === 'owned') return items.filter(function(x){return !!x.free || !!x.def || S.owned.indexOf(x.id) >= 0;});
     return items.sort(function(a,b){return (Number(b.sold)||0)-(Number(a.sold)||0);});
   }
   function draw() {

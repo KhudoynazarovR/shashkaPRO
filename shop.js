@@ -16,7 +16,7 @@
   function applyEq() {
     var o = document.getElementById('spShopCss'); if (o) o.remove();
     var eqId = S.equipped === '-' ? '' : (S.equipped || S.def || ''); window.spEqId = eqId;
-    try { localStorage.setItem('spShopEquipped', eqId); if (!eqId) localStorage.removeItem('spShopCss'); } catch (e) {}
+    try { localStorage.setItem('spShopEquipped', eqId); localStorage.setItem('spEqIdC', eqId); if (!eqId) localStorage.removeItem('spShopCss'); } catch (e) {}
     // Room and analysis boards can already contain inline image overrides.
     Array.prototype.forEach.call(document.querySelectorAll('.pc, .i100P, .hzLvB s'), function (p) {
       if ((p.style.backgroundImage || '').indexOf('/api/shop/img?') < 0) return;
@@ -28,7 +28,7 @@
         p.classList.remove('spImg', 'spImgPc');
       }
     });
-    if (!eqId) { if (window.spSkin) window.spSkin.refresh(); return; }
+    if (!eqId) { if (window.spSkin) window.spSkin.refresh(); try { window.dispatchEvent(new Event('spEq')); } catch (e) {} return; }
     var id = eqId, B = 'html body #board[data-th][data-ps] .sq .pc';
     var css = B + '::before,' + B + '::after{display:none!important}'
       + B + '{background-color:transparent!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:transparent!important;font-size:0!important;filter:drop-shadow(0 3px 2px #0007)}'
@@ -40,9 +40,10 @@
     ['html body .cell.sq .pc', 'html body #spBdB .sq .pc', 'html body #i100Ov .i100P'].forEach(function (selector) { css += baseCss.split(B).join(selector); });
     try { localStorage.setItem('spShopCss', css); } catch (e) {} var st = document.createElement('style'); st.id = 'spShopCss'; st.textContent = css; document.head.appendChild(st);
     if (window.spSkin) window.spSkin.refresh();
+    try { window.dispatchEvent(new Event('spEq')); } catch (e) {}
   }
   window.spSetEquippedPieces = function (id) { S.equipped = id || '-'; applyEq(); };
-  try { window.spEqId = localStorage.getItem('spShopEquipped') || ''; } catch (e) {}
+  try { window.spEqId = localStorage.getItem('spShopEquipped') || localStorage.getItem('spEqIdC') || ''; } catch (e) {}
   function merge(d) { S = d; applyEq(); }
 
   function open() {

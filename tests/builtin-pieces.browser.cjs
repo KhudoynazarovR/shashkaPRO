@@ -13,7 +13,7 @@ body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-templ
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,args:['--no-sandbox']});
  try {
-  for(const mobile of [true,false]){
+  for(const entry of ['standalone','bundled']) for(const mobile of [true,false]){
    const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile});
    const p=await context.newPage(), errors=[];p.on('pageerror',e=>errors.push(e.message));
    let selected='-', gets=0, equips=[];
@@ -25,6 +25,7 @@ body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-templ
     if(u.pathname==='/api/shop'){gets++;return route.fulfill({json:{list:[{id,name:'LiDraughts',price:0,free:true,builtin:true}],owned:[],equipped:selected,diamonds:50,admin:false}});}
     if(u.pathname==='/api/shop/equip'){selected=route.request().postDataJSON().id;equips.push(selected);return route.fulfill({json:{ok:true,equipped:selected}});}
     if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
+    if(u.pathname==='/shop.js' && entry==='bundled'){const code=fs.readFileSync(path.join(root,'menu.js'),'utf8'), start=code.indexOf('  if (window.spShop) return;'), end=code.indexOf('\n})();',start);assert(start>0&&end>start);return route.fulfill({contentType:'text/javascript; charset=utf-8',body:'(function(){\n'+code.slice(start,end)+'\n})();'});}
     if(['shop.js','skin.js','intl100.js','intlview.js'].includes(u.pathname.slice(1)))return route.fulfill({contentType:'text/javascript',path:path.join(root,u.pathname.slice(1))});
     return route.fulfill({status:404,body:''});
    });
@@ -62,7 +63,7 @@ body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-templ
    await p.locator('#shBack').click();await p.evaluate(()=>spSkin.open());await p.locator('[data-sid="'+id+'"]').click();
    await p.waitForFunction(id=>spEqId===id,id);await verify('#spBdB .pc',['w','b','wk','bk']);
    assert.deepEqual(errors,[]);assert(equips.includes(id));
-   console.log(mobile?'Mobile':'Desktop','passed: free selection, 4 piece mappings, puzzle/room/analysis, promotion, 100 squares, reload, reset and skin panel');
+   console.log(entry,mobile?'Mobile':'Desktop','passed: free selection, 4 piece mappings, puzzle/room/analysis, promotion, 100 squares, reload, reset and skin panel');
    await context.close();
   }
  }finally{await browser.close();}
