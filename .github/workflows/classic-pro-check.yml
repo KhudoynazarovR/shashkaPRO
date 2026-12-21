@@ -1,0 +1,35 @@
+name: Classic PRO checks
+on:
+  push:
+    branches: [classic-pro-redesign]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  theme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check theme.js && node --check homex.js
+      - run: node --test tests/theme-mode.test.js
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --omit=optional --no-audit --no-fund
+      - run: node --test tests/builtin-pieces.test.js tests/room-board-fit.test.js tests/room-turn-sync.test.js tests/ugolki-live-flow.test.js tests/home-startup.test.js tests/home-game-picker.test.js tests/intl100.test.js tests/intlroom.test.js
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir -p artifacts && ARTIFACT_DIR="$PWD/artifacts" node tests/builtin-pieces.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: classic-pro-piece-browser-screenshots
+          path: artifacts/
