@@ -1,23 +1,41 @@
 'use strict';
-// roomnote.js — admin sharhi: o'yin doskasidagi o'q, doira va qisqa matn.
+// roomnote.js — admin sharhi: o'yin doskasidagi o'q, doira, matn, variant holati va saqlangan lahzalar.
 // Faqat tomoshabinlarga boradi; o'yinchilar o'yin tugagunicha ko'rmaydi (yordam bo'lib qolmasligi uchun).
-const MAX_SHAPES = 24, MAX_TEXT = 140;
-const sq = v => Number.isInteger(v) && v >= 0 && v < 64;
+const MAX_SHAPES = 24, MAX_TEXT = 140, MAX_SAVED = 20;
+const int = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+const sq = v => int(v, 63);
+const xy = p => p && int(p.r, 7) && int(p.c, 7) ? { r: p.r, c: p.c } : null;
+// variant yoki orqaga qaytilgan holat: 8x8 doska (0..4), at — qaysi yurishdan boshlangan
+function cleanPos(p) {
+  if (!p || !Array.isArray(p.b) || p.b.length !== 8 || !p.b.every(row => Array.isArray(row) && row.length === 8 && row.every(v => int(v, 4)))) return null;
+  const from = p.last && xy(p.last.from), to = p.last && xy(p.last.to);
+  return { b: p.b.map(r => r.slice()), at: int(p.at, 2000) ? p.at : 0, v: !!p.v, last: from && to ? { from, to } : null };
+}
 function clean(m) {
   const shapes = (Array.isArray(m.shapes) ? m.shapes : [])
     .filter(z => z && sq(z.f) && sq(z.t) && [0, 1, 2, 3].includes(z.c))
     .slice(0, MAX_SHAPES).map(z => ({ f: z.f, t: z.t, c: z.c }));
   const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, MAX_TEXT);
-  return { shapes, text };
+  return { shapes, text, pos: cleanPos(m.pos) };
 }
-// yangi yurish yoki yangi o'yin bo'lsa eski chizmalar ko'rsatilmaydi
+const pub = n => ({ ply: n.ply, shapes: n.shapes, text: n.text, pos: n.pos, name: n.name });
+// jonli sharh yangi yurishdan keyin eskiradi; variant (pos) esa sharhlovchi qaytarguncha turadi; yangi o'yinda ikkalasi ham o'chadi
 function current(room) {
   const n = room.note;
-  return n && n.arr === room.moves && n.ply === room.moves.length ? { ply: n.ply, shapes: n.shapes, text: n.text } : null;
+  return n && n.arr === room.moves && (n.pos || n.ply === room.moves.length) ? pub(n) : null;
 }
-function set(room, m) {
-  if (m.ply !== room.moves.length) return false;
-  room.note = Object.assign({ arr: room.moves, ply: m.ply }, clean(m));
+function set(room, m, name, by) {
+  const c = clean(m);
+  if (!c.pos && m.ply !== room.moves.length) return false;
+  room.note = Object.assign({ arr: room.moves, ply: room.moves.length, name: String(name || '').slice(0, 40), by }, c);
   return true;
 }
-module.exports = { set, current, clean };
+function saved(room) { return room.noteSaved && room.noteSaved.arr === room.moves ? room.noteSaved.list : []; }
+function save(room) {
+  const n = current(room);
+  if (!n || saved(room).length >= MAX_SAVED) return false;
+  if (!room.noteSaved || room.noteSaved.arr !== room.moves) room.noteSaved = { arr: room.moves, list: [] };
+  room.noteSaved.list.push(n);
+  return true;
+}
+module.exports = { set, current, clean, save, saved };
