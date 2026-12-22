@@ -939,6 +939,7 @@
     }
     function spDgArrows() {   // doskada yashil strelka — navbatdagi tomon uchun Dragonning kuchli yurishi (yurishdan oldin)
       var old = document.getElementById("spDA"); if (old) old.remove();
+      if (spNoteOn() || spNoteCur().shapes.length || spNoteView()) return;   // sharh paytida Dragon o'qi aralashmasin
       var d = st.dg; if (st.color !== "spectator" || !spDgOn() || !spDgFresh(d) || !d.best || !d.best.path || !d.best.path.length) return;
       var fl = flipped();
       function pt(i) { var r = i >> 3, c = i & 7; if (fl) { r = 7 - r; c = 7 - c; } return [c + 0.5, r + 0.5]; }
@@ -1074,7 +1075,7 @@
       var old = document.getElementById("spNT"); if (old) old.remove();
       spNoteCard();
       var n = spNoteCur(), from = spNoteOn() ? st.noteSel : null;
-      if (spNoteView()) { var da = document.getElementById("spDA"); if (da) da.remove(); }
+      spDgArrows();
       if (!n.shapes.length && !from) return;
       var fl = flipped();
       function pt(i) { var r = i >> 3, c = i & 7; if (fl) { r = 7 - r; c = 7 - c; } return [c + 0.5, r + 0.5]; }
@@ -1173,9 +1174,34 @@
     }
     // doskada sudrab chizish / surish (faqat sharhlovchi)
     var ntDown = null;
+    // o'q faqat to'q kataklarda va diagonal bo'ylab: barmoq chetga ketsa eng yaqin diagonalga to'g'rilanadi
+    function spNoteSnap(x0, y0, x1, y1) {
+      var box = elBoard.getBoundingClientRect(), fl = flipped();
+      function unit(x, y) { var u = (x - box.left) / box.width * 8, v = (y - box.top) / box.height * 8; return fl ? [8 - u, 8 - v] : [u, v]; }
+      var a = unit(x0, y0), z = unit(x1, y1);
+      var c = Math.min(7, Math.max(0, Math.floor(a[0]))), r = Math.min(7, Math.max(0, Math.floor(a[1])));
+      if ((r + c) % 2 !== 1) {   // oq katakdan boshlansa — barmoqqa eng yaqin to'q katak
+        var best = null, bd = 99;
+        [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].forEach(function (q) {
+          if (q[0] < 0 || q[0] > 7 || q[1] < 0 || q[1] > 7) return;
+          var d = Math.pow(q[1] + 0.5 - a[0], 2) + Math.pow(q[0] + 0.5 - a[1], 2);
+          if (d < bd) { bd = d; best = q; }
+        });
+        r = best[0]; c = best[1];
+      }
+      var from = r * 8 + c, dx = z[0] - (c + 0.5), dy = z[1] - (r + 0.5);
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return [from, from];   // bosish — doira
+      var sc = dx < 0 ? -1 : 1, sr = dy < 0 ? -1 : 1;
+      if (c + sc < 0 || c + sc > 7) sc = -sc;
+      if (r + sr < 0 || r + sr > 7) sr = -sr;
+      var max = Math.min(sc > 0 ? 7 - c : c, sr > 0 ? 7 - r : r);
+      var n = Math.min(max, Math.max(1, Math.round((Math.abs(dx) + Math.abs(dy)) / 2)));
+      return [from, (r + sr * n) * 8 + c + sc * n];
+    }
     elBoard.addEventListener("pointerdown", function (e) {
       if (!spNoteOn() || (e.button != null && e.button !== 0)) return;
       ntDown = cellAt(e.clientX, e.clientY);
+      if (ntDown) { ntDown.x = e.clientX; ntDown.y = e.clientY; }
       try { elBoard.setPointerCapture(e.pointerId); } catch (err) {}
       e.preventDefault();
     });
@@ -1185,7 +1211,7 @@
       if (!a || !spNoteOn()) return;
       var z = cellAt(e.clientX, e.clientY); if (!z) return;
       var same = a.r === z.r && a.c === z.c;
-      if ((st.noteTool || "draw") === "draw") { spNoteShape(a.r * 8 + a.c, z.r * 8 + z.c); return; }
+      if ((st.noteTool || "draw") === "draw") { var sn = spNoteSnap(a.x, a.y, e.clientX, e.clientY); spNoteShape(sn[0], sn[1]); return; }
       var from = same ? st.noteSel : a;
       st.noteSel = null;
       if (from && (from.r !== z.r || from.c !== z.c) && spNoteMove(from, z)) return;
