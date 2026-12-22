@@ -288,6 +288,7 @@ function createRooms({ send, clients, onFinish }) {
       drawInfo: (room.dr && room.dr.st && room.dr.st.info) || null,
       drawText: room.drawText || null,
       canDraw: DRAW.canOfferDraw(room.dr && room.dr.st), drawMoves: (room.dr && room.dr.st && room.dr.st.moves) ? { w: room.dr.st.moves.white, b: room.dr.st.moves.black } : null,
+      note: room.finished || (cl && isSpectator(room, cl)) ? require('./roomnote.js').current(room) : null,
       chat: room.chat, adm: !!(cl && cl.roomUser && require('./mod.js').isAdmin(String(cl.roomUser.id || ''))), gamesTotal: room.gamesTotal || 1, played: room.played || 0, seriesScore: (room.gamesTotal > 1 ? { white: (room.white && room.pts && room.pts[room.white.uid]) || 0, black: (room.black && room.pts && room.pts[room.black.uid]) || 0 } : null), seriesDone: (room.gamesTotal > 1 && (room.played || 0) >= room.gamesTotal), nextIn: !!room.nextTimer, rematch: room.rematch || null, casual: !!room.casual
     };
   }
@@ -972,6 +973,17 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       const s = { uid: u.id, name: u.name, clientId: c.id };
       if (room.white) room.black = s; else room.white = s;
       pushState(room);
+      return true;
+    }
+    if (m.type === "roomNote") {   // sharh: faqat admin va faqat o'zi o'ynamayotgan o'yinda
+      if (!room.members.has(c.id) || !c.roomUser || !require("./mod.js").isAdmin(String(c.roomUser.id || "")) || !isSpectator(room, c)) return true;
+      const N = require("./roomnote.js");
+      if (!N.set(room, m)) { send(c.ws, snapshot(room, col, c)); return true; }   // yurish o'tib ketgan — yangi holat
+      const data = { type: "roomNote", roomId, note: N.current(room) };
+      for (const id of room.members) {
+        const cl = clients.get(id);
+        if (cl && (room.finished || isSpectator(room, cl))) send(cl.ws, data);
+      }
       return true;
     }
     if (m.type === "roomEval") {   // 🐉 Dragon bilan kuzatish — faqat tomoshabinga: hozirgi o'rindagi kuchli yurish (strelka) va oxirgi yurish bahosi
