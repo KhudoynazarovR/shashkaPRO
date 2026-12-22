@@ -956,6 +956,75 @@
       st.dg = m; spDgTxt(); spDgArrows();
       if (m.busy && (st._dgB = (st._dgB || 0) + 1) <= 6) spDgReq(2500);   // Dragon band — biroz kutib qayta (ko'pi bilan 6 marta)
     }
+    // ✏️ Sharh: admin (tomoshabin sifatida) doskaga chizadi, boshqa tomoshabinlar shu zahoti ko'radi
+    var NT_COL = ["#15781b", "#b0302a", "#2f6fd6", "#e6a700"], NT_NAME = ["Yashil", "Qizil", "Ko‘k", "Sariq"];
+    function spNoteCur() { var n = st.note; return n && n.ply === st.moves.length ? n : { ply: st.moves.length, shapes: [], text: "" }; }
+    function spNoteOn() { return !!(st.adm && st.color === "spectator" && st.joined && st.noteOn); }
+    function spNoteSend(shapes, text) {
+      st.note = { ply: st.moves.length, shapes: shapes, text: text };
+      send({ type: "roomNote", roomId: roomId, ply: st.note.ply, shapes: shapes, text: text });
+      spNoteDraw();
+    }
+    function spNoteClick(i) {
+      if (st.noteFrom == null || st.noteAt !== st.moves.length) { st.noteFrom = i; st.noteAt = st.moves.length; spNoteDraw(); return; }
+      var f = st.noteFrom, c = st.noteCol || 0, n = spNoteCur(); st.noteFrom = null;
+      var rest = n.shapes.filter(function (z) { return !(z.f === f && z.t === i); });
+      if (rest.length === n.shapes.length) rest.push({ f: f, t: i, c: c });   // shu chiziqni qayta chizsa — o'chadi
+      spNoteSend(rest, n.text);
+    }
+    function spNoteDraw() {
+      var old = document.getElementById("spNT"); if (old) old.remove();
+      var vis = st.color === "spectator" || st.finished, n = vis ? spNoteCur() : { shapes: [], text: "" };
+      var cap = document.getElementById("spNC");
+      if (!n.text) { if (cap) cap.remove(); }
+      else {
+        if (!cap) { cap = document.createElement("div"); cap.id = "spNC"; cap.style.cssText = "width:100%;box-sizing:border-box;padding:8px 12px;margin:4px 0;background:#262a63;color:#fff;font:600 14px/1.4 system-ui,sans-serif;word-break:break-word"; elBoard.parentNode.insertBefore(cap, elBoard.nextSibling); }
+        cap.textContent = n.text;
+      }
+      var from = spNoteOn() && st.noteAt === st.moves.length ? st.noteFrom : null;
+      if (!n.shapes.length && from == null) return;
+      var fl = flipped();
+      function pt(i) { var r = i >> 3, c = i & 7; if (fl) { r = 7 - r; c = 7 - c; } return [c + 0.5, r + 0.5]; }
+      var h = "<defs>" + NT_COL.map(function (col, k) { return '<marker id="spNm' + k + '" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="' + col + '"/></marker>'; }).join("") + "</defs>";
+      n.shapes.forEach(function (z) {
+        var a = pt(z.f), b = pt(z.t), col = NT_COL[z.c];
+        if (z.f === z.t) { h += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r=".44" fill="none" stroke="' + col + '" stroke-width=".07" opacity=".85"/>'; return; }
+        var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy);
+        h += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + (b[0] - dx / L * 0.3) + '" y2="' + (b[1] - dy / L * 0.3) + '" stroke="' + col + '" stroke-width=".13" stroke-linecap="round" opacity=".8" marker-end="url(#spNm' + z.c + ')"/>';
+      });
+      if (from != null) { var q = pt(from); h += '<rect x="' + (q[0] - 0.5) + '" y="' + (q[1] - 0.5) + '" width="1" height="1" fill="' + NT_COL[st.noteCol || 0] + '" opacity=".4"/>'; }
+      var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.id = "spNT"; s.setAttribute("viewBox", "0 0 8 8");
+      s.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:8";
+      s.innerHTML = h;
+      if (getComputedStyle(elBoard).position === "static") elBoard.style.position = "relative";
+      elBoard.appendChild(s);
+    }
+    function spNoteUI() {
+      var bar = document.getElementById("spNB");
+      if (!(st.adm && st.color === "spectator" && st.joined)) { if (bar) bar.remove(); return; }
+      if (!bar) {
+        var B = "border:1px solid #7c6cf0;border-radius:8px;height:34px;padding:0 10px;color:#fff;font:600 13px system-ui,sans-serif;background:";
+        bar = document.createElement("div"); bar.id = "spNB";
+        bar.style.cssText = "width:100%;box-sizing:border-box;padding:6px 8px;margin:4px 0;background:#1a1d4a;display:flex;flex-wrap:wrap;gap:6px;align-items:center";
+        bar.innerHTML = '<button type="button" data-n="on" style="' + B + 'transparent">Sharhlash</button>' +
+          NT_COL.map(function (col, k) { return '<button type="button" data-n="' + k + '" aria-label="' + NT_NAME[k] + '" style="width:34px;height:34px;border-radius:50%;background:' + col + '"></button>'; }).join("") +
+          '<button type="button" data-n="clr" style="' + B + 'transparent">Tozalash</button>' +
+          '<input maxlength="140" placeholder="Izoh yozing" style="flex:1;min-width:0;height:34px;box-sizing:border-box;border-radius:8px;border:1px solid #7c6cf0;background:#262a63;color:#fff;padding:0 10px;font-size:16px">' +
+          '<button type="button" data-n="txt" style="' + B + '#7c6cf0">Yuborish</button>';
+        elBoard.parentNode.insertBefore(bar, elBoard.nextSibling);
+        bar.onclick = function (e) {
+          var b = e.target.closest("[data-n]"); if (!b) return;
+          var k = b.getAttribute("data-n");
+          if (k === "on") { st.noteOn = !st.noteOn; st.noteFrom = null; }
+          else if (k === "clr") { st.noteFrom = null; bar.querySelector("input").value = ""; spNoteSend([], ""); }
+          else if (k === "txt") spNoteSend(spNoteCur().shapes, bar.querySelector("input").value.trim());
+          else { st.noteCol = Number(k); st.noteOn = true; }
+          spNoteUI(); spNoteDraw();
+        };
+      }
+      bar.querySelector('[data-n="on"]').style.background = st.noteOn ? "#7c6cf0" : "transparent";
+      [0, 1, 2, 3].forEach(function (k) { bar.querySelector('[data-n="' + k + '"]').style.border = (st.noteCol || 0) === k ? "3px solid #fff" : "3px solid transparent"; });
+    }
     function roomReplayData(){var o=st.opening;return {moves:st.moves.slice(),white:nameLine("white"),black:nameLine("black"),winner:st.winner,start:o&&o.board?String(o.board):undefined,first:o&&o.side==="b"?"black":"white",openingId:o&&o.id?String(o.id):undefined,flip:flipped()};}
     function spAdmAnalyze() {   // 🔬 Dragon kuzatuvi ochiq tomoshabin (va admin): davom etayotgan o'yinni hozirgi pozitsiyadan tahlil taxtasida yurib ko'rish
       if (!st.dgOk) return;
@@ -1644,6 +1713,7 @@
       // o'zgargan joy yangilanadi. Shunda donalar DOM da saqlanib qoladi — rasm qayta
       // yuklanmaydi, animatsiya uzilmaydi, arzon telefonda ham silliq ishlaydi.
       var _skin = (window.spEqId || "") + "|" + (elBoard.dataset.ps || "") + "|" + (elBoard.dataset.th || "");
+      var _nt = document.getElementById("spNT"); if (_nt) _nt.remove();
       if (elBoard._flip !== fl || elBoard._skin !== _skin || !elBoard._cells || elBoard._cells.length !== 64 || elBoard.children.length !== 64) {
         elBoard.innerHTML = ""; elBoard._flip = fl; elBoard._skin = _skin; elBoard._cells = [];
         for (var _q = 0; _q < 64; _q++) { var _cc = document.createElement("div"); elBoard.appendChild(_cc); elBoard._cells.push(_cc); }
@@ -1673,7 +1743,7 @@
       }
 
       if (st.anim) { var _A = st.anim; st.anim = null; try { rcAnim(_A); } catch (e) {} }
-      try { spSpecUI(); spDgArrows(); } catch (e) {}   // 👁 tomoshabin: tepa qator, Dragon kartasi va strelkalar
+      try { spSpecUI(); spDgArrows(); spNoteUI(); spNoteDraw(); } catch (e) {}   // 👁 tomoshabin: tepa qator, Dragon kartasi va strelkalar
       if (!document.getElementById("rcPreCss")) { var pcs = document.createElement("style"); pcs.id = "rcPreCss"; pcs.textContent = ".cell.cand{box-shadow:inset 0 0 0 4px #ffd76a!important}" +
         ".rcDragGhost{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;will-change:transform;transform:translate(-50%,-50%) scale(1.15);opacity:.95;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}" +
         ".cell.dhov{box-shadow:inset 0 0 0 5px #7dd3fc!important}" +                                  /* sudrayotganda barmoq ostidagi katak */
@@ -1775,6 +1845,7 @@
       if (drag.blockClick && Date.now() - drag.blockClick < 400) return;   // sudrab tashlangan edi — ikkinchi marta yurmasin
       var cell = e.target.closest(".cell");
       if (!cell) return;
+      if (spNoteOn()) { spNoteClick(Number(cell.dataset.r) * 8 + Number(cell.dataset.c)); return; }
       onCell(Number(cell.dataset.r), Number(cell.dataset.c));
     });
 
@@ -2451,6 +2522,7 @@
         st.berserk = m.berserk || { white: false, black: false };
         st.noBerserk = !!m.noBerserk;
         st.adm = !!m.adm;
+        st.note = m.note || null;
         if (m.chat) { st.chat = m.chat; rebuildChat(); }
         setClock(m.clock, m.clockRunning);
         if(!same||st.needRebuild){st.needRebuild=false;st.anim=null;rebuild(m.position);}
@@ -2459,6 +2531,7 @@
         hideJoinStatus();
         botKick();
         if (!same || !st.dg) spDgReq();
+      } else if (m.type === "roomNote" && m.roomId === roomId) { st.note = m.note || null; spNoteDraw();
       } else if (m.type === "roomEval" && m.roomId === roomId) { spDgSet(m);
       } else if (m.type === "roomLive") {   // ▶ keyingi jonli o'yin (tomoshabin)
         if (!st._nl) return; st._nl = null;

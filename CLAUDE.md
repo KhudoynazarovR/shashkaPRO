@@ -51,6 +51,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | **Avatar/rasm API** (`/api/av/<uid>`, `?botav=2` — botnikidir), do'kon, tangalar | `economy.js` |
 | Zal, Shveytsar va Arena turnirlari | `lobby.js` |
 | Xonalar (guruh o'yinlari) | `rooms.js` |
+| Admin sharhi: o'yin doskasiga o'q/doira/izoh, faqat tomoshabinlarga (`roomNote`; mijoz: `roomclient.js` `spNote*`) | `roomnote.js` |
 | Telegram bot: `getUpdates`, buyruqlar (`/efir`, `/doska`, `/doskastat`) | `bot.js` |
 | Bitta nusxa qulfi (409 Conflict oldini oladi) | `botlock.js` |
 | Guruhga jonli efir | `tvgrp.js` · Guruh doskasi: `gboard.js` · Guruh kartasi: `gcard.js` |
