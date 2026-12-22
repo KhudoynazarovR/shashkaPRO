@@ -288,7 +288,8 @@ function createRooms({ send, clients, onFinish }) {
       drawInfo: (room.dr && room.dr.st && room.dr.st.info) || null,
       drawText: room.drawText || null,
       canDraw: DRAW.canOfferDraw(room.dr && room.dr.st), drawMoves: (room.dr && room.dr.st && room.dr.st.moves) ? { w: room.dr.st.moves.white, b: room.dr.st.moves.black } : null,
-      note: room.finished || (cl && isSpectator(room, cl)) ? require('./roomnote.js').current(room) : null,
+      note: room.finished || (cl && isSpectator(room, cl)) ? (room.note && room.note.by && !room.members.has(room.note.by) ? null : require('./roomnote.js').current(room)) : null,
+      saved: room.finished || (cl && isSpectator(room, cl)) ? require('./roomnote.js').saved(room) : [],
       chat: room.chat, adm: !!(cl && cl.roomUser && require('./mod.js').isAdmin(String(cl.roomUser.id || ''))), gamesTotal: room.gamesTotal || 1, played: room.played || 0, seriesScore: (room.gamesTotal > 1 ? { white: (room.white && room.pts && room.pts[room.white.uid]) || 0, black: (room.black && room.pts && room.pts[room.black.uid]) || 0 } : null), seriesDone: (room.gamesTotal > 1 && (room.played || 0) >= room.gamesTotal), nextIn: !!room.nextTimer, rematch: room.rematch || null, casual: !!room.casual
     };
   }
@@ -975,15 +976,29 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       pushState(room);
       return true;
     }
-    if (m.type === "roomNote") {   // sharh: faqat admin va faqat o'zi o'ynamayotgan o'yinda
+    if (m.type === "roomNote" || m.type === "roomNoteSave" || m.type === "roomNoteAnn") {   // sharh: faqat admin va faqat o'zi o'ynamayotgan o'yinda
       if (!room.members.has(c.id) || !c.roomUser || !require("./mod.js").isAdmin(String(c.roomUser.id || "")) || !isSpectator(room, c)) return true;
       const N = require("./roomnote.js");
-      if (!N.set(room, m)) { send(c.ws, snapshot(room, col, c)); return true; }   // yurish o'tib ketgan — yangi holat
-      const data = { type: "roomNote", roomId, note: N.current(room) };
-      for (const id of room.members) {
-        const cl = clients.get(id);
-        if (cl && (room.finished || isSpectator(room, cl))) send(cl.ws, data);
+      const toViewers = data => {
+        for (const id of room.members) {
+          const cl = clients.get(id);
+          if (cl && (room.finished || isSpectator(room, cl))) send(cl.ws, data);
+        }
+      };
+      if (m.type === "roomNoteAnn") {   // umumiy chatga e'lon
+        const who = s => String((s && s.name) || "?").slice(0, 24);
+        const ok = !!(room.white && room.black) && require("./pchat.js").announce("sharh:" + roomId,
+          c.roomUser.name + " sharhlayapti: " + who(room.white) + " va " + who(room.black),
+          (process.env.TG_APP_LINK || "https://t.me/DraughtsPRObot/play") + "?startapp=" + encodeURIComponent(roomId));
+        send(c.ws, { type: "roomNoteAnn", roomId, ok });
+        return true;
       }
+      if (m.type === "roomNoteSave") {
+        if (N.save(room)) toViewers({ type: "roomNoteSaved", roomId, saved: N.saved(room) });
+        return true;
+      }
+      if (!N.set(room, m, c.roomUser.name, c.id)) { send(c.ws, snapshot(room, col, c)); return true; }   // yurish o'tib ketgan — yangi holat
+      toViewers({ type: "roomNote", roomId, note: N.current(room) });
       return true;
     }
     if (m.type === "roomEval") {   // 🐉 Dragon bilan kuzatish — faqat tomoshabinga: hozirgi o'rindagi kuchli yurish (strelka) va oxirgi yurish bahosi

@@ -957,74 +957,241 @@
       if (m.busy && (st._dgB = (st._dgB || 0) + 1) <= 6) spDgReq(2500);   // Dragon band — biroz kutib qayta (ko'pi bilan 6 marta)
     }
     // ✏️ Sharh: admin (tomoshabin sifatida) doskaga chizadi, boshqa tomoshabinlar shu zahoti ko'radi
-    var NT_COL = ["#15781b", "#b0302a", "#2f6fd6", "#e6a700"], NT_NAME = ["Yashil", "Qizil", "Ko‘k", "Sariq"];
-    function spNoteCur() { var n = st.note; return n && n.ply === st.moves.length ? n : { ply: st.moves.length, shapes: [], text: "" }; }
-    function spNoteOn() { return !!(st.adm && st.color === "spectator" && st.joined && st.noteOn); }
-    function spNoteSend(shapes, text) {
-      st.note = { ply: st.moves.length, shapes: shapes, text: text };
-      send({ type: "roomNote", roomId: roomId, ply: st.note.ply, shapes: shapes, text: text });
-      spNoteDraw();
+    var NT_COL = ["#15781b", "#d0342c", "#2f6fd6", "#e6a700"], NT_NAME = ["Yashil", "Qizil", "Ko‘k", "Sariq"];
+    function spNoteAdm() { return !!(st.adm && st.color === "spectator" && st.joined); }
+    function spNoteOn() { return spNoteAdm() && !!st.noteOn; }
+    function spNoteVis() { return st.color === "spectator" || !!st.finished; }
+    // hozir ko'rsatiladigan sharh: tanlangan lahza, aks holda oxirgi kelgani
+    function spNoteCur() {
+      var none = { ply: st.moves.length, shapes: [], text: "", pos: null };
+      if (!spNoteVis()) return none;
+      if (st.peek) return st.peek;
+      var n = st.note;
+      if (!n || st.noteHide || (!n.pos && n.ply !== st.moves.length)) return none;
+      return n;
     }
-    function spNoteClick(i) {
-      if (st.noteFrom == null || st.noteAt !== st.moves.length) { st.noteFrom = i; st.noteAt = st.moves.length; spNoteDraw(); return; }
-      var f = st.noteFrom, c = st.noteCol || 0, n = spNoteCur(); st.noteFrom = null;
-      var rest = n.shapes.filter(function (z) { return !(z.f === f && z.t === i); });
-      if (rest.length === n.shapes.length) rest.push({ f: f, t: i, c: c });   // shu chiziqni qayta chizsa — o'chadi
+    // o'yinning i-yurishdan keyingi holati
+    function spNoteHist(i) {
+      var len = st.moves.length, b = startBoard(), k;
+      if (i >= len) return { b: st.board, turn: st.turn === "white" ? WHITE : BLACK, forced: st.forced || null, last: st.moves[len - 1] || null, at: len };
+      for (k = 0; k < i; k++) b = applyStep(b, st.moves[k]);
+      var nx = st.moves[i], turn = isWhite(b[nx.from.r][nx.from.c]) ? WHITE : BLACK, prev = i ? st.moves[i - 1] : null, forced = null;
+      if (prev && prev.captures && prev.captures.length && b[prev.to.r][prev.to.c] && (isWhite(b[prev.to.r][prev.to.c]) ? WHITE : BLACK) === turn && captureSteps(b, prev.to.r, prev.to.c).length) forced = prev.to;
+      return { b: b, turn: turn, forced: forced, last: prev, at: i };
+    }
+    // sharhlovchining o'z variant/orqaga holati (null — jonli)
+    function spNoteMine() {
+      if (st.nv && (st.moves.length < st.nvN || !spNoteAdm())) st.nv = null;
+      return st.nv || null;
+    }
+    function spNoteView() {   // doskada jonli holat o'rniga nima ko'rsatiladi
+      var v = spNoteMine(); if (v) return v;
+      var n = spNoteCur(); if (n.pos) return n.pos;
+      if (st.peek && st.peek.ply < st.moves.length) return spNoteHist(st.peek.ply);
+      return null;
+    }
+    function spNotePos() {
+      var v = spNoteMine();
+      return v ? { b: v.b.map(function (r) { return r.slice(); }), at: v.at, v: !!v.v, last: v.last ? { from: v.last.from, to: v.last.to } : null } : null;
+    }
+    function spNoteSend(shapes, text) {
+      st.peek = null; st.noteHide = false;
+      st.note = { ply: st.moves.length, shapes: shapes, text: text, pos: spNotePos(), name: (st.note && st.note.name) || "" };
+      send({ type: "roomNote", roomId: roomId, ply: st.note.ply, shapes: shapes, text: text, pos: st.note.pos });
+      render();
+    }
+    function spNoteGo(i) {   // lentadan yurish tanlash: oxirgisi — jonli
+      st.nvStack = []; st.noteSel = null;
+      if (i >= st.moves.length) st.nv = null;
+      else { st.nv = spNoteHist(i); st.nvN = st.moves.length; }
+      spNoteSend([], "");
+    }
+    function spNoteShape(f, t) {
+      var n = spNoteCur(), c = st.noteCol || 0;
+      var rest = n.shapes.filter(function (z) { return !(z.f === f && z.t === t); });
+      if (rest.length === n.shapes.length) rest.push({ f: f, t: t, c: c });   // shu chiziqni qayta chizsa — o'chadi
       spNoteSend(rest, n.text);
+    }
+    function spNoteMove(from, to) {   // variant: donani qoida bo'yicha surish
+      var v = spNoteMine() || spNoteHist(st.moves.length), b = v.b, m = null;
+      var p = b[from.r][from.c];
+      if (!p || (isWhite(p) ? WHITE : BLACK) !== v.turn) return false;
+      var all = window.allMoves(b, v.turn), hit = function (x) { return x.to.r === to.r && x.to.c === to.c; };
+      if (v.forced) { if (v.forced.r !== from.r || v.forced.c !== from.c) return false; m = captureSteps(b, from.r, from.c).filter(hit)[0]; }
+      else if (all.length && all[0].captures.length) m = captureSteps(b, from.r, from.c).filter(hit)[0];
+      else m = all.filter(function (x) { return x.from.r === from.r && x.from.c === from.c && hit(x); })[0];
+      if (!m) return false;
+      var nb = applyStep(b, m), more = m.captures.length && captureSteps(nb, to.r, to.c).length;
+      (st.nvStack = st.nvStack || []).push(st.nv || null);
+      st.nv = { b: nb, turn: more ? v.turn : (v.turn === WHITE ? BLACK : WHITE), forced: more ? { r: to.r, c: to.c } : null, last: m, at: v.at, v: true };
+      st.nvN = st.moves.length;
+      spNoteSend([], "");
+      return true;
+    }
+    function spNoteUndo() {
+      var n = spNoteCur();
+      if (n.shapes.length) spNoteSend(n.shapes.slice(0, -1), n.text);
+      else if (st.nvStack && st.nvStack.length) { st.nv = st.nvStack.pop(); spNoteSend([], ""); }
+    }
+    function spNoteOpen(k) {   // saqlangan lahza
+      var s = (st.saved || [])[k]; if (!s) return;
+      if (!spNoteAdm()) { st.peek = s; render(); return; }
+      st.nvStack = []; st.noteOn = true;
+      if (s.pos) {
+        var h = spNoteHist(Math.min(s.pos.at, st.moves.length)), turn = h.turn;
+        if (s.pos.v && s.pos.last) turn = isWhite(s.pos.b[s.pos.last.to.r][s.pos.last.to.c]) ? BLACK : WHITE;
+        st.nv = { b: s.pos.b.map(function (r) { return r.slice(); }), turn: turn, forced: null, last: s.pos.last, at: s.pos.at, v: s.pos.v };
+      } else st.nv = s.ply < st.moves.length ? spNoteHist(s.ply) : null;
+      st.nvN = st.moves.length;
+      spNoteSend(s.shapes, s.text);
+    }
+    function spNoteName(m) {
+      function q(p) { return "abcdefgh".charAt(p.c) + (8 - p.r); }
+      return q(m.from) + (m.captures && m.captures.length ? ":" : "-") + q(m.to);
+    }
+    function spNoteCard() {
+      var n = spNoteCur(), v = spNoteView(), vis = spNoteVis() && (n.text || n.shapes.length || v);
+      var cap = document.getElementById("spNC");
+      if (!vis) { if (cap) cap.remove(); return; }
+      if (!cap) {
+        cap = document.createElement("div"); cap.id = "spNC";
+        cap.style.cssText = "width:100%;box-sizing:border-box;flex:none;padding:8px 12px;margin:4px 0;background:#262a63;color:#fff;font:600 14px/1.4 system-ui,sans-serif;word-break:break-word";
+        cap.innerHTML = '<div style="display:flex;align-items:center;gap:8px"><b></b><span data-n="tag" style="font-size:11px;border-radius:6px;padding:1px 7px"></span><span style="flex:1"></span><button type="button" data-n="live" style="border:0;border-radius:8px;height:30px;padding:0 10px;background:#7c6cf0;color:#fff;font:600 13px system-ui,sans-serif">Jonliga qaytish</button></div><div data-n="text" style="color:#dcd9ff;font-weight:500"></div>';
+        elBoard.parentNode.insertBefore(cap, elBoard.nextSibling);
+        cap.querySelector('[data-n="live"]').onclick = function () {
+          st.peek = null;
+          if (spNoteMine()) { spNoteGo(st.moves.length); return; }
+          if (st.note && st.note.pos) st.noteHide = true;
+          render();
+        };
+      }
+      cap.querySelector("b").textContent = n.name || "Sharh";
+      var tag = cap.querySelector('[data-n="tag"]'); tag.textContent = v ? "Tahlil" : "Jonli"; tag.style.background = v ? "#7c6cf0" : "#d63b4a";
+      cap.querySelector('[data-n="live"]').style.display = v || st.peek ? "" : "none";
+      cap.querySelector('[data-n="text"]').textContent = n.text;
     }
     function spNoteDraw() {
       var old = document.getElementById("spNT"); if (old) old.remove();
-      var vis = st.color === "spectator" || st.finished, n = vis ? spNoteCur() : { shapes: [], text: "" };
-      var cap = document.getElementById("spNC");
-      if (!n.text) { if (cap) cap.remove(); }
-      else {
-        if (!cap) { cap = document.createElement("div"); cap.id = "spNC"; cap.style.cssText = "width:100%;box-sizing:border-box;padding:8px 12px;margin:4px 0;background:#262a63;color:#fff;font:600 14px/1.4 system-ui,sans-serif;word-break:break-word"; elBoard.parentNode.insertBefore(cap, elBoard.nextSibling); }
-        cap.textContent = n.text;
-      }
-      var from = spNoteOn() && st.noteAt === st.moves.length ? st.noteFrom : null;
-      if (!n.shapes.length && from == null) return;
+      spNoteCard();
+      var n = spNoteCur(), from = spNoteOn() ? st.noteSel : null;
+      if (spNoteView()) { var da = document.getElementById("spDA"); if (da) da.remove(); }
+      if (!n.shapes.length && !from) return;
       var fl = flipped();
       function pt(i) { var r = i >> 3, c = i & 7; if (fl) { r = 7 - r; c = 7 - c; } return [c + 0.5, r + 0.5]; }
       var h = "<defs>" + NT_COL.map(function (col, k) { return '<marker id="spNm' + k + '" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="' + col + '"/></marker>'; }).join("") + "</defs>";
       n.shapes.forEach(function (z) {
         var a = pt(z.f), b = pt(z.t), col = NT_COL[z.c];
-        if (z.f === z.t) { h += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r=".44" fill="none" stroke="' + col + '" stroke-width=".07" opacity=".85"/>'; return; }
+        if (z.f === z.t) { h += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r=".44" fill="none" stroke="' + col + '" stroke-width=".08" opacity=".9"/>'; return; }
         var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy);
-        h += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + (b[0] - dx / L * 0.3) + '" y2="' + (b[1] - dy / L * 0.3) + '" stroke="' + col + '" stroke-width=".13" stroke-linecap="round" opacity=".8" marker-end="url(#spNm' + z.c + ')"/>';
+        h += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + (b[0] - dx / L * 0.3) + '" y2="' + (b[1] - dy / L * 0.3) + '" stroke="' + col + '" stroke-width=".14" stroke-linecap="round" opacity=".85" marker-end="url(#spNm' + z.c + ')"/>';
       });
-      if (from != null) { var q = pt(from); h += '<rect x="' + (q[0] - 0.5) + '" y="' + (q[1] - 0.5) + '" width="1" height="1" fill="' + NT_COL[st.noteCol || 0] + '" opacity=".4"/>'; }
+      if (from) { var q = pt(from.r * 8 + from.c); h += '<rect x="' + (q[0] - 0.5) + '" y="' + (q[1] - 0.5) + '" width="1" height="1" fill="#7c6cf0" opacity=".5"/>'; }
       var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.id = "spNT"; s.setAttribute("viewBox", "0 0 8 8");
       s.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:8";
       s.innerHTML = h;
       if (getComputedStyle(elBoard).position === "static") elBoard.style.position = "relative";
       elBoard.appendChild(s);
     }
-    function spNoteUI() {
-      var bar = document.getElementById("spNB");
-      if (!(st.adm && st.color === "spectator" && st.joined)) { if (bar) bar.remove(); return; }
-      if (!bar) {
-        var B = "border:1px solid #7c6cf0;border-radius:8px;height:34px;padding:0 10px;color:#fff;font:600 13px system-ui,sans-serif;background:";
-        bar = document.createElement("div"); bar.id = "spNB";
-        bar.style.cssText = "width:100%;box-sizing:border-box;padding:6px 8px;margin:4px 0;background:#1a1d4a;display:flex;flex-wrap:wrap;gap:6px;align-items:center";
-        bar.innerHTML = '<button type="button" data-n="on" style="' + B + 'transparent">Sharhlash</button>' +
-          NT_COL.map(function (col, k) { return '<button type="button" data-n="' + k + '" aria-label="' + NT_NAME[k] + '" style="width:34px;height:34px;border-radius:50%;background:' + col + '"></button>'; }).join("") +
-          '<button type="button" data-n="clr" style="' + B + 'transparent">Tozalash</button>' +
-          '<input maxlength="140" placeholder="Izoh yozing" style="flex:1;min-width:0;height:34px;box-sizing:border-box;border-radius:8px;border:1px solid #7c6cf0;background:#262a63;color:#fff;padding:0 10px;font-size:16px">' +
-          '<button type="button" data-n="txt" style="' + B + '#7c6cf0">Yuborish</button>';
-        elBoard.parentNode.insertBefore(bar, elBoard.nextSibling);
-        bar.onclick = function (e) {
-          var b = e.target.closest("[data-n]"); if (!b) return;
-          var k = b.getAttribute("data-n");
-          if (k === "on") { st.noteOn = !st.noteOn; st.noteFrom = null; }
-          else if (k === "clr") { st.noteFrom = null; bar.querySelector("input").value = ""; spNoteSend([], ""); }
-          else if (k === "txt") spNoteSend(spNoteCur().shapes, bar.querySelector("input").value.trim());
-          else { st.noteCol = Number(k); st.noteOn = true; }
-          spNoteUI(); spNoteDraw();
-        };
-      }
-      bar.querySelector('[data-n="on"]').style.background = st.noteOn ? "#7c6cf0" : "transparent";
-      [0, 1, 2, 3].forEach(function (k) { bar.querySelector('[data-n="' + k + '"]').style.border = (st.noteCol || 0) === k ? "3px solid #fff" : "3px solid transparent"; });
+    function spNoteCss() {
+      if (document.getElementById("spNcss")) return;
+      var c = document.createElement("style"); c.id = "spNcss";
+      c.textContent = ".rcNoteOn #spDG,.rcNoteOn #rcBar,.rcNoteOn #rcEx,.rcNoteOn #rcH2H,#rcBar.rcNoteHide{display:none!important}" +
+        "#spNB{width:100%;box-sizing:border-box;flex:none;padding:6px 8px;margin:4px 0;background:#1a1d4a;font:600 13px system-ui,sans-serif}" +
+        "#spNB .rw{display:flex;gap:5px;margin-top:5px;align-items:center}#spNB .rw:first-child{margin-top:0}#spNB .rb{overflow-x:auto}" +
+        "#spNB button{flex:1;min-width:0;height:36px;border:0!important;border-radius:8px;padding:0 6px;background:#343a80!important;color:#fff!important;-webkit-text-fill-color:#fff;font:600 13px system-ui,sans-serif;white-space:nowrap}" +
+        "#spNB button.on{background:#7c6cf0!important}#spNB .rb button{flex:none;padding:0 10px}" +
+        "#spNB button.cl{flex:none;width:34px;height:34px;padding:0;border-radius:50%;border:3px solid transparent!important}#spNB button.cl.on{border-color:#fff!important}" +
+        "#spNB input{flex:1;min-width:0;height:38px;box-sizing:border-box;border:0;border-radius:8px;background:#fff;color:#111;padding:0 10px;font-size:16px}#spNB .send{flex:none;padding:0 14px;background:#7c6cf0!important}";
+      document.head.appendChild(c);
     }
+    function spNoteUI() {
+      var bar = document.getElementById("spNB"), on = spNoteOn();
+      spNoteCss();
+      root.classList.toggle("rcNoteOn", on); elBar.classList.toggle("rcNoteHide", on);
+      elBoard.style.setProperty("touch-action", on ? "none" : "manipulation", "important");
+      if (!spNoteAdm()) {
+        // tomoshabinga faqat saqlangan lahzalar
+        if (!(spNoteVis() && (st.saved || []).length)) { if (bar) bar.remove(); return; }
+      }
+      var kind = spNoteAdm() ? (on ? "on" : "off") : "view";
+      if (bar && bar.getAttribute("data-kind") !== kind) { bar.remove(); bar = null; }
+      if (!bar) {
+        bar = document.createElement("div"); bar.id = "spNB"; bar.setAttribute("data-kind", kind);
+        var h = "";
+        if (kind === "off") h = '<div class="rw"><button type="button" data-n="on">Sharhlash</button></div>';
+        if (kind === "on") h = '<div class="rw"><input maxlength="140" placeholder="Izoh yozing" enterkeyhint="send"><button type="button" class="send" data-n="txt">Yuborish</button></div>' +
+          '<div class="rw"><button type="button" data-n="draw">Chizish</button><button type="button" data-n="move">Surish</button>' +
+          NT_COL.map(function (col, k) { return '<button type="button" class="cl" data-c="' + k + '" aria-label="' + NT_NAME[k] + '" style="background:' + col + '!important"></button>'; }).join("") + '</div>' +
+          '<div class="rw"><button type="button" data-n="undo">Bekor</button><button type="button" data-n="clr">Tozalash</button><button type="button" data-s="Yaxshi yurish">Yaxshi</button><button type="button" data-s="Xato">Xato</button><button type="button" data-s="Tuzoq">Tuzoq</button></div>' +
+          '<div class="rw rb" data-n="moves"></div>' +
+          '<div class="rw"><button type="button" data-n="on">Yopish</button><button type="button" data-n="ann">E‘lon</button><button type="button" data-n="save">Saqlash</button></div>';
+        h += '<div class="rw rb" data-n="saved"></div><div data-n="msg" style="color:#c9c6ff;margin-top:4px"></div>';
+        bar.innerHTML = h;
+        elBottom.parentNode.insertBefore(bar, elBottom);   // doska tagida — pastki panel yopmasin
+        var say = function () { var i = bar.querySelector("input"); spNoteSend(spNoteCur().shapes, i.value.trim()); i.value = ""; i.blur(); };
+        bar.onclick = function (e) {
+          var b = e.target.closest("button"); if (!b) return;
+          var k = b.getAttribute("data-n");
+          if (b.hasAttribute("data-i")) spNoteGo(Number(b.getAttribute("data-i")));
+          else if (b.hasAttribute("data-k")) spNoteOpen(Number(b.getAttribute("data-k")));
+          else if (b.hasAttribute("data-c")) { st.noteCol = Number(b.getAttribute("data-c")); st.noteTool = "draw"; st.noteSel = null; render(); }
+          else if (b.hasAttribute("data-s")) spNoteSend(spNoteCur().shapes, b.getAttribute("data-s"));
+          else if (k === "on") {
+            st.noteOn = !st.noteOn; st.noteSel = null;
+            if (!st.noteOn) { st.nv = null; st.nvStack = []; spNoteSend([], ""); } else render();
+          }
+          else if (k === "draw" || k === "move") { st.noteTool = k; st.noteSel = null; render(); }
+          else if (k === "undo") spNoteUndo();
+          else if (k === "clr") { bar.querySelector("input").value = ""; spNoteSend([], ""); }
+          else if (k === "txt") say();
+          else if (k === "save") { var n = spNoteCur(); spNoteSend(n.shapes, n.text); send({ type: "roomNoteSave", roomId: roomId }); }
+          else if (k === "ann") send({ type: "roomNoteAnn", roomId: roomId });
+        };
+        bar.onkeydown = function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT") say(); };
+      }
+      // panel ekrandan pastga tushsa, sahifa siljisin (doska ota elementiga overflow:visible qo'yilgan)
+      elBoard.parentNode.style.setProperty("overflow-x", "hidden", "important"); elBoard.parentNode.style.setProperty("overflow-y", "auto", "important");
+      bar.querySelector('[data-n="msg"]').textContent = st.noteMsg && Date.now() < st.noteMsgTill ? st.noteMsg : "";
+      var sv = bar.querySelector('[data-n="saved"]'), L = st.saved || [];
+      if (sv._n !== L.length) { sv._n = L.length; sv.innerHTML = L.map(function (x, k) { return '<button type="button" data-k="' + k + '">Lahza ' + (k + 1) + "</button>"; }).join(""); }
+      sv.style.display = L.length ? "" : "none";
+      if (kind !== "on") return;
+      var tool = st.noteTool || "draw";
+      bar.querySelector('[data-n="draw"]').classList.toggle("on", tool === "draw");
+      bar.querySelector('[data-n="move"]').classList.toggle("on", tool === "move");
+      [0, 1, 2, 3].forEach(function (k) { bar.querySelector('[data-c="' + k + '"]').classList.toggle("on", (st.noteCol || 0) === k); });
+      var mv = bar.querySelector('[data-n="moves"]'), len = st.moves.length, at = spNoteMine() ? st.nv.at : len;
+      var key = len + ":" + at;
+      if (mv._k !== key) {
+        mv._k = key;
+        var mh = '<button type="button" data-i="0">Boshi</button>';
+        for (var i = 0; i < len; i++) mh += '<button type="button" data-i="' + (i + 1) + '">' + spNoteName(st.moves[i]) + "</button>";
+        mv.innerHTML = mh + '<button type="button" data-i="' + len + '">Jonli</button>';
+        var act = mv.children[at >= len ? mv.children.length - 1 : at];
+        if (act) { act.classList.add("on"); mv.scrollLeft = act.offsetLeft - mv.offsetLeft - mv.clientWidth / 2; }
+      }
+    }
+    // doskada sudrab chizish / surish (faqat sharhlovchi)
+    var ntDown = null;
+    elBoard.addEventListener("pointerdown", function (e) {
+      if (!spNoteOn() || (e.button != null && e.button !== 0)) return;
+      ntDown = cellAt(e.clientX, e.clientY);
+      try { elBoard.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    elBoard.addEventListener("pointercancel", function () { ntDown = null; });
+    elBoard.addEventListener("pointerup", function (e) {
+      var a = ntDown; ntDown = null;
+      if (!a || !spNoteOn()) return;
+      var z = cellAt(e.clientX, e.clientY); if (!z) return;
+      var same = a.r === z.r && a.c === z.c;
+      if ((st.noteTool || "draw") === "draw") { spNoteShape(a.r * 8 + a.c, z.r * 8 + z.c); return; }
+      var from = same ? st.noteSel : a;
+      st.noteSel = null;
+      if (from && (from.r !== z.r || from.c !== z.c) && spNoteMove(from, z)) return;
+      if (same) st.noteSel = z;
+      render();
+    });
     function roomReplayData(){var o=st.opening;return {moves:st.moves.slice(),white:nameLine("white"),black:nameLine("black"),winner:st.winner,start:o&&o.board?String(o.board):undefined,first:o&&o.side==="b"?"black":"white",openingId:o&&o.id?String(o.id):undefined,flip:flipped()};}
     function spAdmAnalyze() {   // 🔬 Dragon kuzatuvi ochiq tomoshabin (va admin): davom etayotgan o'yinni hozirgi pozitsiyadan tahlil taxtasida yurib ko'rish
       if (!st.dgOk) return;
@@ -1707,7 +1874,9 @@
       root.classList.toggle("rcArenaFlat",rcArenaFlat());
       if(rcArenaFlat()){var at=spArenaT();arenaHeader.querySelector("#rcArenaName").textContent=at?String(at.name||"Arena"):"Arena";}
       applySkin();
-      var lastMv = st.moves.length ? st.moves[st.moves.length - 1] : null;
+      var ntView = null; try { ntView = spNoteView(); } catch (e) {}   // sharhlovchi varianti / lahza
+      var shown = ntView ? ntView.b : st.board;
+      var lastMv = ntView ? ntView.last : st.moves.length ? st.moves[st.moves.length - 1] : null;
       if (!elBoard._big) { elBoard._big = 1; var _bs = elBoard.style; _bs.setProperty("width", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("height", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("max-width", "none", "important"); _bs.setProperty("margin-left", (root.classList.contains("rcMasterActive")||rcArenaFlat()) ? "0" : "calc(50% - min(50vw, 280px))", "important"); _bs.setProperty("margin-right", "0", "important"); _bs.setProperty("border", "0", "important"); _bs.setProperty("border-radius", "0", "important"); _bs.setProperty("box-sizing", "border-box", "important"); try { elBoard.parentNode.style.setProperty("overflow", (root.classList.contains("rcMasterActive")||rcArenaFlat()) ? "auto" : "visible", "important"); } catch (e) {} }
       // 🧱 Doskani har safar qaytadan yasamaymiz: 64 katak bir marta yaratiladi, keyin faqat
       // o'zgargan joy yangilanadi. Shunda donalar DOM da saqlanib qoladi — rasm qayta
@@ -1732,7 +1901,7 @@
           for (var k = 0; k < opts.length; k++) {
             if (opts[k].to.r === r && opts[k].to.c === c) cell.classList.add(opts[k].captures.length ? "cp" : "tg");
           }
-          var p = st.board[r][c];
+          var p = shown[r][c];
           if (p) {
             if (!cell._pc || cell._pv !== p || !cell._pc.parentNode) { if (cell._pc) { try { cell._pc.remove(); } catch (e) {} } cell._pc = rcPieceEl(p); cell._pv = p; cell.appendChild(cell._pc); }
             else { var _st0 = cell._pc.style; if (_st0.visibility) _st0.visibility = ""; }   // sudrashdan qolgan yashirin holat tiklanadi
@@ -1742,7 +1911,7 @@
         }
       }
 
-      if (st.anim) { var _A = st.anim; st.anim = null; try { rcAnim(_A); } catch (e) {} }
+      if (st.anim) { var _A = st.anim; st.anim = null; if (!ntView) try { rcAnim(_A); } catch (e) {} }
       try { spSpecUI(); spDgArrows(); spNoteUI(); spNoteDraw(); } catch (e) {}   // 👁 tomoshabin: tepa qator, Dragon kartasi va strelkalar
       if (!document.getElementById("rcPreCss")) { var pcs = document.createElement("style"); pcs.id = "rcPreCss"; pcs.textContent = ".cell.cand{box-shadow:inset 0 0 0 4px #ffd76a!important}" +
         ".rcDragGhost{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;will-change:transform;transform:translate(-50%,-50%) scale(1.15);opacity:.95;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}" +
@@ -1845,7 +2014,7 @@
       if (drag.blockClick && Date.now() - drag.blockClick < 400) return;   // sudrab tashlangan edi — ikkinchi marta yurmasin
       var cell = e.target.closest(".cell");
       if (!cell) return;
-      if (spNoteOn()) { spNoteClick(Number(cell.dataset.r) * 8 + Number(cell.dataset.c)); return; }
+      if (spNoteOn()) return;   // sharh: pointer hodisalari boshqaradi
       onCell(Number(cell.dataset.r), Number(cell.dataset.c));
     });
 
@@ -2522,7 +2691,7 @@
         st.berserk = m.berserk || { white: false, black: false };
         st.noBerserk = !!m.noBerserk;
         st.adm = !!m.adm;
-        st.note = m.note || null;
+        st.note = m.note || null; st.saved = m.saved || []; st.peek = null;
         if (m.chat) { st.chat = m.chat; rebuildChat(); }
         setClock(m.clock, m.clockRunning);
         if(!same||st.needRebuild){st.needRebuild=false;st.anim=null;rebuild(m.position);}
@@ -2531,7 +2700,9 @@
         hideJoinStatus();
         botKick();
         if (!same || !st.dg) spDgReq();
-      } else if (m.type === "roomNote" && m.roomId === roomId) { st.note = m.note || null; spNoteDraw();
+      } else if (m.type === "roomNote" && m.roomId === roomId) { st.note = m.note || null; st.noteHide = false; st.peek = null; render();
+      } else if (m.type === "roomNoteSaved" && m.roomId === roomId) { st.saved = m.saved || []; render();
+      } else if (m.type === "roomNoteAnn" && m.roomId === roomId) { st.noteMsg = m.ok ? "Umumiy chatga e‘lon yuborildi" : "Hozir yuborib bo‘lmadi: e‘lon yaqinda chiqqan"; st.noteMsgTill = Date.now() + 5000; render();
       } else if (m.type === "roomEval" && m.roomId === roomId) { spDgSet(m);
       } else if (m.type === "roomLive") {   // ▶ keyingi jonli o'yin (tomoshabin)
         if (!st._nl) return; st._nl = null;
