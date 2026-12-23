@@ -751,6 +751,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     var T = allT.filter(function (t) { return inList(t, category); });   // Swiss va Arena birga (Admin — hammasi)
     var ar=window.__tlArchive,ak=archiveKind(category);if(tab==='fin'){if(ar&&ar.kind===ak)T=ar.items;else requestArchive(0);}var key = JSON.stringify([ar&&ar.kind,ar&&ar.page,ar&&ar.total,category, tab, u, !!s?.me?.adm, Math.floor(now / 30000), T.map(function (t) { return [t.id, t.status, t.ending, t.startAt, t.endAt, (t.players || []).length, t.round, t.name, t.prize,t.desc,t.fire,t.berserk, (t.players || []).some(function (p) { return String(p.uid) === u && !p.withdrawn; })]; })]);
     var masters=((s&&s.simuls)||[]).filter(function(x){return x.master&&(!x.test||isAdmin)&&(tab==='fin'?['finished','cancelled'].includes(x.status):x.status==='reg'||x.status==='running');});
+    key+=JSON.stringify((window.spPairCards?window.spPairCards():[]).map(function(x){return [x.id,x.status,x.teams.length,x.round,x.startAt];}));
     key+=JSON.stringify(masters.map(function(x){return [x.id,x.status,x.startAt,x.players.length,x.winReward,x.drawReward,x.score,x.coverUrl,!!(x.private&&x.private.pending),(x.players||[]).some(function(p){return String(p.uid)===u;})];}));
     if (key === sig) return; sig = key;
     var h = '';
@@ -759,7 +760,9 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
       var reg = T.filter(function (t) { return t.status === 'reg'; }).sort(function (a, b) { return (a.startAt || 9e15) - (b.startAt || 9e15); });
       if (run.length) h += '<h5>HOZIR O‘YNALMOQDA</h5>' + run.map(function (t) { return rowOf(t, u); }).join('');
       if (reg.length) h += '<h5>TEZ ORADA</h5>' + reg.map(function (t) { return rowOf(t, u); }).join('');
-      if (!run.length && !reg.length) h = '<div class="e">Hozircha rejalashtirilgan turnir yo‘q.<br><button type="button" onclick="document.getElementById(\'tlAdd\').click()">➕ Turnir yaratish</button></div>';
+      var pairs = (category !== 'group' && category !== 'club' && window.spPairCards) ? window.spPairCards() : [];
+      if (pairs.length) h += '<h5>JUFTLIK TURNIRI (2×2)</h5>' + pairs.map(function (x) { return '<div class="r" style="--ac:#8b5cf6" onclick="window.spPairOpen&&window.spPairOpen(\'' + esc(x.id) + '\')"><b>' + esc(x.name) + '</b><div>' + esc(x.tc) + ' · ' + x.rounds + ' tur · ' + x.teams.length + ' juftlik</div><small>' + (x.status === 'running' ? '<b class="l">Jonli</b>' : x.status === 'blocked' ? 'To‘xtatilgan' : x.startAt ? 'Boshlanishi: ' + esc(new Date(x.startAt).toLocaleString()) : 'Ro‘yxat ochiq') + '</small></div>'; }).join('');
+      if (!run.length && !reg.length && !pairs.length) h = '<div class="e">Hozircha rejalashtirilgan turnir yo‘q.<br><button type="button" onclick="document.getElementById(\'tlAdd\').click()">➕ Turnir yaratish</button></div>';
     } else {
       var fin = T.filter(function (t) { return t.status === 'finished'; }).sort(function (a, b) { return (b.finishedAt || b.endAt || b.startAt || b.created || 0) - (a.finishedAt || a.endAt || a.startAt || a.created || 0); });
       var lastDay = '', dNow = uzD(Date.now()).key, dYes = uzD(Date.now() - 864e5).key;
