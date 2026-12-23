@@ -372,6 +372,7 @@
     function onMsg(m) {
       if (m.type && m.type.charAt(0) === "p" && m.type.charAt(1) === "c") { if (m.type === "pcNew") { if (window.pcNew) window.pcNew(m); return; } if (window.pcOnMsg) window.pcOnMsg(m); return; }   // 💬 umumiy chat (pchatui.js)
       if (m.type === "spGuestExpired" && window.spGuestExpired) { window.spGuestExpired(); return; }
+      if (m.type === "lbCal") { if (window.tcCalIn) window.tcCalIn(m.list); return; }   // 📅 turnir kalendari (tcal.js)
       if (m.type === "roomLive") { if (window.__lvLive) window.__lvLive(m); return; }   // 🟢 «Jonli stollar»
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; if (Array.isArray(m.players)) plCache = { at: Date.now(), me: m.me, p: m.players }; refreshPresence(); }

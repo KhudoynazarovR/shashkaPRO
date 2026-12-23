@@ -2984,6 +2984,10 @@ function createLobby({ send, clients, roomsApi }) {
         push();
         break;
       }
+      case 'lbCal': {   // 📅 turnir kalendari: doimiy turnirlarning yaqin 60 kunlik sanalari (hammaga)
+        send(c.ws, { type: 'lbCal', list: require('./reccal').upcoming(recList(), Date.now(), 60) });
+        return true;
+      }
       case 'lbRecList': {   // 🔁 doimiy turnirlar (faqat admin)
         if (!economy.isAdmin(me.uid)) return true;
         send(c.ws, { type: 'lbRec', list: recPub() });
