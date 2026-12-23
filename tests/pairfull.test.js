@@ -55,20 +55,56 @@ test('resume reopens lost boards and keeps recorded results',()=>{
  const f=fix(4),id=f.create();f.join(id,'u0','u1');f.join(id,'u2','u3');f.go(601000);const [a]=f.live();f.end(a,'white');f.map.clear();f.go(1000);assert.equal(f.ev().status,'blocked');
  f.s.action('u0',true,{type:'lbPairResume',tid:id});f.go(3000);assert.equal(f.ev().status,'running');assert.equal(f.live().length,1);f.end(f.live()[0],'draw');f.go(25000);assert.equal(f.ev().round,2);
 });
-test('arena: free pairs meet again at once, bonuses count, ends on time and pays',()=>{
+test('arena: everyone plays alone, points add up to the pair, bonuses count, ends on time and pays',()=>{
  const f=fix(12),id=f.create({kind:'arena',duration:30,berserk:true,fire:true,prize:600,places:3,tc:'3+2'});for(let i=0;i<12;i+=2)f.join(id,'u'+i,'u'+(i+1));f.go(605000);
- assert.equal(f.ev().type,'arena');assert.equal(f.live().length,6);assert.ok(f.live().every(r=>r.swissBerserk&&!r.noBerserk));
- let steps=0;while(f.ev().status==='running'&&steps++<200){
+ assert.equal(f.ev().solo,true);assert.equal(f.live().length,6);assert.ok(f.live().every(r=>r.swissBerserk&&!r.noBerserk));
+ const mate=u=>'u'+(+u.slice(1)^1);let steps=0,alone=false;
+ while(f.ev().status==='running'&&steps++<200){
   const seats=f.live().flatMap(r=>[r.white.uid,r.black.uid]);assert.equal(new Set(seats).size,seats.length,'player sits on one board');
-  for(const x of f.live()){if((steps+x.id.length)%3===0)continue;const w=+x.white.uid.slice(1)<+x.black.uid.slice(1)?'white':'black';f.end(x,w,{berserk:{white:true,black:true}});}
+  for(const x of f.live()){assert.notEqual(x.white.uid,mate(x.black.uid),'partners never meet');if((steps+x.id.length)%3===0)continue;const w=+x.white.uid.slice(1)<+x.black.uid.slice(1)?'white':'black';f.end(x,w,{berserk:{white:true,black:true}});}
   f.go(20000);
  }
- const e=f.ev();assert.equal(e.status,'finished');assert.ok(f.T.t-e.endAt<=182000);assert.ok(e.teams[0].played>5);assert.equal(e.teams[0].points,2*1+2*1+4*(e.teams[0].wins-2)+2*e.teams[0].wins,'2,2, then doubled; +1 for each berserk board');
+ const e=f.ev(),u0=e.teams[0].players.find(p=>p.uid==='u0');assert.equal(e.status,'finished');assert.ok(f.T.t-e.endAt<=182000);
+ assert.ok(u0.n>10);assert.equal(u0.pts,4+4*(u0.n-2)+u0.n,'2,2, then doubled; +1 for each berserk win');
+ for(const t of e.teams){assert.equal(t.points,t.players[0].pts+t.players[1].pts);assert.equal(t.played,t.players[0].n+t.players[1].n);}
  assert.equal(Object.values(f.paid).reduce((a,b)=>a+b,0),600);
 });
-test('arena: unfinished matches at the end are void, late pair plays immediately',()=>{
+test('arena: a player goes on while the partner is still busy, absent or offline',()=>{
+ const f=fix(8),id=f.create({kind:'arena',duration:30});for(let i=0;i<8;i+=2)f.join(id,'u'+i,'u'+(i+1));f.go(605000);
+ const slow=f.live().find(r=>[r.white.uid,r.black.uid].includes('u1'));let n=0;
+ for(let k=0;k<12;k++){for(const x of f.live())if(x!==slow)f.end(x,'white');f.go(30000);}
+ n=f.ev().teams.flatMap(t=>t.players).find(p=>p.uid==='u0').n;assert.ok(n>=8,'u0 played '+n);assert.equal(slow.finished,undefined);
+ const g=fix(6),j=g.create({kind:'arena',duration:30});for(let i=0;i<6;i+=2)g.join(j,'u'+i,'u'+(i+1));g.go(605000);
+ const r=g.live().find(r=>[r.white.uid,r.black.uid].includes('u4'));g.off.add('u4');g.end(r,r.white.uid==='u4'?'black':'white',{reason:'noshow',plies:0});
+ for(let k=0;k<6;k++){for(const x of g.live())g.end(x,'white');g.go(30000);}
+ const t=g.ev().teams.find(t=>t.players.some(p=>p.uid==='u4'));assert.equal(t.out,false);assert.equal(t.players.find(p=>p.uid==='u4').n,1);assert.ok(t.players.find(p=>p.uid==='u5').n>=4);
+});
+test('arena: quick draw gives nothing, a real draw gives one',()=>{
+ const f=fix(4),id=f.create({kind:'arena',duration:30});f.join(id,'u0','u1');f.join(id,'u2','u3');f.go(605000);const [a,b]=f.live();f.end(a,'draw',{plies:12});f.end(b,'draw',{plies:40});
+ assert.equal(f.ev().teams.reduce((n,t)=>n+t.points,0),2);assert.equal(f.ev().teams.reduce((n,t)=>n+t.played,0),4);
+});
+test('arena: two pairs only, everybody keeps getting games; partners left over are re-paired',()=>{
+ const f=fix(4),id=f.create({kind:'arena',duration:30});f.join(id,'u0','u1');f.join(id,'u2','u3');f.go(605000);
+ for(let k=0;k<10;k++){assert.equal(f.live().length,2);for(const x of f.live())f.end(x,'white');f.go(40000);}
+ const T=(id,...p)=>({id,players:p,elo:1500}),s=S.create([T('a','a1','a2'),T('b','b1','b2'),T('c','c1','c2')],1);S.startArena(s);
+ const m=S.arenaPairs(s,['a1','b1','c1','c2'],{now:1});assert.equal(m.length,2);assert.ok(m.every(x=>x.a!==x.b));
+});
+test('arena: unfinished games at the end are void, late pair plays at once, admin removal forfeits both boards',()=>{
  const f=fix(8),id=f.create({kind:'arena',duration:10});f.join(id,'u0','u1');f.join(id,'u2','u3');f.go(605000);f.join(id,'u4','u5');f.join(id,'u6','u7');f.go(6000);assert.equal(f.live().length,4);
  f.go(800000);const e=f.ev();assert.equal(e.status,'finished');assert.ok(e.teams.every(t=>t.points===0));assert.ok(f.s.onFinish({...f.live()[0],winner:'white'}));assert.ok(f.ev().teams.every(t=>t.points===0));
+ const g=fix(4),j=g.create({kind:'arena',duration:10});g.join(j,'u0','u1');g.join(j,'u2','u3');g.go(605000);const p=g.ev().teams.find(t=>t.players.some(x=>x.uid==='u0'));
+ g.s.action('u3',true,{type:'lbPairKick',tid:j,team:p.id});assert.equal(g.ev().teams.find(t=>t.id!==p.id).points,4);
+});
+test('arena created before the update switches to the new system at its start',()=>{
+ const f=fix(4),id=f.create({kind:'arena',duration:30});f.join(id,'u0','u1');f.join(id,'u2','u3');f.store.db=JSON.parse(JSON.stringify(f.store.db));f.go(605000);
+ assert.equal(f.ev().solo,true);assert.ok(f.live().every(r=>r.id.endsWith('_0')));f.store.db=JSON.parse(JSON.stringify(f.store.db));for(const x of f.live())f.end(x,'white');assert.equal(f.ev().teams.reduce((n,t)=>n+t.points,0),4);
+});
+test('auto partner: closest rating at once, otherwise waits; lone players are merged in the last minute',()=>{
+ const f=fix(9),id=f.create(),A=u=>f.s.action(u,false,{type:'lbPairAuto',tid:id}),S1=u=>f.s.action(u,false,{type:'lbPairSeat',tid:id});
+ S1('u0');S1('u7');A('u6');let t=f.ev().teams;assert.equal(t.length,1);assert.deepEqual(t[0].players.map(p=>p.uid).sort(),['u6','u7']);assert.throws(()=>A('u6'),/sherik bor/);
+ S1('u1');S1('u4');S1('u5');f.go(500000);assert.equal(f.ev().teams.length,1);f.go(50000);
+ t=f.ev().teams.map(p=>p.players.map(x=>x.uid).sort().join());assert.deepEqual(t.sort(),['u0,u1','u4,u5','u6,u7']);assert.equal(f.ev().seats.length,0);
+ A('u8');assert.equal(f.ev('u2').seats[0].auto,true);A('u2');assert.equal(f.ev().teams.length,4);
 });
 test('chat: censored, rate limited, only author or admin deletes',()=>{
  const f=fix(4,{censor:(u,x)=>u==='u3'?{error:'Yopiq'}:{text:x.replace('yomon','***')}}),id=f.create();
