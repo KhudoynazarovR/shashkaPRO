@@ -101,10 +101,10 @@ test('arena created before the update switches to the new system at its start',(
 });
 test('auto partner: closest rating at once, otherwise waits; lone players are merged in the last minute',()=>{
  const f=fix(9),id=f.create(),A=u=>f.s.action(u,false,{type:'lbPairAuto',tid:id}),S1=u=>f.s.action(u,false,{type:'lbPairSeat',tid:id});
- S1('u0');S1('u7');A('u6');let t=f.ev().teams;assert.equal(t.length,1);assert.deepEqual(t[0].players.map(p=>p.uid).sort(),['u6','u7']);assert.throws(()=>A('u6'),/sherik bor/);
- S1('u1');S1('u4');S1('u5');f.go(500000);assert.equal(f.ev().teams.length,1);f.go(50000);
- t=f.ev().teams.map(p=>p.players.map(x=>x.uid).sort().join());assert.deepEqual(t.sort(),['u0,u1','u4,u5','u6,u7']);assert.equal(f.ev().seats.length,0);
- A('u8');assert.equal(f.ev('u2').seats[0].auto,true);A('u2');assert.equal(f.ev().teams.length,4);
+ S1('u0');S1('u7');A('u6');let t=f.ev().teams;assert.equal(t.length,0);assert.equal(f.ev('u1').seats.find(x=>x.uid==='u6').auto,true);
+ const inv=f.s.action('u6',false,{type:'lbPairSit',tid:id,uid:'u7'});f.s.action('u7',false,{type:'lbPairRespond',tid:id,id:inv,accept:true});
+ t=f.ev().teams;assert.equal(t.length,1);assert.deepEqual(t[0].players.map(p=>p.uid).sort(),['u6','u7']);assert.throws(()=>A('u6'),/sherik bor/);
+ S1('u1');S1('u4');S1('u5');f.go(500000);f.go(50000);assert.equal(f.ev().teams.length,1);assert.equal(f.ev().seats.length,4);
 });
 test('chat: censored, rate limited, only author or admin deletes',()=>{
  const f=fix(4,{censor:(u,x)=>u==='u3'?{error:'Yopiq'}:{text:x.replace('yomon','***')}}),id=f.create();
@@ -131,10 +131,10 @@ test('open table: a lone player is visible, first to sit becomes the partner',()
  const f=fix(6,{blocked:(a,b)=>a==='u0'&&b==='u5'}),id=f.create(),act=(u,type,x={})=>f.s.action(u,false,{type,tid:id,...x});
  act('u0','lbPairSeat');act('u0','lbPairSeat');act('u2','lbPairSeat');assert.deepEqual(f.ev('u1').seats.map(x=>x.uid),['u0','u2']);assert.deepEqual(f.ev('u5').seats.map(x=>x.uid),['u2']);
  assert.throws(()=>act('u5','lbPairSit',{uid:'u0'}));assert.throws(()=>act('u0','lbPairSit',{uid:'u0'}));
- act('u1','lbPairSit',{uid:'u0'});assert.deepEqual(f.ev().teams[0].players.map(p=>p.uid),['u0','u1']);assert.throws(()=>act('u3','lbPairSit',{uid:'u0'}),/band/);assert.throws(()=>act('u0','lbPairSeat'),/sherik bor/);
+ const inv=act('u1','lbPairSit',{uid:'u0'});assert.equal(f.ev().teams.length,0);act('u0','lbPairRespond',{id:inv,accept:true});assert.deepEqual(f.ev().teams[0].players.map(p=>p.uid).sort(),['u0','u1']);assert.throws(()=>act('u3','lbPairSit',{uid:'u0'}),/band/);assert.throws(()=>act('u0','lbPairSeat'),/sherik bor/);
  act('u2','lbPairUnseat');assert.equal(f.ev('u3').seats.length,0);
  act('u2','lbPairSeat');f.join(id,'u2','u3');assert.equal(f.ev('u4').seats.length,0);f.go(601000);
- act('u4','lbPairSeat');act('u5','lbPairSit',{uid:'u4'});assert.equal(f.ev().teams.length,3);
+ act('u4','lbPairSeat');const inv2=act('u5','lbPairSit',{uid:'u4'});act('u4','lbPairRespond',{id:inv2,accept:true});assert.equal(f.ev().teams.length,3);
 });
 test('announcement data: open list only, remembers sent places, links to the pair cup, cancel cleans up',()=>{
  const gone=[],f=fix(4,{cancelled:t=>gone.push({...t.annGrp})}),id=f.create({kind:'arena',duration:60,prize:1000,places:3}),p=f.s.promo(id),tp=require('../tposter');

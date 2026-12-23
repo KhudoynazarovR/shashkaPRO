@@ -111,6 +111,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
  const near=(l,u)=>l.sort((a,b)=>(!!online(b.uid)-!!online(a.uid))||Math.abs(rating(a.uid)-rating(u))-Math.abs(rating(b.uid)-rating(u)))[0];
  // Boshlanishiga 1 daqiqa qolganda (va turnir ketayotganda) yolg'iz kutayotganlar reytingi yaqin odam bilan birlashtiriladi
  function mergeSeats(t){
+  return; // roziliksiz juftlik tuzilmasin: o'yinchi o'zi taklifni qabul qilishi kerak
   if(t.status==='reg'&&t.startAt-now()>MERGE_MS)return;
   if((t.seats||[]).length<2)return;
   const skip=new Set();
@@ -178,14 +179,14 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   if(m.type==='lbPairSeat'){if(entered(t,u))throw Error('Sizda allaqachon sherik bor');t.seats=t.seats||[];if(!t.seats.some(x=>x.uid===u))t.seats.push({uid:u,at:now()});save();return;}
   if(m.type==='lbPairAuto'){   // «Tizim topib bersin»: kutayotganlardan reytingi eng yaqini, bo'lmasa navbatga turadi
    if(entered(t,u))throw Error('Sizda allaqachon sherik bor');
-   const x=near(openSeats(t).filter(x=>usable(u,x.uid)),u);if(x)return matched(t,x.uid,u).id;
    t.seats=(t.seats||[]).filter(x=>x.uid!==u);t.seats.push({uid:u,at:now(),auto:1});save();return;
   }
   if(m.type==='lbPairUnseat'){t.seats=(t.seats||[]).filter(x=>x.uid!==u);save();return;}
   if(m.type==='lbPairSit'){
    const b=String(m.uid||'');if(!openSeats(t).some(x=>x.uid===b))throw Error('Joy band bo‘ldi yoki stol yopildi');
    if(!usable(u,b)||entered(t,u))throw Error('Bu o‘yinchiga sherik bo‘lib bo‘lmaydi');
-   const p=pairUp(t,b,u);notify(b,name(u)+' sizga sherik bo‘ldi. Juftligingiz tayyor!');dm(b,name(u)+' «'+t.name+'» turnirida sizga sherik bo‘ldi. Juftligingiz tayyor!',t.id);return p.id;
+   const i={id:randomUUID(),from:u,to:b,expiresAt:now()+INVITE_MS};t.invites.push(i);save();   // b rozi bo'lmaguncha juftlik tuzilmaydi
+   notify(b,'Juftlik turniriga yangi taklif: '+name(u));dm(b,name(u)+' sizni «'+t.name+'» juftlik turniriga sherik qilib chaqirdi. Taklif 5 daqiqa amal qiladi.',t.id);return i.id;
   }
   if(m.type==='lbPairInvite'){
    const b=String(m.uid||'');if((t.banned||[]).includes(b))throw Error('Bu o‘yinchi turnirdan chiqarilgan');if(!usable(u,b)||entered(t,u)||entered(t,b))throw Error('Sheriklik mavjud emas');
