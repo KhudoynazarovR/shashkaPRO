@@ -76,7 +76,8 @@ const GAMES_OPTS = [1, 2, 4];   // 1 o'yin, 1 match (2 o'yin), 2 match (4 o'yin)
 const SERIES_GAP_MS = Number(process.env.SERIES_GAP_MS || 5000);  // seriyada o'yinlar orasidagi tanaffus
 const SWISS_ROUNDS = [3, 4, 5, 6, 7, 8, 9, 10, 11];  // turlar soni
 const SWISS_INTERVALS = [10, 20, 60, 120, 300];       // turlar orasidagi tanaffus (soniya)
-const SWISS_STARTS = [2, 5, 10, 30];                  // rejalashtirilgan boshlanish (daqiqa); boshqasi = qo'lda
+const SWISS_STARTS = [2, 5, 10, 30, 60];              // rejalashtirilgan boshlanish (daqiqa); vaqtsiz turnir ochilmaydi
+const SHORT_WAIT = 30 * 60 * 1000;                    // vaqti kelib o'yinchi yetmasa: shuncha kutiladi, keyin bekor va tangalar qaytadi
 const REG_TTL = 24 * 3600 * 1000;
 const KEEP_FINISHED = 24 * 3600 * 1000;
 
@@ -1464,6 +1465,8 @@ function createLobby({ send, clients, roomsApi }) {
       at.clubIds = cl.ids; tournaments.set(at.id, at);
       return at;
     }
+    const swAt = sys ? Number(m.startAt) : (validStart(m.startAt) || (SWISS_STARTS.includes(Number(m.startIn)) ? Date.now() + Number(m.startIn) * 60000 : 0));
+    if (!swAt) return 'Turnir boshlanish vaqtini tanlang';
     const t = Object.assign({
       id: hex(3), name: cleanTitle(m.name) || ('Turnir ' + me.name), tc: m.kind==='swiss'?String(m.tc):tcOf(m.tc),
       creatorUid: me.uid, creatorName: me.name, status: 'reg', created: Date.now(),
@@ -1473,7 +1476,7 @@ function createLobby({ send, clients, roomsApi }) {
       berserk: m.kind === 'swiss' && m.berserk === true && swissRules.berserkTime(String(m.tc)), fire: m.kind === 'swiss' && m.fire === true, bhFirst: m.kind === 'swiss',
       roundsWanted: SWISS_ROUNDS.includes(Number(m.rounds)) ? Number(m.rounds) : 0,
       interval: SWISS_INTERVALS.includes(Number(m.interval)) ? Number(m.interval) * 1000 : 0,
-      startAt: sys ? Number(m.startAt) : (validStart(m.startAt) || (SWISS_STARTS.includes(Number(m.startIn)) ? Date.now() + Number(m.startIn) * 60000 : 0))
+      startAt: swAt
     }, extra);
     if (!sys) t.players.set(me.uid, newPlayer(me));
     if (m.kind === 'mix') {   // 🔀 Miks: shveytsar, har tur — boshqa o'yin
@@ -1936,6 +1939,17 @@ function createLobby({ send, clients, roomsApi }) {
     push();
   }
 
+  // Boshlanmagan turnir yopilganda: sovrin tashkilotchiga, chipta ishtirokchilarga qaytadi (bir marta)
+  function refundTour(t) {
+    if (t.refunded) return; t.refunded = true;
+    if (t.prizePaid && t.creatorUid !== 'sys') economy.refund(t.creatorUid, t.prizePaid, 'refund_create');
+    for (const p of (t.paid || [])) { const f = t.fee && t.fee[p] != null ? t.fee[p] : economy.CFG.JOIN_FEE; if (f) economy.refund(p, f, 'refund_join'); }
+  }
+  function dropTour(t, text) {
+    console.log('[turnir] yopildi:', t.id, t.name); tournaments.delete(t.id); refundTour(t);
+    if (t.announce || t.annSentTo || t.annGrp || t.annMsg) { try { require('./tposter.js').cancelAnn(t); } catch (e) {} }
+    for (const p of t.players.values()) toast(p.uid, text);
+  }
   function arenaTick() {
     if (!tReady) return;
     const now = Date.now();
@@ -1944,8 +1958,9 @@ function createLobby({ send, clients, roomsApi }) {
         if (t.status === 'reg' && t.startAt && now >= t.startAt) {
           if (t.players.size >= MIN_T_PLAYERS) startT(t);
           else {
-            t.startAt = now + 60000;
-            toast(t.creatorUid, '⏳ ' + t.name + ': kamida ' + MIN_T_PLAYERS + ' o‘yinchi kerak, boshlanish 1 daqiqaga kechiktirildi');
+            if (!t.shortAt) { t.shortAt = t.startAt; toast(t.creatorUid, '⏳ ' + t.name + ': kamida ' + MIN_T_PLAYERS + ' o‘yinchi kerak. 30 daqiqa kutiladi, yetmasa bekor qilinadi va tangalar qaytariladi'); }
+            if (now - t.shortAt >= SHORT_WAIT) dropTour(t, t.name + ': o‘yinchi yetmadi, turnir bekor qilindi. Tangalar qaytarildi');
+            else t.startAt = now + 60000;
           }
           push();
         }
@@ -2647,10 +2662,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     if (m.type === 'lbTCancel' && t0 && t0.status === 'reg' && (t0.creatorUid === uid || economy.isAdmin(uid))) {
       const ret = handleInner(c, m);
-      if (!tournaments.has(t0.id)) {
-        if (t0.prizePaid && t0.creatorUid !== 'sys') economy.refund(t0.creatorUid, t0.prizePaid, 'refund_create');
-        for (const p of (t0.paid || [])) { const _f = t0.fee && t0.fee[p] != null ? t0.fee[p] : FEE.JOIN_FEE; if (_f) economy.refund(p, _f, 'refund_join'); }
-      }
+      if (!tournaments.has(t0.id)) refundTour(t0);
       return ret;
     }
     return handleInner(c, m);
@@ -3287,7 +3299,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (m.startAt != null && t.status === 'reg') {   // 📅 aniq sana va vaqt
           const ts = Math.floor(Number(m.startAt) || 0);
           if (!ts || ts < Date.now() + 30e3) { err(c, 'Vaqt o‘tib ketgan yoki noto‘g‘ri'); break; }
-          t.startAt = ts;
+          t.startAt = ts; t.shortAt = 0;
         }
         const addMin = Math.max(-720, Math.min(10080, Math.floor(Number(m.addMin) || 0)));
         if (addMin) {
@@ -3295,7 +3307,7 @@ function createLobby({ send, clients, roomsApi }) {
             if (!t.startAt) { err(c, 'Bu turnir vaqtsiz — darhol boshlanadi'); break; }
             const nd = t.startAt + addMin * 60e3;
             if (nd < Date.now() + 60e3) { err(c, 'Vaqt o‘tib ketgan'); break; }
-            t.startAt = nd;
+            t.startAt = nd; t.shortAt = 0;
           } else {
             if (!t.endAt) { err(c, 'Bu turnirda tugash vaqti yo‘q'); break; }
             t.endAt = Math.max(Date.now() + 60e3, t.endAt + addMin * 60e3);
@@ -3509,7 +3521,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     for (const [id, t] of tournaments) {
       if (t.status === 'reg' && now - t.created > REG_TTL && !(t.startAt && t.startAt > now)) {
-        console.log('[turnir] tozalandi:', id, t.name, t.status); tournaments.delete(id); changed = true;
+        dropTour(t, t.name + ': turnir boshlanmadi va yopildi. Tangalar qaytarildi'); changed = true;
       }
     }
     if (changed) push();
