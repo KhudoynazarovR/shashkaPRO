@@ -288,7 +288,7 @@
       if (category !== 'admin' && category !== 'pair') category = 'all';
       tab = kind;
     } else {
-      category = kind;
+      category = kind; if (tab === 'cal') tab = 'live';
     }
     window.__tlAdminForm = false;
     archiveRequest = '';
@@ -667,7 +667,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
       hd = document.createElement('div'); hd.id = 'tlHead';
       hd.innerHTML = '<b>🏆 Turnirlar</b><button type="button" class="add" id="tlAdd">➕ Yaratish</button>';
       bx.insertBefore(hd, bx.firstChild);
-      var tb = document.createElement('div'); tb.id = 'tlTabs'; tb.innerHTML = '<button type="button" data-tb="live" class="on">Yangi</button><button type="button" data-tb="fin">Tugagan</button>'; var cats = document.createElement('div'); cats.id='tlKinds';
+      var tb = document.createElement('div'); tb.id = 'tlTabs'; tb.innerHTML = '<button type="button" data-tb="live" class="on">Yangi</button><button type="button" data-tb="cal">Kalendar</button><button type="button" data-tb="fin">Tugagan</button>'; var cats = document.createElement('div'); cats.id='tlKinds';
       var ls = document.createElement('div'); ls.id = 'tlList';
       var form = g('lbTform'); if (form && form.parentNode === bx) { bx.insertBefore(ls, form.nextSibling); bx.insertBefore(tb, ls); } else { bx.insertBefore(ls, hd.nextSibling); bx.insertBefore(tb, ls); }
       bx.insertBefore(cats, tb);
@@ -688,13 +688,14 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
         var button = e.target.closest('[data-tb]');
         if (!button) return;
         tab = button.dataset.tb;
-        if (category === 'group' || category === 'club') category = 'all';   // Guruh/Klublardan ro'yxatga qaytish
+        if (category === 'group' || category === 'club' || tab === 'cal') category = 'all';   // Guruh/Klublardan ro'yxatga qaytish
         archiveRequest = '';
         sig = '';
         render();
       };
       tb.__set = function (k) { selectCategory(k === 'club' || k === 'fin' ? k : 'live'); };
       ls.onclick = function (e) {
+        if (window.tcalClick && window.tcalClick(e)) return;   // 📅 kalendar (tcal.js)
         var gd=e.target.closest('[data-gd-tab],[data-gd-open],[data-gd-add],[data-gd-edit],[data-gd-toggle],[data-gd-bot],[data-gd-invite]');
         if(gd){if(gd.hasAttribute('data-gd-invite')){var url=inviteUrl(St()?.me?.uid,window.TG_APP_LINK);if(!url){alert('Avval Telegram orqali tizimga kiring.');return;}var w=window.Telegram&&window.Telegram.WebApp;if(w&&w.openTelegramLink)w.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer');return;}if(gd.hasAttribute('data-gd-bot')){var url='https://t.me/DraughtsPRObot?startgroup=true&admin=invite_users';var w=window.Telegram&&window.Telegram.WebApp;if(w&&w.openTelegramLink)w.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer');return;}if(gd.hasAttribute('data-gd-tab')){groupTab=gd.getAttribute('data-gd-tab');sig='';render();return;}if(gd.hasAttribute('data-gd-open')){var url=gd.getAttribute('data-gd-open');if(/^https:\/\/t\.me\/(?:[A-Za-z][A-Za-z0-9_]{3,31}|\+[A-Za-z0-9_-]{8,80})$/.test(url)){var w=window.Telegram&&window.Telegram.WebApp;if(w&&w.openTelegramLink)w.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer');}return;}if(!groupAdmin||!adminAllowed(St()))return;if(gd.hasAttribute('data-gd-add'))groupEdit('');else if(gd.hasAttribute('data-gd-edit'))groupEdit(gd.getAttribute('data-gd-edit'));else{var id=gd.getAttribute('data-gd-toggle'),x=groupItems.find(a=>a.id===id);if(x&&confirm(x.hidden?'Guruhni qayta ko‘rsatilsinmi?':'Guruh ro‘yxatdan yashirilsinmi?'))window.lbSend({type:'lbGroupsEdit',id,action:x.hidden?'restore':'hide'});}return;}
         var gl=e.target.closest('[data-group-link]');if(gl){var url=gl.getAttribute('data-group-link');if(/^https:\/\/t\.me\/c\/\d+\/\d+$/.test(url)){var w=window.Telegram&&window.Telegram.WebApp;if(w&&w.openTelegramLink)w.openTelegramLink(url);else window.open(url,'_blank');}return;}
@@ -739,6 +740,11 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     var s = St(), allT = (s && s.tournaments) || [], u = me(), now = Date.now();
     try { annCheck(allT, u); } catch (e) {}
     if(category!=='group'){var gaBtn=g('tlAdd');if(gaBtn){gaBtn.style.display='';gaBtn.textContent='➕ Yaratish';}}
+    if (tab === 'cal' && category === 'all') {   // 📅 Kalendar (tcal.js)
+      if (!window.tcalHtml && !document.querySelector('script[src^="/tcal.js"]')) { var tcs = document.createElement('script'); tcs.src = '/tcal.js?v=1'; document.head.appendChild(tcs); }
+      var ch = window.tcalHtml ? window.tcalHtml(allT.filter(function (t) { return inList(t, 'all'); }), u) : '<div class="e">Yuklanmoqda…</div>';
+      if (sig !== 'cal|' + ch) { lsE.innerHTML = ch; sig = 'cal|' + ch; } return;
+    }
     if(category==='pair'){   // 👥 juftliklar turniri (2×2) — chizish va amallar pairview.js da
       var pb=g('tlAdd');if(pb)pb.style.display=isAdmin?'':'none';
       var ph=window.spPairHtml?window.spPairHtml(tab):'<div class="e">Yuklanmoqda…</div>';var pk='pair|'+tab+ph.replace(/(data-left="\d+">)[^<]*/g,'$1');if(sig!==pk){lsE.innerHTML=ph;sig=pk;}return;
