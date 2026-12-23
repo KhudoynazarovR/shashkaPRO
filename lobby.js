@@ -2332,17 +2332,26 @@ function createLobby({ send, clients, roomsApi }) {
     return view({error:'Vakolat yo‘q.'}),true;
   }
   function pairPodium(m, reply) {
-    const p = pairSvc.podium(m.tid), st = require('./store');
+    const st = require('./store'), ann = m.mode === 'ann' || m.type === 'lbPairAnnounce' || m.type === 'lbPairInviteAll';
+    const p = ann ? pairSvc.promo(m.tid) : pairSvc.podium(m.tid);
+    const members = () => Object.keys(st.users()).filter(x => /^\d+$/.test(x) && !p.entered(x) && require('./notify.js').allowed(x, 'arena'));
+    if (m.type === 'lbPairInviteAll') {   // botning barcha a'zolariga taklif (turnir xabarlarini o'chirganlarga bormaydi)
+      if (Date.now() - p.invitedAt < 10 * 60e3) return reply({ error: 'Taklif yaqinda yuborilgan, 10 daqiqadan keyin qayta urinib ko‘ring' });
+      const ids = members(), tp = require('./tposter.js'), text = tp.pairCap(p), kb = tp.joinKb(p); p.mark();
+      (async () => { for (const id of ids) { if (!p.open()) break; tgCall('sendMessage', { chat_id: Number(id), text, parse_mode: 'HTML', reply_markup: kb }).catch(() => {}); await new Promise(r => setTimeout(r, 100)); } })().catch(() => {});
+      return reply({ tid: p.id, note: ids.length + ' ta a’zoga taklif yuborilmoqda' });
+    }
     if (m.type === 'lbPairGroups') {
       const ch = process.env.T_CHANNEL || process.env.PZ_CHANNEL || '@Draughts_uz';
       const ids = [...new Set([ch, ...(st.db.groups || []).map(String)])];
       Promise.all(ids.map(id => tgCall('getChat', { chat_id: id }).then(r => ({ id, title: (r && r.ok && r.result && (r.result.title || r.result.username)) || '' })).catch(() => ({ id, title: '' }))))
-        .then(list => reply({ tid: p.id, groups: list.filter(x => x.title) }));
+        .then(list => reply({ tid: p.id, groups: list.filter(x => x.title).map(x => Object.assign(x, { sent: !!(ann && p.annSentTo[x.id]) })), members: ann ? members().length : 0 }));
       return;
     }
     const known = new Set([process.env.T_CHANNEL || process.env.PZ_CHANNEL || '@Draughts_uz', ...(st.db.groups || []).map(String)]);
     const ids = (Array.isArray(m.ids) ? m.ids.map(String) : []).filter(id => known.has(id));
     if (!ids.length) return reply({ error: 'Guruh tanlanmadi' });
+    if (m.type === 'lbPairAnnounce') return void require('./tposter.js').announceTo(p, ids).then(out => { p.saved(); const n = out.filter(x => x.ok).length; reply(n ? { tid: p.id, note: 'E’lon ' + n + ' ta joyga yuborildi' } : { error: 'E’lon yuborilmadi. Bot guruhda yozish huquqiga egaligini tekshiring.' }); }).catch(e => reply({ error: 'E’lon yuborilmadi: ' + e.message }));
     require('./podium.js').sendPairs(ids, p).then(n => reply(n ? { tid: p.id, sent: n } : { error: 'Rasm yuborilmadi. Bot guruhda yozish huquqiga egaligini tekshiring.' })).catch(e => reply({ error: 'Rasm yuborilmadi: ' + e.message }));
   }
   function handle(c, m) {
@@ -2352,7 +2361,7 @@ function createLobby({ send, clients, roomsApi }) {
       const reply = result => send(c.ws,{type:'lbPairResult',action:m.type,requestId:String(m.requestId||'').slice(0,80),...result});
       if (!c.lb.tg || !pairSvc) return reply({error:'Juftlik turniri mavjud emas. Telegram orqali kirganingizni tekshiring.'}),true;
       try {
-        if (m.type==='lbPairGroups' || m.type==='lbPairPodium') {   // 🏆 shohsupa rasmini tanlangan guruhlarga yuborish (faqat admin)
+        if (['lbPairGroups','lbPairPodium','lbPairAnnounce','lbPairInviteAll'].includes(m.type)) {   // 📣 e'lon, a'zolarga taklif va shohsupa rasmi (faqat admin)
           if (!economy.isAdmin(uid)) return reply({error:'Faqat admin'}),true;
           pairPodium(m,reply); return true;
         }
@@ -3643,6 +3652,7 @@ function createLobby({ send, clients, roomsApi }) {
     dm:(uid,text,tid)=>{ if(!/^\d+$/.test(uid)||connsOf(uid).length)return; try{if(!require('./notify.js').allowed(uid,'arena'))return;}catch(e){} const link=(process.env.TG_APP_LINK||process.env.APP_LINK||'').replace(/\/$/,''); tgCall('sendMessage',{chat_id:Number(uid),text,...(link?{reply_markup:{inline_keyboard:[[{text:'▶ Turnirga kirish',url:link+'?startapp=pt_'+tid}]]}}:{})}).catch(()=>{}); },
     pay:(uid,n,why)=>economy.add(uid,n,why),
     censor:(uid,text)=>{ const md=require('./mod.js'); if(md.isMuted(uid))return {error:md.muteText(uid)||'Chatga yozish vaqtincha yopiq'}; try{return {text:md.censor(text)||text};}catch(e){return {text};} },
+    cancelled:t=>{ if(t.annGrp&&Object.keys(t.annGrp).length)require('./tposter.js').cancelAnn({annGrp:t.annGrp}).catch(()=>{}); },
     announce:t=>{ try{require('./pchat.js').announce('pt:'+t.id,'👥 '+t.name+' (juftliklar) boshlandi! Kuzatib boring',(process.env.TG_APP_LINK||'https://t.me/DraughtsPRObot/play')+'?startapp=pt_'+t.id);}catch(e){} }
   }):null;
   if(pairSvc)setInterval(()=>{try{pairSvc.tick();}catch(e){console.error('[pair]',e.message);}},1000).unref();
