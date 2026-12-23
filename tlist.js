@@ -654,6 +654,20 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
       ((adminAllowed(St()) || (t.status !== 'finished' && String(t.creatorUid) === String(u))) ? '<button type="button" class="shr" data-act="' + esc(t.id) + '" title="Amallar">' + (t.status==='finished'?'🗑 Olib tashlash':'⋯') + '</button>' : '') + '</div><div class="btns"><button type="button" class="cta"' + (!inn && joinOpen ? ' data-join="' + esc(t.id) + '"' : '') + '>' + cta + '</button></div></div>';
   }
   window.__tlRefresh=function(){sig='';render();};
+  // 📅 havola startapp=cal_<id>: Turnir → Kalendar ochiladi va shu turnir oynasi chiqadi (tcal.js)
+  (function () {
+    var sp = ''; try { sp = (window.Telegram.WebApp.initDataUnsafe || {}).start_param || ''; } catch (e) {}
+    try { sp = sp || new URLSearchParams(location.search).get('tgWebAppStartParam') || ''; } catch (e) {}
+    var q = /^cal_([0-9a-f]{4,16})$/.exec(sp), n = 0; if (!q || /[?&](room|emb)=/.test(location.search)) return;
+    try { if (sessionStorage.getItem('calLink') === sp) return; } catch (e) {}
+    var iv = setInterval(function () {
+      if (++n > 60 || document.getElementById('rcFrameOv')) return clearInterval(iv);
+      if (n < 3 || !window.lbNav || !St() || !St().me) return;
+      if (!g('tlTabs') || !g('tlTabs').offsetParent) { window.lbNav.open('t'); return; }
+      if (tab !== 'cal') { g('tlTabs').querySelector('[data-tb=cal]').click(); return; }
+      if (window.tcalOpen && window.tcalOpen(q[1])) { clearInterval(iv); try { sessionStorage.setItem('calLink', sp); } catch (e) {} }
+    }, 500);
+  })();
   function render() {
     var bx = g('lbT'); if (!bx) return;
     if (!bx.classList.contains('tlOn')) bx.classList.add('tlOn');
@@ -741,7 +755,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     try { annCheck(allT, u); } catch (e) {}
     if(category!=='group'){var gaBtn=g('tlAdd');if(gaBtn){gaBtn.style.display='';gaBtn.textContent='➕ Yaratish';}}
     if (tab === 'cal' && category === 'all') {   // 📅 Kalendar (tcal.js)
-      if (!window.tcalHtml && !document.querySelector('script[src^="/tcal.js"]')) { var tcs = document.createElement('script'); tcs.src = '/tcal.js?v=1'; document.head.appendChild(tcs); }
+      if (!window.tcalHtml && !document.querySelector('script[src^="/tcal.js"]')) { var tcs = document.createElement('script'); tcs.src = '/tcal.js?v=2'; document.head.appendChild(tcs); }
       var ch = window.tcalHtml ? window.tcalHtml(allT.filter(function (t) { return inList(t, 'all'); }), u) : '<div class="e">Yuklanmoqda…</div>';
       if (sig !== 'cal|' + ch) { lsE.innerHTML = ch; sig = 'cal|' + ch; } return;
     }

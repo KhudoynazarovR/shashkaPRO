@@ -36,7 +36,7 @@
     var curRoom = "";
     // ?room= (o'yinga o'tish) Telegram start_param dan ustun: aks holda eski havola/turnir havolasi o'yinni bosib ketadi
     if (q.get("room")) curRoom = q.get("room");
-    else if (startParam && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|perf$|pchat$|pc_|pt_)/.test(startParam)) curRoom = startParam;
+    else if (startParam && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|perf$|pchat$|pc_|pt_|cal_)/.test(startParam)) curRoom = startParam;
     // havola orqali kirish: startapp=lbt_<turnir> / lbs_<sians> yoki ?t= / ?s=
     var linkTid = "", linkSid = "", linkFid = "";
     if (/^lbt_/.test(curRoom)) { var _tp = curRoom.slice(4), _rm = _tp.match(/^(.+)_r(\d{3,15})$/); if (_rm) { _tp = _rm[1]; window.__tRefInv = _rm[2]; } linkTid = _tp; curRoom = ""; window.__tvLinkTid = linkTid; }
@@ -373,7 +373,7 @@
     function onMsg(m) {
       if (m.type && m.type.charAt(0) === "p" && m.type.charAt(1) === "c") { if (m.type === "pcNew") { if (window.pcNew) window.pcNew(m); return; } if (window.pcOnMsg) window.pcOnMsg(m); return; }   // 💬 umumiy chat (pchatui.js)
       if (m.type === "spGuestExpired" && window.spGuestExpired) { window.spGuestExpired(); return; }
-      if (m.type === "lbCal") { if (window.tcCalIn) window.tcCalIn(m.list); return; }   // 📅 turnir kalendari (tcal.js)
+      if (m.type === "lbCal") { if (window.tcCalIn) window.tcCalIn(m); return; }   // 📅 turnir kalendari (tcal.js)
       if (m.type === "roomLive") { if (window.__lvLive) window.__lvLive(m); return; }   // 🟢 «Jonli stollar»
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; if (Array.isArray(m.players)) plCache = { at: Date.now(), me: m.me, p: m.players }; refreshPresence(); }
@@ -771,11 +771,12 @@
           fb: function () { shareLinkPlain(prefix, qp, id, text); },
           timer: setTimeout(function () { var p = pendingShare; pendingShare = null; if (p) p.fb(); }, 6000)
         };
-        sendMsg({ type: "lbShare", kind: prefix === "lbt_" ? "t" : "s", id: id });
+        sendMsg({ type: "lbShare", kind: prefix === "lbt_" ? "t" : prefix === "cal_" ? "c" : "s", id: id });
         return;
       }
       shareLinkPlain(prefix, qp, id, text);
     }
+    window.lbShareCal = function (id, text) { shareLink("cal_", "c", id, text); };   // kalendar (tcal.js)
     function shareLinkPlain(prefix, qp, id, text) {
       if (!S.me?.adm && (prefix === 'lbt_' || (prefix === 'lbs_' && (S.simuls||[]).some(x=>String(x.id)===String(id)&&x.master)))) return;
       var base = window.TG_APP_LINK || ""; // masalan: "https://t.me/BOT_USERNAME/APP_NAME"
