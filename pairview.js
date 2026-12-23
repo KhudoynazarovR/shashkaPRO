@@ -86,7 +86,7 @@ function inviteBox(t){return invites(t).map(i=>i.to===uid()
 function myBoards(t){const m=myMatch(t);if(!m)return '';return m.boards.map((b,j)=>{const my=[b.whiteUid,b.blackUid].includes(uid());return '<div class="f pvw"><span class="gr">'+(j+1)+'-doska: '+E(b.whiteUid===uid()?'Siz':b.white)+' va '+E(b.blackUid===uid()?'Siz':b.black)+'</span><b class="'+(b.result?'ok':'li')+'">'+(b.result?b.result.join(':'):my?'Sizning o‘yiningiz':'O‘ynalmoqda')+'</b></div>';}).join('');}
 const mySeat=t=>(t.seats||[]).some(x=>x.uid===uid());
 const table=(p,free)=>'<span class="two st">'+av(p)+free+'</span>';
-function seats(t,max){const l=(t.seats||[]).filter(x=>x.uid!==uid());if(!l.length)return '';return '<div class="li" style="font-weight:600;margin-bottom:4px">Sherik kutmoqda: '+l.length+' kishi</div>'+l.slice(0,max).map(x=>'<div class="f pvw">'+table(x,'<span class="av pve" role="button" tabindex="0" aria-label="'+E(x.name)+' yoniga o‘tirish" data-pv="sit" data-x="'+E(t.id+'|'+x.uid)+'">+</span>')+'<div class="gr"><b>'+E(x.name)+'</b><div class="m">'+x.elo+(x.on?' · onlayn':'')+'</div></div>'+B('sit','O‘tirish','g',t.id+'|'+x.uid)+'</div>').join('')+(l.length>max?B('mate','Yana '+(l.length-max)+' kishi','t',t.id):'')+'<div style="height:8px"></div>';}
+function seats(t,max){const l=(t.seats||[]).filter(x=>x.uid!==uid());if(!l.length)return '';return '<div class="li" style="font-weight:600;margin-bottom:4px">Sherik kutmoqda: '+l.length+' kishi</div>'+l.slice(0,max).map(x=>'<div class="f pvw">'+table(x,'<span class="av pve" role="button" tabindex="0" aria-label="'+E(x.name)+' bilan sherik bo‘lish" data-pv="sit" data-x="'+E(t.id+'|'+x.uid)+'">+</span>')+'<div class="gr"><b>'+E(x.name)+'</b><div class="m">'+x.elo+(x.on?' · onlayn':'')+'</div></div>'+B('sit','Sherik bo‘lish','g',t.id+'|'+x.uid)+'</div>').join('')+(l.length>max?B('mate','Yana '+(l.length-max)+' kishi','t',t.id):'')+'<div style="height:8px"></div>';}
 // Karta va turnir sahifasida bir xil: holat, vaqt va asosiy tugma
 function stateBox(t,page){
  const p=mine(t),act=t.teams.filter(x=>!x.out).length,out=invites(t).some(i=>i.from===uid());let h='';
@@ -112,7 +112,7 @@ function stateBox(t,page){
 function card(t){
  let h='<div class="pvk '+(mine(t)?'me':'')+'">'+(t.status==='cancelled'?'':hero(t))+'<div class="pvi"><div class="h">'+E(t.name)+'</div><div class="m">'+info(t)+'</div>'+prize(t);
  if(t.status==='finished')h+='<div style="margin:10px 0 6px">'+t.teams.filter(x=>!x.out&&x.played).slice(0,3).map((x,i)=>'<div class="f pvw"><b class="m" style="width:16px">'+(i+1)+'</b>'+duo(x).replace('"two ','"two s ')+'<span class="gr" style="font-weight:600">'+E(label(x))+'</span><b>'+x.points+'</b></div>').join('')+'</div>'+B('open','Shohsupa va natijalar','w p',t.id+'|jad');
- else h+=stateBox(t)+(t.status==='cancelled'?'<div>':'<div class="f" style="margin-top:10px">'+B('open',t.status==='reg'?'Juftliklar':'Jadval','gr',t.id+'|jad|1')+B('open','Ko‘rish','gr',t.id+'|'+(t.status==='reg'?'jad':'jon'))+B('open','Chat','gr',t.id+'|chat'))+'</div>';
+ else h+=stateBox(t)+(t.status==='cancelled'?'<div>':'<div class="f" style="margin-top:10px">'+B('open',t.status==='reg'?'Juftliklar':'Jadval','gr',t.id+'|jad|1')+B('open','Ko‘rish','gr',t.id+'|'+(t.status==='reg'?'jad':'jon'))+B('open','Chat','gr',t.id+'|chat')+(adm()&&t.joinOpen?'</div><div class="f" style="margin-top:8px">'+B('ann','E’lon qilish','p gr',t.id):''))+'</div>';
  return h+'</div></div>';
 }
 window.spPairCards=function(tab){const d=data();if(!d)return [];const fin=['finished','cancelled'];return d.events.filter(x=>tab==='fin'?fin.includes(x.status):!fin.includes(x.status)).reverse();};
@@ -165,7 +165,7 @@ function pageEv(){
  let h='<div class="f" style="flex-wrap:wrap"><span class="gr m" style="min-width:150px">'+info(t)+(t.berserk?' · berserk':'')+(t.fire?' · ketma-ket g‘alaba 2×':'')+'</span>'+(reg?B('bell',d?.remind?'Eslatma yoqilgan':'Eslatma','',t.id):'')+B('share',V.sent?'Nusxalandi':'Ulashish','',t.id)+'</div>'+prize(t);
  if(t.status!=='finished')h+='<div class="pvk '+(mine(t)?'me':'')+'">'+hero(t)+'<div class="pvi">'+stateBox(t,true)+'</div></div>';
  if(adm()&&t.status==='blocked')h+='<div class="f">'+B('resume','Davom ettirish','p gr',t.id)+B('cancel','Bekor qilish','r gr',t.id)+'</div>';
- else if(adm()&&reg)h+=B('cancel','Turnirni bekor qilish','r',t.id);
+ else if(adm()&&(reg||t.joinOpen))h+='<div class="f">'+B('ann','E’lon qilish','p gr',t.id)+(reg?B('cancel','Bekor qilish','r gr',t.id):'')+'</div>';
  h+='<div class="seg">'+seg('tab',[['jad',reg?'Juftliklar':'Jadval'],['nat','Natijalar'],['jon','Jonli'],['chat','Chat']],V.tab)+'</div>'+(V.tab==='nat'?tabResults(t,d):V.tab==='jon'?tabLive(t,d):V.tab==='chat'?tabChat(d):tabTable(t));
  return {top:head(t.name),body:h,foot:V.tab==='chat'?'<div class="f" style="max-width:596px;margin:0 auto"><input id="pvMsg" class="gr" maxlength="200" placeholder="Xabar yozing" aria-label="Xabar yozing" autocomplete="off">'+B('say','Yuborish','g',t.id)+'</div>':''};
 }
@@ -193,7 +193,7 @@ function make(){
  send({type:'lbPairCreate',requestId:r,kind:F.kind,name:F.name.trim(),startAt,tc:min+'+'+sec,rounds:+F.rounds,duration:+F.dur,pos:F.pos,prize:+F.prize||0,places:+F.places||0,berserk:!!F.berserk,fire:!!F.fire});note('');
 }
 function pageGrp(){
- const g=V.groups;return {top:head('Guruhga yuborish','ev'),body:!g?'<div class="em">Guruhlar yuklanmoqda…</div>':!g.length?'<div class="em">Bot admin bo‘lgan guruh topilmadi</div>':'<div class="m" style="margin-bottom:4px">Shohsupa rasmi yuboriladigan joylarni belgilang</div>'+g.map(x=>'<div class="f pvw"><span class="gr">'+E(x.title)+'</span>'+B('pick',V.pick[x.id]?'Tanlandi':'Tanlash',V.pick[x.id]?'p':'',x.id)+'</div>').join(''),foot:g?.length?B('sendgrp','Yuborish','w g'):''};
+ const g=V.groups,an=V.gm==='ann';return {top:head(an?'E’lon qilish':'Guruhga yuborish','ev'),body:(an?'<div class="pvk"><div class="pvi"><b>Bot a’zolari</b><div class="m" style="margin:3px 0 10px">'+(g?V.members+' kishiga':'Hammaga')+' bot orqali shaxsiy taklif boradi</div>'+B('invall','A’zolarga yuborish','w p')+'</div></div><b>Guruhlar va kanal</b>':'')+(!g?'<div class="em">Guruhlar yuklanmoqda…</div>':!g.length?'<div class="em">Bot admin bo‘lgan guruh topilmadi</div>':'<div class="m" style="margin:4px 0">'+(an?'Rasmli e’lon':'Shohsupa rasmi')+' yuboriladigan joylarni belgilang</div>'+g.map(x=>'<div class="f pvw"><span class="gr">'+E(x.title)+'</span>'+(x.sent?'<span class="ok">Yuborilgan</span>':B('pick',V.pick[x.id]?'Tanlandi':'Tanlash',V.pick[x.id]?'p':'',x.id))+'</div>').join('')),foot:g?.length?B('sendgrp','Yuborish','w g'):''};
 }
 
 // ---------- chizish: faqat o'zgargan bo'lak almashtiriladi, yozayotgan maydon saqlanadi
@@ -226,13 +226,15 @@ window.spPairOpen=function(id,manage){
 };
 window.spPairNew=function(){if(!adm()||!data())return;const a=window.spPairCards()[0];if(a){show('ev',a.id,'jad');return note('Avval shu turnir tugashi kerak, keyin yangisini yaratasiz.',true);}F=F||form();show('new','');};
 window.spPairMsg=function(m){
+ if(!m.detail){const ov=$('spPair');for(const n of ov?[ov.querySelector('.bdy'),ov.querySelector('.ft')]:[])if(n.querySelector('button')&&V.scr!=='new'&&V.scr!=='mate')n.__h=null;} // «Yuborilmoqda…» yozuvi qolib ketmasin
  if(m.detail){if(m.tid===V.tid){V.det=m.detail;render();}return;}
  if(m.action==='lbPairDetail')return;
  if(m.action==='lbPairCreate'){if(m.requestId!==V.req)return;V.busy=false;if(!m.error){F=null;show('ev',m.tid,'jad');return note('Turnir yaratildi.');}}
- if(m.groups){V.groups=m.groups;return render();}
+ if(m.note){V.pick={};note(m.note);return cmd('lbPairGroups',m.tid,{mode:'ann'});}
+ if(m.groups){V.groups=m.groups;V.members=m.members||0;return render();}
  if(m.sent){V.scr='ev';return note(m.sent+' ta joyga yuborildi.');}
  if(m.error&&!V.on){window.lbToast?window.lbToast(m.error):alert(m.error);return;}
- const ok={lbPairCancelEvent:'Turnir bekor qilindi.',lbPairResume:'Turnir davom ettirildi.',lbPairInvite:'Taklif yuborildi. Sherigingiz 5 daqiqa ichida javob berishi kerak.',lbPairLeave:'Juftlikdan chiqdingiz.',lbPairKick:'Juftlik chiqarildi.',lbPairSeat:'Stol ochildi. Kimdir o‘tirsa, juftligingiz tayyor bo‘ladi.',lbPairSit:'Juftligingiz tayyor.'}[m.action]||'';
+ const ok={lbPairCancelEvent:'Turnir bekor qilindi.',lbPairResume:'Turnir davom ettirildi.',lbPairInvite:'Taklif yuborildi. Sherigingiz 5 daqiqa ichida javob berishi kerak.',lbPairLeave:'Juftlikdan chiqdingiz.',lbPairKick:'Juftlik chiqarildi.',lbPairSeat:'Stol ochildi. Kimdir sherik bo‘lsa, juftligingiz tayyor bo‘ladi.',lbPairSit:'Juftligingiz tayyor.'}[m.action]||'';
  if((m.action==='lbPairInvite'||m.action==='lbPairSit')&&!m.error)V.scr='ev';
  if(m.action==='lbPairPodium'&&m.error)V.busy=false;
  note(m.error||ok,!!m.error);tick();
@@ -259,9 +261,11 @@ document.addEventListener('click',function(e){
  if(a==='del'){if(confirm('Xabar o‘chirilsinmi?'))cmd('lbPairChatDel',V.tid,{mid:x});return;}
  if(a==='set'){const [k,v]=x.split(':');F[k]=k==='day'?+v:k==='berserk'||k==='fire'?v==='1':v;if(k==='kind'){F.berserk=F.fire=v==='arena';F.min=v==='arena'?'3':'5';F.sec=v==='arena'?'2':'3';}document.activeElement?.blur?.();shown='';const sc=$('spPair').querySelector('.sc'),y=sc.scrollTop;render();sc.scrollTop=y;return;}
  if(a==='make')return make();
- if(a==='grp'){V.scr='grp';V.groups=null;V.pick={};render();return cmd('lbPairGroups',V.tid);}
+ if(a==='grp'){V.gm='pod';V.scr='grp';V.groups=null;V.pick={};render();return cmd('lbPairGroups',V.tid);}
+ if(a==='ann'){V.gm='ann';V.groups=null;V.pick={};show('grp',x);return cmd('lbPairGroups',x,{mode:'ann'});}
+ if(a==='invall'){if(confirm('Turnir taklifi botdagi '+(V.members||'barcha')+' a’zoga yuborilsinmi?')){b.textContent='Yuborilmoqda…';cmd('lbPairInviteAll',V.tid);}return;}
  if(a==='pick'){V.pick[x]=!V.pick[x];return render();}
- if(a==='sendgrp'){const ids=Object.keys(V.pick).filter(k=>V.pick[k]);if(!ids.length)return note('Kamida bitta guruhni tanlang',true);b.textContent='Yuborilmoqda…';return cmd('lbPairPodium',V.tid,{ids});}
+ if(a==='sendgrp'){const ids=Object.keys(V.pick).filter(k=>V.pick[k]);if(!ids.length)return note('Kamida bitta guruhni tanlang',true);b.textContent='Yuborilmoqda…';return cmd(V.gm==='ann'?'lbPairAnnounce':'lbPairPodium',V.tid,{ids});}
 },true);
 document.addEventListener('input',function(e){const i=e.target;if(i.id==='pvQ'){V.q=i.value;const l=$('pvMates');if(l)put(l,mateList());}else if(i.dataset?.f&&F&&i.closest('#spPair')){F[i.dataset.f]=i.value;const p=$('pvPrev');if(p)p.innerHTML=prev();if(V.note){V.note='';put($('spPair').querySelector('.nt'),'');}}});
 document.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.pvx [role=button]')){e.preventDefault();e.target.click();}else if(e.target.id==='pvMsg'&&e.key==='Enter'){e.preventDefault();$('spPair').querySelector('[data-pv=say]')?.click();}else if(e.key==='Escape'&&V.on&&!$('rcFrameOv'))close();});

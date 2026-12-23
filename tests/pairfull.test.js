@@ -100,3 +100,10 @@ test('open table: a lone player is visible, first to sit becomes the partner',()
  act('u2','lbPairSeat');f.join(id,'u2','u3');assert.equal(f.ev('u4').seats.length,0);f.go(601000);
  act('u4','lbPairSeat');act('u5','lbPairSit',{uid:'u4'});assert.equal(f.ev().teams.length,3);
 });
+test('announcement data: open list only, remembers sent places, links to the pair cup, cancel cleans up',()=>{
+ const gone=[],f=fix(4,{cancelled:t=>gone.push({...t.annGrp})}),id=f.create({kind:'arena',duration:60,prize:1000,places:3}),p=f.s.promo(id),tp=require('../tposter');
+ assert.equal(p.pair,true);assert.equal(p.endAt,p.startAt+3600000);p.annSentTo.g1=7;p.annGrp.g1=7;assert.equal(f.s.promo(id).annSentTo.g1,7);p.mark();assert.equal(f.s.promo(id).invitedAt,f.T.t);
+ assert.match(tp.joinKb(p).inline_keyboard[0][0].url,new RegExp('startapp=pt_'+id+'$'));assert.match(tp.joinKb({id:'x'}).inline_keyboard[0][0].url,/startapp=lbt_x$/);assert.match(tp.pairCap(p),/1 000 tanga/);
+ f.join(id,'u0','u1');assert.equal(p.entered('u0'),true);assert.equal(p.entered('u2'),false);
+ f.s.action('u0',true,{type:'lbPairCancelEvent',tid:id});assert.deepEqual(gone,[{g1:7}]);assert.throws(()=>f.s.promo(id),/yopilgan/);
+});

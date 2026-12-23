@@ -18,7 +18,7 @@ function dayStr(t) { const d = tz(t); return DAYS[d.getUTCDay()] + ', ' + d.getU
 function tcCat(tc) { const m = /^([\d.]+)\+(\d+)/.exec(String(tc || '')); if (!m) return ''; const e = +m[1] * 60 + +m[2] * 40; return e < 180 ? 'Bullet' : e < 480 ? 'Blits' : 'Rapid'; }
 function tcTxt(tc) { const m = /^([\d.]+)\+(\d+)$/.exec(String(tc || '')); if (!m) return String(tc || ''); const b = +m[1]; const bs = b === 0.25 ? '¼' : b === 0.5 ? '½' : b === 0.75 ? '¾' : b === 1.5 ? '1½' : String(b); return bs + '+' + m[2]; }
 const MIXN = { mm: '🧠 Xotira', sh: '⚫ Shashka', ug: '🏁 Ugolki', chess: '♟ Shaxmat', go: '⚪ Go', gomoku: '⭕ Gomoku', pod: '🔄 Poddavki' };
-function kindTxt(t) { return t.mix ? 'Miks' : t.type === 'arena' ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'; }
+function kindTxt(t) { return t.pair ? '2×2 ' + (t.type === 'arena' ? 'Arena' : 'Swiss') : t.mix ? 'Miks' : t.type === 'arena' ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'; }
 function sharp() { try { return require('sharp'); } catch (e) { return null; } }
 async function png(svg) { const sh = sharp(); if (!sh) return null; try { return await sh(Buffer.from(svg)).png().toBuffer(); } catch (e) { console.log('[tposter] png', e.message); return null; } }
 async function tg(method, params) {
@@ -97,7 +97,7 @@ function annSvg(t) {
     }
   }
   // yuqori belgi va sarlavha
-  const tagTxt = t.rec ? 'HAFTALIK TURNIR' : 'YANGI TURNIR';
+  const tagTxt = t.pair ? 'JUFTLIKLAR TURNIRI' : t.rec ? 'HAFTALIK TURNIR' : 'YANGI TURNIR';
   const tagW = 60 + tagTxt.length * 17;
   s += '<rect x="' + (CX - tagW / 2) + '" y="88" width="' + tagW + '" height="52" rx="26" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.35)" stroke-width="2"/>';
   s += '<text x="' + CX + '" y="124" font-family="' + F + '" font-size="24" font-weight="900" fill="#fff" text-anchor="middle" letter-spacing="3">' + tagTxt + '</text>';
@@ -229,8 +229,18 @@ function resSvg(t, st, regs, pay) {
   return s + '</svg>';
 }
 // ---------- e'lon
-function joinKb(t) { return { inline_keyboard: [[{ text: '▶️ Turnirga qo‘shilish', url: APP() + '?startapp=lbt_' + t.id }]] }; }
+function joinKb(t) { return { inline_keyboard: [[{ text: '▶️ Turnirga qo‘shilish', url: APP() + '?startapp=' + (t.pair ? 'pt_' : 'lbt_') + t.id }]] }; }
+// 👥 juftliklar turniri matni: guruh e'loni va a'zolarga taklif uchun bir xil
+function pairCap(t) {
+  const live = t.status === 'running', L = ['👥 <b>' + h(t.name) + '</b>', live ? 'Turnir boshlandi, hali qo‘shilish mumkin!' : 'Juftliklar turniriga taklif!', ''];
+  if (live && t.endAt) L.push('⌛ Tugashiga: <b>' + Math.max(1, Math.round((t.endAt - Date.now()) / 60000)) + ' daqiqa</b>');
+  else if (!live) L.push('🕒 Boshlanish: <b>' + dayStr(t.startAt) + ', ' + hm(t.startAt) + '</b> (Toshkent)');
+  L.push('⏱ Vaqt nazorati: <b>' + h(t.tc) + '</b>', '🎯 ' + (t.type === 'arena' ? 'Arena, ' + t.durationMin + ' daqiqa' : 'Swiss, ' + t.rounds + ' tur'));
+  if (t.prize > 0) L.push('💰 Sovrin: <b>' + fmt(t.prize) + ' tanga</b>, ' + t.places + ' ta o‘ringa');
+  return L.concat('', 'Ikki kishi bir jamoa. Sherigingiz bo‘lmasa, stol oching: sherik topiladi.').join('\n');
+}
 function annCap(t) {
+  if (t.pair) return pairCap(t);
   let c = '🏆 <b>' + h(t.name) + '</b>\n\n📅 ' + dayStr(t.startAt) + ' · ' + hm(t.startAt) + (t.endAt ? '–' + hm(t.endAt) : '') + '\n';
   c += t.mix ? '🔀 Miks: ' + t.mix.map(g => MIXN[g] || g).join(' → ') + '\n' : '⚡ ' + kindTxt(t) + ' · ' + tcTxt(t.tc) + ' ' + tcCat(t.tc) + ' · ' + (t.pos === 'idf' ? 'IDF 780 pozitsiyalari' : 'standart pozitsiya') + '\n';
   c += (t.rated === false ? '🤝 Reytingsiz' : '⭐ Reytingli') + '\n';
@@ -298,7 +308,7 @@ async function postToGroups(t, groups, buf, caption, kb, announcement = false) {
         : await sendPhoto(group, buf, caption, kb, extra);
       if (!res?.ok || !res.result) continue;
       fileId ||= res.result.photo?.at(-1)?.file_id || '';
-      if (announcement) { (t.annGrp ||= {})[group] = res.result.message_id; const q=require('./groupcleanup.js').get(); if(q){q.track(group,res.result.message_id,{kind:'announcement',tour:String(t.id),due:t.finishedAt?t.finishedAt+86400000:null});q.flush();} }
+      if (announcement) { (t.annGrp ||= {})[group] = res.result.message_id; const q=require('./groupcleanup.js').get(); if(q){q.track(group,res.result.message_id,{kind:'announcement',tour:String(t.id),due:t.pair?t.startAt+(t.durationMin||180)*60000+86400000:t.finishedAt?t.finishedAt+86400000:null});q.flush();} }
     } catch (e) { console.log('[tposter] guruh', group, e.message); }
   }
 }
@@ -506,7 +516,7 @@ async function announceTo(t, ids) {
     if (t.annSentTo[g]) { out.push({ id: g, ok: false, why: 'yuborilgan' }); continue; }
     try {
       const r = await sendPhoto(g, buf, annCap(t), joinKb(t));
-      if (r && r.ok && r.result) { t.annSentTo[g] = r.result.message_id; t.annGrp = t.annGrp || {}; t.annGrp[g] = r.result.message_id; const q=require('./groupcleanup.js').get();if(q){q.track(g,r.result.message_id,{kind:'announcement',tour:String(t.id),due:t.finishedAt?t.finishedAt+86400000:null});q.flush();} out.push({ id: g, ok: true }); }
+      if (r && r.ok && r.result) { t.annSentTo[g] = r.result.message_id; t.annGrp = t.annGrp || {}; t.annGrp[g] = r.result.message_id; const q=require('./groupcleanup.js').get();if(q){q.track(g,r.result.message_id,{kind:'announcement',tour:String(t.id),due:t.pair?t.startAt+(t.durationMin||180)*60000+86400000:t.finishedAt?t.finishedAt+86400000:null});q.flush();} out.push({ id: g, ok: true }); }
       else out.push({ id: g, ok: false, why: (r && r.description) || 'xato' });
     } catch (e) { out.push({ id: g, ok: false, why: e.message }); }
   }
@@ -574,4 +584,4 @@ async function sponsorSend(t, sp, top) {
   } catch (e) { console.log('[tposter] homiy', e.message); return null; }
 }
 
-module.exports = { _podium: podiumPng, _formOf: formOf, _posterName: posterName, sponsorSvg, sponsorSend, announceTo, hvbResPng, hvbResult, cancelAnn, hvbPng, isHvb, announce, result, annSvg, resSvg, png, dayStr, hm };
+module.exports = { pairCap, joinKb, _podium: podiumPng, _formOf: formOf, _posterName: posterName, sponsorSvg, sponsorSend, announceTo, hvbResPng, hvbResult, cancelAnn, hvbPng, isHvb, announce, result, annSvg, resSvg, png, dayStr, hm };
