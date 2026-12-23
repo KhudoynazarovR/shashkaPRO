@@ -27,6 +27,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | AI/mahalliy doska | `appmain.js` + `app.css` + `index.html` |
 | Doska rangi/toshlar skini (`BOARDS`, Feruza, Oltin…) | `skin.js` |
 | Bepul LiDraughts donalari (4 ta PNG, SVG manbalari va litsenziya) | `builtin-pieces.js`, `public/pieces/lidraughts/`; tanlash: `shop.js`, `skin.js`, `roomclient.js` |
+| Tosh do'konidagi 14 ta tayyor to'plam (bir marta bazaga qo'shiladi, `store.db.shopSeeded`; yangi to'plam — `SETS` ga qator va `<slug>-w/b/wk/bk.webp`) | `shopseed.js`, `public/pieces/shop/` |
 | Doska mavzulari (`data-th`: classic, edeon…) | `app.css`, `edeon` — `appmain.js` ichida |
 | Profil | `profile.js` · Reytinglar | `ratings.js` |
 | Turnirlar ro'yxati / ko'rinishi | `tlist.js`, `tview.js`, `tarena.js` |

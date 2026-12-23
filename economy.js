@@ -6,6 +6,7 @@ const store = require('./store');
 const { verifyInitData } = require('./auth');
 const guests = require('./guests');
 const builtinPieces = require('./builtin-pieces');
+require('./shopseed').init(store);
 setTimeout(() => { try { require('./pztour.js').init(store); } catch (e) { console.log('[pzt init]', e.message); } }, 3000);
 setTimeout(() => { try { require('./quests.js').init(store); } catch (e) { console.log('[quests init]', e.message); } }, 4000);
 setTimeout(() => { try { require('./leagues.js').init(store); } catch (e) { console.log('[leagues init]', e.message); } }, 4500);
