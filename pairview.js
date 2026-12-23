@@ -137,7 +137,7 @@ function meBox(t){
 function card(t){
  let h='<div class="pvk '+(mine(t)?'me':'')+'">'+(t.status==='cancelled'?'':hero(t))+'<div class="pvi"><div class="f"><div class="h gr">'+E(t.name)+'</div>'+(t.prize?'<b>'+coin(t.prize)+'</b>':'')+'</div><div class="m">'+info(t)+(t.prize?' · '+t.places+' ta sovrin':'')+'</div>';
  if(t.status==='finished')h+='<div style="margin:10px 0 6px">'+t.teams.filter(x=>!x.out&&x.played).slice(0,3).map((x,i)=>'<div class="f pvw"><b class="m" style="width:16px">'+(i+1)+'</b>'+duo(x).replace('"two ','"two s ')+'<span class="gr" style="font-weight:600">'+E(label(x))+'</span><b>'+x.points+'</b></div>').join('')+'</div>'+B('open','Shohsupa va natijalar','w p',t.id+'|jad');
- else h+=stateBox(t)+B('open','Kirish',myGame(t)?'w':'w g',t.id+'|jad');
+ else h+=stateBox(t)+((t.seats||[]).some(x=>x.uid===uid())&&!mine(t)?'<div class="m" style="margin:6px 0;color:#4ade80">Stolingiz ochiq · sherik kutilmoqda</div>':'')+B('open','Kirish',myGame(t)?'w':'w g',t.id+'|jad');
  return h+'</div></div>';
 }
 window.spPairCards=function(tab){const d=data();if(!d)return [];const fin=['finished','cancelled'];return d.events.filter(x=>tab==='fin'?fin.includes(x.status):!fin.includes(x.status)).reverse();};
