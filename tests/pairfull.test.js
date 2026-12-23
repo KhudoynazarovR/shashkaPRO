@@ -1,0 +1,82 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{createService,shares}=require('../pairtour'),S=require('../pairswiss');
+function fix(n=8,o={}){
+ const T={t:1e12},us=Object.fromEntries(Array.from({length:n},(_,i)=>['u'+i,{name:'U'+i,elo:1500-i*10}])),map=new Map(),paid={},off=new Set(),busy=new Set(),dms=[],idles=[];
+ const rooms={restore:()=>true,get:i=>map.get(i),create:(id,x)=>{const r={id,plies:0,berserk:{white:false,black:false},...x};map.set(id,r);return r;},simulView:r=>({bd:'0'.repeat(64),clock:{white:1,black:1},turn:'white',clockRunning:true})};
+ const store={db:{},users:()=>us,isReady:()=>true,save(){}};
+ const deps={store,rooms,now:()=>T.t,eligible:u=>!!us[u],blocked:()=>false,available:u=>!busy.has(u),online:u=>!off.has(u),pay:(u,a)=>{paid[u]=(paid[u]||0)+a;return true;},dm:(u)=>dms.push(u),idle:b=>idles.push(b.roomId),...o};
+ const s=createService(deps);
+ const f={T,s,map,paid,off,busy,dms,idles,store,deps,ev:u=>s.snapshot(u||'u0').events.at(-1),
+  create:x=>s.action('u0',true,{type:'lbPairCreate',name:'Kubok',tc:'5+3',rounds:3,startAt:T.t+600000,...x}),
+  join:(id,a,b)=>{const i=s.action(a,false,{type:'lbPairInvite',tid:id,uid:b});return s.action(b,false,{type:'lbPairRespond',tid:id,id:i,accept:true});},
+  go:ms=>{for(let k=0;k<ms;k+=1000){T.t+=1000;s.tick();}},
+  live:()=>[...map.values()].filter(r=>!r.finished),
+  end:(r,w,x={})=>{Object.assign(r,{finished:true,winner:w,plies:40,...x});s.onFinish(r);}};
+ return f;
+}
+test('shares: every place splits evenly between two partners and never exceeds the fund',()=>{for(let n=1;n<=10;n++){const a=shares(5000,n);assert.equal(a.length,n);assert.ok(a.reduce((x,y)=>x+y*2,0)<=5000);assert.ok(a.every((x,i)=>!i||x<=a[i-1]));}assert.deepEqual(shares(5000,5),[875,625,450,325,225]);});
+test('swiss: full cup pays prizes once and exposes rounds, podium',()=>{
+ const f=fix(),id=f.create({prize:1000,places:2});for(let i=0;i<8;i+=2)f.join(id,'u'+i,'u'+(i+1));
+ f.go(601000);
+ for(let r=1;r<=3;r++){assert.equal(f.ev().round,r);assert.equal(f.live().length,4);for(const x of f.live()){const w=Math.min(+x.white.uid.slice(1),+x.black.uid.slice(1))===+x.white.uid.slice(1)?'white':'black';f.end(x,w);}f.go(25000);}
+ const e=f.ev();assert.equal(e.status,'finished');assert.deepEqual(e.teams[0].players.map(p=>p.uid),['u0','u1']);assert.equal(e.teams[0].points,6);
+ assert.deepEqual(f.paid,{u0:300,u1:300,[e.teams[1].players[0].uid]:200,[e.teams[1].players[1].uid]:200});
+ f.go(5000);assert.equal(f.paid.u0,300);
+ const d=f.s.action('u5',false,{type:'lbPairDetail',tid:id});assert.equal(d.rounds.length,3);assert.equal(f.s.podium(id).top[0].prize,300);
+});
+test('too few pairs: start moves by ten minutes once, then cancels',()=>{
+ const f=fix(4),id=f.create();f.join(id,'u0','u1');f.go(601000);let e=f.ev();assert.equal(e.status,'reg');assert.ok(Math.abs(e.startAt-f.T.t-600000)<=1000);assert.ok(e.firstAt);
+ f.join(id,'u2','u3');f.go(601000);assert.equal(f.ev().status,'running');
+ const g=fix(4),j=g.create();g.join(j,'u0','u1');g.go(1202000);assert.equal(g.ev().status,'cancelled');
+});
+test('absent pair loses its round, tournament goes on, repeated absence removes it',()=>{
+ const f=fix(6),id=f.create({rounds:5});f.join(id,'u0','u1');f.join(id,'u2','u3');f.join(id,'u4','u5');f.go(601000);
+ for(let r=0;r<5&&f.ev().status==='running';r++){
+  for(const x of f.live()){const lateW=['u4','u5'].includes(x.white.uid),lateB=['u4','u5'].includes(x.black.uid);if(lateW||lateB)f.end(x,lateW?'black':'white',{reason:'noshow',plies:0});else f.end(x,'draw');}
+  f.off.add('u4');f.go(90000);
+ }
+ const e=f.ev();assert.notEqual(e.status,'blocked');const p=e.teams.find(t=>t.players[0].uid==='u4');assert.equal(p.out,true);
+});
+test('busy player does not stop the cup: pair skips the round with zero',()=>{
+ const f=fix(6),id=f.create();f.join(id,'u0','u1');f.join(id,'u2','u3');f.join(id,'u4','u5');f.busy.add('u4');f.go(601000);assert.equal(f.ev().round,0);f.go(61000);
+ assert.equal(f.ev().round,1);assert.equal(f.live().length,2);const d=f.s.action('u0',false,{type:'lbPairDetail',tid:id});assert.equal(d.rounds[0].missed.length,1);assert.equal(f.ev().teams.find(t=>t.players[0].uid==='u4').points,0);
+});
+test('late pair joins swiss before the last round with zero for past rounds',()=>{
+ const f=fix(6),id=f.create();f.join(id,'u0','u1');f.join(id,'u2','u3');f.go(601000);assert.equal(f.ev().joinOpen,true);f.join(id,'u4','u5');
+ for(const x of f.live())f.end(x,'white');f.go(25000);assert.equal(f.ev().round,2);assert.equal(f.ev().teams.length,3);
+ for(const x of f.live())f.end(x,'white');f.go(25000);assert.equal(f.ev().round,3);assert.equal(f.ev().joinOpen,false);
+});
+test('leaving is refused during own match and allowed between matches',()=>{
+ const f=fix(6),id=f.create();f.join(id,'u0','u1');f.join(id,'u2','u3');f.join(id,'u4','u5');f.go(601000);
+ const inGame=f.live()[0].white.uid;assert.throws(()=>f.s.action(inGame,false,{type:'lbPairLeave',tid:id}),/tugating/);
+ for(const x of f.live())f.end(x,'draw');f.s.action('u4',false,{type:'lbPairLeave',tid:id});assert.equal(f.s.playing('u5'),false);assert.equal(f.s.playing('u0'),true);f.go(25000);assert.equal(f.live().length,2);
+});
+test('resume reopens lost boards and keeps recorded results',()=>{
+ const f=fix(4),id=f.create();f.join(id,'u0','u1');f.join(id,'u2','u3');f.go(601000);const [a]=f.live();f.end(a,'white');f.map.clear();f.go(1000);assert.equal(f.ev().status,'blocked');
+ f.s.action('u0',true,{type:'lbPairResume',tid:id});f.go(3000);assert.equal(f.ev().status,'running');assert.equal(f.live().length,1);f.end(f.live()[0],'draw');f.go(25000);assert.equal(f.ev().round,2);
+});
+test('arena: free pairs meet again at once, bonuses count, ends on time and pays',()=>{
+ const f=fix(12),id=f.create({kind:'arena',duration:30,berserk:true,fire:true,prize:600,places:3,tc:'3+2'});for(let i=0;i<12;i+=2)f.join(id,'u'+i,'u'+(i+1));f.go(605000);
+ assert.equal(f.ev().type,'arena');assert.equal(f.live().length,6);assert.ok(f.live().every(r=>r.swissBerserk&&!r.noBerserk));
+ let steps=0;while(f.ev().status==='running'&&steps++<200){
+  const seats=f.live().flatMap(r=>[r.white.uid,r.black.uid]);assert.equal(new Set(seats).size,seats.length,'player sits on one board');
+  for(const x of f.live()){if((steps+x.id.length)%3===0)continue;const w=+x.white.uid.slice(1)<+x.black.uid.slice(1)?'white':'black';f.end(x,w,{berserk:{white:true,black:true}});}
+  f.go(20000);
+ }
+ const e=f.ev();assert.equal(e.status,'finished');assert.ok(f.T.t-e.endAt<=182000);assert.ok(e.teams[0].played>5);assert.equal(e.teams[0].points,2*1+2*1+4*(e.teams[0].wins-2)+2*e.teams[0].wins,'2,2, then doubled; +1 for each berserk board');
+ assert.equal(Object.values(f.paid).reduce((a,b)=>a+b,0),600);
+});
+test('arena: unfinished matches at the end are void, late pair plays immediately',()=>{
+ const f=fix(8),id=f.create({kind:'arena',duration:10});f.join(id,'u0','u1');f.join(id,'u2','u3');f.go(605000);f.join(id,'u4','u5');f.join(id,'u6','u7');f.go(6000);assert.equal(f.live().length,4);
+ f.go(800000);const e=f.ev();assert.equal(e.status,'finished');assert.ok(e.teams.every(t=>t.points===0));assert.ok(f.s.onFinish({...f.live()[0],winner:'white'}));assert.ok(f.ev().teams.every(t=>t.points===0));
+});
+test('chat: censored, rate limited, only author or admin deletes',()=>{
+ const f=fix(4,{censor:(u,x)=>u==='u3'?{error:'Yopiq'}:{text:x.replace('yomon','***')}}),id=f.create();
+ const d=f.s.action('u1',false,{type:'lbPairChat',tid:id,text:' <b>yomon</b> '});const m=d.chat.at(-1);assert.equal(m.text,'b *** /b');assert.throws(()=>f.s.action('u1',false,{type:'lbPairChat',tid:id,text:'x'}),/tez/);assert.throws(()=>f.s.action('u3',false,{type:'lbPairChat',tid:id,text:'x'}),/Yopiq/);
+ assert.throws(()=>f.s.action('u2',false,{type:'lbPairChatDel',tid:id,mid:m.id}));assert.equal(f.s.action('u0',true,{type:'lbPairChatDel',tid:id,mid:m.id}).chat.length,0);
+});
+test('create validates kind, clock, length and prize places',()=>{
+ for(const x of [{tc:'0+0'},{tc:'x'},{rounds:2},{kind:'arena',duration:5},{prize:-1},{prize:100,places:11},{prize:1.5,places:1},{startAt:1},{name:' '}]){const f=fix(2);assert.throws(()=>f.create(x),undefined,JSON.stringify(x));}
+ for(const x of [{tc:'4+1'},{tc:'0.5+0'},{kind:'arena',duration:45},{prize:100,places:1}]){const f=fix(2);f.create(x);assert.equal(f.ev().status,'reg');}
+});
+test('double no-show gives nobody points',()=>{const s=S.create([{id:'a',players:['1','2'],elo:1},{id:'b',players:['3','4'],elo:1}],3),r=S.nextRound(s);S.record(s,r.matches[0].id,0,'both');S.record(s,r.matches[0].id,1,'both');assert.ok(S.standings(s).every(t=>t.points===0));});
