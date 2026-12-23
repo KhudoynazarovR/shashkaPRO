@@ -229,7 +229,7 @@ function resSvg(t, st, regs, pay) {
   return s + '</svg>';
 }
 // ---------- e'lon
-function joinKb(t) { return { inline_keyboard: [[{ text: '▶️ Turnirga qo‘shilish', url: APP() + '?startapp=' + (t.pair ? 'pt_' : 'lbt_') + t.id }]] }; }
+function joinKb(t) { return { inline_keyboard: [[{ text: '▶️ Turnirga qo‘shilish', url: APP() + '?startapp=' + (t.pair ? 'pt_' : t.cal ? 'cal_' : 'lbt_') + (t.cal || t.id) }]] }; }
 // 👥 juftliklar turniri matni: guruh e'loni va a'zolarga taklif uchun bir xil
 function pairCap(t) {
   const live = t.status === 'running', L = ['👥 <b>' + h(t.name) + '</b>', live ? 'Turnir boshlandi, hali qo‘shilish mumkin!' : 'Juftliklar turniriga taklif!', ''];
@@ -308,7 +308,7 @@ async function postToGroups(t, groups, buf, caption, kb, announcement = false) {
         : await sendPhoto(group, buf, caption, kb, extra);
       if (!res?.ok || !res.result) continue;
       fileId ||= res.result.photo?.at(-1)?.file_id || '';
-      if (announcement) { (t.annGrp ||= {})[group] = res.result.message_id; const q=require('./groupcleanup.js').get(); if(q){q.track(group,res.result.message_id,{kind:'announcement',tour:String(t.id),due:t.pair?t.startAt+(t.durationMin||180)*60000+86400000:t.finishedAt?t.finishedAt+86400000:null});q.flush();} }
+      if (announcement) { (t.annGrp ||= {})[group] = res.result.message_id; const q=require('./groupcleanup.js').get(); if(q){q.track(group,res.result.message_id,{kind:'announcement',tour:String(t.id),due:t.pair||t.cal?t.startAt+(t.durationMin||180)*60000+86400000:t.finishedAt?t.finishedAt+86400000:null});q.flush();} }
     } catch (e) { console.log('[tposter] guruh', group, e.message); }
   }
 }
@@ -516,7 +516,7 @@ async function announceTo(t, ids) {
     if (t.annSentTo[g]) { out.push({ id: g, ok: false, why: 'yuborilgan' }); continue; }
     try {
       const r = await sendPhoto(g, buf, annCap(t), joinKb(t));
-      if (r && r.ok && r.result) { t.annSentTo[g] = r.result.message_id; t.annGrp = t.annGrp || {}; t.annGrp[g] = r.result.message_id; const q=require('./groupcleanup.js').get();if(q){q.track(g,r.result.message_id,{kind:'announcement',tour:String(t.id),due:t.pair?t.startAt+(t.durationMin||180)*60000+86400000:t.finishedAt?t.finishedAt+86400000:null});q.flush();} out.push({ id: g, ok: true }); }
+      if (r && r.ok && r.result) { t.annSentTo[g] = r.result.message_id; t.annGrp = t.annGrp || {}; t.annGrp[g] = r.result.message_id; const q=require('./groupcleanup.js').get();if(q){q.track(g,r.result.message_id,{kind:'announcement',tour:String(t.id),due:t.pair||t.cal?t.startAt+(t.durationMin||180)*60000+86400000:t.finishedAt?t.finishedAt+86400000:null});q.flush();} out.push({ id: g, ok: true }); }
       else out.push({ id: g, ok: false, why: (r && r.description) || 'xato' });
     } catch (e) { out.push({ id: g, ok: false, why: e.message }); }
   }

@@ -19,7 +19,7 @@ function payWin(room, whiteUid, blackUid, tid) {
   else if (room.winner === 'black') economy.rewardWin(blackUid, whiteUid, tid);
 }
 
-const GUEST_LOBBY_ACTIONS = new Set([
+const GUEST_LOBBY_ACTIONS = new Set(['lbCal',
   'lbHello', 'lbInRoom', 'lbQuick', 'lbQuickCancel', 'lbQuickRetry', 'lbChallenge', 'lbRespond',
   'lbCancelTo', 'lbFriendNew', 'lbFriendJoin', 'lbFreeTblNew', 'lbFreeTblJoin', 'lbTblLeave',
   'lbGroupsList', 'lbTArchivePage'
@@ -1491,6 +1491,9 @@ function createLobby({ send, clients, roomsApi }) {
   // 🔁 DOIMIY TURNIRLAR: andoza (store.db.tRec) — tanlangan hafta kunlari va soatda turnir o'zi yaratiladi, REC_LEAD_H soat oldin e'lon
   const REC_LEAD_H = 1, DN = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
   function recList() { const st = require('./store'); st.db.tRec = st.db.tRec || []; return st.db.tRec; }
+  const cal = require('./reccal').create({ list: recList, store: () => require('./store'), tg: (a, b) => tgCall(a, b), appLink: () => process.env.TG_APP_LINK || process.env.APP_LINK || '',
+    allowed: u => { try { return require('./notify.js').allowed(u, 'arena'); } catch (e) { return true; } } });
+  const calView = c => cal.view(String(c.lb.uid), !!c.lb.tg && /^\d+$/.test(String(c.lb.uid)), economy.isAdmin(c.lb.uid));
   function recSave(me, m) {
     const days = [...new Set((Array.isArray(m.recDays) ? m.recDays : []).map(Number).filter(d => d >= 0 && d <= 6))].sort();
     if (!days.length) return 'Kamida bitta kunni tanlang';
@@ -1513,7 +1516,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (!r.days.includes(day.getUTCDay())) continue;
         const startAt = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), r.hh - 5, r.mm, 0);
         if (startAt <= now + 2 * 60000 || startAt - now > REC_LEAD_H * 3600e3) continue;
-        if (r.made[dk] || r.skip === dk) continue;
+        if (r.made[dk] || require('./reccal').skipped(r, dk)) continue;
         r.made[dk] = 'x'; r.n = (r.n || 0) + 1; ch = true;
         const m = Object.assign({}, r.tpl, { name: (r.name + ' #' + r.n).slice(0, 30), startAt, _prize: r.tpl.prize || 0, _paid: 0, _rec: r.id, announce: r.tpl.announce !== false });
         const t = makeT({ uid: 'sys', name: 'ShashkaPRO' }, m, true);
@@ -1525,6 +1528,7 @@ function createLobby({ send, clients, roomsApi }) {
         r.made[dk] = t.id;
         console.log('[doimiy] yaratildi:', t.name, dk);
         if (t.announce) { try { require('./tposter.js').announce(t); } catch (e) {} }
+        try { cal.notify(t, 'o'); } catch (e) { console.log('[kalendar] eslatma xato:', e.message); }
       }
       for (const k of Object.keys(r.made)) if (Date.parse(k) < now - 14 * 86400e3) delete r.made[k];
     }
@@ -1538,7 +1542,7 @@ function createLobby({ send, clients, roomsApi }) {
     return recList().map(r => {
       let next = 0;
       for (let k = 0; k <= 7 && !next; k++) { const day = new Date(now + 5 * 3600e3 + k * 86400e3); if (!r.days.includes(day.getUTCDay())) continue; const s0 = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), r.hh - 5, r.mm, 0); if (s0 > now) next = s0; }
-      return { id: r.id, name: r.name, days: r.days, hh: r.hh, mm: r.mm, n: r.n || 0, pause: !!r.pause, skip: r.skip || '', next, tc: r.tpl.tc, kind: r.tpl.kind, prize: r.tpl.prize || 0, flag: !!r.tpl.flag };
+      return { id: r.id, name: r.name, days: r.days, hh: r.hh, mm: r.mm, n: r.n || 0, pause: !!r.pause, skip: next && require('./reccal').skipped(r, new Date(next + 5 * 3600e3).toISOString().slice(0, 10)) ? new Date(next + 5 * 3600e3).toISOString().slice(0, 10) : '', next, tc: r.tpl.tc, kind: r.tpl.kind, prize: r.tpl.prize || 0, flag: !!r.tpl.flag };
     });
   }
   function finishT(t) {
@@ -2579,6 +2583,7 @@ function createLobby({ send, clients, roomsApi }) {
 
     if (m.type === 'lbTAnnList' || m.type === 'lbTAnnSend') {
       if (!c.lb.tg || !economy.isAdmin(uid)) { err(c, 'Turnir e’lonini faqat admin yuborishi mumkin'); return true; }
+      const t0 = tournaments.get(String(m.tid || '')) || cal.tour(m.tid);   // kalendardagi hali ochilmagan turnir ham
       if (!t0) { err(c, 'Turnir topilmadi'); return true; }
       const tp = require('./tposter.js');
       if (m.type === 'lbTAnnList') {
@@ -2591,7 +2596,7 @@ function createLobby({ send, clients, roomsApi }) {
       }
       const ids = Array.isArray(m.ids) ? m.ids.map(String).filter(x => /^(-?\d+|@[\w]+)$/.test(x)) : [];
       if (!ids.length) { err(c, 'Hech qayerga tanlanmadi'); return true; }
-      tp.announceTo(t0, ids).then(out => err(c, out.filter(x => x.ok).length + ' ta joyga e’lon yuborildi'));
+      tp.announceTo(t0, ids).then(out => { if (t0.cal) require('./store').save(); return out; }).then(out => err(c, out.filter(x => x.ok).length + ' ta joyga e’lon yuborildi'));
       return true;
     }
     if (m.type === 'lbTInvite') {   // 📣 faqat admin: barcha foydalanuvchilarga botdan chaqiriq
@@ -2997,7 +3002,13 @@ function createLobby({ send, clients, roomsApi }) {
         break;
       }
       case 'lbCal': {   // 📅 turnir kalendari: doimiy turnirlarning yaqin 60 kunlik sanalari (hammaga)
-        send(c.ws, { type: 'lbCal', list: require('./reccal').upcoming(recList(), Date.now(), 60) });
+        send(c.ws, calView(c));
+        return true;
+      }
+      case 'lbCalRem': {   // kalendardagi doimiy turnirga eslatma: mode 'o' | '15' | ''
+        if (!me.tg) return err(c, 'Eslatma Telegram orqali kirganlarga ishlaydi'), true;
+        if (Date.now() - (me._calAt || 0) < 400) return true; me._calAt = Date.now();
+        cal.remind(me.uid, String(m.id || ''), String(m.mode || '')).then(why => { if (why) err(c, why); send(c.ws, calView(c)); }).catch(e => console.log('[kalendar] eslatma xato:', e.message));
         return true;
       }
       case 'lbRecList': {   // 🔁 doimiy turnirlar (faqat admin)
@@ -3010,10 +3021,11 @@ function createLobby({ send, clients, roomsApi }) {
         const L = recList(), i = L.findIndex(r => r.id === String(m.id)); if (i < 0) return true;
         const r = L[i];
         if (m.act === 'pause') r.pause = !r.pause;
-        else if (m.act === 'skip') { const p0 = recPub()[i]; const dk = p0 && p0.next ? new Date(p0.next + 5 * 3600e3).toISOString().slice(0, 10) : ''; r.skip = r.skip === dk ? '' : dk; }
-        else if (m.act === 'del') L.splice(i, 1);
+        else if (m.act === 'skip') { const p0 = recPub()[i]; const dk = p0 && p0.next ? new Date(p0.next + 5 * 3600e3).toISOString().slice(0, 10) : ''; if (dk) cal.skipDay(r.id, dk); }
+        else if (m.act === 'skipday') { if (!cal.skipDay(r.id, m.day)) return err(c, 'Kun topilmadi'), true; }
+        else if (m.act === 'del') { L.splice(i, 1); cal.forget(r.id); }
         require('./store').save();
-        send(c.ws, { type: 'lbRec', list: recPub() });
+        send(c.ws, { type: 'lbRec', list: recPub() }); send(c.ws, calView(c));
         return true;
       }
       case 'lbTAddBots': {
@@ -3467,6 +3479,9 @@ function createLobby({ send, clients, roomsApi }) {
           master=sm;const ms=require('./mastershare');title='♛ Master-klass · '+sm.name;text=ms.caption(sm);
           img=ms.imageUrl(sm,process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'');
         }else{title='🎭 '+sm.name;text=title+' siansiga qo‘shiling!\nMezbon: '+sm.hostName+' · '+sm.tc;}
+      } else if (m.kind === 'c') {   // kalendardagi kelgusi turnir — hamma ulasha oladi
+        const s = cal.share(id); if (!s) return fail('notfound');
+        prefix = 'cal_'; title = s.title; text = s.text;
       } else return fail('kind');
       if(!img)return fail('config');
       const url = master?require('./mastershare').link(master,appLink):appLink.replace(/\/$/, '') + '?startapp=' + prefix + id;
@@ -3476,7 +3491,7 @@ function createLobby({ send, clients, roomsApi }) {
         result: {
           type: 'photo', id: hex(8), photo_url: img, thumbnail_url: img,
           title, caption: text,
-          reply_markup: { inline_keyboard: [[{ text: master?'♟ Master-klassga qo‘shilish':'▶ Qo‘shilish', url }]] }
+          reply_markup: { inline_keyboard: [[{ text: master?'♟ Master-klassga qo‘shilish':m.kind==='c'?'Qatnashaman':'▶ Qo‘shilish', url }]] }
         },
         allow_user_chats: true, allow_bot_chats: false, allow_group_chats: true, allow_channel_chats: true
       });
@@ -3551,6 +3566,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (url) wm.reply_markup = { inline_keyboard: [[{ text: '▶ Turnirga kirish', url }]] };
         tgCall('sendMessage', wm).catch(() => {});
       }
+      try { cal.notify(t, '15'); } catch (e) {}
       console.log('[turnir] 15 daqiqa eslatmasi:', t.name);
     }
   }

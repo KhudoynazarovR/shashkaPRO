@@ -1,19 +1,88 @@
 'use strict';
-// reccal.js — 📅 turnir kalendari (bosh sahifa, tcal.js): doimiy turnirlar andozasidan oldindagi sanalar.
+// reccal.js — 📅 turnir kalendari (tcal.js) uchun server qismi: doimiy turnirlarning oldindagi sanalari, eslatma va ulashish.
 // Turnirning o'zi boshlanishidan 1 soat oldin yaratiladi (lobby.js recTick), shu bois kalendar andozadan hisoblanadi.
-const UZ = 5 * 3600e3, DAY = 86400e3;
-function upcoming(list, now, days) {
+const UZ = 5 * 3600e3, DAY = 86400e3, OY = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const f2 = n => String(n).padStart(2, '0'), num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const skipped = (r, dk) => r.skip === dk || (r.skips || []).includes(dk);
+// adm: o'tkazib yuborilgan kunlar ham (sk belgisi bilan) qaytadi — admin ularni qaytara olishi uchun
+function upcoming(list, now, days, adm) {
   const out = [];
   for (const r of list || []) {
     if (!r || r.pause || !r.tpl || r.tpl.kind === 'olympic' || r.tpl.kind === 'ko') continue;
     for (let k = 0; k <= days; k++) {
-      const d = new Date(now + UZ + k * DAY), dk = d.toISOString().slice(0, 10);
-      if (!(r.days || []).includes(d.getUTCDay()) || r.skip === dk || (r.made && r.made[dk])) continue;
+      const d = new Date(now + UZ + k * DAY), dk = d.toISOString().slice(0, 10), sk = skipped(r, dk);
+      if (!(r.days || []).includes(d.getUTCDay()) || (sk && !adm) || (r.made && r.made[dk])) continue;
       const at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), r.hh, r.mm) - UZ;
       if (at <= now) continue;
-      out.push({ k: r.id + ':' + dk, n: r.name, at, tc: r.tpl.tc || '', g: r.tpl.kind || '', p: Number(r.tpl.prize) || 0 });
+      const e = { k: r.id + ':' + dk, r: r.id, n: r.name, at, tc: r.tpl.tc || '', g: r.tpl.kind || '', p: Number(r.tpl.prize) || 0, w: r.days.length };
+      if (r.tpl.kind === 'arena' || r.tpl.kind === 'mixArena') e.u = Number(r.tpl.duration) || 30;
+      if (r.tpl.flag) e.f = 1; else if ((r.tpl.clubIds || []).length) e.f = 2;
+      if (Number(r.tpl.places) > 3) e.pl = Math.min(10, Number(r.tpl.places));
+      if (sk) e.sk = 1;
+      out.push(e);
     }
   }
-  return out.sort((a, b) => a.at - b.at).slice(0, 200);
+  return out.sort((a, b) => a.at - b.at).slice(0, 400);
 }
-module.exports = { upcoming };
+
+// deps: { list(): andozalar, tg(method, body), store, allowed(uid), appLink(), wait(fn, ms) }
+function create(deps) {
+  const { list, tg, store } = deps, wait = deps.wait || ((f, ms) => setTimeout(f, ms));
+  // kim qaysi doimiy turnirga eslatma yoqqan: { turnir: { uid: 'o' (ro'yxat ochilganda) | '15' (15 daqiqa oldin) } }
+  let raw = null, R = {};
+  function rem() { const s = store().db.calRem; if (s !== raw) { try { R = JSON.parse(s || '{}') || {}; } catch (e) { R = {}; } raw = s; } return R; }
+  function keep() { raw = JSON.stringify(R); store().db.calRem = raw; store().saveSection('calRem'); }
+  const url = (p, id) => { const a = deps.appLink(); return a ? a.replace(/\/$/, '') + '?startapp=' + p + id : ''; };
+  const find = id => list().find(r => r.id === String(id));
+
+  function view(uid, isTg, adm, now) {
+    const mine = {}, all = rem(); if (isTg) for (const id of Object.keys(all)) if (all[id][uid]) mine[id] = all[id][uid];
+    return { type: 'lbCal', list: upcoming(list(), now || Date.now(), 60, adm), rem: mine, bell: !!isTg };
+  }
+  // mode: 'o' | '15' | '' (o'chirish). Botga hali /start bosmagan odamga yoqilmaydi — xabar baribir bormaydi
+  async function remind(uid, id, mode) {
+    uid = String(uid); if (!find(id) || !/^\d+$/.test(uid)) return 'Turnir topilmadi';
+    if (mode !== 'o' && mode !== '15') { const o = rem()[id]; if (o && o[uid]) { delete o[uid]; if (!Object.keys(o).length) delete R[id]; keep(); } return ''; }
+    if (!(rem()[id] || {})[uid]) {
+      let q = null; try { q = await tg('sendChatAction', { chat_id: Number(uid), action: 'typing' }); } catch (e) {}
+      if (q && q.ok === false && (q.error_code === 403 || q.error_code === 400)) return 'Eslatma kelishi uchun avval botga kirib «Start» ni bosing';
+      if (Object.keys(rem()[id] || {}).length >= 5000) return 'Eslatmalar soni to‘ldi';
+    }
+    rem(); (R[id] = R[id] || {})[uid] = mode; keep(); return '';
+  }
+  function forget(id) { if (rem()[id]) { delete R[id]; keep(); } }
+  // t — yaratilgan turnir; kind 'o': ro'yxat ochildi, '15': 15 daqiqa qoldi (yozilganlarga alohida eslatma bor)
+  function notify(t, kind) {
+    const o = t.rec && rem()[t.rec]; if (!o) return 0;
+    const link = url('lbt_', t.id), left = Math.max(1, Math.round((t.startAt - Date.now()) / 60000)), d = new Date(t.startAt + UZ), hm = f2(d.getUTCHours()) + ':' + f2(d.getUTCMinutes());
+    const text = 'Eslatma: ' + t.name + '\n' + (kind === 'o' ? 'Ro‘yxat ochildi, ' + hm + ' da boshlanadi.' : left + ' daqiqadan keyin boshlanadi!') + '\n' + t.tc + (t.prize ? ' · ' + num(t.prize) + ' tanga' : '');
+    const L = Object.keys(o).filter(u => o[u] === kind && !t.players.has(u) && !(t.watch || {})[u] && deps.allowed(u));
+    L.forEach((u, i) => wait(() => {
+      const m = { chat_id: Number(u), text }; if (link) m.reply_markup = { inline_keyboard: [[{ text: 'Qatnashaman', url: link }]] };
+      Promise.resolve(tg('sendMessage', m)).then(q => { if (q && q.ok === false && q.error_code === 403) { const x = rem()[t.rec]; if (x && x[u]) { delete x[u]; keep(); } } }).catch(() => {});   // botni bloklagan
+    }, i * 60));
+    return L.length;
+  }
+  // guruhga e'lon uchun hali yaratilmagan turnir ko'rinishi: tid = cal:<andoza>:<sana>
+  function tour(tid) {
+    const m = /^cal:([0-9a-f]+):(\d{4}-\d\d-\d\d)$/.exec(String(tid || '')), r = m && find(m[1]); if (!r) return null;
+    const e = upcoming([r], Date.now(), 60).find(x => x.k === r.id + ':' + m[2]); if (!e) return null;
+    r.ann = r.ann || {}; for (const k of Object.keys(r.ann)) if (Date.parse(k) < Date.now() - 2 * DAY) delete r.ann[k];
+    const p = r.tpl;
+    return { id: tid, cal: r.id, name: r.name, type: p.kind === 'arena' || p.kind === 'mixArena' ? 'arena' : 'swiss', mix: p.kind === 'mix' && Array.isArray(p.mix) ? p.mix : null, mixArena: p.kind === 'mixArena', tc: e.tc, pos: p.pos || 'std', rated: p.rated !== false,
+      startAt: e.at, endAt: e.u ? e.at + e.u * 60000 : 0, durationMin: e.u || 0, prize: e.p, places: Number(p.places) || 3, flag: !!p.flag, clubIds: p.clubIds || [], desc: p.desc || '', creatorUid: 'sys', players: new Map(), annSentTo: r.ann[m[2]] = r.ann[m[2]] || {} };
+  }
+  function share(id) {   // do'st yoki guruhga havola matni
+    const r = find(id), e = r && upcoming([r], Date.now(), 60)[0]; if (!e) return null;
+    const d = new Date(e.at + UZ), k = e.g === 'swiss' ? 'Swiss' : e.g === 'mix' ? 'Miks' : 'Arena';
+    return { title: r.name, text: r.name + '\n' + d.getUTCDate() + '-' + OY[d.getUTCMonth()] + ', ' + f2(d.getUTCHours()) + ':' + f2(d.getUTCMinutes()) + (e.tc && e.g !== 'mix' ? ' · ' + e.tc : '') + ' · ' + k + (e.p ? '\nSovrin: ' + num(e.p) + ' tanga' : '') };
+  }
+  function skipDay(id, dk) {
+    const r = find(id); if (!r || !/^\d{4}-\d\d-\d\d$/.test(String(dk))) return false;
+    const old = new Date(Date.now() + UZ - DAY).toISOString().slice(0, 10), on = skipped(r, dk);
+    r.skips = (r.skips || []).filter(x => x > old && x !== dk); if (r.skip === dk) r.skip = '';
+    if (!on) r.skips.push(dk); return true;
+  }
+  return { view, remind, forget, notify, tour, share, skipDay };
+}
+module.exports = { upcoming, skipped, create };
