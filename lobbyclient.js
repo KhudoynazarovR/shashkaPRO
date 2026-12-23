@@ -6,8 +6,9 @@
     if(live&&live.parentNode)live.parentNode.style.display=t.status==='finished'?'none':'';
     if(!box)return;
     if(t.status!=='finished'||(window.__tvPg||{})[String(t.id)]>0){box.innerHTML='';return;}
-    var top=(t.players||[]).filter(p=>p.games>0).slice(0,3),aw=t.awards||[],med=['🥇','🥈','🥉'];
-    box.innerHTML=top.length?'<div class="tvSec"><div style="display:grid;grid-template-columns:repeat('+top.length+',minmax(0,1fr));gap:6px;padding:4px 0">'+(top.length===3?[1,0,2]:top.map((p,i)=>i)).map(i=>{var p=top[i],a=aw.find(x=>String(x.uid)===String(p.uid));return '<div style="min-width:0;text-align:center;padding:7px 3px;border:1px solid '+(i===0?'#bda052':'rgba(255,255,255,.15)')+';border-radius:9px;background:rgba(255,255,255,.04)"><div style="font-size:20px">'+med[i]+'</div><div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e(p.name)+'</div><div style="font-size:14px;font-weight:700">'+e(p.score||0)+' ochko</div>'+(a&&a.amt>0?'<div style="font-size:12px;color:#e7c36c">🪙 '+e(a.amt)+'</div>':'')+'</div>';}).join('')+'</div></div>':'';
+    var top=(t.players||[]).filter(p=>p.games>0).slice(0,3),aw=t.awards||[];
+    function av(p){var c=String(p.name||'?').replace(/[^\p{L}\p{N}]/gu,'').charAt(0).toUpperCase()||'?';return /^\d+$/.test(String(p.uid))?'<img src="/api/av/'+encodeURIComponent(p.uid)+'" alt="" onerror="this.parentNode.textContent=\''+c+'\'">':e(c);}
+    box.innerHTML=top.length?'<div class="swPod">'+(top.length===3?[1,0,2]:top.map((p,i)=>i)).map(i=>{var p=top[i],a=aw.find(x=>String(x.uid)===String(p.uid));return '<div class="swPd swP'+(i+1)+'" data-tv="pl" data-uid="'+e(p.uid)+'"><div class="swPh"><span>'+av(p)+'</span><i>'+(i+1)+'</i></div><b>'+e(p.name)+'</b><strong>'+e(p.score||0)+'</strong>'+(a&&a.amt>0?'<small>🪙 '+e(a.amt)+'</small>':'')+'</div>';}).join('')+'</div>':'';
   };
 })();
 
@@ -3098,33 +3099,30 @@ document.head.appendChild(_as); }
       (St()?.me?.adm ? '<button class="lzI lzSh" data-tv="share" title="Ulashish"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>' : '') +
       (fin ? '' : joined(t) ? '<button class="lzJ lv" data-tv="leave">CHIQISH</button>' : (t.status==='reg'||t.canLateJoin||t.type==='arena'&&!t.ending) ? '<button class="lzJ" data-tv="join"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>QO‘SHILISH</button>':'') +
       '</div>';
-    var hd = '<tr><th>#</th><th class="nmh">O‘yinchi</th>';
-    for (var r = 1; r <= R; r++) hd += '<th class="rn">' + r + '</th>';
-    hd += '<th class="sch">Ochko</th>' + (hasD ? '<th class="sbh">±</th>' : '<th class="sbh">BH</th>') + '</tr>';
-    var h = '<table class="tvTb tvGrid lzT' + (R >= 8 ? ' lzMany' : '') + '">' + hd;
+    var h = '<div class="swT">';
     list.slice(pg * PER, pg * PER + PER).forEach(function(p, k){
       var i = off + pg * PER + k, gm = {}; (p.grid || []).forEach(function(x){ gm[x.rd] = x; });
       var cells = '', run = 0;
       for (var rr = 1; rr <= R; rr++) {
         var x = gm[rr], lr = liveOf[String(p.uid)];
         if (x && !x.bye) run = x.pts >= 2 ? run + 1 : 0;
-        if (x && x.bye) cells += '<td class="rc"><i class="rm">B</i></td>';
+        if (x && x.bye) cells += '<i class="swC m">B</i>';
         else if (x) {
-          var cl = x.pts >= 2 ? 'rw' : (x.pts >= 1 ? 'rd' : 'rl');
-          var lab = String(Number(x.pts) || 0), opp=rankByUid[String(x.opp)]||'–', cell=lab+'<small style="display:block;font-size:10px;opacity:.8">#'+opp+'</small>';
-          cells += x.rid ? '<td class="rc"><button class="rbtn ' + cl + '" data-tv="game" data-rid="' + esc(x.rid) + '" data-round="'+rr+'" aria-label="'+esc((byU[String(x.opp)]||{}).name||'Raqib')+'">' + cell + '</button></td>' : '<td class="rc"><i class="' + cl + '">' + lab + '</i></td>';
+          var cl = x.pts >= 2 ? 'w' : (x.pts >= 1 ? 'd' : 'l'), opp=rankByUid[String(x.opp)]||'–', cell=(Number(x.pts) || 0)+'<small>#'+opp+'</small>';
+          cells += x.rid ? '<button type="button" class="swC ' + cl + '" data-tv="game" data-rid="' + esc(x.rid) + '" data-round="'+rr+'" aria-label="'+rr+'-tur, '+esc((byU[String(x.opp)]||{}).name||'Raqib')+'">' + cell + '</button>' : '<i class="swC ' + cl + '">' + cell + '</i>';
         }
-        else if (t.status === 'running' && rr === (t.round || 0) && lr) cells += '<td class="rc"><button class="rbtn rg" data-tv="watch" data-room="' + esc(lr) + '">*</button></td>';
-        else if (rr < (t.round || 0) || (fin && rr <= (t.round || 0))) cells += '<td class="rc"><i class="rm">–</i></td>';
-        else cells += '<td class="rc"></td>';
+        else if (t.status === 'running' && rr === (t.round || 0) && lr) cells += '<button type="button" class="swC g" data-tv="watch" data-room="' + esc(lr) + '" aria-label="O‘yinni kuzatish">' + SV.eye + '</button>';
+        else if (rr < (t.round || 0) || (fin && rr <= (t.round || 0))) cells += '<i class="swC m">–</i>';
       }
       var rank = fin ? (i+1) : (p.withdrawn ? '<span class="lzPs"></span>' : (i + 1));
-      var last = hasD ? '<td class="sbc dl ' + (p.d > 0 ? 'rw' : p.d < 0 ? 'rl' : '') + '">' + (p.d != null ? dTxt(p.d) : '') + '</td>' : '<td class="sbc">' + (p.buch != null ? p.buch : '') + '</td>';
-      h += '<tr class="' + (String(p.uid) === me ? 'me' : '') + '" data-tv="pl" data-uid="' + esc(p.uid) + '"><td class="lzRk">' + rank + '</td><td class="nmc"><div class="nw">' + tvAvS(p, 22) + esc(p.name) + (p.elo ? '<span class="el">' + p.elo + '</span>' : '') + '</div></td>' + cells + '<td class="sc">' + (p.score || 0) + '<span class="lzFireSlot">' + (!fin && p.fire ? SV.flame : '') + '</span></td>' + last + '</tr>';
+      var last = hasD ? (p.d != null ? '<small class="' + (p.d > 0 ? 'up' : p.d < 0 ? 'dn' : '') + '">' + dTxt(p.d) + '</small>' : '') : (p.buch != null ? '<small><u>BH</u> ' + p.buch + '</small>' : '');
+      h += '<div class="swR' + (String(p.uid) === me ? ' me' : '') + (p.withdrawn ? ' wd' : '') + '" data-tv="pl" data-uid="' + esc(p.uid) + '"><span class="swK k' + (i + 1) + '">' + rank + '</span>' + tvAvS(p, 46) +
+        '<div class="swM"><div class="swN"><b>' + esc(p.name) + '</b>' + (p.elo ? '<small>' + p.elo + '</small>' : '') + (!fin && p.fire ? SV.flame || '' : '') + '</div>' + (cells ? '<div class="swG">' + cells + '</div>' : '') + '</div>' +
+        '<div class="swS"><b>' + (p.score || 0) + '</b>' + last + '</div></div>';
     });
     var pct = Math.min(100, Math.round((t.round || 0) / (t.rounds || 1) * 100));
     var prog = '<div class="tvProg" title="Tur ' + (t.round || 0) + '/' + (t.rounds || 0) + '"><i style="width:' + pct + '%"></i></div>';
-    g('tvTable').innerHTML = (fin?'':prog + ban + podH) + bar + (list.length ? '<div class="tvWrap">' + h + '</table></div>' : (ps.length ? '' : '<div class="tvEmpty" style="padding:14px 12px">Hali ishtirokchi yo‘q</div>'));
+    g('tvTable').innerHTML = (fin?'':prog + ban + podH) + bar + (list.length ? h + '</div>' : (ps.length ? '' : '<div class="tvEmpty" style="padding:14px 12px">Hali ishtirokchi yo‘q</div>'));
 
     // «sizning o‘rningiz» — jadval ostida doim ko‘rinib turadi
     try {
@@ -3950,9 +3948,9 @@ document.head.appendChild(_as); }
       setTab(b.getAttribute('data-tab'), true);
     });
     var P = g('tvP');
-    g('tvPairs').addEventListener('change',function(e){if(e.target.id==='tvPairRound'){pairRound=Number(e.target.value)||0;var t=findT(window.__tvCur);if(t)renderPairs(t);}});
+    g('tvPairs').addEventListener('click',function(e){var b=e.target.closest('[data-rd]');if(b){pairRound=Number(b.getAttribute('data-rd'))||0;var t=findT(window.__tvCur);if(t)renderPairs(t);}});
     P.addEventListener('click', function(e){
-      var c = e.target.closest('.tvLc[data-room]'); if (!c || e.target.closest('[data-tv]')) return;
+      var c = e.target.closest('.swB[data-room]'); if (!c || e.target.closest('[data-tv]')) return;
       var w = document.createElement('button'); w.setAttribute('data-tv', 'watch'); w.setAttribute('data-room', c.getAttribute('data-room')); w.style.display = 'none';
       c.appendChild(w); w.click(); c.removeChild(w);
     });
@@ -3965,7 +3963,7 @@ document.head.appendChild(_as); }
     var bs = document.querySelectorAll('#tvTabs [data-tab]');
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-tab') === k);
     if (save) { try { sessionStorage.setItem(key(), k); } catch(e){} }
-    if (k === 'l') peek();
+    if (k === 'l' || k === 'p') peek();
   }
 
   function mixLabel(b) {
@@ -3979,20 +3977,26 @@ document.head.appendChild(_as); }
   function renderPairs(t){
     var pm = {}, ps = t.players || [], u = me();
     ps.forEach(function(p){ pm[String(p.uid)] = p; });
-    function line(uid, name, won){
-      var p = pm[String(uid)], sc = p ? (p.score || 0) : '';
-      return '<div class="pn' + (String(uid) === u ? ' me' : '') + '"><span>' + esc(name) + '</span>' + (sc !== '' ? '<small>' + sc + '</small>' : '') + (won ? '<em class="w" style="font-style:normal">yutdi</em>' : '') + '</div>';
+    // bitta o'yinchi qatori: rasm, dona rangi, ism, reyting, ochko; o'ngda jonli soat yoki shu o'yindagi ochko
+    function line(uid, name, dot, right){
+      var p = pm[String(uid)] || {}, sub = (p.elo ? p.elo + ' · ' : '') + (p.score || 0) + ' ochko';
+      return '<div class="swL' + (String(uid) === u ? ' me' : '') + '">' + av(uid, name) + (dot ? '<i class="' + dot + '"></i>' : '') + '<div><b>' + esc(name) + '</b><small>' + sub + '</small></div>' + (right || '') + '</div>';
     }
     function row(no, b, live, rd){
-      var res = live
-        ? '<button class="rs" data-tv="watch" data-room="' + esc(b.roomId) + '">👁 Kuzatish</button>'
-        : b.noShow ? '<span class="rs d">' + (b.noShow === 'both' ? 'Ikkalasi kelmadi · 0–0' : 'Texnik g‘alaba') + '</span>'
-        : (b.winner === 'draw' || (!b.winner && b.done) ? '<span class="rs d">Durang</span>' : '');
-      if(!live&&rd&&b.roomId&&!b.noShow)res+='<button class="rs" data-tv="game" data-uid="'+esc(b.white)+'" data-rid="'+esc(b.roomId)+'" data-round="'+rd+'">Takrorlash</button>';
-      return '<div class="tvPr"><div class="no">' + no + '</div><div class="pl">' +
-        line(b.white, (b.g === 'go' || b.g === 'gomoku' ? '⚫ ' : '⚪ ') + b.whiteName, !live && b.winner === 'white') +
-        line(b.black, (b.g === 'go' || b.g === 'gomoku' ? '⚪ ' : '⚫ ') + b.blackName, !live && b.winner === 'black') + '</div>' + res + '</div>';
+      var inv = b.g === 'go' || b.g === 'gomoku', mx = mixLabel(b);
+      function pts(uid, col){
+        if (live) return mx ? '' : clk(b.roomId, col);
+        var z = rd && ((pm[String(uid)] || {}).grid || []).find(function(x){ return Number(x.rd) === rd; });
+        var n = z ? Number(z.pts) || 0 : ar ? null : b.noShow === 'both' ? 0 : b.winner === col ? 2 : b.winner === 'white' || b.winner === 'black' ? 0 : 1;
+        return n == null ? (b.winner === col ? '<em class="swC w">✓</em>' : '') : '<em class="swC ' + (n >= 2 ? 'w' : n >= 1 ? 'd' : 'l') + '">' + n + '</em>';
+      }
+      var st = live ? '<b class="on">' + esc(mx || 'O‘ynalmoqda') + '</b>' : '<span>' + (b.noShow ? (b.noShow === 'both' ? 'Ikkalasi kelmadi' : 'Texnik g‘alaba') : 'Tugadi') + '</span>';
+      var bt = live ? '<button type="button" class="swW" data-tv="watch" data-room="' + esc(b.roomId) + '">Kuzatish</button>'
+        : rd && b.roomId && !b.noShow ? '<button type="button" class="swW p" data-tv="game" data-uid="' + esc(b.white) + '" data-rid="' + esc(b.roomId) + '" data-round="' + rd + '">Takrorlash</button>' : '';
+      return '<div class="swA' + (live ? ' lv' : '') + '"><div class="swH"><span>' + no + '-doska</span>' + st + '</div>' +
+        line(b.white, b.whiteName, inv ? 'b' : 'w', pts(b.white, 'white')) + line(b.black, b.blackName, inv ? 'w' : 'b', pts(b.black, 'black')) + bt + '</div>';
     }
+    function rest(uid, name){ return '<div class="swA"><div class="swH"><span>O‘yinsiz tur</span></div>' + line(uid, name) + '</div>'; }
     var h = '', bs = t.boards || [], ar = t.type === 'arena';
     if (ar) {
       var lv = liveBoards(t), hs = (t.hist || []).slice().reverse();
@@ -4002,14 +4006,14 @@ document.head.appendChild(_as); }
       var maxR=Math.max(0,Number(t.round)||0,...ps.flatMap(function(p){return (p.grid||[]).map(function(x){return Number(x.rd)||0;});}));
       var rd=Math.min(maxR,pairRound||maxR), nPairs=0;
       if(maxR){
-        h='<div class="tvPh">Tur <select id="tvPairRound" aria-label="Turnir turi">'+Array.from({length:maxR},function(_,i){var z=i+1;return '<option value="'+z+'"'+(z===rd?' selected':'')+'>'+z+'-tur</option>';}).join('')+'</select></div>';
+        h='<div class="swRd">'+Array.from({length:maxR},function(_,i){var z=i+1;return '<button type="button" data-rd="'+z+'"'+(z===rd?' class="on"':'')+'>'+z+'-tur</button>';}).join('')+'</div>';
         var seen=new Set(), byRoom=new Set();
         if(rd===Number(t.round)){
           bs.forEach(function(b,i){h+=row(b.board||i+1,b,!b.done,rd);nPairs++;if(b.roomId)byRoom.add(String(b.roomId));seen.add(String(b.white));seen.add(String(b.black));});
-          if(t.bye){var bp=pm[String(t.bye)];seen.add(String(t.bye));h+='<div class="tvPr"><div class="no">—</div><div class="pl">'+line(t.bye,bp?bp.name:'?')+'</div><span class="rs d">Bo‘sh</span></div>';}
+          if(t.bye){var bp=pm[String(t.bye)];seen.add(String(t.bye));h+=rest(t.bye,bp?bp.name:'?');}
         }
         ps.forEach(function(p){var x=(p.grid||[]).find(function(z){return Number(z.rd)===rd;});if(!x||seen.has(String(p.uid)))return;
-          if(x.bye){seen.add(String(p.uid));h+='<div class="tvPr"><div class="no">—</div><div class="pl">'+line(p.uid,p.name)+'</div><span class="rs d">Bo‘sh</span></div>';return;}
+          if(x.bye){seen.add(String(p.uid));h+=rest(p.uid,p.name);return;}
           var opp=pm[String(x.opp)];if(!opp||!x.rid||byRoom.has(String(x.rid)))return;
           var y=(opp.grid||[]).find(function(z){return Number(z.rd)===rd&&String(z.rid)===String(x.rid);});
           var w=x.col==='b'?opp:p,b=x.col==='b'?p:opp,wp=x.col==='b'?y:x,bp=x.col==='b'?x:y;
@@ -4021,7 +4025,9 @@ document.head.appendChild(_as); }
       }
     }
     if (!h) h = '<div class="tvLe">' + (t.status === 'reg' ? 'Juftliklar turnir boshlangach shu yerda chiqadi' : t.status === 'finished' ? 'Turnir tugagan' : 'Juftlash kutilmoqda…') + '</div>';
+    var oldR = g('tvPairs').querySelector('.swRd'), sx = oldR ? oldR.scrollLeft : -1;
     g('tvPairs').innerHTML = h;
+    var nr = g('tvPairs').querySelector('.swRd'); if (nr) nr.scrollLeft = sx >= 0 ? sx : 9999;
     var n = ar ? liveBoards(t).length + (t.hist || []).length : (nPairs||0);
     g('tvTabPn').textContent = n;
   }
@@ -4044,7 +4050,7 @@ document.head.appendChild(_as); }
       }
       peekAt = Date.now(); peekData = {};
       gs.forEach(function(x){ peekData[x.id] = x; });
-      lastL = ''; renderLive();
+      renderLive(); tickClocks();
     };
     ws.onclose = function(){ ws = null; };
   }
@@ -4087,80 +4093,28 @@ document.head.appendChild(_as); }
     return h + '</div>';
   }
 
-  function clk(x, col){
-    var cc = col === 'white' ? 'ckw' : 'ckb';
-    if (!x || !x.clock) return '<b class="' + cc + '">–:–</b>';
+  function clkIn(id, col){
+    var x = peekData[id]; if (!x || !x.clock) return ['', '–:–'];
     var ms = x.clock[col], run = x.running && x.turn === col && !x.finished;
     if (run) ms -= Date.now() - peekAt;
-    return '<b class="' + cc + (run ? (ms < 10000 ? ' low' : ' run') : '') + '">' + fmtC(ms) + '</b>';
+    return [run ? (ms < 10000 ? 'low' : 'run') : '', fmtC(ms)];
+  }
+  function clk(id, col){ var c = clkIn(id, col); return '<em class="swX ' + c[0] + '" data-ck="' + esc(id) + '" data-col="' + col + '">' + c[1] + '</em>'; }
+  function tickClocks(){   // faqat soat yozuvlari yangilanadi, doskalar qayta chizilmaydi
+    var P = g('tvP'), L = P ? P.querySelectorAll('[data-ck]') : [];
+    for (var i = 0; i < L.length; i++) { var c = clkIn(L[i].getAttribute('data-ck'), L[i].getAttribute('data-col')); if (L[i].textContent !== c[1]) L[i].textContent = c[1]; if (L[i].className !== 'swX ' + c[0]) L[i].className = 'swX ' + c[0]; }
+  }
+  function av(uid, name){
+    var n = String(name || '?').replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase() || '?';
+    return '<span class="swV">' + (/^\d+$/.test(String(uid)) ? '<img src="/api/av/' + encodeURIComponent(uid) + '" alt="" onerror="this.parentNode.textContent=\'' + n + '\'">' : esc(n)) + '</span>';
   }
 
   // lider o‘yini: eng ko‘p ochkoli o‘yinchining jonli doskasi (topilmasa birinchi o‘yin)
   function leaderBoard(t, lv){
     var ps = (t.players || []).slice().sort(function(a, b){ return (b.score || 0) - (a.score || 0); });
     for (var i = 0; i < ps.length; i++) for (var j = 0; j < lv.length; j++)
-      if (lv[j].blackName === ps[i].name || lv[j].whiteName === ps[i].name) return lv[j];
+      if (String(lv[j].black) === String(ps[i].uid) || String(lv[j].white) === String(ps[i].uid)) return lv[j];
     return lv[0] || null;
-  }
-  // 👑 lider o'yini: doim pastda (tvFoot ichida), har bir tabda ko'rinadi
-  // 🎨 lider doskasi — Arena'dagi «Yetakchi o‘yin» kabi: o‘yinchining o‘z doska va donalari (o‘yin xonasidagidek)
-  var LRCB = [["#EFD9B1", "#B58863"], ["#DEE3E6", "#8CA2AD"], ["#FFFFDD", "#86A666"], ["#DDDDDD", "#A0A0A0"], ["#F1D5CC", "#B5685D"], ["#E3DAEE", "#8B72B5"], ["#D5F0EC", "#4A9A93"], ["#9AA5B8", "#3E4A5E"], ["#F7E7B4", "linear-gradient(135deg,#C9A227,#8A6508)"], ["linear-gradient(135deg,#FAFAFA,#E3E3E0 55%,#F5F5F3)", "linear-gradient(135deg,#4B5563,#1F2937)"], ["#D9F2E3", "linear-gradient(135deg,#0F766E,#064E3B)"], ["#1E1B4B", "linear-gradient(135deg,#7C3AED,#DB2777)"]];
-  var LSK = null;
-  function leadSkin(){
-    if (LSK) return LSK;
-    var o = { th: 'edeon', ps: 'img', pz: '90', km: '♛', rc: null };
-    try { var x = JSON.parse(localStorage.getItem('sp_s2') || '{}'); if (x.th) o.th = x.th; if (x.ps) o.ps = x.ps; if (x.pz) o.pz = x.pz; if (x.km) o.km = x.km; } catch (e) {}
-    try { var m = JSON.parse(localStorage.getItem('rc_menu_v1') || '{}'); if (m.board >= 0 && LRCB[m.board]) o.rc = LRCB[m.board]; } catch (e) {}
-    try {
-      if (!document.getElementById('tvLdTh')) {
-        var css = '';
-        for (var i = 0; i < document.styleSheets.length; i++) { var Rl; try { Rl = document.styleSheets[i].cssRules; } catch (e) { continue; } for (var j = 0; j < Rl.length; j++) { var t = Rl[j].cssText || ''; if (t.indexOf('#board[') === 0) css += t.replace(/#board\[/g, '#tvLdB[') + '\n'; } }
-        var st = document.createElement('style'); st.id = 'tvLdTh'; st.textContent = css + '#tvLdB .sq{border:0!important}#tvLdB .pc{pointer-events:none}'; document.head.appendChild(st);
-      }
-    } catch (e) {}
-    LSK = o; return o;
-  }
-  function leadBoard(x){
-    var b = x ? boardOf(x) : null, cells = '', GS = leadSkin();
-    for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
-      var v = b ? b[r][c] : 0, pc = '';
-      if (v) { var w = v === 1 || v === 3, k = v > 2, u = window.spEqId ? '/api/shop/img?id=' + encodeURIComponent(window.spEqId) + '&k=' + (w ? 'w' : 'b') + (k ? 'k' : '') : '';
-        pc = '<i class="piece pc ' + (w ? 'w' : 'b') + (k ? ' k' : '') + '"' + (u ? ' style="background-image:url(&quot;' + u + '&quot;)!important;background-size:contain!important;background-color:transparent!important;border:0!important;box-shadow:none!important"' : '') + '></i>'; }
-      cells += '<div class="sq ' + ((r + c) % 2 ? 'd' : 'l') + '" style="' + (GS.rc ? 'background:' + ((r + c) % 2 ? GS.rc[1] : GS.rc[0]) + ';' : '') + 'position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1">' + pc + '</div>';
-    }
-    return '<div class="tvLd" id="tvLdB" data-th="' + GS.th + '" data-ps="' + GS.ps + '" style="--pz:' + GS.pz + '%;--km:\'' + GS.km + '\'">' + cells + '</div>';
-  }
-  var leadSig = '';
-  function renderLead(t, lv){
-    var host = g('tvBody'); if (!host || !t) return;
-    var L = g('tvLead');
-    if (!L) { L = document.createElement('div'); L.id = 'tvLead'; leadSig = ''; }
-    if (L.parentNode !== host || host.lastElementChild !== L) host.appendChild(L);
-    if(t.status==='finished'||tab!=='l'){L.style.setProperty('display','none','important');leadSig='';return;}L.style.removeProperty('display');var lb = leaderBoard(t, lv || []);
-    if (!lb) { if (leadSig !== '-') { leadSig = '-'; L.innerHTML = '<div class="lzCap">Lider o‘yini</div><div class="lzNo">Hozir jonli o‘yin yo‘q</div>'; } return; }
-    if (mixLabel(lb)) {
-      if (leadSig !== lb.roomId) {
-        leadSig = lb.roomId;
-        L.innerHTML = '<div class="lzCap">Lider o‘yini</div><div class="lzPl">' + esc(lb.whiteName) + ' · ' + esc(lb.blackName) + '</div>' + mixCard(lb);
-      }
-      return;
-    }
-    var lx = peekData[lb.roomId], ps = t.players || [];
-    function pl(uid, name, elo, col){
-      var rk = 0; for (var i = 0; i < ps.length; i++) if (String(ps[i].uid) === String(uid)) { rk = i + 1; break; }
-      return (rk ? '<span class="lzR">#' + rk + '</span>' : '') + '<span class="nm">' + esc(name) + '</span>' + (elo ? '<span class="el">' + elo + '</span>' : '') + clk(lx, col);
-    }
-    // doska faqat yurish o'zgarganda qayta chiziladi (har soniyada emas) — soatlar alohida yangilanadi
-    var sig = lb.roomId + ':' + (lx ? (lx.moves || []).length + ':' + (lx.finished ? 1 : 0) : '-');
-    if (sig !== leadSig || !g('tvLdT')) {
-      leadSig = sig;
-      L.innerHTML = '<div class="lzCap">Lider o‘yini' + (lb.board ? ' · ' + lb.board + '-doska' : '') + '</div>' +
-        '<div class="lzPl" id="tvLdT"></div>' +
-        '<div class="lzBd" data-tv="watch" data-room="' + esc(lb.roomId) + '">' + leadBoard(lx) + '</div>' +
-        '<div class="lzPl" id="tvLdU"></div>';
-    }
-    g('tvLdT').innerHTML = pl(lb.black, lb.blackName, lx && lx.bElo, 'black');
-    g('tvLdU').innerHTML = pl(lb.white, lb.whiteName, lx && lx.wElo, 'white');
   }
   // 🎯 tugagan/jonli o'yinni ochish: raqam bosilganda doska oynada chiqadi
   function askRoom(rid){ if (!ws) return conn(); if (ws.readyState === 1) { try { ws.send(JSON.stringify({ type: 'roomPeek', ids: [rid] })); } catch (e) {} } }
@@ -4182,40 +4136,28 @@ document.head.appendChild(_as); }
   function renderLive(){
     var t = findT(window.__tvCur), box = g('tvLiveB'); if (!t || !box) return;
     var lv = liveBoards(t);
-    if(g('tvLead'))g('tvLead').style.setProperty('display','none','important');
     g('tvTabLn').textContent = lv.length;
     g('tvTabDot').style.display = lv.length ? '' : 'none';
-    var sig = JSON.stringify([lv.map(function(b){ return b.roomId; }), Object.keys(peekData).map(function(k){ var x = peekData[k]; return [k, x.moves.length, x.turn, x.finished]; })]);
-    if (sig === lastL) { // faqat soatlarni yangilaymiz
-      var cs = box.querySelectorAll('.tvLc[data-room]');
-      for (var i = 0; i < cs.length; i++) {
-        var x = peekData[cs[i].getAttribute('data-room')]; if (!x) continue;
-        var tk = cs[i].querySelector('.ckb'), bk = cs[i].querySelector('.ckw');
-        if (tk) tk.outerHTML = clk(x, 'black');
-        if (bk) bk.outerHTML = clk(x, 'white');
-      }
-      return;
-    }
+    var sig = JSON.stringify([lv.map(function(b){ return b.roomId; }), (t.players || []).map(function(p){ return p.uid; }), Object.keys(peekData).map(function(k){ var x = peekData[k]; return [k, x.moves.length, x.finished, x.spectators]; })]);
+    if (sig === lastL) return;
     lastL = sig;
     if (!lv.length) {
       box.innerHTML = '<div class="tvLe">' + (t.status === 'running' ? 'Hozir jonli o‘yin yo‘q, juftlash kutilmoqda…' : t.status === 'finished' ? 'Turnir tugagan' : 'Jonli o‘yinlar turnir boshlangach shu yerda chiqadi') + '</div>';
       return;
     }
-    var h = '<div class="tvLg">';
-    lv.forEach(function(b){
-      if (mixLabel(b)) {
-        h += '<div class="tvLc"><div class="ln">' + esc(b.whiteName) + '</div>' + mixCard(b) + '<div class="ln">' + esc(b.blackName) + '</div></div>';
-        return;
-      }
-      var x = peekData[b.roomId];
-      var cb = clk(x, 'black'), cw = clk(x, 'white');
-      h += '<div class="tvLc" data-room="' + esc(b.roomId) + '">' +
-        (x && x.spectators ? '<span class="sp">👁 ' + x.spectators + '</span>' : '') +
-        '<div class="ln"><span>⚫ ' + esc(b.blackName) + (x && x.bElo ? ' <small style="opacity:.6">' + x.bElo + '</small>' : '') + '</span>' + cb + '</div>' +
-        (x ? miniBoard(x) : '<div class="tvMb">' + emptyGrid() + '</div>') +
-        '<div class="ln"><span>⚪ ' + esc(b.whiteName) + (x && x.wElo ? ' <small style="opacity:.6">' + x.wElo + '</small>' : '') + '</span>' + cw + '</div></div>';
-    });
-    box.innerHTML = h + '</div>';
+    var EYE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var pm = {}; (t.players || []).forEach(function(p, i){ pm[String(p.uid)] = { r: i + 1, elo: p.elo }; });
+    function side(b, col, mx){
+      var uid = b[col], nm = b[col + 'Name'], p = pm[String(uid)] || {};
+      return '<div class="swL">' + av(uid, nm) + '<div><b>' + esc(nm) + '</b><small>' + (p.r ? '#' + p.r + (p.elo ? ' · ' : '') : '') + (p.elo || '') + '</small></div>' + (mx ? '' : clk(b.roomId, col)) + '</div>';
+    }
+    function card(b, big){
+      var mx = mixLabel(b), x = peekData[b.roomId];
+      return '<div class="swB' + (big ? ' big' : '') + '"' + (mx ? '' : ' data-room="' + esc(b.roomId) + '"') + '><div class="swH"><span>' + (big ? 'Yetakchi o‘yini · ' : '') + (b.board ? b.board + '-doska' : '') + '</span>' + (x && x.spectators ? '<span>' + EYE + x.spectators + '</span>' : '') + '</div>' +
+        side(b, 'black', mx) + (mx ? mixCard(b) : x ? miniBoard(x) : '<div class="tvMb">' + emptyGrid() + '</div>') + side(b, 'white', mx) + '</div>';
+    }
+    var top = leaderBoard(t, lv.filter(function(b){ return !mixLabel(b); }));
+    box.innerHTML = (top ? card(top, true) : '') + '<div class="swQ">' + lv.filter(function(b){ return b !== top; }).map(function(b){ return card(b, false); }).join('') + '</div>';
   }
   function emptyGrid(){ var h = ''; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) h += '<div class="' + ((r + c) % 2 ? 'dk' : 'lt') + '"></div>'; return h; }
 
@@ -4234,7 +4176,7 @@ document.head.appendChild(_as); }
     g('tvTabs').style.display='flex';var liveBtn=g('tvTabs').querySelector('[data-tab="l"]');if(liveBtn)liveBtn.style.removeProperty('display');
     var sp = JSON.stringify([t.boards, t.hist, t.bye, t.round, t.status, (t.players || []).map(function(p){ return [p.uid, p.score, p.grid]; }), me()]);
     if (sp !== lastP) { lastP = sp; renderPairs(t); }
-    renderLive();
+    renderLive(); tickClocks();
     var n = Date.now();
     try {
       var cds = P.querySelectorAll('[data-cd]');
@@ -4242,7 +4184,7 @@ document.head.appendChild(_as); }
       var cbb = document.querySelector('#tvChatBtn b'), ctn = g('tvTabCn');
       if (ctn) { var un = cbb && g('tvChatBtn').classList.contains('has') ? cbb.textContent : ''; if (ctn.textContent !== un) ctn.textContent = un; ctn.style.display = un ? '' : 'none'; }
     } catch (e) {}
-    if (n - lastPeek > 1500) { lastPeek = n; if ((tab==='l'&&liveBoards(t).length) || window.__gameWait) { if (!ws) conn(); else peek(); } else if (ws && !document.getElementById('tvGameOv')) drop(); }   // lider doskasi har tabda yangilanadi
+    if (n - lastPeek > (tab==='p' ? 4000 : 1500)) { lastPeek = n; if (((tab==='l'||tab==='p')&&liveBoards(t).length) || window.__gameWait) { if (!ws) conn(); else peek(); } else if (ws && !document.getElementById('tvGameOv')) drop(); }   // lider doskasi har tabda yangilanadi
   }, 500);
 })();
 
@@ -4257,6 +4199,54 @@ document.head.appendChild(_as); }
     '#lbTs .lbtk .row [data-a="tj"],#lbTs .lbtk .row [data-a="tl"]{display:none!important}' +
     '#lbTs .lbtk button{transition:transform .08s,filter .08s}' +
     '#lbTs .lbtk button:active{transform:translateY(2px) scale(.98);filter:brightness(.9)}';
+  document.head.appendChild(s);
+})();
+
+/* SWCARD — turnir ichi: jadval, juftliklar va jonli doskalar (rasmli qatorlar) */
+;(function(){
+  if (document.getElementById('swCardCss')) return;
+  var s = document.createElement('style'); s.id = 'swCardCss';
+  s.textContent = `
+.swPod{display:flex;gap:8px;align-items:flex-end;margin:4px 0 12px;color:#fff}
+.swPd{flex:1 1 0;min-width:0;max-width:220px;margin:0 auto;text-align:center;padding:12px 6px 10px;border-radius:16px;background:#151b52;border:1px solid #2a2f6b;cursor:pointer}
+.swPd.swP1{padding:14px 6px 16px;border-color:#7c6cf0}
+.swPh{--m:#f2c94c;position:relative;width:60px;height:60px;margin:0 auto 7px}.swP1 .swPh{width:74px;height:74px}.swP2 .swPh{--m:#cfd6e0}.swP3 .swPh{--m:#e3a06a}
+.swPh>span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;border:3px solid var(--m);border-radius:50%;overflow:hidden;background:#3a4a8b;font-size:24px;font-weight:800}
+.swPh img{width:100%;height:100%;object-fit:cover;display:block}
+.swPh i{position:absolute;right:-3px;bottom:-1px;width:22px;height:22px;line-height:22px;border-radius:50%;background:var(--m);color:#1b1436;font-size:12px;font-weight:900;font-style:normal}
+.swPd b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.swPd strong{display:block;font-size:22px;line-height:28px}.swPd small{font-size:12.5px;color:#c7cbef}
+.swT{color:#fff;overflow:hidden;border-radius:0 0 12px 12px}
+.swR{display:grid;grid-template-columns:22px 46px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px 9px 6px;border-top:1px solid #262c66;background:#0f1442;cursor:pointer}
+.swR:nth-child(even){background:#12174a}.swR.me{background:#2a2470;box-shadow:inset 3px 0 0 #a78bfa}.swR.wd{opacity:.6}
+.swK{text-align:center;font-weight:800;font-size:14px;color:#aab0e6}.swK.k1{color:#f2c94c}.swK.k2{color:#cfd6e0}.swK.k3{color:#e3a06a}
+html body #tvP .swR>.avS{border-radius:8px!important;margin:0!important;width:46px!important;height:46px!important}
+.swM{min-width:0}.swN{display:flex;align-items:baseline;gap:7px}.swN b{min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.swN small,.swS small{flex:none;font-size:12.5px;color:#aab0e6}
+.swG{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+html body #tvP .swC{display:inline-flex!important;flex-direction:column;align-items:center;justify-content:center;flex:none;width:30px!important;min-width:0!important;height:30px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:7px!important;box-shadow:none!important;font-size:14px!important;font-weight:800!important;font-style:normal;line-height:14px!important}
+.swC small{font-size:9.5px;font-weight:600;line-height:10px;opacity:.9}.swC svg{width:16px;height:16px}
+html body #tvP .swC.w{background:#14532d!important;color:#86efac!important}html body #tvP .swC.d{background:#4a3a10!important;color:#fcd34d!important}html[data-classic-mode=light] body #tvP .swC.d{background:#fdf0c4!important;color:#7a4b00!important}html body #tvP .swC.l{background:#4c1d2b!important;color:#fda4af!important}html body #tvP .swC.g{background:#1e3a8a!important;color:#bfdbfe!important}html body #tvP .swC.m{background:#1d2360!important;color:#aab0e6!important}
+.swS{text-align:right}.swS b{display:block;font-size:23px;line-height:26px}.swS u{text-decoration:none}.swS .up{color:#4ade80}.swS .dn{color:#fda4af}
+.swRd{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px}.swRd::-webkit-scrollbar{display:none}
+html body #tvP .swRd button{flex:1 0 62px;min-height:40px!important;margin:0!important;padding:0!important;border:0!important;border-radius:10px!important;box-shadow:none!important;background:#1d2360!important;color:#fff!important;font-size:14px!important;font-weight:800!important}
+html body #tvP .swRd button.on{background:linear-gradient(90deg,#6366f1,#8b5cf6)!important}
+.swA,.swB{color:#fff;background:#12174a;border:1px solid #262c66;border-radius:14px;min-width:0;box-sizing:border-box}
+.swA{padding:9px 11px 11px;margin:0 0 10px}.swA.lv{border-color:#2f6f4a}
+.swH{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;color:#aab0e6;min-height:18px}.swH .on{color:#4ade80}.swH span{display:inline-flex;align-items:center;gap:4px}
+.swL{display:flex;align-items:center;gap:9px;padding:5px 0;min-width:0}.swL>div{flex:1;min-width:0}.swL b{display:block;font-size:15.5px;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.swL small{display:block;font-size:12.5px;color:#aab0e6}.swL.me b{color:#c4b5fd}
+.swL>i{flex:none;width:11px;height:11px;box-sizing:border-box;border-radius:50%;border:1.5px solid #8f98d6}.swL>i.w{background:#fff}.swL>i.b{background:#111}
+.swV{flex:none;width:38px;height:38px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#3a4a8b;font-weight:800;font-size:16px}.swV img{width:100%;height:100%;object-fit:cover;display:block}
+.swX{flex:none;font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;font-size:16px;border-radius:8px;padding:4px 9px;background:#1d2360;color:#c7cbef}.swX.run{background:#fff;color:#11153c}.swX.low{background:#dc2626;color:#fff}
+html body #tvP .swA .swW{display:block;width:100%!important;min-height:40px!important;margin:6px 0 0!important;padding:0!important;border:0!important;border-radius:10px!important;box-shadow:none!important;background:#1e3a8a!important;color:#dbeafe!important;font-size:14px!important;font-weight:800!important}html body #tvP .swA .swW.p{background:#1d2360!important;color:#e5e7ff!important}
+.swB{padding:6px 7px;cursor:pointer}.swB .tvMb{width:100%}.swB .rs{width:100%;margin:6px 0}
+.swB.big{padding:0;border:0;background:none;max-width:560px;margin:0 auto 10px}.swB.big .swH{color:#c7cbef;font-weight:700}.swB.big .swX{font-size:18px}
+.swQ{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.swQ .swL{gap:6px}.swQ .swV{width:26px;height:26px;border-radius:6px;font-size:12px}.swQ .swL b{font-size:13px;line-height:16px}.swQ .swL small{font-size:11px}.swQ .swX{font-size:13px;padding:3px 6px;border-radius:6px}.swQ .swH{font-size:11.5px}
+html body #tvP .tvSec.tvPaneP,html body #tvP .tvSec.tvPaneL{padding-left:0!important;padding-right:0!important;border-left:0!important;border-right:0!important}
+.swL small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:759px){html body #tvP .tvSec.tvPaneT{margin-left:-12px!important;margin-right:-12px!important;border-left:0!important;border-right:0!important;border-radius:0!important}.swT{border-radius:0}}
+@media(max-width:359px){.swQ .swV{display:none}}
+@media(min-width:760px){.swQ{grid-template-columns:repeat(3,minmax(0,1fr))}}
+`;
   document.head.appendChild(s);
 })();
 
