@@ -30,6 +30,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Doska mavzulari (`data-th`: classic, edeon…) | `app.css`, `edeon` — `appmain.js` ichida |
 | Profil | `profile.js` · Reytinglar | `ratings.js` |
 | Turnirlar ro'yxati / ko'rinishi | `tlist.js`, `tview.js`, `tarena.js` |
+| Swiss turniri ichi (`#tvP`: Jadval, Juftliklar, Jonli — rasmli qatorlar, uslubi `#swCardCss`; `tview.js` emas) | `lobbyclient.js` (`renderMain`, `renderPairs`, `renderLive`) |
 | Turnir kalendari (Turnir bo'limi: Yangi · Kalendar · Tugagan; doimiy turnirlar sanalari — `lbCal`) | `tcal.js`, `tlist.js` (server: `reccal.js`, sinov: `tests/reccal.test.js`) |
 | Juftliklar turniri 2×2 («Juftlik» bo'limi: karta, sherik tanlash, jadval + shohsupa, natijalar, jonli doskalar, chat, admin formasi; Swiss va Arena; havola `startapp=pt_<id>`) | `pairview.js` (server: `pairtour.js` — ro'yxat, turlar, sovrin; `pairswiss.js` — juftlash va hisob: Swiss'da 2×2 uchrashuv, Arenada viloyatlar turniridek har kim mustaqil o'ynaydi va ochko juftlikka yig'iladi; «Tizim topib bersin» — `lbPairAuto`, yolg'izlar boshlanishiga 1 daqiqa qolganda birlashtiriladi; guruhga rasm — `podium.js` `sendPairs`; sinov: `tests/pairfull.test.js`) |
 | Masalalar: xarita, ro'yxat, tur | `pzmapview.js`, `pzhub.js`, `pztview.js`, `pztour.js` |
