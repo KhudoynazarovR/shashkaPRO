@@ -16,6 +16,7 @@ function addTeam(s,t){
 }
 const done=m=>m.results.every(x=>x!==null);
 function standings(s){
+ if(isSolo(s))return soloStandings(s).rows;
  const rows=new Map(s.teams.map(t=>[t.id,{...t,players:[...t.players],points:0,boardPoints:0,buchholz:0,sb:0,opponents:[],byes:0,played:0,wins:0,streak:0,whites:0,sheet:[]}]));
  for(const r of s.history){
   if(r.bye){const t=rows.get(r.bye);t.byes++;t.points++;t.streak=0;t.sheet.push({p:1,bye:1});}
@@ -57,31 +58,58 @@ function nextRound(s,absent=[]){
  const number=s.history.length+1;
  const r={number,bye,missed:s.teams.filter(t=>absent.includes(t.id)).map(t=>t.id),matches:pairs.map(([a,b],i)=>match('r'+number+'m'+(i+1),a,b))};s.history.push(r);return JSON.parse(JSON.stringify(r));
 }
-// Arena: bitta uzun tur, uchrashuvlar bo'shagan juftliklar orasida birma-bir ochiladi
-function startArena(s){s.history=[{number:1,arena:true,bye:null,missed:[],matches:[]}];}
-function arenaPairs(s,freeIds,{now,waited=()=>0,rematchMs=45000}){
- const r=s.history[0],pool=standings(s).filter(t=>freeIds.includes(t.id)),used=new Set(),made=[];
- const recent=t=>t.opponents.slice(-Math.min(2,Math.max(1,s.teams.length-2)));
- for(let i=0;i<pool.length;i++){
-  const a=pool[i];if(used.has(a.id))continue;
-  let pick=null,back=null;
-  for(let j=i+1;j<pool.length;j++){const b=pool[j];if(used.has(b.id))continue;
-   if(recent(a).includes(b.id)||recent(b).includes(a.id)){if(!back&&Math.min(waited(a.id),waited(b.id))>=rematchMs)back=b;continue;}
-   pick=b;break;}
-  pick=pick||back;if(!pick)continue;
-  used.add(a.id);used.add(pick.id);
-  const m=match('a'+(r.matches.length+1),a,pick);m.from=now;r.matches.push(m);made.push(m);
+// Arena (viloyatlar turniridek): har bir o'yinchi mustaqil o'ynaydi, ochkosi juftligiga qo'shiladi.
+// Bitta uzun tur; har uchrashuv — bitta doska (a — oqlar juftligi, b — qoralar juftligi)
+function startArena(s){s.history=[{number:1,arena:true,solo:true,bye:null,missed:[],matches:[]}];}
+const isSolo=s=>!!s.history[0]?.solo;
+function soloStandings(s){
+ const rows=new Map(),pl=new Map();
+ for(const t of s.teams){
+  rows.set(t.id,{...t,players:[...t.players],points:0,boardPoints:0,buchholz:0,sb:0,opponents:[],byes:0,played:0,wins:0,streak:0,whites:0,sheet:[],solo:{}});
+  for(const u of t.players)rows.get(t.id).solo[u]=pl.set(u,{uid:u,team:t.id,points:0,played:0,wins:0,streak:0,opponents:[],color:0}).get(u);
  }
- return made;
+ const ms=s.history[0].matches.filter(m=>!m.void).sort((a,b)=>(a.at||9e15)-(b.at||9e15));
+ for(const m of ms){
+  const w=pl.get(m.boards[0].white),k=pl.get(m.boards[0].black),r=m.results[0];
+  w.opponents.push(k.uid);k.opponents.push(w.uid);w.color++;k.color--;
+  if(!r)continue;
+  for(const [p,x,side] of [[w,r[0],0],[k,r[1],1]]){
+   const t=rows.get(p.team),hot=!!s.fire&&p.streak>=2&&x>0&&!m.sh;
+   let v=m.sh?0:x*(hot?2:1);if(m.bz?.[0]?.[side])v++;
+   p.points+=v;p.played++;t.points+=v;t.boardPoints+=x;t.played++;
+   if(x===2){p.streak++;p.wins++;t.wins++;}else p.streak=0;
+   t.sheet.push({p:v,hot:hot?1:0,m:m.id});
+  }
+ }
+ return {pl,rows:[...rows.values()].sort((a,b)=>b.points-a.points||b.wins-a.wins||b.elo-a.elo||a.id.localeCompare(b.id))};
+}
+// Bo'sh o'yinchilarni juftlash: ochkosi yaqin, boshqa juftlikdan, oxirgi raqiblari bilan qayta emas (uzoq kutsa — mumkin)
+function arenaPairs(s,freeUids,{now,waited=()=>0,rematchMs=25000}){
+ const r=s.history[0],{pl}=soloStandings(s),out=[],elo=u=>s.teams.find(t=>t.id===pl.get(u).team).elo;
+ let pool=[...new Set(freeUids)].filter(u=>pl.has(u)).map(u=>pl.get(u)).sort((a,b)=>b.points-a.points||elo(b.uid)-elo(a.uid)||a.uid.localeCompare(b.uid));
+ const recent=p=>p.opponents.slice(-Math.min(2,Math.max(1,s.teams.length*2-3)));
+ const ok=(a,b)=>a.team!==b.team&&(!(recent(a).includes(b.uid)||recent(b).includes(a.uid))||Math.min(waited(a.uid),waited(b.uid))>=rematchMs);
+ const rest=[];
+ while(pool.length){const a=pool.shift(),i=pool.findIndex(b=>ok(a,b));if(i<0)rest.push(a);else out.push([a,pool.splice(i,1)[0]]);}
+ // Ortib qolgan ikki kishi (masalan, sheriklar) tuzilgan juftlikni almashtirib joylanadi
+ for(let i=0;i<rest.length;i++)for(let j=i+1;j<rest.length;j++){
+  const x=rest[i],y=rest[j],k=out.findIndex(([p,q])=>(ok(x,p)&&ok(y,q))||(ok(x,q)&&ok(y,p)));if(k<0)continue;
+  const [p,q]=out[k];out.splice(k,1,...(ok(x,p)&&ok(y,q)?[[x,p],[y,q]]:[[x,q],[y,p]]));rest.splice(j,1);rest.splice(i,1);i--;break;
+ }
+ return out.map(([a,b])=>{
+  const [w,k]=a.color>b.color?[b,a]:a.color<b.color?[a,b]:r.matches.length%2?[b,a]:[a,b];
+  const m={id:'a'+(r.matches.length+1),a:w.team,b:k.team,boards:[{white:w.uid,black:k.uid}],results:[null],from:now};r.matches.push(m);return m;
+ });
 }
 function record(s,matchId,board,winner,info={}){
- const r=s.history.at(-1),m=r&&r.matches.find(x=>x.id===matchId);if(!m||m.void||![0,1].includes(board)||!['white','black','draw','both'].includes(winner))throw Error('invalid result');
+ const r=s.history.at(-1),m=r&&r.matches.find(x=>x.id===matchId);if(!m||m.void||!Number.isInteger(board)||board<0||board>=m.results.length||!['white','black','draw','both'].includes(winner))throw Error('invalid result');
  let x=winner==='draw'?[1,1]:winner==='both'?[0,0]:((winner==='white')===(board===0)?[2,0]:[0,2]);
  const prev=m.results[board];if(prev){if(prev[0]!==x[0]||prev[1]!==x[1])throw Error('conflicting result');return false;}
  m.results[board]=x;
  if(info.berserk)(m.bz=m.bz||[null,null])[board]=x[0]===2?[1,0]:x[1]===2?[0,1]:null;
  if(info.noshow)(m.ns=m.ns||[0,0])[board]=1;
+ if(info.short)m.sh=1; // arenada tez durang: ochko yo'q
  if(done(m))m.at=info.now||0;
  return true;
 }
-module.exports={create,addTeam,standings,nextRound,record,complete,done,startArena,arenaPairs};
+module.exports={create,addTeam,standings,nextRound,record,complete,done,startArena,arenaPairs,isSolo};
