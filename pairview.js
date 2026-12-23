@@ -9,7 +9,7 @@ const f2=n=>(n<10?'0':'')+n,UZ=18000000,DAY=86400000,WD=['Yakshanba','Dushanba',
 const SHARE={1:[100],2:[60,40],3:[50,30,20],4:[40,28,20,12],5:[35,25,18,13,9],6:[30,22,17,13,10,8],7:[28,20,15,12,10,8,7],8:[26,19,15,12,10,8,5,5],9:[24,18,14,11,10,8,6,5,4],10:[22,17,13,11,9,8,7,5,4,4]};
 const shares=(p,n)=>(SHARE[n]||[]).map(x=>Math.floor(p*x/200));
 const num=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' '),coin=n=>'<span class="cn">🪙 '+num(n)+'</span>';
-const off=()=>(state()?.now&&state().__pvAt)?state().now-state().__pvAt:0,NOW=()=>Date.now();
+const NOW=()=>Date.now()+(window.__lbSkew||0); // server soati: telefon soati noto'g'ri bo'lsa ham sanoq to'g'ri
 const V={on:false,menu:false,scr:'ev',tid:'',tab:'jad',rd:0,q:'',det:{},busy:false,req:'',note:'',bad:false,groups:null,pick:{},sent:false,seen:0};
 let timer=null,lastPoll=0,F=null;
 function form(kind){return {name:'Juftliklar kubogi',kind:kind||'swiss',day:0,time:'20:00',min:'5',sec:'3',rounds:'7',dur:'60',pos:'std',prize:'2000',places:'3',berserk:false,fire:false};}
@@ -50,7 +50,7 @@ st.textContent=`
 .pvx .bd{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:repeating-conic-gradient(#B58863 0 25%,#EFD9B1 0 50%) 0 0/25% 25%}.pvx .bd i{position:absolute;width:12.5%;height:12.5%;background:center/88% no-repeat}.pvx .bd i.l{background:rgba(112,96,242,.55)}
 .pvx .bd .c1{background-image:url(/pieces/lidraughts/wM.svg)}.pvx .bd .c2{background-image:url(/pieces/lidraughts/bM.svg)}.pvx .bd .c3{background-image:url(/pieces/lidraughts/wK.svg)}.pvx .bd .c4{background-image:url(/pieces/lidraughts/bK.svg)}
 .pvx .ms{max-width:82%;background:#1b2054;border-radius:14px;padding:7px 11px;margin:7px 0;width:fit-content;overflow-wrap:anywhere}.pvx .ms.my{background:#4a3fc0;margin-left:auto}.pvx .ms.sy{background:none;color:var(--m);font-size:13px;margin:9px auto;text-align:center;padding:0}.pvx .ms b{display:block;font-size:13px;color:#a5b4fc}.pvx .ms button.b{min-height:28px!important;padding:0!important;font-size:12px!important;border:0!important;color:#c7cbef!important}
-.pvx .pvs{font-size:13px}.pvx .pvm{background:#171b45;border:1.5px solid var(--l);border-radius:16px;overflow:hidden;margin-bottom:10px}.pvx .pvm button.b{width:100%!important;justify-content:flex-start;border:0!important;border-radius:0!important;border-bottom:1px solid var(--l)!important;min-height:48px!important}.pvx .pvm button.b:last-child{border-bottom:0!important}
+.pvx [data-left]{font-variant-numeric:tabular-nums}.pvx .pvs{font-size:13px}.pvx .pvm{background:#171b45;border:1.5px solid var(--l);border-radius:16px;overflow:hidden;margin-bottom:10px}.pvx .pvm button.b{width:100%!important;justify-content:flex-start;border:0!important;border-radius:0!important;border-bottom:1px solid var(--l)!important;min-height:48px!important}.pvx .pvm button.b:last-child{border-bottom:0!important}
 #spPair .st .av{width:60px;height:60px;font-size:20px}#spPair .st .av.pve{font-size:28px;color:#c7cbff}#spPair .st+.gr b{font-size:16px}#spPair td .s .av{width:42px;height:42px;font-size:15px}#spPair td.n{font-size:15px}
 #spPairNotice{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;z-index:2147469000;max-width:560px;margin:auto;background:#262a78;border:1.5px solid #7060f2;border-radius:16px;padding:10px 12px}`;
 (document.head||document.documentElement).append(st);
@@ -66,7 +66,8 @@ const ev=id=>data()?.events.find(x=>x.id===id),mine=t=>t.teams.find(p=>!p.out&&p
 const invites=t=>(data()?.inbox||[]).filter(i=>i.tid===t.id&&i.expiresAt>NOW());
 const hm=ts=>{const d=new Date(ts+UZ);return f2(d.getUTCHours())+':'+f2(d.getUTCMinutes());};
 function dayName(ts){const d=Math.floor((ts+UZ)/DAY)-Math.floor((NOW()+UZ)/DAY),x=new Date(ts+UZ);return d===0?'Bugun':d===1?'Ertaga':d===-1?'Kecha':f2(x.getUTCDate())+'.'+f2(x.getUTCMonth()+1);}
-function left(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>=24?Math.floor(h/24)+' kun '+h%24+' soat':h?h+' soat '+m+' daqiqa':f2(m)+':'+f2(s%60);}
+// Boshqa turnir kartalaridagidek har soniyada kamayadi: 2 kun 05:16:42, 1:16:42, 16:42
+function left(ms){const s=Math.max(0,Math.ceil(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),t=f2(Math.floor(s%3600/60))+':'+f2(s%60);return d?d+' kun '+f2(h)+':'+t:h?h+':'+t:t;}
 const sys=t=>t.type==='arena'?'Arena · '+t.durationMin+' daqiqa':'Swiss · '+t.rounds+' tur';
 const info=t=>(t.pos==='idf'?'IDF 780':'Standart')+' · '+E(t.tc)+' · '+sys(t);
 const myGame=t=>{for(const m of t.matches)for(const b of m.boards)if(!b.result&&[b.whiteUid,b.blackUid].includes(uid()))return b;};
