@@ -373,7 +373,8 @@
     function onMsg(m) {
       if (m.type && m.type.charAt(0) === "p" && m.type.charAt(1) === "c") { if (m.type === "pcNew") { if (window.pcNew) window.pcNew(m); return; } if (window.pcOnMsg) window.pcOnMsg(m); return; }   // 💬 umumiy chat (pchatui.js)
       if (m.type === "spGuestExpired" && window.spGuestExpired) { window.spGuestExpired(); return; }
-      if (m.type === "lbCal") { if (window.tcCalIn) window.tcCalIn(m); return; }   // 📅 turnir kalendari (tcal.js)
+      if (m.type === "lbCal") { if (window.tcCalIn) window.tcCalIn(m); return; }
+      if (m.type === "lbCalWho") { if (window.tcWhoIn) window.tcWhoIn(m); return; }   // 📅 turnir kalendari (tcal.js)
       if (m.type === "roomLive") { if (window.__lvLive) window.__lvLive(m); return; }   // 🟢 «Jonli stollar»
       if (m.type === "lbPresence") {
         if (!hasLobbyState) { initialCounts = m; if (Array.isArray(m.players)) plCache = { at: Date.now(), me: m.me, p: m.players }; refreshPresence(); }
@@ -763,7 +764,7 @@
       if (el) { try { el.scrollIntoView({ block: "center" }); } catch (e) {} }
     }
     var pendingShare = null;
-    function shareLink(prefix, qp, id, text) {
+    function shareLink(prefix, qp, id, text, reg) {
       if (!S.me?.adm && (prefix === 'lbt_' || (prefix === 'lbs_' && (S.simuls||[]).some(x=>String(x.id)===String(id)&&x.master)))) return;
       if (tg && tg.shareMessage && initData) {
         if (pendingShare) clearTimeout(pendingShare.timer);
@@ -771,12 +772,12 @@
           fb: function () { shareLinkPlain(prefix, qp, id, text); },
           timer: setTimeout(function () { var p = pendingShare; pendingShare = null; if (p) p.fb(); }, 6000)
         };
-        sendMsg({ type: "lbShare", kind: prefix === "lbt_" ? "t" : prefix === "cal_" ? "c" : "s", id: id });
+        sendMsg({ type: "lbShare", kind: prefix === "lbt_" ? "t" : prefix === "cal_" ? "c" : "s", id: id, reg: reg ? 1 : undefined });
         return;
       }
       shareLinkPlain(prefix, qp, id, text);
     }
-    window.lbShareCal = function (id, text) { shareLink("cal_", "c", id, text); };   // kalendar (tcal.js)
+    window.lbShareCal = function (id, text, reg) { shareLink("cal_", "c", id, text, reg); };   // kalendar (tcal.js)
     function shareLinkPlain(prefix, qp, id, text) {
       if (!S.me?.adm && (prefix === 'lbt_' || (prefix === 'lbs_' && (S.simuls||[]).some(x=>String(x.id)===String(id)&&x.master)))) return;
       var base = window.TG_APP_LINK || ""; // masalan: "https://t.me/BOT_USERNAME/APP_NAME"

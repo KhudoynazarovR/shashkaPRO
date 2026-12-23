@@ -755,7 +755,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
     try { annCheck(allT, u); } catch (e) {}
     if(category!=='group'){var gaBtn=g('tlAdd');if(gaBtn){gaBtn.style.display='';gaBtn.textContent='➕ Yaratish';}}
     if (tab === 'cal' && category === 'all') {   // 📅 Kalendar (tcal.js)
-      if (!window.tcalHtml && !document.querySelector('script[src^="/tcal.js"]')) { var tcs = document.createElement('script'); tcs.src = '/tcal.js?v=2'; document.head.appendChild(tcs); }
+      if (!window.tcalHtml && !document.querySelector('script[src^="/tcal.js"]')) { var tcs = document.createElement('script'); tcs.src = '/tcal.js?v=3'; document.head.appendChild(tcs); }
       var ch = window.tcalHtml ? window.tcalHtml(allT.filter(function (t) { return inList(t, 'all'); }), u) : '<div class="e">Yuklanmoqda…</div>';
       if (sig !== 'cal|' + ch) { lsE.innerHTML = ch; sig = 'cal|' + ch; } return;
     }

@@ -35,9 +35,53 @@ function create(deps) {
   const url = (p, id) => { const a = deps.appLink(); return a ? a.replace(/\/$/, '') + '?startapp=' + p + id : ''; };
   const find = id => list().find(r => r.id === String(id));
 
+  // oldindan yozilganlar: { 'andoza:sana': { uid: vaqt } } — faqat o'sha kunga; tanga ro'yxat ochilganda (joinAll) olinadi
+  let rawS = null, S = {};
+  function sig() { const s = store().db.calSign; if (s !== rawS) { try { S = JSON.parse(s || '{}') || {}; } catch (e) { S = {}; } rawS = s; } return S; }
+  function keepS() {
+    const old = new Date(Date.now() + UZ - DAY).toISOString().slice(0, 10); for (const k of Object.keys(S)) if (k.split(':')[1] < old || !Object.keys(S[k]).length) delete S[k];
+    rawS = JSON.stringify(S); store().db.calSign = rawS; store().saveSection('calSign');
+  }
+  const friendsOf = uid => new Set(((store().users()[String(uid)] || {}).friends || []).map(String));
+  const seen = (uid, me) => { const u = store().users()[uid]; return !!u && !u.banned && (uid === String(me) || !(deps.hidden && deps.hidden(uid))); };
+  function signed(k, me) { return Object.keys(sig()[k] || {}).filter(u => seen(u, me)); }
+  function sign(uid, id, day, on) {
+    uid = String(uid); const r = find(id), k = String(id) + ':' + String(day);
+    if (!on) { if ((sig()[k] || {})[uid]) { delete S[k][uid]; keepS(); } return ''; }
+    if (!r || !/^\d+$/.test(uid) || !upcoming([r], Date.now(), 60).some(e => e.k === k)) return 'Ro‘yxat allaqachon ochilgan yoki turnir topilmadi';
+    const why = deps.canJoin ? deps.canJoin(uid, r.tpl) : ''; if (why) return why;
+    if (Object.keys(sig()[k] || {}).length >= 2000) return 'Joylar to‘ldi';
+    (S[k] = S[k] || {})[uid] = Date.now(); keepS(); return '';
+  }
+  function who(uid, id, day) {
+    const r = find(id), k = String(id) + ':' + String(day), fr = friendsOf(uid), us = store().users(); uid = String(uid);
+    const all = signed(k, uid).map(u => ({ uid: u, name: String(us[u].name || '?').slice(0, 32), elo: deps.elo(u) || 0, fr: fr.has(u) ? 1 : 0 })).sort((a, b) => b.elo - a.elo);
+    const o = { type: 'lbCalWho', k, n: all.length, rank: all.findIndex(x => x.uid === uid) + 1, fr: all.filter(x => x.fr).length, list: all.slice(0, 100) };
+    if (r && r.tpl.flag) { const my = deps.region(uid); o.reg = my || ''; o.rn = my ? all.filter(x => deps.region(x.uid) === my).length : 0; }
+    return o;
+  }
+  // ro'yxat ochildi: oldindan yozilganlar turnirga qo'shiladi. join(uid) → { ok, fee } | { need } | {} — qaytgan to'plamga alohida eslatma kerak emas
+  function joinAll(t, day, join) {
+    const k = t.rec + ':' + day, L = Object.keys(sig()[k] || {}), done = new Set(); if (!L.length) return done;
+    delete S[k]; keepS();   // avval ro'yxat o'chadi: xato bo'lsa ham tanga ikki marta olinmaydi
+    const link = url('lbt_', t.id), d = new Date(t.startAt + UZ), hm = f2(d.getUTCHours()) + ':' + f2(d.getUTCMinutes()); let i = 0, ok = 0;
+    for (const u of L) {
+      let q; try { q = join(u) || {}; } catch (e) { console.log('[kalendar] yozish xato:', u, e.message); continue; }
+      if (q.ok) ok++; else if (!q.need) continue;
+      done.add(u); if (!deps.allowed(u)) continue;
+      const text = t.name + '\n' + (q.ok ? 'Siz turnirga yozildingiz, ' + hm + ' da boshlanadi.' + (q.fee ? '\n' + q.fee + ' tanga olindi. Kela olmasangiz, boshlanguncha turnirdan chiqing — tanga qaytadi.' : '')
+        : 'Tangangiz yetmagani uchun yozilmadingiz: ' + q.need + ' tanga kerak. ' + hm + ' gacha o‘zingiz qo‘shilishingiz mumkin.');
+      const m = { chat_id: Number(u), text }; if (link) m.reply_markup = { inline_keyboard: [[{ text: q.ok ? 'Turnirni ochish' : 'Qatnashaman', url: link }]] };
+      wait(() => { Promise.resolve(tg('sendMessage', m)).catch(() => {}); }, 60 * i++);
+    }
+    console.log('[kalendar] oldindan yozilgan:', L.length, 'qo‘shildi:', ok, t.name); return done;
+  }
+
   function view(uid, isTg, adm, now) {
     const mine = {}, all = rem(); if (isTg) for (const id of Object.keys(all)) if (all[id][uid]) mine[id] = all[id][uid];
-    return { type: 'lbCal', list: upcoming(list(), now || Date.now(), 60, adm), rem: mine, bell: !!isTg };
+    const L = upcoming(list(), now || Date.now(), 60, adm), fr = isTg ? friendsOf(uid) : new Set();
+    for (const e of L) { const a = sig()[e.k] ? signed(e.k, uid) : []; if (!a.length) continue; e.c = a.length; if (isTg && a.includes(String(uid))) e.me = 1; const n = a.filter(u => fr.has(u)).length; if (n) e.fr = n; }
+    return { type: 'lbCal', list: L, rem: mine, bell: !!isTg, fee: isTg && deps.fee ? deps.fee(uid) : 0 };
   }
   // mode: 'o' | '15' | '' (o'chirish). Botga hali /start bosmagan odamga yoqilmaydi — xabar baribir bormaydi
   async function remind(uid, id, mode) {
@@ -50,13 +94,13 @@ function create(deps) {
     }
     rem(); (R[id] = R[id] || {})[uid] = mode; keep(); return '';
   }
-  function forget(id) { if (rem()[id]) { delete R[id]; keep(); } }
+  function forget(id) { if (rem()[id]) { delete R[id]; keep(); } let ch = 0; for (const k of Object.keys(sig())) if (k.split(':')[0] === id) { delete S[k]; ch = 1; } if (ch) keepS(); }
   // t — yaratilgan turnir; kind 'o': ro'yxat ochildi, '15': 15 daqiqa qoldi (yozilganlarga alohida eslatma bor)
-  function notify(t, kind) {
+  function notify(t, kind, not) {
     const o = t.rec && rem()[t.rec]; if (!o) return 0;
     const link = url('lbt_', t.id), left = Math.max(1, Math.round((t.startAt - Date.now()) / 60000)), d = new Date(t.startAt + UZ), hm = f2(d.getUTCHours()) + ':' + f2(d.getUTCMinutes());
     const text = 'Eslatma: ' + t.name + '\n' + (kind === 'o' ? 'Ro‘yxat ochildi, ' + hm + ' da boshlanadi.' : left + ' daqiqadan keyin boshlanadi!') + '\n' + t.tc + (t.prize ? ' · ' + num(t.prize) + ' tanga' : '');
-    const L = Object.keys(o).filter(u => o[u] === kind && !t.players.has(u) && !(t.watch || {})[u] && deps.allowed(u));
+    const L = Object.keys(o).filter(u => o[u] === kind && !t.players.has(u) && !(t.watch || {})[u] && !(not && not.has(u)) && deps.allowed(u));
     L.forEach((u, i) => wait(() => {
       const m = { chat_id: Number(u), text }; if (link) m.reply_markup = { inline_keyboard: [[{ text: 'Qatnashaman', url: link }]] };
       Promise.resolve(tg('sendMessage', m)).then(q => { if (q && q.ok === false && q.error_code === 403) { const x = rem()[t.rec]; if (x && x[u]) { delete x[u]; keep(); } } }).catch(() => {});   // botni bloklagan
@@ -72,17 +116,21 @@ function create(deps) {
     return { id: tid, cal: r.id, name: r.name, type: p.kind === 'arena' || p.kind === 'mixArena' ? 'arena' : 'swiss', mix: p.kind === 'mix' && Array.isArray(p.mix) ? p.mix : null, mixArena: p.kind === 'mixArena', tc: e.tc, pos: p.pos || 'std', rated: p.rated !== false,
       startAt: e.at, endAt: e.u ? e.at + e.u * 60000 : 0, durationMin: e.u || 0, prize: e.p, places: Number(p.places) || 3, flag: !!p.flag, clubIds: p.clubIds || [], desc: p.desc || '', creatorUid: 'sys', players: new Map(), annSentTo: r.ann[m[2]] = r.ann[m[2]] || {} };
   }
-  function share(id) {   // do'st yoki guruhga havola matni
+  function share(id, reg) {   // do'st yoki guruhga havola matni
     const r = find(id), e = r && upcoming([r], Date.now(), 60)[0]; if (!e) return null;
     const d = new Date(e.at + UZ), k = e.g === 'swiss' ? 'Swiss' : e.g === 'mix' ? 'Miks' : 'Arena';
-    return { title: r.name, text: r.name + '\n' + d.getUTCDate() + '-' + OY[d.getUTCMonth()] + ', ' + f2(d.getUTCHours()) + ':' + f2(d.getUTCMinutes()) + (e.tc && e.g !== 'mix' ? ' · ' + e.tc : '') + ' · ' + k + (e.p ? '\nSovrin: ' + num(e.p) + ' tanga' : '') };
+    return { title: r.name, text: r.name + (reg && r.tpl.flag ? '\n' + reg + ' jamoasiga qo‘shiling!' : '') + '\n' + d.getUTCDate() + '-' + OY[d.getUTCMonth()] + ', ' + f2(d.getUTCHours()) + ':' + f2(d.getUTCMinutes()) + (e.tc && e.g !== 'mix' ? ' · ' + e.tc : '') + ' · ' + k + (e.p ? '\nSovrin: ' + num(e.p) + ' tanga' : '') };
   }
   function skipDay(id, dk) {
     const r = find(id); if (!r || !/^\d{4}-\d\d-\d\d$/.test(String(dk))) return false;
     const old = new Date(Date.now() + UZ - DAY).toISOString().slice(0, 10), on = skipped(r, dk);
     r.skips = (r.skips || []).filter(x => x > old && x !== dk); if (r.skip === dk) r.skip = '';
-    if (!on) r.skips.push(dk); return true;
+    if (!on) {
+      r.skips.push(dk); const k = r.id + ':' + dk, L = Object.keys(sig()[k] || {});
+      if (L.length) { delete S[k]; keepS(); L.filter(u => deps.allowed(u)).forEach((u, i) => wait(() => { Promise.resolve(tg('sendMessage', { chat_id: Number(u), text: r.name + '\n' + Number(dk.slice(8)) + '-' + OY[Number(dk.slice(5, 7)) - 1] + ' kuni turnir bo‘lmaydi. Tanga olinmagan.' })).catch(() => {}); }, i * 60)); }
+    }
+    return true;
   }
-  return { view, remind, forget, notify, tour, share, skipDay };
+  return { view, sign, who, joinAll, remind, forget, notify, tour, share, skipDay };
 }
 module.exports = { upcoming, skipped, create };

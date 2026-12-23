@@ -68,7 +68,7 @@ const lastHash = new Map();   // qator -> oxirgi yozilgan sha1
 let v2 = false, v2Since = 0;
 let persistedSections = new Set(), lastFullAt = 0;
 let campaignSafe=false,campaignFinalDurable=false;
-const CHECKPOINT_SECTIONS = new Set(['rSave','tSave','calRem']);
+const CHECKPOINT_SECTIONS = new Set(['rSave','tSave','calRem','calSign']);
 function packVal(val, blobs) {
   return JSON.stringify(val, (k, v) => {
     if (typeof v === 'string') v = clean(v);
