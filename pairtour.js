@@ -49,11 +49,18 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
    teams:rows.map(p=>{const o=own.get(p.id)||{};return {id:p.id,players:p.players.map(v=>({uid:v,name:name(v),elo:rating(v),...(p.solo?{pts:p.solo[v].points,n:p.solo[v].played,hot:!!t.fire&&p.solo[v].streak>=2}:{})})),elo:p.elo,points:p.points||0,buchholz:p.buchholz||0,boardPoints:p.boardPoints||0,played:p.played||0,wins:p.wins||0,hot:!p.solo&&!!t.fire&&(p.streak||0)>=2,out:!!o.out,sheet:(p.sheet||[]).slice(-12).map(x=>[x.p,x.hot||0,x.miss?1:x.bye?2:0])};}),
    matches:ms.map(m=>({id:m.id,a:m.a,b:m.b,boards:m.boards.map((b,j)=>({white:name(b.white),black:name(b.black),whiteUid:b.white,blackUid:b.black,roomId:roomId(t,m,j),result:m.results[j]}))}))};
  }
+ // Ro'yxatda: barcha faol turnirlar + oxirgi 20 ta tugagan/bekor qilingan (eski tugaganlar yo'qolmasin)
+ const LISTED_DONE=20;
+ function listed(){
+  const all=db(),active=all.filter(t=>['reg','running','blocked'].includes(t.status));
+  const done=all.filter(t=>!['reg','running','blocked'].includes(t.status)).slice(-LISTED_DONE);
+  return all.filter(t=>active.includes(t)||done.includes(t));
+ }
  function snapshot(u){
   if(!store.isReady())return {events:[],inbox:[]};
-  if(!cache||now()-cache.at>5000||now()<cache.at)cache={at:now(),events:db().slice(-5).map(view)};
+  if(!cache||now()-cache.at>5000||now()<cache.at){const rows=listed();cache={at:now(),rows,events:rows.map(view)};}
   const inbox=[],events=cache.events.map(e=>({...e}));
-  db().slice(-5).forEach((t,i)=>{
+  cache.rows.forEach((t,i)=>{
    events[i].seats=openSeats(t).filter(x=>x.uid===u||usable(u,x.uid)).map(x=>({uid:x.uid,name:name(x.uid),elo:rating(x.uid),on:!!online(x.uid),auto:!!x.auto}));
    events[i].joinOpen=joinOpen(t)&&!(t.banned||[]).includes(u);
    if(joinOpen(t))for(const x of t.invites)if(x.expiresAt>now()&&(x.from===u||x.to===u))inbox.push({...x,tid:t.id,tname:t.name,fromName:name(x.from),toName:name(x.to)});
