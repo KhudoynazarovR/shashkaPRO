@@ -126,4 +126,44 @@ async function sendBracket(chat, d, caption, markup) {
   fd.append('photo', new Blob([buf], { type: 'image/png' }), 'jadval.png');
   return fetch(api() + '/sendPhoto', { method: 'POST', body: fd }).then(r => r.json()).catch(() => null);
 }
-module.exports = { render, send, avatar, bracket, sendBracket };
+
+// ---------- 👥 juftliklar shohsupasi: /podium.jpg ustiga har o'ringa ikki sherik (rasm, ism, mukofot)
+// p: { name, type, tc, teams, top: [{ points, prize, players: [{ uid, name }, { uid, name }] }] }
+const PAIR_POS = [{ x: 451, y: 418, r: 46, f: 25 }, { x: 208, y: 510, r: 37, f: 20 }, { x: 690, y: 510, r: 37, f: 20 }];
+function pairSvg(p, av) {
+  let defs = '', g = '';
+  p.top.slice(0, 3).forEach((t, i) => {
+    const P = PAIR_POS[i];
+    t.players.forEach((u, j) => {
+      const cx = P.x + (j ? 1 : -1) * P.r * .8, id = 'a' + i + j, ini = Array.from(String(u.name || '?').trim() || '?')[0].toUpperCase();
+      defs += '<clipPath id="' + id + '"><circle cx="' + cx + '" cy="' + P.y + '" r="' + P.r + '"/></clipPath>';
+      g += '<circle cx="' + cx + '" cy="' + P.y + '" r="' + (P.r + 3) + '" fill="#10142e"/>' + (av[i][j]
+        ? '<image href="' + av[i][j] + '" x="' + (cx - P.r) + '" y="' + (P.y - P.r) + '" width="' + P.r * 2 + '" height="' + P.r * 2 + '" clip-path="url(#' + id + ')"/>'
+        : '<circle cx="' + cx + '" cy="' + P.y + '" r="' + P.r + '" fill="' + (j ? '#4b58a8' : '#7060f2') + '"/><text x="' + cx + '" y="' + (P.y + P.r * .35) + '" font-size="' + P.r + '" font-weight="800" fill="#fff" text-anchor="middle" font-family="' + F + '">' + esc(ini) + '</text>');
+      g += '<text x="' + P.x + '" y="' + (P.y + P.r + P.f * 1.25 * (j + 1)) + '" font-size="' + P.f + '" font-weight="700" fill="#fff" text-anchor="middle" font-family="' + F + '">' + esc(cut(u.name, i ? 11 : 12)) + '</text>';
+    });
+    if (t.prize) g += '<text x="' + P.x + '" y="' + (i ? 785 : 790) + '" font-size="24" font-weight="800" fill="#ffe08a" stroke="#1a1205" stroke-width="5" paint-order="stroke" text-anchor="middle" font-family="' + F + '">+' + t.prize + ' tanga</text>';
+  });
+  const T = cut(p.name, 32);
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1072"><defs>' + defs + '</defs>' + g +
+    '<text x="450" y="1000" font-size="' + (T.length > 22 ? 32 : 42) + '" font-weight="800" fill="#fff" stroke="#0a1020" stroke-width="7" paint-order="stroke" text-anchor="middle" font-family="' + F + '">' + esc(T) + '</text>' +
+    '<text x="450" y="1042" font-size="25" fill="#dbe4ff" stroke="#0a1020" stroke-width="5" paint-order="stroke" text-anchor="middle" font-family="' + F + '">Juftliklar turniri · ' + esc(p.tc) + ' · ' + p.teams + ' juftlik</text></svg>';
+}
+async function sendPairs(chats, p) {
+  if (!process.env.BOT_TOKEN) return 0;
+  const sharp = require('sharp');
+  const av = await Promise.all(p.top.map(t => Promise.all(t.players.map(u => avatar(u.uid)))));
+  const buf = await sharp(require('path').join(__dirname, 'podium.jpg')).resize(900, 1072, { fit: 'fill' }).composite([{ input: Buffer.from(pairSvg(p, av)) }]).jpeg({ quality: 88 }).toBuffer();
+  const L = ['👥 <b>' + esc(p.name) + '</b> tugadi!', ''];
+  p.top.forEach((t, i) => L.push(['🥇', '🥈', '🥉'][i] + ' ' + t.players.map(u => esc(u.name)).join(' va ') + ' · ' + t.points + ' ochko' + (t.prize ? ' · +' + t.prize + ' tangadan' : '')));
+  let n = 0;
+  for (const chat of chats) {
+    const fd = new FormData();
+    fd.append('chat_id', String(chat)); fd.append('caption', L.join('\n').slice(0, 1020)); fd.append('parse_mode', 'HTML');
+    fd.append('photo', new Blob([buf], { type: 'image/jpeg' }), 'juftliklar.jpg');
+    const r = await fetch(api() + '/sendPhoto', { method: 'POST', body: fd }).then(x => x.json()).catch(() => null);
+    if (r && r.ok) n++;
+  }
+  return n;
+}
+module.exports = { render, send, avatar, bracket, sendBracket, pairSvg, sendPairs };

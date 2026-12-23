@@ -1,40 +1,306 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const Swiss=require('./pairswiss');
-// Separate free, admin-created beta. All actors come from authenticated lobby sessions.
-function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligible,blocked,available,opening=()=>null,idle=()=>{},now=Date.now}){
- const key='pairToursV1',ttl=300000,cap=32;
+const {swissTime,berserkTime}=require('./swissrules');
+// 👥 Juftliklar turniri (2×2): Swiss va Arena. Faqat admin yaratadi; barcha amallar zalning tasdiqlangan ulanishidan keladi.
+const INVITE_MS=300000,CAP=32,DELAY_MS=600000,NOSHOW_MS=120000,ARENA_NOSHOW_MS=90000,BUSY_MS=60000,EMPTY_MS=180000,BREAK_MS=20000,ARENA_GAP_MS=4000,ARENA_LAST_MS=60000,ARENA_GRACE_MS=180000,MAX_MISS=3,CHAT_MAX=100,BERSERK_PLIES=14;
+// Oddiy turnirdagi taqsimot (3–10 o'rin); 1 va 2 o'rin — juftlik turniri uchun
+const SHARE={1:[100],2:[60,40],3:[50,30,20],4:[40,28,20,12],5:[35,25,18,13,9],6:[30,22,17,13,10,8],7:[28,20,15,12,10,8,7],8:[26,19,15,12,10,8,5,5],9:[24,18,14,11,10,8,6,5,4],10:[22,17,13,11,9,8,7,5,4,4]};
+// Har bir o'yinchiga tushadigan tanga: o'rin ulushi ikki sherikka teng bo'linadi
+function shares(prize,places){return (SHARE[places]||[]).map(p=>Math.floor(prize*p/200));}
+
+function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligible,blocked,available,opening=()=>null,idle=()=>{},now=Date.now,
+ online=()=>true,dm=()=>{},pay=()=>true,censor=(u,x)=>({text:x}),announce=()=>{}}){
+ const key='pairToursV1';
+ let cache=null;
  const db=()=>{if(!store.isReady())throw Error('Baza hali tayyor emas');return store.db[key]||(store.db[key]=[]);};
  const name=u=>String(store.users()[u]?.name||'O‘yinchi');
  const rating=u=>Number(store.users()[u]?.elo)||1000;
  const find=id=>{const t=db().find(t=>t.id===id);if(!t)throw Error('Turnir topilmadi');return t;};
- const save=()=>{store.save();changed();};
- const isReg=t=>{if(t.status!=='reg'||t.startAt<=now())throw Error('Ro‘yxat yopilgan');};
- const member=(t,u)=>t.teams.some(p=>p.players.includes(u));
+ const save=()=>{cache=null;store.save();changed();};
+ const member=(t,u)=>t.teams.some(p=>!p.out&&p.players.includes(u));
+ const entered=(t,u)=>t.teams.some(p=>p.players.includes(u));
  const usable=(a,b)=>a!==b&&eligible(a)&&eligible(b)&&!blocked(a,b)&&!blocked(b,a);
- const clean=t=>{t.invites=t.invites.filter(i=>i.expiresAt>now());};
+ const isArena=t=>t.type==='arena';
  const roomId=(t,m,j)=>'PT'+t.id+'_'+m.id+'_'+j;
  const current=t=>t.engine?.history.at(-1);
+ const liveMatches=t=>(current(t)?.matches||[]).filter(m=>!m.void&&!Swiss.done(m));
  const seatOk=(r,b)=>!!r&&String(r.white?.uid)===b.white&&String(r.black?.uid)===b.black;
+ const teamLabel=p=>p.players.map(name).join(' va ');
  const playing=u=>store.isReady()&&db().some(t=>['running','blocked'].includes(t.status)&&member(t,u));
- function snapshot(u){if(!store.isReady())return {events:[],inbox:[]};const events=[],inbox=[];for(const t of db().slice(-5)){const rows=t.engine?Swiss.standings(t.engine):[...t.teams].sort((a,b)=>b.elo-a.elo);events.push({id:t.id,name:t.name,tc:t.tc,pos:t.pos,status:t.status,startAt:t.startAt,rounds:t.rounds,round:t.engine?.history.length||0,reason:t.reason||'',teams:rows.map(p=>({id:p.id,players:p.players.map(v=>({uid:v,name:name(v),elo:rating(v)})),elo:p.elo,points:p.points||0,buchholz:p.buchholz||0,boardPoints:p.boardPoints||0})),matches:(current(t)?.matches||[]).map(m=>({id:m.id,a:m.a,b:m.b,boards:m.boards.map((b,j)=>({white:name(b.white),black:name(b.black),whiteUid:b.white,blackUid:b.black,roomId:roomId(t,m,j),result:m.results[j]}))}))});if(t.status==='reg'&&t.startAt>now())for(const i of t.invites){if(i.expiresAt>now()&&(i.from===u||i.to===u))inbox.push({...i,tid:t.id,tname:t.name,fromName:name(i.from),toName:name(i.to)});}}return {events,inbox};}
- function create(m){const rows=db();if(rows.some(t=>['reg','running','blocked'].includes(t.status)))throw Error('Avval oldingi juftlik turnirini yakunlang');const title=String(m.name||'').trim().slice(0,60),rounds=Number(m.rounds),startAt=m.delayMinutes==null?Number(m.startAt):now()+Number(m.delayMinutes)*60000,tc=String(m.tc);if(m.delayMinutes!=null&&![5,15,30,60].includes(Number(m.delayMinutes)))throw Error('Boshlanish vaqti noto‘g‘ri');if(!title||!Number.isInteger(rounds)||rounds<3||rounds>11||!['1+0','3+2','5+3','10+5'].includes(tc)||!Number.isSafeInteger(startAt)||startAt<now()+60000||startAt>now()+7*86400000)throw Error('Turnir sozlamalari noto‘g‘ri');const t={id:randomUUID().replace(/-/g,'').slice(0,20),name:title,rounds,tc,pos:m.pos==='idf'?'idf':'std',startAt,status:'reg',teams:[],invites:[]};rows.push(t);if(rows.length>20)rows.splice(0,rows.length-20);save();return t.id;}
- function action(u,admin,m){if(!(admin&&['lbPairCreate','lbPairCancelEvent'].includes(m.type))&&!eligible(u))throw Error('Tasdiqlangan hisob kerak');if(m.type==='lbPairCreate'){if(!admin)throw Error('Faqat admin');return create(m);}const t=find(String(m.tid||''));if(m.type==='lbPairCancelEvent'){if(!admin||!['reg','blocked'].includes(t.status))throw Error('Faqat admin, ro‘yxat yoki to‘xtatilgan holatda');if(t.status==='blocked'&&(current(t)?.matches||[]).some(m=>m.boards.some((b,j)=>{const r=rooms.get(roomId(t,m,j));return r&&!r.finished;})))throw Error('Avval jonli doskalar yakunlansin');t.status='cancelled';t.invites=[];save();return;}
-  if(m.type==='lbPairResume'){if(!admin||t.status!=='blocked'||!t.engine)throw Error('Faqat admin, to‘xtatilgan turnir uchun');t.status='running';t.reason='';t.waitSince=0;t.roundAt=now();t.nextAt=0;save();return;}
-  isReg(t);clean(t);
-  if(m.type==='lbPairInvite'){const b=String(m.uid||'');if(!usable(u,b)||member(t,u)||member(t,b)||t.teams.length>=cap)throw Error('Sheriklik mavjud emas');if(t.invites.some(i=>i.from===u)||t.invites.filter(i=>i.to===b).length>=5)throw Error('Taklif kutilmoqda');t.cooldown=t.cooldown||[];t.cooldown=t.cooldown.filter(x=>x.until>now());if(t.cooldown.some(x=>x.uid===u))throw Error('Taklif yuborish uchun 30 soniya kuting');t.cooldown.push({uid:u,until:now()+30000});const i={id:randomUUID(),from:u,to:b,expiresAt:now()+ttl};t.invites.push(i);save();notify(b,'Juftlik turniriga yangi taklif: '+name(u));return i.id;}
-  if(m.type==='lbPairLeave'){if(!member(t,u))return;t.teams=t.teams.filter(p=>!p.players.includes(u));save();return;}
+ // Ro'yxat ochiqmi: boshlanguncha; Swiss — oxirgi turgacha; Arena — tugashiga 2 daqiqa qolguncha
+ function joinOpen(t){
+  if(t.teams.length>=CAP)return false;
+  if(t.status==='reg')return t.startAt>now();
+  if(t.status!=='running'||!t.engine||t.ending)return false;
+  return isArena(t)?t.endAt-now()>120000:t.engine.history.length<t.rounds;
+ }
+ function sys(t,text){(t.chat=t.chat||[]).push({id:randomUUID().slice(0,8),sys:1,text,at:now()});if(t.chat.length>CHAT_MAX)t.chat.splice(0,t.chat.length-CHAT_MAX);}
+ const tell=(t,text)=>{for(const p of t.teams)if(!p.out)for(const u of p.players)notify(u,text);};
+
+ function view(t){
+  const rows=t.engine?Swiss.standings(t.engine):[...t.teams].sort((a,b)=>b.elo-a.elo),own=new Map(t.teams.map(p=>[p.id,p]));
+  const r=current(t),ms=(isArena(t)?liveMatches(t):r?.matches||[]);
+  return {id:t.id,name:t.name,type:t.type||'swiss',tc:t.tc,pos:t.pos,status:t.status,startAt:t.startAt,firstAt:t.firstAt||0,endAt:t.endAt||0,durationMin:t.durationMin||0,ending:!!t.ending,finishedAt:t.finishedAt||0,rounds:t.rounds,round:isArena(t)?0:t.engine?.history.length||0,nextAt:t.nextAt||0,reason:t.reason||'',
+   prize:t.prize||0,places:t.places||0,berserk:!!t.berserk,fire:!!t.fire,awards:t.awards||[],
+   teams:rows.map(p=>{const o=own.get(p.id)||{};return {id:p.id,players:p.players.map(v=>({uid:v,name:name(v),elo:rating(v)})),elo:p.elo,points:p.points||0,buchholz:p.buchholz||0,boardPoints:p.boardPoints||0,played:p.played||0,wins:p.wins||0,hot:!!t.fire&&(p.streak||0)>=2,out:!!o.out,sheet:(p.sheet||[]).slice(-12).map(x=>[x.p,x.hot||0,x.miss?1:x.bye?2:0])};}),
+   matches:ms.map(m=>({id:m.id,a:m.a,b:m.b,boards:m.boards.map((b,j)=>({white:name(b.white),black:name(b.black),whiteUid:b.white,blackUid:b.black,roomId:roomId(t,m,j),result:m.results[j]}))}))};
+ }
+ function snapshot(u){
+  if(!store.isReady())return {events:[],inbox:[]};
+  if(!cache||now()-cache.at>5000||now()<cache.at)cache={at:now(),events:db().slice(-5).map(view)};
+  const inbox=[],events=cache.events.map(e=>({...e}));
+  db().slice(-5).forEach((t,i)=>{
+   events[i].joinOpen=joinOpen(t);
+   if(joinOpen(t))for(const x of t.invites)if(x.expiresAt>now()&&(x.from===u||x.to===u))inbox.push({...x,tid:t.id,tname:t.name,fromName:name(x.from),toName:name(x.to)});
+  });
+  return {events,inbox};
+ }
+ // Ochilgan turnir sahifasi uchun: barcha turlar, jonli doskalar va chat (umumiy holatga qo'shilmaydi — og'ir)
+ function detail(t,u){
+  const hist=t.engine?.history||[],r=current(t);
+  const boards=!r||t.status==='finished'||t.status==='cancelled'?[]:(isArena(t)?liveMatches(t):r.matches);
+  return {id:t.id,remind:(t.remind||[]).includes(u),
+   rounds:hist.map(h=>({n:h.number,arena:!!h.arena,bye:h.bye||'',missed:h.missed||[],ms:(h.arena?h.matches.filter(m=>!m.void).slice(-60).reverse():h.matches).map(m=>({id:m.id,a:m.a,b:m.b,r:m.results,bz:m.bz||null,ns:m.ns||null,rm:m.boards.map((b,j)=>roomId(t,m,j))}))})),
+   live:boards.map(m=>({id:m.id,a:m.a,b:m.b,bs:m.boards.map((b,j)=>{const rm=rooms.get(roomId(t,m,j)),v=rm&&rooms.simulView?rooms.simulView(rm):null;return {rm:roomId(t,m,j),w:b.white,b:b.black,res:m.results[j],bd:v?.bd||'',clock:v?.clock||null,turn:v?.turn||'',run:!!v?.clockRunning,last:v?.lastMove||null};})})),
+   chat:t.chat||[]};
+ }
+
+ function create(m){
+  const rows=db();if(rows.some(t=>['reg','running','blocked'].includes(t.status)))throw Error('Avval oldingi juftlik turnirini yakunlang');
+  const title=String(m.name||'').trim().slice(0,60),type=m.kind==='arena'?'arena':'swiss',tc=String(m.tc);
+  if(m.delayMinutes!=null&&![5,15,30,60].includes(Number(m.delayMinutes)))throw Error('Boshlanish vaqti noto‘g‘ri');
+  const startAt=m.delayMinutes==null?Number(m.startAt):now()+Number(m.delayMinutes)*60000;
+  const rounds=type==='arena'?1:Number(m.rounds),durationMin=type==='arena'?Number(m.duration):0,prize=Number(m.prize||0),places=prize?Number(m.places):0;
+  if(!title)throw Error('Turnir nomini yozing');
+  if(!swissTime(tc))throw Error('O‘yin vaqti noto‘g‘ri');
+  if(type==='swiss'&&(!Number.isInteger(rounds)||rounds<3||rounds>11))throw Error('Turlar soni 3 dan 11 gacha bo‘lsin');
+  if(type==='arena'&&(!Number.isInteger(durationMin)||durationMin<10||durationMin>300))throw Error('Arena 10 dan 300 daqiqagacha bo‘lsin');
+  if(!Number.isSafeInteger(startAt)||startAt<now()+60000||startAt>now()+7*86400000)throw Error('Boshlanish vaqti hozirdan keyin va 7 kundan oldin bo‘lsin');
+  if(!Number.isInteger(prize)||prize<0||prize>10000000)throw Error('Sovrin miqdori noto‘g‘ri');
+  if(prize&&!SHARE[places])throw Error('Sovrinli o‘rinlar 1 dan 10 gacha bo‘lsin');
+  const t={id:randomUUID().replace(/-/g,'').slice(0,20),name:title,type,rounds,durationMin,tc,pos:m.pos==='idf'?'idf':'std',prize,places,berserk:m.berserk===true&&berserkTime(tc),fire:m.fire===true,startAt,status:'reg',teams:[],invites:[],chat:[],remind:[]};
+  rows.push(t);if(rows.length>20)rows.splice(0,rows.length-20);save();return t.id;
+ }
+ function chatAct(t,u,admin,m){
+  if(m.type==='lbPairChatDel'){const x=(t.chat||[]).find(x=>x.id===m.mid&&!x.sys);if(!x||(x.uid!==u&&!admin))throw Error('Ruxsat yo‘q');t.chat=t.chat.filter(y=>y!==x);store.save();return;}
+  const raw=String(m.text||'').replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,200);if(!raw)throw Error('Xabar bo‘sh');
+  if((t.chat||[]).some(x=>x.uid===u&&now()-x.at<800))throw Error('Juda tez yozyapsiz');
+  const c=censor(u,raw);if(c.error)throw Error(c.error);
+  (t.chat=t.chat||[]).push({id:randomUUID().slice(0,8),uid:u,name:name(u),text:c.text,at:now()});if(t.chat.length>CHAT_MAX)t.chat.splice(0,t.chat.length-CHAT_MAX);
+  store.save();
+ }
+ function enter(t,p){
+  if(t.engine){Swiss.addTeam(t.engine,p);sys(t,teamLabel(p)+' qo‘shildi');}
+  t.teams.push(p);
+ }
+ function action(u,admin,m){
+  const adminOnly=['lbPairCreate','lbPairCancelEvent','lbPairResume'].includes(m.type),read=['lbPairDetail','lbPairRemind'].includes(m.type);
+  if(!read&&!(admin&&(adminOnly||m.type==='lbPairChatDel'))&&!eligible(u))throw Error('Tasdiqlangan hisob kerak');
+  if(adminOnly&&!admin)throw Error('Faqat admin');
+  if(m.type==='lbPairCreate')return create(m);
+  const t=find(String(m.tid||''));
+  if(m.type==='lbPairDetail')return detail(t,u);
+  if(m.type==='lbPairChat'||m.type==='lbPairChatDel'){chatAct(t,u,admin,m);return detail(t,u);}
+  if(m.type==='lbPairRemind'){if(t.status!=='reg')throw Error('Turnir boshlangan');t.remind=t.remind||[];const i=t.remind.indexOf(u);if(i>=0)t.remind.splice(i,1);else if(t.remind.length<2000)t.remind.push(u);store.save();return detail(t,u);}
+  if(m.type==='lbPairCancelEvent'){
+   if(!['reg','blocked'].includes(t.status))throw Error('Faqat admin, ro‘yxat yoki to‘xtatilgan holatda');
+   if(t.status==='blocked'&&liveMatches(t).some(m=>m.boards.some((b,j)=>{const r=rooms.get(roomId(t,m,j));return r&&!r.finished;})))throw Error('Avval jonli doskalar yakunlansin');
+   t.status='cancelled';t.invites=[];save();return;
+  }
+  if(m.type==='lbPairResume'){
+   if(t.status!=='blocked'||!t.engine)throw Error('Faqat admin, to‘xtatilgan turnir uchun');
+   t.status='running';t.reason='';t.waitSince=0;t.roundAt=now();
+   // Yo'qolgan doskalar qayta ochiladi: natijasi yozilgan doskalarga tegilmaydi
+   for(const x of liveMatches(t)){x.from=now();if(!openMatch(t,x))return;}
+   save();return;
+  }
+  if(m.type==='lbPairLeave'){
+   const p=t.teams.find(p=>!p.out&&p.players.includes(u));if(!p)return;
+   if(t.status==='reg')t.teams=t.teams.filter(x=>x!==p);
+   else if(t.status==='running'){if(liveMatches(t).some(x=>x.a===p.id||x.b===p.id))throw Error('Avval uchrashuvingizni tugating');p.out=true;sys(t,teamLabel(p)+' turnirdan chiqdi');}
+   else throw Error('Hozir chiqib bo‘lmaydi');
+   for(const x of p.players)if(x!==u)notify(x,name(u)+' juftlikdan chiqdi');
+   save();return;
+  }
+  if(!joinOpen(t))throw Error('Ro‘yxat yopilgan');
+  t.invites=t.invites.filter(i=>i.expiresAt>now());
+  if(m.type==='lbPairInvite'){
+   const b=String(m.uid||'');if(!usable(u,b)||entered(t,u)||entered(t,b))throw Error('Sheriklik mavjud emas');
+   if(t.invites.some(i=>i.from===u)||t.invites.filter(i=>i.to===b).length>=5)throw Error('Taklif kutilmoqda');
+   t.cooldown=(t.cooldown||[]).filter(x=>x.until>now());if(t.cooldown.some(x=>x.uid===u))throw Error('Taklif yuborish uchun 30 soniya kuting');
+   t.cooldown.push({uid:u,until:now()+30000});
+   const i={id:randomUUID(),from:u,to:b,expiresAt:now()+INVITE_MS};t.invites.push(i);save();
+   notify(b,'Juftlik turniriga yangi taklif: '+name(u));dm(b,name(u)+' sizni «'+t.name+'» juftlik turniriga sherik qilib chaqirdi. Taklif 5 daqiqa amal qiladi.',t.id);return i.id;
+  }
   const i=t.invites.find(i=>i.id===m.id);if(!i)throw Error('Taklif eskirgan');
   if(m.type==='lbPairCancel'){if(i.from!==u)throw Error('Ruxsat yo‘q');t.invites=t.invites.filter(x=>x!==i);save();return;}
   if(m.type!=='lbPairRespond'||i.to!==u||typeof m.accept!=='boolean')throw Error('Ruxsat yo‘q');
   if(!m.accept){t.invites=t.invites.filter(x=>x!==i);save();notify(i.from,'Sheriklik taklifi rad etildi');return;}
-  if(!usable(i.from,u)||member(t,u)||member(t,i.from)||t.teams.length>=cap)throw Error('Juftlikni tasdiqlab bo‘lmadi');const p={id:randomUUID(),players:[i.from,u],elo:Math.round((rating(i.from)+rating(u))/2)};t.teams.push(p);t.invites=t.invites.filter(x=>!p.players.includes(x.from)&&!p.players.includes(x.to));save();notify(i.from,'Sheriklik tasdiqlandi: '+name(u));return p.id;
+  if(!usable(i.from,u)||entered(t,u)||entered(t,i.from))throw Error('Juftlikni tasdiqlab bo‘lmadi');
+  const p={id:randomUUID(),players:[i.from,u],elo:Math.round((rating(i.from)+rating(u))/2)};
+  enter(t,p);t.invites=t.invites.filter(x=>!p.players.includes(x.from)&&!p.players.includes(x.to));save();notify(i.from,'Sheriklik tasdiqlandi: '+name(u));return p.id;
  }
+
  function fail(t,reason){t.status='blocked';t.reason=reason;save();}
- function advance(t){if(t.engine.history.length>=t.rounds){t.status='finished';save();return;}if(!t.teams.every(p=>p.players.every(available))){t.waitSince=t.waitSince||now();if(now()-t.waitSince>=120000)fail(t,'O‘yinchilar band; turnir to‘xtatildi');return;}t.waitSince=0;const r=Swiss.nextRound(t.engine);t.roundAt=now();t.nextAt=0;save();for(const m of r.matches){const op=t.pos==='idf'?opening():null;for(let j=0;j<2;j++){const b=m.boards[j],id=roomId(t,m,j),room=rooms.create(id,{tc:t.tc,locked:true,noBerserk:true,opening:op,white:{uid:b.white,name:name(b.white)},black:{uid:b.black,name:name(b.black)}});if(!seatOk(room,b))return fail(t,'Doska ochilmadi');go(b.white,{roomId:id,tname:t.name,round:r.number,color:'white',opponent:name(b.black),tc:t.tc});go(b.black,{roomId:id,tname:t.name,round:r.number,color:'black',opponent:name(b.white),tc:t.tc});}}changed();}
- function onFinish(room){if(!String(room.id).startsWith('PT'))return false;if(!store.isReady())return true;for(const t of db()){if(!['running','blocked'].includes(t.status)||!t.engine)continue;const r=current(t);for(const m of r?.matches||[])for(let j=0;j<2;j++)if(roomId(t,m,j)===room.id){if(!seatOk(room,m.boards[j])){fail(t,'Doska ishtirokchilari mos emas');return true;}if(Swiss.record(t.engine,m.id,j,room.noshowBoth?'both':room.winner)){if(Swiss.complete(r))t.nextAt=now()+20000;save();}return true;}}return false;}
- function tick(){if(!store.isReady()||(rooms.restore&&!rooms.restore()))return;for(const t of db()){try{if(t.status==='reg'&&t.startAt<=now()){t.invites=[];if(t.teams.length<2){t.status='cancelled';t.reason='Kamida ikki juftlik kerak';save();continue;}t.engine=Swiss.create(t.teams,t.rounds);t.status='running';t.nextAt=now();save();}if(t.status!=='running')continue;const r=current(t);if(!r||Swiss.complete(r)){if(t.nextAt<=now())advance(t);continue;}for(const m of r.matches)for(let j=0;j<2;j++){if(m.results[j])continue;const b=m.boards[j],id=roomId(t,m,j),rm=rooms.get(id);if(!seatOk(rm,b)){fail(t,'Tiklashda doska topilmadi; natija to‘qilmadi');break;}if(rm.finished)onFinish(rm);else if(now()-t.roundAt>=120000)idle({roomId:id,done:false});} }catch(e){fail(t,'Turnir xatosi: '+e.message);}}}
- function resume(u){if(!store.isReady())return;for(const t of db()){if(t.status!=='running')continue;const r=current(t);for(const m of r?.matches||[])for(let j=0;j<2;j++){if(m.results[j])continue;const b=m.boards[j],id=roomId(t,m,j),rm=rooms.get(id);if(!seatOk(rm,b)||rm.finished||![b.white,b.black].includes(u))continue;const color=u===b.white?'white':'black';go(u,{roomId:id,tname:t.name,round:r.number,color,opponent:name(color==='white'?b.black:b.white),tc:t.tc});return;}}}
- return {snapshot,action,playing,tick,onFinish,resume};
+ function goBoth(t,m,j){
+  const b=m.boards[j],id=roomId(t,m,j),round=isArena(t)?0:t.engine.history.length;
+  for(const [u,color,o] of [[b.white,'white',b.black],[b.black,'black',b.white]]){
+   go(u,{roomId:id,tname:t.name,round,color,opponent:name(o),tc:t.tc});
+   dm(u,'«'+t.name+'»: '+(round?round+'-tur':'yangi uchrashuv')+' boshlandi. Raqibingiz: '+name(o)+'. O‘yin sizni kutyapti.',t.id);
+  }
+ }
+ function openMatch(t,m){
+  const op=t.pos==='idf'?opening():null;
+  for(let j=0;j<2;j++){
+   if(m.results[j])continue;
+   const b=m.boards[j],id=roomId(t,m,j),had=rooms.get(id);
+   const room=had||rooms.create(id,{tc:t.tc,locked:true,noBerserk:!t.berserk,swissBerserk:!!t.berserk,opening:op,white:{uid:b.white,name:name(b.white)},black:{uid:b.black,name:name(b.black)}});
+   if(!seatOk(room,b)){fail(t,'Doska ochilmadi');return false;}
+   if(!had)goBoth(t,m,j);
+  }
+  return true;
+ }
+ // Kelmagan juftlik: bu turda 0 ochko, turnir esa davom etadi. Ketma-ket MAX_MISS marta kelmasa — chiqariladi
+ function missed(t,id){
+  const p=t.teams.find(p=>p.id===id);if(!p||p.out)return;
+  p.miss=(p.miss||0)+1;p.restUntil=now()+60000;
+  if(p.miss>=MAX_MISS){p.out=true;sys(t,teamLabel(p)+' kelmagani uchun turnirdan chiqarildi');for(const u of p.players)notify(u,'Ketma-ket kelmaganingiz uchun turnirdan chiqarildingiz');}
+ }
+ function settle(t,m){
+  for(const [id,side] of [[m.a,0],[m.b,1]]){
+   if((m.ns||[]).some((x,j)=>x&&m.results[j][side]===0))missed(t,id);
+   else{const p=t.teams.find(p=>p.id===id);if(p)p.miss=0;}
+   const p=t.teams.find(p=>p.id===id);if(p)p.freeAt=now();
+  }
+ }
+ function finish(t){
+  t.status='finished';t.finishedAt=now();t.invites=[];t.ending=false;
+  if(!t.prizeDone){
+   t.prizeDone=true;t.awards=[];
+   const rows=Swiss.standings(t.engine).filter(x=>x.played>0&&!t.teams.find(p=>p.id===x.id)?.out);
+   if(t.prize>0){
+    shares(t.prize,Math.min(t.places||3,rows.length)).forEach((amt,i)=>{
+     const x=rows[i];t.awards.push({team:x.id,place:i+1,amt});
+     if(amt>0)for(const u of x.players)if(pay(u,amt,'pair_prize_'+(i+1)))notify(u,'🏆 '+(i+1)+'-o‘rin mukofoti: +'+amt+' tanga');
+    });
+   }
+   sys(t,rows[0]?'Turnir tugadi. G‘oliblar: '+teamLabel(rows[0]):'Turnir tugadi');
+  }
+  save();
+ }
+ function advance(t){
+  if(t.engine.history.length>=t.rounds)return finish(t);
+  const act=t.teams.filter(p=>!p.out),busy=act.filter(p=>!p.players.every(available));
+  const away=act.filter(p=>p.miss>0&&!p.players.every(online));
+  if(busy.length){t.waitSince=t.waitSince||now();if(now()-t.waitSince<BUSY_MS)return;}
+  const skip=new Set([...busy,...away].map(p=>p.id));
+  if(act.length-skip.size<2){
+   t.waitSince=t.waitSince||now();if(now()-t.waitSince<EMPTY_MS)return;
+   if(t.engine.history.length)return finish(t);
+   t.status='cancelled';t.reason='O‘ynashga tayyor juftliklar yetmadi';save();return;
+  }
+  t.waitSince=0;
+  const out=t.teams.filter(p=>p.out).map(p=>p.id),r=Swiss.nextRound(t.engine,[...skip,...out]);
+  current(t).missed=[...skip];
+  t.roundAt=now();t.nextAt=0;
+  for(const id of skip)missed(t,id);
+  sys(t,r.number+'-tur boshlandi');
+  if(r.bye){const p=t.teams.find(p=>p.id===r.bye);for(const u of p?.players||[])notify(u,t.name+': bu turda dam olasiz (+1 ochko)');}
+  save();
+  for(const m of current(t).matches)if(!openMatch(t,m))return;
+  changed();
+ }
+ function onFinish(room){
+  if(!String(room.id).startsWith('PT'))return false;
+  if(!store.isReady())return true;
+  for(const t of db()){
+   if(!['running','blocked'].includes(t.status)||!t.engine||!String(room.id).startsWith('PT'+t.id+'_'))continue;
+   for(const m of current(t)?.matches||[])for(let j=0;j<2;j++)if(!m.void&&roomId(t,m,j)===room.id){
+    if(!seatOk(room,m.boards[j])){fail(t,'Doska ishtirokchilari mos emas');return true;}
+    const w=room.noshowBoth?'both':room.winner==='white'||room.winner==='black'?room.winner:'draw',noshow=!!room.noshowBoth||room.reason==='noshow';
+    const berserk=!!t.berserk&&!noshow&&(w==='white'||w==='black')&&!!room.berserk?.[w]&&(room.plies||0)>=BERSERK_PLIES;
+    if(Swiss.record(t.engine,m.id,j,w,{berserk,noshow,now:now()})){
+     if(Swiss.done(m))settle(t,m);
+     if(!isArena(t)&&Swiss.complete(current(t)))t.nextAt=now()+BREAK_MS;
+     save();
+    }
+    return true;
+   }
+  }
+  return true;
+ }
+ function start(t){
+  if(t.teams.length<2){
+   if(!t.delayed){t.delayed=true;t.firstAt=t.startAt;t.startAt=now()+DELAY_MS;t.reason='';tell(t,t.name+': juftliklar yetmadi, boshlanish 10 daqiqaga surildi');sys(t,'Boshlanish 10 daqiqaga surildi: kamida 2 juftlik kerak');save();return;}
+   t.status='cancelled';t.reason='Kamida ikki juftlik kerak';t.invites=[];save();return;
+  }
+  t.engine=Swiss.create(t.teams,t.rounds,{fire:!!t.fire});t.status='running';t.startedAt=now();t.nextAt=now();
+  if(isArena(t)){Swiss.startArena(t.engine);t.endAt=now()+t.durationMin*60000;sys(t,'Arena boshlandi, '+t.durationMin+' daqiqa');}
+  save();announce(t);
+  for(const u of t.remind||[])if(!member(t,u)){notify(u,'Turnir boshlandi: '+t.name);dm(u,'Turnir boshlandi: '+t.name,t.id);}
+ }
+ function boards(t,limit){
+  for(const m of liveMatches(t))for(let j=0;j<2;j++){
+   if(m.results[j])continue;
+   const b=m.boards[j],id=roomId(t,m,j),rm=rooms.get(id);
+   if(!seatOk(rm,b)){fail(t,'Tiklashda doska topilmadi; natija to‘qilmadi');return false;}
+   if(rm.finished)onFinish(rm);else if(now()-(m.from||t.roundAt)>=limit)idle({roomId:id,done:false});
+  }
+  return true;
+ }
+ function arenaTick(t){
+  if(!boards(t,ARENA_NOSHOW_MS)||t.status!=='running')return;
+  const live=liveMatches(t);
+  if(now()>=t.endAt){
+   if(!t.ending){t.ending=true;save();}
+   if(live.length&&now()-t.endAt<ARENA_GRACE_MS)return;
+   for(const m of live)m.void=true;
+   return finish(t);
+  }
+  if(t.endAt-now()<ARENA_LAST_MS)return;
+  const busy=new Set(live.flatMap(m=>[m.a,m.b]));
+  const free=t.teams.filter(p=>!p.out&&!busy.has(p.id)&&now()-(p.freeAt||0)>=ARENA_GAP_MS&&now()>=(p.restUntil||0)&&p.players.every(u=>online(u)&&available(u)));
+  if(free.length<2)return;
+  const since=new Map(free.map(p=>[p.id,now()-(p.freeAt||t.startedAt||now())]));
+  const made=Swiss.arenaPairs(t.engine,free.map(p=>p.id),{now:now(),waited:id=>since.get(id)||0});
+  if(!made.length)return;
+  save();for(const m of made)if(!openMatch(t,m))return;
+  changed();
+ }
+ function tick(){
+  if(!store.isReady()||(rooms.restore&&!rooms.restore()))return;
+  for(const t of db()){try{
+   if(t.status==='reg'){
+    const left=t.startAt-now();
+    if(left<=0)start(t);
+    else if(left<=900000&&!t.told){t.told=true;store.save();for(const p of t.teams)for(const u of p.players)dm(u,'«'+t.name+'» '+Math.max(1,Math.round(left/60000))+' daqiqadan keyin boshlanadi. Tayyor turing!',t.id);}
+   }
+   if(t.status!=='running')continue;
+   if(isArena(t)){arenaTick(t);continue;}
+   const r=current(t);
+   if(!r||Swiss.complete(r)){if((t.nextAt||0)<=now())advance(t);continue;}
+   boards(t,NOSHOW_MS);
+  }catch(e){fail(t,'Turnir xatosi: '+e.message);}}
+ }
+ function resume(u){
+  if(!store.isReady())return;
+  for(const t of db()){
+   if(t.status!=='running')continue;
+   for(const m of liveMatches(t))for(let j=0;j<2;j++){
+    if(m.results[j])continue;const b=m.boards[j],id=roomId(t,m,j),rm=rooms.get(id);
+    if(!seatOk(rm,b)||rm.finished||![b.white,b.black].includes(u))continue;
+    const color=u===b.white?'white':'black';
+    go(u,{roomId:id,tname:t.name,round:isArena(t)?0:t.engine.history.length,color,opponent:name(color==='white'?b.black:b.white),tc:t.tc});return;
+   }
+  }
+ }
+ // Shohsupa rasmi uchun birinchi uch juftlik
+ function podium(tid){
+  const t=find(String(tid||''));if(t.status!=='finished')throw Error('Turnir hali tugamagan');
+  const rows=Swiss.standings(t.engine).filter(x=>x.played>0&&!t.teams.find(p=>p.id===x.id)?.out).slice(0,3);if(!rows.length)throw Error('Natija yo‘q');
+  return {id:t.id,name:t.name,type:t.type||'swiss',tc:t.tc,teams:t.teams.length,top:rows.map((x,i)=>({points:x.points,prize:(t.awards||[]).find(a=>a.team===x.id)?.amt||0,players:x.players.map(u=>({uid:u,name:name(u)}))}))};
+ }
+ return {snapshot,action,playing,tick,onFinish,resume,podium};
 }
-module.exports={createService};
+module.exports={createService,shares};

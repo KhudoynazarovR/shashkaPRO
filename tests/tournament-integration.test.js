@@ -99,7 +99,7 @@ test('premium group cards contain both actions and a safe personal invite link',
 test('tournament page: New lists Swiss and Arena together, Swiss/Arena buttons open a fixed-type create form',()=>{
  const s=src('tlist.js'),a=s.indexOf('  function categoryTabs(admin) {'),b=s.indexOf('  function selectCategory(',a);
  assert(a>=0&&b>a);const tabs=vm.runInNewContext(s.slice(a,b)+'\ncategoryTabs');
- assert.deepEqual(Array.from(tabs(false),x=>x[0]),['swiss','arena','group','club']);assert.deepEqual(Array.from(tabs(true),x=>x[1]),['Swiss','Arena','Guruh','Klublar','Admin']);
+ assert.deepEqual(Array.from(tabs(false),x=>x[0]),['swiss','arena','pair','group','club']);assert.deepEqual(Array.from(tabs(true),x=>x[1]),['Swiss','Arena','Juftlik','Guruh','Klublar','Admin']);
  assert(s.includes("var tab = 'live', category = 'all'"));
  const c=s.indexOf('  function inList('),d=s.indexOf('\n',s.indexOf('  function archiveKind(',c));
  const {inList,archiveKind}=vm.runInNewContext(s.slice(c,d)+'\n({inList,archiveKind})');

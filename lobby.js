@@ -2331,6 +2331,20 @@ function createLobby({ send, clients, roomsApi }) {
     }
     return view({error:'Vakolat yo‘q.'}),true;
   }
+  function pairPodium(m, reply) {
+    const p = pairSvc.podium(m.tid), st = require('./store');
+    if (m.type === 'lbPairGroups') {
+      const ch = process.env.T_CHANNEL || process.env.PZ_CHANNEL || '@Draughts_uz';
+      const ids = [...new Set([ch, ...(st.db.groups || []).map(String)])];
+      Promise.all(ids.map(id => tgCall('getChat', { chat_id: id }).then(r => ({ id, title: (r && r.ok && r.result && (r.result.title || r.result.username)) || '' })).catch(() => ({ id, title: '' }))))
+        .then(list => reply({ tid: p.id, groups: list.filter(x => x.title) }));
+      return;
+    }
+    const known = new Set([process.env.T_CHANNEL || process.env.PZ_CHANNEL || '@Draughts_uz', ...(st.db.groups || []).map(String)]);
+    const ids = (Array.isArray(m.ids) ? m.ids.map(String) : []).filter(id => known.has(id));
+    if (!ids.length) return reply({ error: 'Guruh tanlanmadi' });
+    require('./podium.js').sendPairs(ids, p).then(n => reply(n ? { tid: p.id, sent: n } : { error: 'Rasm yuborilmadi. Bot guruhda yozish huquqiga egaligini tekshiring.' })).catch(e => reply({ error: 'Rasm yuborilmadi: ' + e.message }));
+  }
   function handle(c, m) {
     if (!m || typeof m.type !== 'string' || !c.lb) return handleInner(c, m);
     const uid = c.lb.uid;
@@ -2338,7 +2352,12 @@ function createLobby({ send, clients, roomsApi }) {
       const reply = result => send(c.ws,{type:'lbPairResult',action:m.type,requestId:String(m.requestId||'').slice(0,80),...result});
       if (!c.lb.tg || !pairSvc) return reply({error:'Juftlik turniri mavjud emas. Telegram orqali kirganingizni tekshiring.'}),true;
       try {
+        if (m.type==='lbPairGroups' || m.type==='lbPairPodium') {   // 🏆 shohsupa rasmini tanlangan guruhlarga yuborish (faqat admin)
+          if (!economy.isAdmin(uid)) return reply({error:'Faqat admin'}),true;
+          pairPodium(m,reply); return true;
+        }
         const id=pairSvc.action(String(uid),economy.isAdmin(uid),m);
+        if (['lbPairDetail','lbPairChat','lbPairChatDel','lbPairRemind'].includes(m.type)) return reply({tid:m.tid,detail:id}),true;
         reply({tid:m.type==='lbPairCreate'?id:m.tid,pairPrivate:pairSvc.snapshot(String(uid))});
       } catch(e) { reply({error:e.message}); } return true;
     }
@@ -3619,7 +3638,12 @@ function createLobby({ send, clients, roomsApi }) {
   pairSvc = process.env.PAIR_TOURNAMENTS!=='0' ? require('./pairtour').createService({store:require('./store'),rooms:roomsApi,notify:toast,go:(uid,m)=>sendUid(uid,{type:'lbGo',reason:'tournament',...m}),changed:push,opening:pickOpening,idle:forfeitIdle,
     eligible:uid=>!guests.isGuest(uid)&&!/^bot(_|$)/.test(uid)&&Object.hasOwn(require('./store').users(),uid)&&!economy.isHidden(uid)&&!require('./mod.js').playText(uid),
     blocked:(a,b)=>(require('./store').users()[a]?.blocked||[]).includes(b),
-    available:uid=>!require('./mod.js').playText(uid)&&!queue.has(uid)&&!tblOf(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid))
+    available:uid=>!require('./mod.js').playText(uid)&&!queue.has(uid)&&!tblOf(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid)),
+    online:uid=>connsOf(uid).some(c=>c.ws.readyState===1),
+    dm:(uid,text,tid)=>{ if(!/^\d+$/.test(uid)||connsOf(uid).length)return; try{if(!require('./notify.js').allowed(uid,'arena'))return;}catch(e){} const link=(process.env.TG_APP_LINK||process.env.APP_LINK||'').replace(/\/$/,''); tgCall('sendMessage',{chat_id:Number(uid),text,...(link?{reply_markup:{inline_keyboard:[[{text:'▶ Turnirga kirish',url:link+'?startapp=pt_'+tid}]]}}:{})}).catch(()=>{}); },
+    pay:(uid,n,why)=>economy.add(uid,n,why),
+    censor:(uid,text)=>{ const md=require('./mod.js'); if(md.isMuted(uid))return {error:md.muteText(uid)||'Chatga yozish vaqtincha yopiq'}; try{return {text:md.censor(text)||text};}catch(e){return {text};} },
+    announce:t=>{ try{require('./pchat.js').announce('pt:'+t.id,'👥 '+t.name+' (juftliklar) boshlandi! Kuzatib boring',(process.env.TG_APP_LINK||'https://t.me/DraughtsPRObot/play')+'?startapp=pt_'+t.id);}catch(e){} }
   }):null;
   if(pairSvc)setInterval(()=>{try{pairSvc.tick();}catch(e){console.error('[pair]',e.message);}},1000).unref();
   return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, ugAvailable, ugWhy, quickBlocked, refreshUg: push, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
