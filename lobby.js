@@ -19,7 +19,7 @@ function payWin(room, whiteUid, blackUid, tid) {
   else if (room.winner === 'black') economy.rewardWin(blackUid, whiteUid, tid);
 }
 
-const GUEST_LOBBY_ACTIONS = new Set(['lbCal',
+const GUEST_LOBBY_ACTIONS = new Set(['lbCal','lbCalWho',
   'lbHello', 'lbInRoom', 'lbQuick', 'lbQuickCancel', 'lbQuickRetry', 'lbChallenge', 'lbRespond',
   'lbCancelTo', 'lbFriendNew', 'lbFriendJoin', 'lbFreeTblNew', 'lbFreeTblJoin', 'lbTblLeave',
   'lbGroupsList', 'lbTArchivePage'
@@ -1492,7 +1492,20 @@ function createLobby({ send, clients, roomsApi }) {
   const REC_LEAD_H = 1, DN = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
   function recList() { const st = require('./store'); st.db.tRec = st.db.tRec || []; return st.db.tRec; }
   const cal = require('./reccal').create({ list: recList, store: () => require('./store'), tg: (a, b) => tgCall(a, b), appLink: () => process.env.TG_APP_LINK || process.env.APP_LINK || '',
-    allowed: u => { try { return require('./notify.js').allowed(u, 'arena'); } catch (e) { return true; } } });
+    allowed: u => { try { return require('./notify.js').allowed(u, 'arena'); } catch (e) { return true; } }, elo: u => eloOf(u), fee: u => economy.joinFee(u), hidden: u => economy.isHidden(u),
+    region: u => (require('./flags.js').badge(u) || {}).reg || '',
+    canJoin: (u, p) => p.clubIds && p.clubIds.length && !clubsApi.inAny(u, p.clubIds) ? 'Bu turnir faqat klub a‘zolari uchun' : p.minGames && ratedGames(u) < p.minGames ? 'Ishtirok sharti: kamida ' + p.minGames + ' ta reytingli o‘yin (sizda ' + ratedGames(u) + ' ta)' : '' });
+  // oldindan «Qatnashaman» bosgan odam ro'yxat ochilganda qo'shiladi (lbTJoin bilan bir xil shart va to'lov)
+  function calJoin(t, uid) {
+    const u = require('./store').users()[uid], ar = t.type === 'arena';
+    if (!u || u.banned || t.status !== 'reg' || t.players.has(uid) || t.players.size >= (ar ? ARENA_MAX_PLAYERS : MAX_T_PLAYERS)) return {};
+    if ((t.clubIds && t.clubIds.length && !clubsApi.inAny(uid, t.clubIds)) || (t.minGames && ratedGames(uid) < t.minGames)) return {};
+    const q = economy.chargeJoin(uid); if (!q.ok) return { need: q.need };
+    const me = { uid, name: cleanName(u.name) || 'O‘yinchi' };
+    t.players.set(uid, ar ? newArenaPlayer(me) : newPlayer(me));
+    t.paid = t.paid || new Set(); t.paid.add(uid); t.fee = t.fee || {}; t.fee[uid] = q.fee;
+    return { ok: true, fee: q.fee };
+  }
   const calView = c => cal.view(String(c.lb.uid), !!c.lb.tg && /^\d+$/.test(String(c.lb.uid)), economy.isAdmin(c.lb.uid));
   function recSave(me, m) {
     const days = [...new Set((Array.isArray(m.recDays) ? m.recDays : []).map(Number).filter(d => d >= 0 && d <= 6))].sort();
@@ -1528,7 +1541,7 @@ function createLobby({ send, clients, roomsApi }) {
         r.made[dk] = t.id;
         console.log('[doimiy] yaratildi:', t.name, dk);
         if (t.announce) { try { require('./tposter.js').announce(t); } catch (e) {} }
-        try { cal.notify(t, 'o'); } catch (e) { console.log('[kalendar] eslatma xato:', e.message); }
+        try { cal.notify(t, 'o', cal.joinAll(t, dk, u => calJoin(t, u))); } catch (e) { console.log('[kalendar] eslatma xato:', e.message); }
       }
       for (const k of Object.keys(r.made)) if (Date.parse(k) < now - 14 * 86400e3) delete r.made[k];
     }
@@ -3005,6 +3018,14 @@ function createLobby({ send, clients, roomsApi }) {
         send(c.ws, calView(c));
         return true;
       }
+      case 'lbCalWho': { send(c.ws, cal.who(me.uid, String(m.id || ''), String(m.day || ''))); return true; }
+      case 'lbCalSign': {   // kelgusi turnirga oldindan yozilish yoki bekor qilish (faqat o'sha kunga)
+        if (!me.tg) return err(c, 'Oldindan yozilish Telegram orqali kirganlarga ishlaydi'), true;
+        if (Date.now() - (me._calAt || 0) < 400) return true; me._calAt = Date.now();
+        const why = cal.sign(me.uid, String(m.id || ''), String(m.day || ''), !!m.on); if (why) err(c, why);
+        send(c.ws, calView(c)); send(c.ws, cal.who(me.uid, String(m.id || ''), String(m.day || '')));
+        return true;
+      }
       case 'lbCalRem': {   // kalendardagi doimiy turnirga eslatma: mode 'o' | '15' | ''
         if (!me.tg) return err(c, 'Eslatma Telegram orqali kirganlarga ishlaydi'), true;
         if (Date.now() - (me._calAt || 0) < 400) return true; me._calAt = Date.now();
@@ -3480,7 +3501,7 @@ function createLobby({ send, clients, roomsApi }) {
           img=ms.imageUrl(sm,process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'');
         }else{title='🎭 '+sm.name;text=title+' siansiga qo‘shiling!\nMezbon: '+sm.hostName+' · '+sm.tc;}
       } else if (m.kind === 'c') {   // kalendardagi kelgusi turnir — hamma ulasha oladi
-        const s = cal.share(id); if (!s) return fail('notfound');
+        const s = cal.share(id, m.reg ? (require('./flags.js').badge(me.uid) || {}).reg : ''); if (!s) return fail('notfound');
         prefix = 'cal_'; title = s.title; text = s.text;
       } else return fail('kind');
       if(!img)return fail('config');
