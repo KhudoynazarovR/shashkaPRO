@@ -51,6 +51,7 @@ st.textContent=`
 .pvx .bd .c1{background-image:url(/pieces/lidraughts/wM.svg)}.pvx .bd .c2{background-image:url(/pieces/lidraughts/bM.svg)}.pvx .bd .c3{background-image:url(/pieces/lidraughts/wK.svg)}.pvx .bd .c4{background-image:url(/pieces/lidraughts/bK.svg)}
 .pvx .ms{max-width:82%;background:#1b2054;border-radius:14px;padding:7px 11px;margin:7px 0;width:fit-content;overflow-wrap:anywhere}.pvx .ms.my{background:#4a3fc0;margin-left:auto}.pvx .ms.sy{background:none;color:var(--m);font-size:13px;margin:9px auto;text-align:center;padding:0}.pvx .ms b{display:block;font-size:13px;color:#a5b4fc}.pvx .ms button.b{min-height:28px!important;padding:0!important;font-size:12px!important;border:0!important;color:#c7cbef!important}
 .pvx .pvs{font-size:13px}.pvx .pvm{background:#171b45;border:1.5px solid var(--l);border-radius:16px;overflow:hidden;margin-bottom:10px}.pvx .pvm button.b{width:100%!important;justify-content:flex-start;border:0!important;border-radius:0!important;border-bottom:1px solid var(--l)!important;min-height:48px!important}.pvx .pvm button.b:last-child{border-bottom:0!important}
+#spPair .st .av{width:60px;height:60px;font-size:20px}#spPair .st .av.pve{font-size:28px;color:#c7cbff}#spPair .st+.gr b{font-size:16px}#spPair td .s .av{width:42px;height:42px;font-size:15px}#spPair td.n{font-size:15px}
 #spPairNotice{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;z-index:2147469000;max-width:560px;margin:auto;background:#262a78;border:1.5px solid #7060f2;border-radius:16px;padding:10px 12px}`;
 (document.head||document.documentElement).append(st);
 
@@ -94,7 +95,7 @@ const table=(p,free)=>'<span class="two st">'+av(p)+free+'</span>';
 // Ro'yxat boshida: sherik kutayotganlar, bo'sh joyi doira bilan
 function waiting(t){
  if(!t.joinOpen)return '';const me=mySeat(t),own=(t.seats||[]).find(x=>x.uid===uid());
- return (me?'<div class="f pvw">'+table({uid:uid(),name:state()?.me?.name||'Siz'},av(null))+'<div class="gr"><b>Siz</b><div class="ok pvs">'+(own.auto?'Tizim sherik qidiryapti':'Stolingiz ochiq, sherik kutilmoqda')+'</div></div>'+B('unseat','To‘xtatish','',t.id)+'</div>':'')
+ return (me?'<div class="f pvw">'+table({uid:uid(),name:state()?.me?.name||'Siz'},outInv(t)?av(null):'<span class="av pve" role="button" tabindex="0" aria-label="Sherik taklif qilish" data-pv="mate" data-x="'+E(t.id)+'">+</span>')+'<div class="gr"><b>Siz</b><div class="ok pvs">'+(own.auto?'Tizim sherik qidiryapti':'Sherik kutilmoqda')+'</div></div>'+B('unseat','To‘xtatish','',t.id)+'</div>':'')
   +(t.seats||[]).filter(x=>x.uid!==uid()).map(x=>'<div class="f pvw">'+table(x,mine(t)?av(null):'<span class="av pve" role="button" tabindex="0" aria-label="'+E(x.name)+' bilan sherik bo‘lish" data-pv="sit" data-x="'+E(t.id+'|'+x.uid)+'">+</span>')+'<div class="gr"><b>'+E(x.name)+'</b><div class="pvs"><span class="ok">Sherik kutmoqda</span> <span class="m">'+x.elo+(x.on?' · onlayn':'')+'</span></div></div>'+(mine(t)?'':B('sit','Sherik bo‘lish','g',t.id+'|'+x.uid))+'</div>').join('');
 }
 function seats(t,max){const l=(t.seats||[]).filter(x=>x.uid!==uid());if(!l.length)return '';return '<div class="li" style="font-weight:600;margin-bottom:4px">Sherik kutmoqda: '+l.length+' kishi</div>'+l.slice(0,max).map(x=>'<div class="f pvw">'+table(x,'<span class="av pve" role="button" tabindex="0" aria-label="'+E(x.name)+' bilan sherik bo‘lish" data-pv="sit" data-x="'+E(t.id+'|'+x.uid)+'">+</span>')+'<div class="gr"><b>'+E(x.name)+'</b><div class="m">'+x.elo+(x.on?' · onlayn':'')+'</div></div>'+B('sit','Sherik bo‘lish','g',t.id+'|'+x.uid)+'</div>').join('')+(l.length>max?B('mate','Yana '+(l.length-max)+' kishi','t',t.id):'')+'<div style="height:8px"></div>';}
@@ -129,7 +130,7 @@ function meBox(t){
  if(g)h+=B('go','Doskamga o‘tish','w p',g.roomId);
  else if(p&&t.status==='running'&&(t.solo||!myMatch(t)))h+='<div class="li" style="font-weight:600">'+waitTxt(t)+'</div>';
  else if(p&&t.status==='reg')h+='<div class="ok" style="font-weight:600">Juftligingiz tayyor</div>';
- else if(!p&&t.joinOpen&&!outInv(t)&&!wasOut(t)&&!mySeat(t))h+=B('mate','Sherik topish','w g',t.id);
+ else if(!p&&t.joinOpen&&!outInv(t)&&!wasOut(t))h+=B('mate',mySeat(t)?'Sherik taklif qilish':'Sherik topish','w g',t.id);
  return h;
 }
 function card(t){
@@ -205,7 +206,7 @@ function mateList(){
  const l=[...all.values()].filter(p=>p.uid!==uid()&&!busy.has(p.uid)&&!(state()?.blocked||[]).map(String).includes(p.uid)&&/^\d+$/.test(p.uid)&&(String(p.name).toLowerCase().includes(q)||p.uid.includes(q))).sort((a,b)=>fr.has(b.uid)-fr.has(a.uid)).slice(0,40);
  return l.map(p=>'<div class="f pvw"><span class="s">'+av(p)+'</span><div class="gr"><b>'+E(p.name)+'</b><div class="m">'+(p.elo||'—')+(p.elo?' · juftlik o‘rtachasi '+Math.round((Number(p.elo)+myElo)/2):'')+(fr.has(p.uid)?' · do‘st':'')+'</div></div>'+B('invite','Taklif','g',p.uid)+'</div>').join('')||'<div class="em">'+(q?'Bunday o‘yinchi topilmadi':'Hozir taklif qilish uchun o‘yinchi yo‘q. Turnirni «Ulashish» orqali do‘stingizga yuboring.')+'</div>';
 }
-function pageMate(){return {top:head('Sherik topish','ev'),body:B('auto','Tizim topib bersin','w g',V.tid)+'<div class="m" style="margin:6px 2px 10px">Reytingi yaqin sherik topiladi. Hozir bo‘lmasa, kutib turasiz.</div>'+B('seat','Stol ochib kutish','w',V.tid)+'<div class="m" style="margin:6px 2px 14px">Kim birinchi qo‘shilsa, o‘sha sherigingiz bo‘ladi.</div><div id="pvSeats">'+(ev(V.tid)?seats(ev(V.tid),50):'')+'</div><label for="pvQ" style="margin-top:2px">Yoki o‘zingiz chaqiring: ism yoki ID</label><input id="pvQ" autocomplete="off" value="'+E(V.q)+'"><div id="pvMates" style="margin-top:10px">'+mateList()+'</div>',foot:''};}
+function pageMate(){return {top:head('Sherik topish','ev'),body:B('auto','Tizim topib bersin','w g',V.tid)+'<div class="m" style="margin:6px 2px 10px">Reytingi yaqin sherik topiladi. Hozir bo‘lmasa, kutib turasiz.</div>'+(ev(V.tid)&&mySeat(ev(V.tid))?'':B('seat','Stol ochib kutish','w',V.tid)+'<div class="m" style="margin:6px 2px 14px">Kim birinchi qo‘shilsa, o‘sha sherigingiz bo‘ladi.</div>')+'<div id="pvSeats">'+(ev(V.tid)?seats(ev(V.tid),50):'')+'</div><label for="pvQ" style="margin-top:2px">Yoki o‘zingiz chaqiring: ism yoki ID</label><input id="pvQ" autocomplete="off" value="'+E(V.q)+'"><div id="pvMates" style="margin-top:10px">'+mateList()+'</div>',foot:''};}
 // ---------- admin: yaratish
 function prev(){const p=+F.prize,n=+F.places;if(!(Number.isInteger(p)&&p>0&&SHARE[n]))return '';return shares(p,n).map((x,i)=>'<div class="f" style="padding:5px 0;border-top:1px solid #2a2f6b"><b class="gr">'+(i+1)+'-o‘rin</b><b>'+coin(x)+'</b><span class="m">har biriga</span></div>').join('');}
 function pageNew(){
