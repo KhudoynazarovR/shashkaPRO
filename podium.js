@@ -129,11 +129,18 @@ async function sendBracket(chat, d, caption, markup) {
 
 // ---------- 👥 juftliklar shohsupasi: /podium.jpg ustiga har o'ringa ikki sherik (rasm, ism, mukofot)
 // p: { name, type, tc, teams, top: [{ points, prize, players: [{ uid, name }, { uid, name }] }] }
-const PAIR_POS = [{ x: 451, y: 418, r: 46, f: 25 }, { x: 208, y: 510, r: 37, f: 20 }, { x: 690, y: 510, r: 37, f: 20 }];
+const PAIR_POS = [{ x: 450, y: 400, r: 50, f: 26, top: 560 }, { x: 208, y: 520, r: 40, f: 21, top: 640 }, { x: 690, y: 520, r: 40, f: 21, top: 690 }];
+const PAIR_COL = ['#f5c542', '#c9d1df', '#d9915a'];
+const PAIR_BW = 220;
 function pairSvg(p, av) {
   let defs = '', g = '';
   p.top.slice(0, 3).forEach((t, i) => {
-    const P = PAIR_POS[i];
+    const P = PAIR_POS[i], bx = P.x - PAIR_BW / 2, by = P.top;
+    g += '<rect x="' + bx + '" y="' + by + '" width="' + PAIR_BW + '" height="' + (880 - by) + '" rx="14" fill="' + PAIR_COL[i] + '"/>';
+    g += '<text x="' + P.x + '" y="' + (by + 40) + '" font-size="22" font-weight="700" fill="#1a1205" text-anchor="middle" font-family="' + F + '">' + (i + 1) + '-o‘rin</text>';
+    g += '<text x="' + P.x + '" y="' + (by + 95) + '" font-size="56" font-weight="800" fill="#1a1205" text-anchor="middle" font-family="' + F + '">' + t.points + '</text>';
+    g += '<text x="' + P.x + '" y="' + (by + 125) + '" font-size="18" fill="#1a1205" text-anchor="middle" font-family="' + F + '">ochko</text>';
+    if (t.prize) g += '<text x="' + P.x + '" y="' + (by + 160) + '" font-size="24" font-weight="800" fill="#1a1205" text-anchor="middle" font-family="' + F + '">+' + t.prize + ' tanga</text>';
     t.players.forEach((u, j) => {
       const cx = P.x + (j ? 1 : -1) * P.r * .8, id = 'a' + i + j, ini = Array.from(String(u.name || '?').trim() || '?')[0].toUpperCase();
       defs += '<clipPath id="' + id + '"><circle cx="' + cx + '" cy="' + P.y + '" r="' + P.r + '"/></clipPath>';
@@ -142,18 +149,20 @@ function pairSvg(p, av) {
         : '<circle cx="' + cx + '" cy="' + P.y + '" r="' + P.r + '" fill="' + (j ? '#4b58a8' : '#7060f2') + '"/><text x="' + cx + '" y="' + (P.y + P.r * .35) + '" font-size="' + P.r + '" font-weight="800" fill="#fff" text-anchor="middle" font-family="' + F + '">' + esc(ini) + '</text>');
       g += '<text x="' + P.x + '" y="' + (P.y + P.r + P.f * 1.25 * (j + 1)) + '" font-size="' + P.f + '" font-weight="700" fill="#fff" text-anchor="middle" font-family="' + F + '">' + esc(cut(u.name, i ? 11 : 12)) + '</text>';
     });
-    if (t.prize) g += '<text x="' + P.x + '" y="' + (i ? 785 : 790) + '" font-size="24" font-weight="800" fill="#ffe08a" stroke="#1a1205" stroke-width="5" paint-order="stroke" text-anchor="middle" font-family="' + F + '">+' + t.prize + ' tanga</text>';
   });
   const T = cut(p.name, 32);
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1072"><defs>' + defs + '</defs>' + g +
-    '<text x="450" y="1000" font-size="' + (T.length > 22 ? 32 : 42) + '" font-weight="800" fill="#fff" stroke="#0a1020" stroke-width="7" paint-order="stroke" text-anchor="middle" font-family="' + F + '">' + esc(T) + '</text>' +
-    '<text x="450" y="1042" font-size="25" fill="#dbe4ff" stroke="#0a1020" stroke-width="5" paint-order="stroke" text-anchor="middle" font-family="' + F + '">Juftliklar turniri · ' + esc(p.tc) + ' · ' + p.teams + ' juftlik</text></svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1072"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#18224a"/><stop offset="1" stop-color="#0a0f26"/></linearGradient>' + defs + '</defs>' +
+    '<rect width="900" height="1072" fill="url(#bg)"/>' +
+    '<text x="450" y="60" font-size="' + (T.length > 22 ? 32 : 40) + '" font-weight="800" fill="#ffd54f" text-anchor="middle" font-family="' + F + '">' + esc(T) + '</text>' +
+    '<text x="450" y="100" font-size="22" fill="#cbd5f5" text-anchor="middle" font-family="' + F + '">Juftliklar turniri · ' + esc(p.tc) + ' · ' + p.teams + ' juftlik</text>' +
+    '<rect x="60" y="880" width="780" height="20" rx="6" fill="#2a3566"/>' + g +
+    '<text x="450" y="1040" font-size="20" fill="#7f8bb0" text-anchor="middle" font-family="' + F + '">@DraughtsPRObot</text></svg>';
 }
 async function sendPairs(chats, p) {
   if (!process.env.BOT_TOKEN) return 0;
   const sharp = require('sharp');
   const av = await Promise.all(p.top.map(t => Promise.all(t.players.map(u => avatar(u.uid)))));
-  const buf = await sharp(require('path').join(__dirname, 'podium.jpg')).resize(900, 1072, { fit: 'fill' }).composite([{ input: Buffer.from(pairSvg(p, av)) }]).jpeg({ quality: 88 }).toBuffer();
+  const buf = await sharp(Buffer.from(pairSvg(p, av))).jpeg({ quality: 88 }).toBuffer();
   const L = ['👥 <b>' + esc(p.name) + '</b> tugadi!', ''];
   p.top.forEach((t, i) => L.push(['🥇', '🥈', '🥉'][i] + ' ' + t.players.map(u => esc(u.name)).join(' va ') + ' · ' + t.points + ' ochko' + (t.prize ? ' · +' + t.prize + ' tangadan' : '')));
   let n = 0;

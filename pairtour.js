@@ -61,10 +61,27 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   return {events,inbox};
  }
  // Ochilgan turnir sahifasi uchun: barcha turlar, jonli doskalar va chat (umumiy holatga qo'shilmaydi — og'ir)
+ function pairPlayers(t,hist){
+  const P=new Map();
+  for(const p of t.teams||[])for(const u of p.players)P.set(u,{uid:u,name:name(u),elo:rating(u),pts:0,n:0,w:0,d:0,l:0,sh:''});
+  for(const h of hist)for(const m of h.matches||[]){
+   if(m.void)continue;
+   const a=(t.teams||[]).find(x=>x.id===m.a),b=(t.teams||[]).find(x=>x.id===m.b);
+   if(!a||!b)continue;
+   (m.boards||[]).forEach((bd,j)=>{
+    const z=m.results?.[j];if(!z||!z.every(Number.isFinite))return;
+    const [au,bu]=a.players.includes(bd.white)?[bd.white,bd.black]:[bd.black,bd.white];
+    const A=P.get(au),B=P.get(bu);
+    if(A){A.pts+=z[0];A.n++;A.sh+=String(Math.min(z[0],9));if(z[0]>z[1])A.w++;else if(z[0]===z[1])A.d++;else A.l++;}
+    if(B){B.pts+=z[1];B.n++;B.sh+=String(Math.min(z[1],9));if(z[1]>z[0])B.w++;else if(z[0]===z[1])B.d++;else B.l++;}
+   });
+  }
+  return [...P.values()].sort((x,y)=>y.pts-x.pts||y.n-x.n).slice(0,200);
+ }
  function detail(t,u){
   const hist=t.engine?.history||[],r=current(t);
   const boards=!r||t.status==='finished'||t.status==='cancelled'?[]:(isArena(t)?liveMatches(t):r.matches);
-  return {id:t.id,remind:(t.remind||[]).includes(u),
+  return {id:t.id,remind:(t.remind||[]).includes(u),players:pairPlayers(t,hist),
    rounds:hist.map(h=>({n:h.number,arena:!!h.arena,bye:h.bye||'',missed:h.missed||[],ms:(h.arena?h.matches.filter(m=>!m.void).slice(-80).reverse():h.matches).map(m=>({id:m.id,a:m.a,b:m.b,r:m.results,bz:m.bz||null,ns:m.ns||null,...(h.solo?{w:m.boards[0].white,k:m.boards[0].black,sh:m.sh||0}:{}),rm:m.boards.map((b,j)=>roomId(t,m,j))}))})),
    live:boards.map(m=>({id:m.id,a:m.a,b:m.b,bs:m.boards.map((b,j)=>{const rm=rooms.get(roomId(t,m,j)),v=rm&&rooms.simulView?rooms.simulView(rm):null;return {rm:roomId(t,m,j),w:b.white,b:b.black,res:m.results[j],bd:v?.bd||'',clock:v?.clock||null,turn:v?.turn||'',run:!!v?.clockRunning,last:v?.lastMove||null};})})),
    chat:t.chat||[]};

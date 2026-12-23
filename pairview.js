@@ -10,7 +10,7 @@ const SHARE={1:[100],2:[60,40],3:[50,30,20],4:[40,28,20,12],5:[35,25,18,13,9],6:
 const shares=(p,n)=>(SHARE[n]||[]).map(x=>Math.floor(p*x/200));
 const num=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' '),coin=n=>'<span class="cn">🪙 '+num(n)+'</span>';
 const NOW=()=>Date.now()+(window.__lbSkew||0); // server soati: telefon soati noto'g'ri bo'lsa ham sanoq to'g'ri
-const V={on:false,menu:false,scr:'ev',tid:'',tab:'jad',rd:0,q:'',det:{},busy:false,req:'',note:'',bad:false,groups:null,pick:{},sent:false,seen:0};
+const V={on:false,menu:false,scr:'ev',tid:'',tab:'jad',rd:0,nm:'j',q:'',det:{},busy:false,req:'',note:'',bad:false,groups:null,pick:{},sent:false,seen:0};
 let timer=null,lastPoll=0,F=null;
 function form(kind){return {name:'Juftliklar kubogi',kind:kind||'swiss',day:0,time:'20:00',min:'5',sec:'3',rounds:'7',dur:'60',pos:'std',prize:'2000',places:'3',berserk:false,fire:false};}
 
@@ -158,11 +158,23 @@ function tabTable(t){
  const reg=t.status==='reg',ar=t.type==='arena',me=mine(t);
  return (reg?'':podium(t))+w+'<table><tr><th>#</th><th class="n">Juftlik</th>'+(reg?'<th>Reyting</th>':'<th>Ochko</th><th>'+(ar?'O‘yin':'Doska')+'</th><th>'+(ar?'G‘alaba':'BH')+'</th>')+'</tr>'+t.teams.map((x,i)=>{const a=awardOf(t,x.id);return '<tr class="'+(x===me?'me':'')+(x.out?' o':'')+'"><td class="m">'+(i+1)+'</td><td class="n"><span class="f">'+duo(x).replace('"two ','"two s ')+'<span class="w2">'+x.players.map(u=>E(nmOf(u))+(t.solo&&!reg?' <b class="li">'+(u.pts||0)+'</b>'+(u.hot?' <span class="hot">2×</span>':''):'')).join('<br>')+(x.hot?' <span class="hot">2×</span>':'')+(adm()&&!x.out&&['reg','running'].includes(t.status)?'<br>'+B('kick','Chiqarish','r k',x.id):'')+(x.out?'<br><span class="m">chiqqan</span>':a&&i>2?'<br><span class="m">'+coin(a)+' har biriga</span>':'')+'</span></span></td>'+(reg?'<td><b>'+x.elo+'</b></td>':'<td><b style="font-size:16px">'+x.points+'</b></td><td>'+(ar?x.played:x.boardPoints)+'</td><td class="m">'+(ar?x.wins:x.buchholz)+'</td>')+'</tr>';}).join('')+'</table>'+(t.status==='finished'&&adm()?'<div style="margin-top:12px">'+B('grp','Shohsupani guruhga yuborish','w p')+'</div>':'');
 }
+function alohidaTable(d){
+ const top='<div class="ch" style="margin-bottom:8px">'+seg('nm',[['j','Juftlik'],['a','Alohida']],'a')+'</div>';
+ const SC=c=>c==='0'?'#6b5f52':c==='1'?'#e2d9cc':'#9fd36f';
+ const rows=(d.players||[]).map((p,i)=>'<div style="display:grid;grid-template-columns:30px 40px minmax(0,1fr);gap:8px;align-items:center;padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.06)">'
+  +'<span style="font-size:15px;font-weight:600;text-align:center;color:#cfc4b5">'+(i+1)+'</span>'
+  +'<span style="position:relative;width:40px;height:40px;border-radius:6px;overflow:hidden;background:#4a3b2e;color:#fff;font-weight:800;font-size:16px;display:inline-flex;align-items:center;justify-content:center">'+E((p.name||'?').charAt(0).toUpperCase())+(/^\d+$/.test(p.uid)?'<img src="/api/av/'+E(p.uid)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block" onerror="this.remove()">':'')+'</span>'
+  +'<div style="min-width:0"><div style="display:flex;align-items:baseline;gap:8px"><b style="flex:1;min-width:0;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+E(p.name)+'</b><em style="font-style:normal;font-size:19px;font-weight:700;color:#fff;flex:none">'+p.pts+'</em></div>'
+  +'<small style="display:block;margin-top:1px;font-size:12px;color:#b9ab98">'+(p.elo||'')+' · '+p.n+' o‘yin</small>'
+  +(p.sh?'<div style="display:flex;flex-wrap:wrap;gap:0 11px;margin-top:5px;font-size:16px;line-height:26px;font-weight:700">'+[...p.sh].map(c=>'<i style="font-style:normal;color:'+SC(c)+'">'+c+'</i>').join('')+'</div>':'')+'</div></div>').join('');
+ return top+(rows?'<div style="margin:10px 10px 0;border-radius:14px;overflow:hidden;background:rgba(30,22,16,.8);border:1px solid rgba(255,255,255,.08)">'+rows+'</div>':'<div class="em">Hali uchrashuv yo‘q</div>');
+}
 function tabResults(t,d){
  if(!d)return '<div class="em">Yuklanmoqda…</div>';
  if(!d.rounds.length)return '<div class="em">Natijalar turnir boshlangach chiqadi</div>';
  const n=Math.min(V.rd||d.rounds.length,d.rounds.length),r=d.rounds[n-1],tb=new Map(t.teams.map(x=>[x.id,x])),N=id=>E(label(tb.get(id)));
- let h=r.arena?'':'<div class="ch" style="margin-bottom:8px">'+seg('rd',d.rounds.map(x=>[x.n,d.rounds.length>4?x.n:x.n+'-tur']),n)+'</div>';
+ if(V.nm==='a')return alohidaTable(d);
+ let h='<div class="ch" style="margin-bottom:8px">'+seg('nm',[['j','Juftlik'],['a','Alohida']],V.nm||'j')+'</div>'+(r.arena?'':'<div class="ch" style="margin-bottom:8px">'+seg('rd',d.rounds.map(x=>[x.n,d.rounds.length>4?x.n:x.n+'-tur']),n)+'</div>');
  h+=r.ms.map(m=>{const a=tb.get(m.a),b=tb.get(m.b);if(!a||!b)return '';
   if(m.w){const z=m.r[0],P=(x,id)=>E(nmOf(x.players.find(u=>u.uid===id))),nt=m.sh?'Tez durang, ochko berilmadi':m.ns?.[0]?'Raqib kelmadi':m.bz?.[0]?'Berserk +1':'';
    return '<div class="pvw"><div class="f"><b class="gr">'+P(a,m.w)+'</b><b class="'+(z?'':'li')+'" style="font-size:16px;white-space:nowrap">'+(z?z.join(':'):'Jonli')+'</b><b class="gr" style="text-align:right">'+P(b,m.k)+'</b></div>'+(nt?'<div class="m" style="text-align:center">'+nt+'</div>':'')+'</div>';}
@@ -281,7 +293,7 @@ document.addEventListener('click',function(e){
  if(a==='back'){if(V.scr==='mate'||V.scr==='grp'){V.scr='ev';V.note='';return render();}return close();}
  if(a==='open')return show('ev',p,q);
  if(a==='kick'){const w=ev(V.tid)?.teams.find(k=>k.id===x);if(w&&confirm(w.players.map(u=>u.name).join(' va ')+' turnirdan chiqarilsinmi? Ular bu turnirga qayta yozila olmaydi.'))cmd('lbPairKick',V.tid,{team:x});return;}if(a==='new')return window.spPairNew();
- if(a==='tab'){V.tab=x;V.note='';render();return poll(true);}if(a==='rd'){V.rd=+x;return render();}
+ if(a==='tab'){V.tab=x;V.note='';render();return poll(true);}if(a==='rd'){V.rd=+x;return render();}if(a==='nm'){V.nm=x;return render();}
  if(a==='mate'){V.q='';return show('mate',x);}
  if(a==='go'){LB()?.go(x);return;}
  if(a==='yes'||a==='no')return cmd('lbPairRespond',p,{id:q,accept:a==='yes'});if(a==='undo')return cmd('lbPairCancel',p,{id:q});
