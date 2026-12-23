@@ -23,7 +23,7 @@ st.textContent=`
 .pvx button.b.w{width:100%!important;min-height:50px!important;border-radius:16px!important;font-size:16px!important;font-weight:700!important}
 .pvx button.b.p{background:#7060f2!important;border-color:#7060f2!important}.pvx button.b.g{background:#16a34a!important;border-color:#16a34a!important}
 .pvx button.b.t{border-color:transparent!important;color:#a5b4fc!important;padding:0 9px!important}.pvx button.b.r{border-color:#8a3a55!important;color:#ffc2cf!important}
-.pvx button.b.k{min-height:32px!important;padding:0 10px!important;font-size:13px!important;margin-top:5px!important}.pvx [data-pv=mate].av{cursor:pointer}
+.pvx button.b.k{min-height:32px!important;padding:0 10px!important;font-size:13px!important;margin-top:5px!important}.pvx [data-pv].av{cursor:pointer}.pvx .st .av{width:46px;height:46px;border-color:#171b45}.pvx .st .av.pve{border-color:#8b8ff5;font-size:20px}
 .pvx button.b.gr{flex:1 1 0!important;padding:0 6px!important}.pvx .f>button.b.w{flex:1 1 0!important;font-size:15px!important;padding:0 6px!important}
 .pvx .f{display:flex;align-items:center;gap:8px}.pvx .gr{flex:1;min-width:0}.pvx .m{color:var(--m);font-size:13px}.pvx .ok{color:#4ade80}.pvx .li{color:#a5b4fc}.pvx .no{color:#ffb4b8}.pvx .cn{white-space:nowrap}
 .pvx .pvk{background:#171b45;border:1.5px solid var(--l);border-radius:22px;overflow:hidden;margin:10px 0}.pvx .pvk.me{border-color:rgba(139,92,246,.75)}.pvx .pvi{padding:13px 14px 14px}
@@ -85,7 +85,8 @@ function inviteBox(t){return invites(t).map(i=>i.to===uid()
  :'<div class="f pvw"><span class="gr li">'+E(i.toName)+' javobi kutilmoqda</span>'+B('undo','Bekor qilish','',t.id+'|'+i.id)+'</div>').join('');}
 function myBoards(t){const m=myMatch(t);if(!m)return '';return m.boards.map((b,j)=>{const my=[b.whiteUid,b.blackUid].includes(uid());return '<div class="f pvw"><span class="gr">'+(j+1)+'-doska: '+E(b.whiteUid===uid()?'Siz':b.white)+' va '+E(b.blackUid===uid()?'Siz':b.black)+'</span><b class="'+(b.result?'ok':'li')+'">'+(b.result?b.result.join(':'):my?'Sizning o‘yiningiz':'O‘ynalmoqda')+'</b></div>';}).join('');}
 const mySeat=t=>(t.seats||[]).some(x=>x.uid===uid());
-function seats(t,max){const l=(t.seats||[]).filter(x=>x.uid!==uid());if(!l.length)return '';return '<div class="li" style="font-weight:600;margin-bottom:4px">Sherik kutmoqda: '+l.length+' kishi</div>'+l.slice(0,max).map(x=>'<div class="f pvw"><span class="s">'+av(x)+'</span><div class="gr"><b>'+E(x.name)+'</b><div class="m">'+x.elo+(x.on?' · onlayn':'')+'</div></div>'+B('sit','O‘tirish','g',t.id+'|'+x.uid)+'</div>').join('')+(l.length>max?B('mate','Yana '+(l.length-max)+' kishi','t',t.id):'')+'<div style="height:8px"></div>';}
+const table=(p,free)=>'<span class="two st">'+av(p)+free+'</span>';
+function seats(t,max){const l=(t.seats||[]).filter(x=>x.uid!==uid());if(!l.length)return '';return '<div class="li" style="font-weight:600;margin-bottom:4px">Sherik kutmoqda: '+l.length+' kishi</div>'+l.slice(0,max).map(x=>'<div class="f pvw">'+table(x,'<span class="av pve" role="button" tabindex="0" aria-label="'+E(x.name)+' yoniga o‘tirish" data-pv="sit" data-x="'+E(t.id+'|'+x.uid)+'">+</span>')+'<div class="gr"><b>'+E(x.name)+'</b><div class="m">'+x.elo+(x.on?' · onlayn':'')+'</div></div>'+B('sit','O‘tirish','g',t.id+'|'+x.uid)+'</div>').join('')+(l.length>max?B('mate','Yana '+(l.length-max)+' kishi','t',t.id):'')+'<div style="height:8px"></div>';}
 // Karta va turnir sahifasida bir xil: holat, vaqt va asosiy tugma
 function stateBox(t,page){
  const p=mine(t),act=t.teams.filter(x=>!x.out).length,out=invites(t).some(i=>i.from===uid());let h='';
@@ -104,7 +105,7 @@ function stateBox(t,page){
  if(mb)h+=B('go','Doskamga o‘tish','w p',mb.roomId);
  else if(p&&t.status==='running'&&!m)h+='<div class="li" style="font-weight:600">'+(t.type==='arena'?(t.ending?'Arena tugayapti':'Raqib qidirilmoqda, ilovada qoling'):'Keyingi turni kuting')+'</div>';
  else if(p&&t.status==='reg')h+='<div class="f"><span class="gr ok" style="font-weight:600">Juftligingiz tayyor</span>'+(page?B('leave','Chiqish','r',t.id):'')+'</div>';
- else if(!p&&t.joinOpen&&!out&&!t.teams.some(x=>x.out&&x.players.some(u=>u.uid===uid())))h+=seats(t,page?50:3)+(mySeat(t)?'<div class="f pvw" style="margin-bottom:8px"><span class="gr ok" style="font-weight:600">Stolingiz ochiq, sherik kutilmoqda</span>'+B('unseat','Yopish','',t.id)+'</div>'+B('mate','O‘zim taklif qilaman','w',t.id):'<div class="f">'+B('seat','Stol ochish','w g',t.id)+B('mate','Sherik tanlash','w p',t.id)+'</div>')+(t.status==='running'?'<div class="m" style="text-align:center;margin-top:8px">'+(t.type==='arena'?'Qo‘shilgach darhol o‘ynaysiz':'Keyingi turdan o‘ynaysiz, o‘tgan turlar 0 ochko')+'</div>':'');
+ else if(!p&&t.joinOpen&&!out&&!t.teams.some(x=>x.out&&x.players.some(u=>u.uid===uid())))h+=seats(t,page?50:3)+(mySeat(t)?'<div class="f pvw" style="margin-bottom:8px">'+table({uid:uid(),name:state()?.me?.name||'Siz'},av(null))+'<div class="gr"><b class="ok">Stolingiz ochiq</b><div class="m">Sherik kutilmoqda</div></div>'+B('unseat','Yopish','',t.id)+'</div>'+B('mate','O‘zim taklif qilaman','w',t.id):'<div class="f">'+B('seat','Stol ochish','w g',t.id)+B('mate','Sherik tanlash','w p',t.id)+'</div>')+(t.status==='running'?'<div class="m" style="text-align:center;margin-top:8px">'+(t.type==='arena'?'Qo‘shilgach darhol o‘ynaysiz':'Keyingi turdan o‘ynaysiz, o‘tgan turlar 0 ochko')+'</div>':'');
  if(page&&p&&t.status==='running'&&!m)h+='<div style="margin-top:8px">'+B('leave','Turnirdan chiqish','r',t.id)+'</div>';
  return h;
 }
