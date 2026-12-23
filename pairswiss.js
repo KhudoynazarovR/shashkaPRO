@@ -8,10 +8,12 @@ function create(teams,rounds=7){
  return {version:1,rounds,teams:entries,history:[]};
 }
 function standings(s){
- const rows=new Map(s.teams.map(t=>[t.id,{...t,players:[...t.players],points:0,boardPoints:0,buchholz:0,opponents:[],byes:0}]));
+ const rows=new Map(s.teams.map(t=>[t.id,{...t,players:[...t.players],points:0,boardPoints:0,buchholz:0,sb:0,opponents:[],byes:0}]));
  for(const r of s.history){if(r.bye){const t=rows.get(r.bye);t.byes++;t.points++;}for(const m of r.matches){const a=rows.get(m.a),b=rows.get(m.b),v=score(m.results);a.opponents.push(b.id);b.opponents.push(a.id);if(!v)continue;a.points+=v.matchA;b.points+=v.matchB;a.boardPoints+=v.boardA;b.boardPoints+=v.boardB;}}
  for(const t of rows.values())t.buchholz=t.opponents.reduce((n,id)=>n+rows.get(id).points,0);
- return [...rows.values()].sort((a,b)=>b.points-a.points||b.buchholz-a.buchholz||b.boardPoints-a.boardPoints||b.elo-a.elo||a.id.localeCompare(b.id));
+ // Sonneborn-Berger: beaten opponents' points in full, drawn ones at half; decides ties before Elo and id.
+ for(const r of s.history)for(const m of r.matches){const v=score(m.results);if(!v)continue;const a=rows.get(m.a),b=rows.get(m.b);if(v.matchA===2)a.sb+=b.points;else if(v.matchA===1)a.sb+=b.points/2;if(v.matchB===2)b.sb+=a.points;else if(v.matchB===1)b.sb+=a.points/2;}
+ return [...rows.values()].sort((a,b)=>b.points-a.points||b.buchholz-a.buchholz||b.boardPoints-a.boardPoints||b.sb-a.sb||b.elo-a.elo||a.id.localeCompare(b.id));
 }
 function complete(r){return !!r&&r.matches.every(m=>m.results.every(x=>x!==null));}
 function nextRound(s){
