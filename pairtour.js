@@ -122,7 +122,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   }
  }
  function action(u,admin,m){
-  const adminOnly=['lbPairCreate','lbPairCancelEvent','lbPairResume','lbPairKick'].includes(m.type),read=['lbPairDetail','lbPairRemind'].includes(m.type);
+  const adminOnly=['lbPairCreate','lbPairCancelEvent','lbPairResume','lbPairKick','lbPairUnban'].includes(m.type),read=['lbPairDetail','lbPairRemind'].includes(m.type);
   if(!read&&!(admin&&(adminOnly||m.type==='lbPairChatDel'))&&!eligible(u))throw Error('Tasdiqlangan hisob kerak');
   if(adminOnly&&!admin)throw Error('Faqat admin');
   if(m.type==='lbPairCreate')return create(m);
@@ -141,6 +141,10 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
    // Yo'qolgan doskalar qayta ochiladi: natijasi yozilgan doskalarga tegilmaydi
    for(const x of liveMatches(t)){x.from=now();if(!openMatch(t,x))return;}
    save();return;
+  }
+  if(m.type==='lbPairUnban'){   // admin: chiqarilgan o'yinchini turnirga qayta ruxsat beradi (eski juftlikka qaytmaydi)
+   const x=String(m.uid||'');if(!(t.banned||[]).includes(x))throw Error('Bu o‘yinchi chiqarilmagan');
+   t.banned=t.banned.filter(y=>y!==x);save();return;
   }
   if(m.type==='lbPairKick'){   // admin juftlikni chiqaradi: joriy uchrashuvi yutqazilgan, qayta yozila olmaydi
    const p=t.teams.find(p=>p.id===m.team&&!p.out);if(!p)throw Error('Juftlik topilmadi');
