@@ -235,7 +235,10 @@
         ".rcL #spSL{background:#fff;color:#2b2119;box-shadow:0 10px 30px rgba(60,40,20,.28)}" +
         ".rcL #spDG{background:#fff;color:#2b2119;box-shadow:0 3px 10px rgba(80,50,20,.15)}.rcL #spDG .t small{color:#8a7a68}.rcL #spDG .sw{background:#d9cfc2}.rcL #spDG.on .sw{background:#81b64c}" +
         ".rcL #spDG .bar .tr{box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}.rcL #spDG .mv{color:#4a3a2a}.rcL #spDG .mv .ok{color:#3f8f2a}.rcL #spDG .mv .bad{color:#d0582a}.rcL #spDG .mv .dg,.rcL #spDG .bar .bm{color:#2e8b3a}" +
-        ".rcSpec #rcStatus:empty{display:none}.rcSpec{padding-top:calc(env(safe-area-inset-top,0px) + 6px)!important}";
+        "#rcStatus:empty:not(.zalOn){display:none}" +
+        // o'yinchi: durang sanog'i va tomoshabinlar bitta qatorda (#spPC), balandligi doim bir xil — taxta sakramaydi
+        "#spPC #rcDrawInfo{visibility:visible;flex:0 1 auto;min-width:0;margin:0 auto 0 0!important;padding:4px 12px!important;font-size:13px!important;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#spPC[data-empty] #rcDrawInfo{margin:0 auto!important}#spPC[data-empty] .sv{display:none}#spPC .sv{flex:none;margin-left:8px}#spPC #rcDrawInfo:not([style*=\"display: none\"])~.sv{padding-left:10px}#spPC #rcDrawInfo:not([style*=\"display: none\"])~.sv .avs{display:none}" +
+        ".rcSpec{padding-top:calc(env(safe-area-inset-top,0px) + 6px)!important}";
       document.head.appendChild(_kc);
     }
     var root = document.createElement("div");
@@ -780,8 +783,8 @@
         if (root.classList.contains("rcMasterActive")) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); } return; }
         if(rcArenaFlat()){root._fitSm=0;root.style.removeProperty("--mdBoardSize");elBoard.style.setProperty("margin-left","0","important");return;}
         var vh = root.clientHeight, used = parseFloat(getComputedStyle(root).paddingTop) || 0;
-        ["rcStatus", "rcDrawInfo", "rcTc", "rcTop", "rcBottom"].forEach(function (id) {
-          var el = root.querySelector("#" + id); if (!el || !el.getClientRects().length) return;
+        ["spSH", "spDG", "rcStatus", "rcDrawInfo", "spPC", "rcTc", "rcTop", "rcBottom"].forEach(function (id) {
+          var el = root.querySelector("#" + id); if (!el || !el.getClientRects().length || (id === "rcDrawInfo" && el.parentNode !== root)) return;
           var cs = getComputedStyle(el); used += el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
         });
         var bar = elBar.getClientRects().length ? elBar.offsetHeight : 0;   // fixed elementda offsetParent doim null
@@ -856,8 +859,8 @@
     function zalUpd() {
       var on = zalOk();
       elZalB.style.display = on ? "flex" : "none";
-      if (!on) { if (elStatus._zal) { elStatus._zal = false; elStatus.style.width = ""; elStatus.style.boxSizing = ""; elStatus.style.paddingLeft = ""; } return; }
-      elStatus._zal = true;
+      if (!on) { if (elStatus._zal) { elStatus._zal = false; elStatus.classList.remove("zalOn"); elStatus.style.width = ""; elStatus.style.boxSizing = ""; elStatus.style.paddingLeft = ""; } return; }
+      elStatus._zal = true; elStatus.classList.add("zalOn");
       var L = elBoard.offsetLeft + 10;   // doska ekran eniga teng bo'lsa ham chekkaga yopishmasin
       elStatus.style.boxSizing = "border-box"; elStatus.style.width = elBoard.offsetWidth + "px"; elStatus.style.paddingLeft = (elZalB.offsetWidth + 20) + "px";
       elZalB.style.left = L + "px";
@@ -1227,7 +1230,7 @@
       var spec = st.color === "spectator" && st.joined;
       root.classList.toggle("rcSpec", spec);
       var sh = document.getElementById("spSH"), dg = document.getElementById("spDG"), pc = document.getElementById("spPC");
-      if (st.color === "spectator" && pc) pc.remove();
+      if (st.color === "spectator" && pc) { if (pc.contains(elDrawInfo)) root.insertBefore(elDrawInfo, pc); pc.remove(); }
       if (!spec) { if (sh) sh.remove(); if (dg) dg.remove(); var a0 = document.getElementById("spDA"); if (a0) a0.remove();
       (function () {
         if (!st.joined || st.color === "spectator") return;
@@ -1236,7 +1239,7 @@
         if (!pc) {
           pc = document.createElement("div"); pc.id = "spPC";
           pc.innerHTML = '<button class="sv"><div class="avs"></div><b>' + RC_ICO.eye + "<span></span></b></button>";
-          root.insertBefore(pc, elTop);
+          root.insertBefore(pc, elTop); pc.insertBefore(elDrawInfo, pc.firstChild); rcFitSoon();
           pc.querySelector(".sv").onclick = function (e) {
             e.stopPropagation();
             var l = document.getElementById("spSL"); if (l) { l.remove(); return; }
@@ -1257,7 +1260,7 @@
       if (!sh) {
         sh = document.createElement("div"); sh.id = "spSH";
         sh.innerHTML = '<button class="bk" aria-label="Zalga">' + RC_ICO.back + '</button><div class="tt"><i></i><span></span></div><button class="sv"><div class="avs"></div><b>' + RC_ICO.eye + "<span></span></b></button>";
-        root.insertBefore(sh, elStatus);
+        root.insertBefore(sh, elStatus); rcFitSoon();
         sh.querySelector(".bk").onclick = function () { elZal.onclick(); };
         sh.querySelector(".sv").onclick = function (e) {
           e.stopPropagation();
@@ -1275,12 +1278,12 @@
       var ah = L.slice(0, 4).map(spAv).join("");
       var avs = sh.querySelector(".avs"); if (avs._h !== ah) { avs._h = ah; avs.innerHTML = ah; }
       sh.querySelector(".sv b span").textContent = String(n);
-      if (!st.dgOk) { if (dg) dg.remove(); return; }   // 🐉 admin bu tomoshabinga (yoki hammaga) o'chirgan
+      if (!st.dgOk) { if (dg) { dg.remove(); rcFitSoon(); } return; }   // 🐉 admin bu tomoshabinga (yoki hammaga) o'chirgan
       if (!dg) {
         dg = document.createElement("button"); dg.id = "spDG";
         dg.innerHTML = '<div class="ic">🐉</div><div class="t"><div class="a"><b>Dragon bilan kuzatish</b><small>Kuchli yurish strelka bilan</small></div>' +
           '<div class="z"><div class="bar"><b>…</b><div class="tr"><i></i></div><span class="bm"></span></div><div class="mv">Hisoblanmoqda…</div></div></div><div class="sw"></div><span class="an">Tahlil</span>';
-        root.insertBefore(dg, elTop);
+        root.insertBefore(dg, elTop); rcFitSoon(); if (window.ResizeObserver && rcRO) rcRO.observe(dg);
         dg.querySelector(".an").onclick = function (e) { e.stopPropagation(); spAdmAnalyze(); };   // 🔬 «Tahlil»: shu o'yinni hozirgi pozitsiyadan taxtada yurib ko'rish (lichess kabi)
         dg.onclick = function () {
           if (st.dgAdm) { spAdmAnalyze(); return; }   // admin: doim yoniq — karta bosilsa ham tahlil ochiladi

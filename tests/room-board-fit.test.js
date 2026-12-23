@@ -10,3 +10,11 @@ test('room board shrinks to fit above the bottom bar', () => {
   assert(f.includes('rcMasterActive'), 'master-class layout is left alone');
   assert(f.includes('new ResizeObserver(rcFitSoon)'), 'refits when the draw counter appears');
 });
+test('player draw counter and spectator count share one row that is counted in the board size', () => {
+  const a = s.indexOf('    function rcFit() {'), f = s.slice(a, s.indexOf('    rcFitSoon();', a));
+  assert(f.includes('"spSH", "spDG", "rcStatus", "rcDrawInfo", "spPC", "rcTc"'), 'spectator header, Dragon card and the shared row are counted');
+  assert(f.includes('el.parentNode !== root'), 'the counter inside the row is not counted twice');
+  assert(s.includes('pc.insertBefore(elDrawInfo, pc.firstChild)'), 'counter moves into the row');
+  assert(s.includes('if (pc.contains(elDrawInfo)) root.insertBefore(elDrawInfo, pc); pc.remove();'), 'counter survives the row removal');
+  assert(s.includes('#rcStatus:empty:not(.zalOn){display:none}'), 'empty status row takes no space');
+});
