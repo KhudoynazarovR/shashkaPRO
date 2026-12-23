@@ -35,6 +35,8 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   if(t.status!=='running'||!t.engine||t.ending)return false;
   return isArena(t)?t.endAt-now()>120000:t.engine.history.length<t.rounds;
  }
+ // Ochiq stollar: sherik kutayotgan yolg'iz o'yinchilar. Boshqa o'yinchi o'tirsa, juftlik darhol tuziladi
+ const openSeats=t=>joinOpen(t)?(t.seats||[]).filter(x=>!entered(t,x.uid)&&!(t.banned||[]).includes(x.uid)&&eligible(x.uid)&&(t.status==='reg'||online(x.uid))):[];
  function sys(t,text){(t.chat=t.chat||[]).push({id:randomUUID().slice(0,8),sys:1,text,at:now()});if(t.chat.length>CHAT_MAX)t.chat.splice(0,t.chat.length-CHAT_MAX);}
  const tell=(t,text)=>{for(const p of t.teams)if(!p.out)for(const u of p.players)notify(u,text);};
 
@@ -51,7 +53,8 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   if(!cache||now()-cache.at>5000||now()<cache.at)cache={at:now(),events:db().slice(-5).map(view)};
   const inbox=[],events=cache.events.map(e=>({...e}));
   db().slice(-5).forEach((t,i)=>{
-   events[i].joinOpen=joinOpen(t);
+   events[i].seats=openSeats(t).filter(x=>x.uid===u||usable(u,x.uid)).map(x=>({uid:x.uid,name:name(x.uid),elo:rating(x.uid),on:!!online(x.uid)}));
+   events[i].joinOpen=joinOpen(t)&&!(t.banned||[]).includes(u);
    if(joinOpen(t))for(const x of t.invites)if(x.expiresAt>now()&&(x.from===u||x.to===u))inbox.push({...x,tid:t.id,tname:t.name,fromName:name(x.from),toName:name(x.to)});
   });
   return {events,inbox};
@@ -94,8 +97,12 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   if(t.engine){Swiss.addTeam(t.engine,p);sys(t,teamLabel(p)+' qo‘shildi');}
   t.teams.push(p);
  }
+ function pairUp(t,a,b){
+  const p={id:randomUUID(),players:[a,b],elo:Math.round((rating(a)+rating(b))/2)};enter(t,p);
+  t.invites=t.invites.filter(x=>!p.players.includes(x.from)&&!p.players.includes(x.to));t.seats=(t.seats||[]).filter(x=>!p.players.includes(x.uid));save();return p;
+ }
  function action(u,admin,m){
-  const adminOnly=['lbPairCreate','lbPairCancelEvent','lbPairResume'].includes(m.type),read=['lbPairDetail','lbPairRemind'].includes(m.type);
+  const adminOnly=['lbPairCreate','lbPairCancelEvent','lbPairResume','lbPairKick'].includes(m.type),read=['lbPairDetail','lbPairRemind'].includes(m.type);
   if(!read&&!(admin&&(adminOnly||m.type==='lbPairChatDel'))&&!eligible(u))throw Error('Tasdiqlangan hisob kerak');
   if(adminOnly&&!admin)throw Error('Faqat admin');
   if(m.type==='lbPairCreate')return create(m);
@@ -115,6 +122,29 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
    for(const x of liveMatches(t)){x.from=now();if(!openMatch(t,x))return;}
    save();return;
   }
+  if(m.type==='lbPairKick'){   // admin juftlikni chiqaradi: joriy uchrashuvi yutqazilgan, qayta yozila olmaydi
+   const p=t.teams.find(p=>p.id===m.team&&!p.out);if(!p)throw Error('Juftlik topilmadi');
+   if(!['reg','running'].includes(t.status))throw Error('Hozir chiqarib bo‘lmaydi');
+   t.banned=[...new Set([...(t.banned||[]),...p.players])];
+   t.invites=t.invites.filter(i=>!t.banned.includes(i.from)&&!t.banned.includes(i.to));
+   t.seats=(t.seats||[]).filter(x=>!t.banned.includes(x.uid));
+   if(t.status==='reg')t.teams=t.teams.filter(x=>x!==p);
+   else{
+    p.out=true;sys(t,teamLabel(p)+' turnirdan chiqarildi');
+    for(const x of liveMatches(t)){
+     if(x.a!==p.id&&x.b!==p.id)continue;
+     for(let j=0;j<2;j++){
+      if(x.results[j])continue;
+      const w=p.players.includes(x.boards[j].white)?'black':'white',id=roomId(t,x,j);
+      if(rooms.forfeit)rooms.forfeit(id,w,'resign');
+      if(!x.results[j]){Swiss.record(t.engine,x.id,j,w,{now:now()});if(Swiss.done(x))settle(t,x);}
+     }
+    }
+    if(!isArena(t)&&current(t)&&Swiss.complete(current(t))&&!(t.nextAt>now()))t.nextAt=now()+BREAK_MS;
+   }
+   for(const u of p.players)notify(u,'Admin juftligingizni «'+t.name+'» turniridan chiqardi');
+   save();return;
+  }
   if(m.type==='lbPairLeave'){
    const p=t.teams.find(p=>!p.out&&p.players.includes(u));if(!p)return;
    if(t.status==='reg')t.teams=t.teams.filter(x=>x!==p);
@@ -125,8 +155,16 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   }
   if(!joinOpen(t))throw Error('Ro‘yxat yopilgan');
   t.invites=t.invites.filter(i=>i.expiresAt>now());
+  if((t.banned||[]).includes(u))throw Error('Siz bu turnirdan chiqarilgansiz');
+  if(m.type==='lbPairSeat'){if(entered(t,u))throw Error('Sizda allaqachon sherik bor');t.seats=t.seats||[];if(!t.seats.some(x=>x.uid===u))t.seats.push({uid:u,at:now()});save();return;}
+  if(m.type==='lbPairUnseat'){t.seats=(t.seats||[]).filter(x=>x.uid!==u);save();return;}
+  if(m.type==='lbPairSit'){
+   const b=String(m.uid||'');if(!openSeats(t).some(x=>x.uid===b))throw Error('Bu stol band bo‘ldi yoki yopildi');
+   if(!usable(u,b)||entered(t,u))throw Error('Bu stolga o‘tirib bo‘lmaydi');
+   const p=pairUp(t,b,u);notify(b,name(u)+' stolingizga o‘tirdi. Juftligingiz tayyor!');dm(b,name(u)+' «'+t.name+'» turnirida stolingizga o‘tirdi. Juftligingiz tayyor!',t.id);return p.id;
+  }
   if(m.type==='lbPairInvite'){
-   const b=String(m.uid||'');if(!usable(u,b)||entered(t,u)||entered(t,b))throw Error('Sheriklik mavjud emas');
+   const b=String(m.uid||'');if((t.banned||[]).includes(b))throw Error('Bu o‘yinchi turnirdan chiqarilgan');if(!usable(u,b)||entered(t,u)||entered(t,b))throw Error('Sheriklik mavjud emas');
    if(t.invites.some(i=>i.from===u)||t.invites.filter(i=>i.to===b).length>=5)throw Error('Taklif kutilmoqda');
    t.cooldown=(t.cooldown||[]).filter(x=>x.until>now());if(t.cooldown.some(x=>x.uid===u))throw Error('Taklif yuborish uchun 30 soniya kuting');
    t.cooldown.push({uid:u,until:now()+30000});
@@ -138,8 +176,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   if(m.type!=='lbPairRespond'||i.to!==u||typeof m.accept!=='boolean')throw Error('Ruxsat yo‘q');
   if(!m.accept){t.invites=t.invites.filter(x=>x!==i);save();notify(i.from,'Sheriklik taklifi rad etildi');return;}
   if(!usable(i.from,u)||entered(t,u)||entered(t,i.from))throw Error('Juftlikni tasdiqlab bo‘lmadi');
-  const p={id:randomUUID(),players:[i.from,u],elo:Math.round((rating(i.from)+rating(u))/2)};
-  enter(t,p);t.invites=t.invites.filter(x=>!p.players.includes(x.from)&&!p.players.includes(x.to));save();notify(i.from,'Sheriklik tasdiqlandi: '+name(u));return p.id;
+  const p=pairUp(t,i.from,u);notify(i.from,'Sheriklik tasdiqlandi: '+name(u));return p.id;
  }
 
  function fail(t,reason){t.status='blocked';t.reason=reason;save();}

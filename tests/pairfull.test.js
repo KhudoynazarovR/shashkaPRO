@@ -80,3 +80,23 @@ test('create validates kind, clock, length and prize places',()=>{
  for(const x of [{tc:'4+1'},{tc:'0.5+0'},{kind:'arena',duration:45},{prize:100,places:1}]){const f=fix(2);f.create(x);assert.equal(f.ev().status,'reg');}
 });
 test('double no-show gives nobody points',()=>{const s=S.create([{id:'a',players:['1','2'],elo:1},{id:'b',players:['3','4'],elo:1}],3),r=S.nextRound(s);S.record(s,r.matches[0].id,0,'both');S.record(s,r.matches[0].id,1,'both');assert.ok(S.standings(s).every(t=>t.points===0));});
+test('admin removes a pair: from the list before start, as a loss during play, no way back',()=>{
+ const f=fix(8),id=f.create(),team=u=>f.ev().teams.find(t=>t.players.some(p=>p.uid===u));for(let i=0;i<8;i+=2)f.join(id,'u'+i,'u'+(i+1));
+ assert.throws(()=>f.s.action('u1',false,{type:'lbPairKick',tid:id,team:team('u6').id}),/Faqat admin/);
+ f.s.action('u0',true,{type:'lbPairKick',tid:id,team:team('u6').id});assert.equal(f.ev().teams.length,3);assert.equal(f.ev('u6').joinOpen,false);
+ assert.throws(()=>f.s.action('u6',false,{type:'lbPairInvite',tid:id,uid:'u7'}),/chiqarilgan/);
+ const g=fix(8),k=g.create();for(let i=0;i<8;i+=2)g.join(k,'u'+i,'u'+(i+1));g.go(601000);
+ const x=g.ev().teams.find(t=>t.players[0].uid==='u4'),m=g.ev().matches.find(m=>m.a===x.id||m.b===x.id),foe=m.a===x.id?m.b:m.a;
+ g.s.action('u0',true,{type:'lbPairKick',tid:k,team:x.id});let e=g.ev();assert.equal(e.teams.find(t=>t.id===x.id).out,true);assert.equal(e.teams.find(t=>t.id===foe).points,2);assert.equal(g.s.playing('u4'),false);
+ for(const r of g.live())if(![r.white.uid,r.black.uid].some(u=>x.players.some(p=>p.uid===u)))g.end(r,'draw');
+ g.go(25000);e=g.ev();assert.equal(e.round,2);assert.ok(e.matches.every(m=>m.a!==x.id&&m.b!==x.id));
+});
+test('open table: a lone player is visible, first to sit becomes the partner',()=>{
+ const f=fix(6,{blocked:(a,b)=>a==='u0'&&b==='u5'}),id=f.create(),act=(u,type,x={})=>f.s.action(u,false,{type,tid:id,...x});
+ act('u0','lbPairSeat');act('u0','lbPairSeat');act('u2','lbPairSeat');assert.deepEqual(f.ev('u1').seats.map(x=>x.uid),['u0','u2']);assert.deepEqual(f.ev('u5').seats.map(x=>x.uid),['u2']);
+ assert.throws(()=>act('u5','lbPairSit',{uid:'u0'}));assert.throws(()=>act('u0','lbPairSit',{uid:'u0'}));
+ act('u1','lbPairSit',{uid:'u0'});assert.deepEqual(f.ev().teams[0].players.map(p=>p.uid),['u0','u1']);assert.throws(()=>act('u3','lbPairSit',{uid:'u0'}),/band/);assert.throws(()=>act('u0','lbPairSeat'),/sherik bor/);
+ act('u2','lbPairUnseat');assert.equal(f.ev('u3').seats.length,0);
+ act('u2','lbPairSeat');f.join(id,'u2','u3');assert.equal(f.ev('u4').seats.length,0);f.go(601000);
+ act('u4','lbPairSeat');act('u5','lbPairSit',{uid:'u4'});assert.equal(f.ev().teams.length,3);
+});
