@@ -206,12 +206,13 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   if(m.type==='lbPairSit'){
    const b=String(m.uid||'');if(!openSeats(t).some(x=>x.uid===b))throw Error('Joy band bo‘ldi yoki stol yopildi');
    if(!usable(u,b)||entered(t,u))throw Error('Bu o‘yinchiga sherik bo‘lib bo‘lmaydi');
+   if(t.invites.some(i=>i.to===b))throw Error('Taklif kutilmoqda');
    const i={id:randomUUID(),from:u,to:b,expiresAt:now()+INVITE_MS};t.invites.push(i);save();   // b rozi bo'lmaguncha juftlik tuzilmaydi
    notify(b,'Juftlik turniriga yangi taklif: '+name(u));dm(b,name(u)+' sizni «'+t.name+'» juftlik turniriga sherik qilib chaqirdi. Taklif 5 daqiqa amal qiladi.',t.id);return i.id;
   }
   if(m.type==='lbPairInvite'){
    const b=String(m.uid||'');if((t.banned||[]).includes(b))throw Error('Bu o‘yinchi turnirdan chiqarilgan');if(!usable(u,b)||entered(t,u)||entered(t,b))throw Error('Sheriklik mavjud emas');
-   if(t.invites.some(i=>i.from===u)||t.invites.filter(i=>i.to===b).length>=5)throw Error('Taklif kutilmoqda');
+   if(t.invites.some(i=>i.from===u)||t.invites.some(i=>i.to===b))throw Error('Taklif kutilmoqda');
    t.cooldown=(t.cooldown||[]).filter(x=>x.until>now());if(t.cooldown.some(x=>x.uid===u))throw Error('Taklif yuborish uchun 30 soniya kuting');
    t.cooldown.push({uid:u,until:now()+30000});
    const i={id:randomUUID(),from:u,to:b,expiresAt:now()+INVITE_MS};t.invites.push(i);save();

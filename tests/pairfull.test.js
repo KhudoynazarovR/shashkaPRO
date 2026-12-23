@@ -143,3 +143,10 @@ test('announcement data: open list only, remembers sent places, links to the pai
  f.join(id,'u0','u1');assert.equal(p.entered('u0'),true);assert.equal(p.entered('u2'),false);
  f.s.action('u0',true,{type:'lbPairCancelEvent',tid:id});assert.deepEqual(gone,[{g1:7}]);assert.throws(()=>f.s.promo(id),/yopilgan/);
 });
+
+test('bir o‘yinchiga bir vaqtda faqat bitta kutilayotgan taklif (boshqa taklif qiluvchilardan ham)', ()=>{
+ const f=fix(9),id=f.create();
+ f.s.action('u1',false,{type:'lbPairInvite',tid:id,uid:'u5'});
+ assert.throws(()=>f.s.action('u2',false,{type:'lbPairInvite',tid:id,uid:'u5'}),/kutilmoqda/);
+ assert.throws(()=>f.s.action('u0',true,{type:'lbPairSit',tid:id,uid:'u5'}),/kutilmoqda|band|bo‘lib/);
+});
