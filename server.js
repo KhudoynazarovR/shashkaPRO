@@ -281,7 +281,7 @@ function serveFile(req, res) {
     if (old && old.until > now) return sendSmart(req, res, headers, old.tag, () => old.buf);
     let html = fs.readFileSync(file, "utf8");
     // Telegramdan tashqarida kirish (sayt / Play Market ilovasi) — boshqa skriptlardan oldin
-    if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?h=' + fileHash("/webauth.js") + '"></script><script src="/i18n.js?v=18"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
+    if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?h=' + fileHash("/webauth.js") + '"></script><script src="/i18n.js?v=19"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
     if (!html.includes("aiview.js")) {
       html = html.replace("</body>", '<script src="/aiview.js?v=' + VER + '" defer></script>\n</body>');
     }
@@ -305,7 +305,7 @@ function serveFile(req, res) {
     // 🖼 bosh sahifa ochilishda sakramasin: oxirgi ko'rinish darhol, haqiqiysi tayyor bo'lgach almashadi (homesnap.js ichki skript)
     if (!html.includes("spSnapOv")) { try { const _hs = fs.readFileSync(path.join(__dirname, "homesnap.js"), "utf8"); html = html.replace(/<body([^>]*)>/i, m0 => m0 + "<script>" + _hs + "</script>"); } catch (e) {} }
     if (!html.includes("roomclient.js")) {
-      html = html.replace("</body>", '<script src="/roomclient.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
+      html = html.replace("</body>", '<script src="/rcui.js" defer></script>\n<script src="/roomclient.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
     }
     if (!html.includes("profile.js")) {
       html = html.replace("</body>", '<script src="/profile.js?v=' + VER + '" defer></script>\n</body>');
@@ -334,7 +334,7 @@ function serveFile(req, res) {
     if (process.env.PAIR_TOURNAMENTS!=="0" && !html.includes("/pairview.js")) html = html.replace("</body>", '<script src="/pairview.js?v=pair-admin-create" defer></script>\n</body>');
     if (!html.includes("/homex.js")) html = html.replace("</body>", '<script src="/homex.js" defer></script>\n</body>');
     if (!html.includes("/igreels.js")) html = html.replace("</body>", '<script src="/igreels.js" defer></script>\n</body>');   // 🎬 Instagram videolari (bosh sahifa)
-    if (typeof req !== "undefined" && /[?&]pad=1/.test(req.url || "")) html = html.replace(/<script src="\/(navbar|menu|lobbyclient|roomclient|profile|ratings|dailyq|sharecard|voice|arenaview|homex|pairview)\.js[^"]*"><\/script>\n?/g, "");
+    if (typeof req !== "undefined" && /[?&]pad=1/.test(req.url || "")) html = html.replace(/<script src="\/(navbar|menu|lobbyclient|rcui|roomclient|profile|ratings|dailyq|sharecard|voice|arenaview|homex|pairview)\.js[^"]*"><\/script>\n?/g, "");
     html = html.replace(/(lobbyclient|roomclient|sound)\.js(\?v=[0-9a-zA-Z]+)?/g, "$1.js?v=" + VER);
     // ⚡ mahalliy skript/uslublar: ?h=<mazmun xeshi> (uzoq keshlanadi)
     html = html.replace(/(src|href)="\/([A-Za-z0-9_\-\/]+\.(?:js|css))(\?[^"]*)?"/g, (m0, a, f) => { const h = fileHash(f); return h ? a + '="/' + f + "?h=" + h + '"' : m0; });
@@ -358,12 +358,12 @@ function serveFile(req, res) {
     // chizilgach, orqa fonda tartib bilan yuklanadi (async=false tartibni saqlaydi).
     // ?pad=1 da bu skriptlar baribir olib tashlangan — u yerga tegmaydi.
     if (!/[?&]pad=1/.test(req.url || "")) {
-      const LAZY = /\/(roomclient|menu|profile|ratings|weeklyview|sharecard|dailyq|leagueview|tlist|tarena|tform|dragon|daraxt)\.js/;
+      const LAZY = /\/(rcui|roomclient|menu|profile|ratings|weeklyview|sharecard|dailyq|leagueview|tlist|tarena|tform|dragon|daraxt)\.js/;
       const lazy = [];
       html = html.replace(/<script src="(\/[^"]+\.js[^"]*)"[^>]*>\s*<\/script>\s*/g, (m0, src) => {
         if (!LAZY.test(src)) return m0;
         // The room renderer must not wait for images and unrelated scripts in a game iframe.
-        if (/\/roomclient\.js/.test(src) && /[?&]room=/.test(req.url || "")) return m0;
+        if (/\/(rcui|roomclient)\.js/.test(src) && /[?&]room=/.test(req.url || "")) return m0;
         lazy.push(src); return "";
       });
       if (lazy.length) html = html.replace("</body>", '<script>(function(){var L=' + JSON.stringify(lazy) +
