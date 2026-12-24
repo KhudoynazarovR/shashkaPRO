@@ -184,7 +184,7 @@ function leaveClient(c) {
 }
 
 const BLOCKED = new Set([
-  "seo.js", "intlroom.js", "intlratings.js", "scan100.js", "intl100.test.js", "intlroom.test.js", "pairrules.js", "pairswiss.js", "pairtour.js", "pairtour.test.js", "pairrules.test.js", "pairswiss.test.js", "igsync.js", "igpost.js", "pchat.js", "pchat.test.js", "support.js", "support.test.js", "quests.js", "leagues.js", "weblogin.js", "guests.js", "guest-session.test.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js", "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "dbserialize.js", "dbserialize.test.js", "dbserialize-bench.js", "db-real-compare.js", "read-save.test.js", "transport-regression.test.js", "perfcontrol.test.js", "home-startup.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json", "campaign-preview.js", "campaign-preview.test.js", "campaign-ui.test.js", "campaign-settlement.js", "campaign-settlement-cli.js", "campaign-settlement.test.js", "campaign-postgres.test.js", "campaign-live.js", "campaign-live.test.js"
+  "seo.js", "intlroom.js", "intlads.js", "intlads.test.js", "intlratings.js", "scan100.js", "intl100.test.js", "intlroom.test.js", "pairrules.js", "pairswiss.js", "pairtour.js", "pairtour.test.js", "pairrules.test.js", "pairswiss.test.js", "igsync.js", "igpost.js", "pchat.js", "pchat.test.js", "support.js", "support.test.js", "quests.js", "leagues.js", "weblogin.js", "guests.js", "guest-session.test.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js", "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "dbserialize.js", "dbserialize.test.js", "dbserialize-bench.js", "db-real-compare.js", "read-save.test.js", "transport-regression.test.js", "perfcontrol.test.js", "home-startup.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json", "campaign-preview.js", "campaign-preview.test.js", "campaign-ui.test.js", "campaign-settlement.js", "campaign-settlement-cli.js", "campaign-settlement.test.js", "campaign-postgres.test.js", "campaign-live.js", "campaign-live.test.js"
 ]);
 
 const VER = String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8);
@@ -281,7 +281,7 @@ function serveFile(req, res) {
     if (old && old.until > now) return sendSmart(req, res, headers, old.tag, () => old.buf);
     let html = fs.readFileSync(file, "utf8");
     // Telegramdan tashqarida kirish (sayt / Play Market ilovasi) — boshqa skriptlardan oldin
-    if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?h=' + fileHash("/webauth.js") + '"></script><script src="/i18n.js?v=15"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
+    if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?h=' + fileHash("/webauth.js") + '"></script><script src="/i18n.js?v=16"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
     if (!html.includes("aiview.js")) {
       html = html.replace("</body>", '<script src="/aiview.js?v=' + VER + '" defer></script>\n</body>');
     }
@@ -310,10 +310,11 @@ function serveFile(req, res) {
     if (!html.includes("profile.js")) {
       html = html.replace("</body>", '<script src="/profile.js?v=' + VER + '" defer></script>\n</body>');
     }
-    if (!html.includes("SP100_ONLINE")) html = html.replace("</body>", "<script>window.SP100_ONLINE="+(process.env.INTL100_PILOT==="1")+";window.SP100_SCAN="+(process.env.INTL100_SCAN==="1"&&!!process.env.SCAN100_BIN)+";</script></body>");
+    if (!html.includes("SP100_ONLINE")) html = html.replace("</body>", "<script>window.SP100_ONLINE="+(process.env.INTL100_OFF!=="1")+";window.SP100_SCAN="+(process.env.INTL100_SCAN==="1"&&!!process.env.SCAN100_BIN)+";</script></body>");
     if (!html.includes("navbar.js")) {
       html = html.replace("</body>", '<script src="/navbar.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
     }
+    if (!html.includes("intlquick.js")) html = html.replace("</body>", '<script src="/intlquick.js?v=' + VER + '" defer></script>\n</body>');
     if (!html.includes("voice.js")) html = html.replace("</body>", '<script src="/voice.js?v=4" defer></script>\n</body>');
     if (!html.includes("ratings.js")) {
       html = html.replace("</body>", '<script src="/ratings.js?v=' + VER + '" defer></script>\n</body>');
@@ -493,7 +494,7 @@ function handleReq(req, res) {
     for (const m of ["./ugroom.js", "./memroom.js"]) {
       try { for (const r of require(m).rooms.values()) if (r.status === "play") live++; } catch (e) {}
     }
-    if(process.env.INTL100_PILOT==="1")for(const r of require("./intlroom.js").rooms.values())if(!r.result)live++;
+    for(const r of require("./intlroom.js").rooms.values())if(!r.result)live++;
     return res.end(JSON.stringify({
       ok: true,
       live,

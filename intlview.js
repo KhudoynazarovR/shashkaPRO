@@ -108,11 +108,11 @@ function askScan(){var s=last();pending=Date.now();msg='Scan o‘ylayapti…';if
 // ---------- oyna
 function fresh(m){mode=m;remote=null;watch=null;pending=0;sent=null;msg='';sel=[];H=m==='online'||m==='watch'?[]:[R.create()];at=0;
  if(m==='scan'&&!send({type:'i100BotStart'}))msg='Ulanish yo‘q.';build();ui();}
-function tab(m){if(busyGame())return;cancel();fresh(m);if(m==='online'){send({type:'i100Sync'});send({type:'i100Live'});}}
+function tab(m){if(busyGame())return;fresh(m);if(m==='online'){send({type:'i100Sync'});send({type:'i100Live'});}}
 function go(i){if(i<0||i>=H.length||i===at)return;at=i;sel=[];build();if(pending&&sent&&atEnd())put(els[sent.path[0]],sent.path[sent.path.length-1]);ui();}
 function skeleton(){var h=el('div','i100Row i100Head');h.appendChild(el('b','','100 katakli shashka'));var x=button('✕',close);x.setAttribute('aria-label','Yopish');h.appendChild(x);ov.appendChild(h);
  var main=el('div','i100Main'),left=el('div'),side=el('div','i100Side');ov.appendChild(main);main.appendChild(left);main.appendChild(side);U={side:side,tabs:{}};
- var t=el('div','i100Row i100Eq');U.tabs.local=t.appendChild(button('Mashq',function(){tab('local');}));if(scan)U.tabs.scan=t.appendChild(button('Scan',function(){tab('scan');}));if(window.SP100_ONLINE)U.tabs.online=t.appendChild(button('Onlayn (sinov)',function(){tab('online');}));left.appendChild(t);
+ var t=el('div','i100Row i100Eq');U.tabs.local=t.appendChild(button('Mashq',function(){tab('local');}));if(scan)U.tabs.scan=t.appendChild(button('Scan',function(){tab('scan');}));if(window.SP100_ONLINE)U.tabs.online=t.appendChild(button('Onlayn',function(){tab('online');}));left.appendChild(t);
  function name(){var r=el('div','i100Row i100Name'),o={row:r,ic:el('span'),nm:el('b'),n:el('span'),plus:el('span'),ck:el('span','i100Clock')},sm=el('small');sm.appendChild(o.n);sm.appendChild(o.plus);r.appendChild(o.ic);r.appendChild(o.nm);r.appendChild(sm);r.appendChild(o.ck);return o;}
  U.game=el('div');U.top=name();U.bot=name();U.board=el('div','i100Board');U.sq=[];
  for(var i=1;i<=50;i++){var b=el('button','i100Sq');b.type='button';b.setAttribute('aria-label','Katak '+i);b.onclick=(function(n){return function(ev){if(ev.detail===0)pick(n);};})(i);U.sq[i]=b;U.board.appendChild(b);}
@@ -134,13 +134,14 @@ function who(o,side){var s=cur(),mine=0,his=0;s.board.forEach(function(p){if(p)(
  o.ic.className='i100P '+(side===1?'w':'b');var nm=online()&&remote&&remote.names&&remote.names[side];if(nm)o.nm.setAttribute('data-noi18n','1');else o.nm.removeAttribute('data-noi18n');
  txt(o.nm,nm||(mode==='scan'&&side===2?'Scan':side===1?'Oqlar':'Qoralar'));txt(o.n,mine+' dona');txt(o.plus,mine>his?'+'+(mine-his):'');
  o.ck.hidden=!(online()&&remote&&remote.clock);o.ck.dataset.side=side;o.ck.classList.toggle('on',last().turn===side&&!last().result);tick(o.ck);}
-function tick(e){if(!remote||!remote.clock)return;var side=+e.dataset.side;txt(e,time(remote.clock[side]-(remote.turn===side&&!remote.result?Date.now()-received:0)));}
+function tick(e){if(!remote||!remote.clock)return;var side=+e.dataset.side;txt(e,time(remote.clock[side]-(remote.turn===side&&!remote.result?Math.max(0,Date.now()-received-(remote.grace||0)):0)));}
 function moves(){var box=U.moves,f=document.createDocumentFragment();H.forEach(function(s,i){if(!i||!s.last)return;var p=s.ply;if(p%2||i===1)f.appendChild(el('em','',Math.ceil(p/2)+(p%2?'.':'…')));if(i===1&&!(p%2))f.appendChild(el('em','',''));
   f.appendChild(button(s.last.from+(s.last.captures.length?'x':'-')+s.last.to,function(){go(i);},i===at?'on':''));});
  box.replaceChildren(f);var a=box.querySelector('.on');if(a){box.scrollLeft=a.offsetLeft-box.clientWidth/2;box.scrollTop=a.offsetTop-140;}}
-function lobby(){var f=document.createDocumentFragment(),row=el('div','i100Row');row.appendChild(el('span','',tc+' · Sinov o‘yini'));row.appendChild(button(queued?'Bekor qilish':'Raqib qidirish',function(){if(queued)cancel();else if(!send({type:'i100Queue',tc:tc}))msg='Ulanish yo‘q.';ui();}));f.appendChild(row);
+function look(id){fresh('watch');watch=id;send({type:'i100Watch',id:id});}
+function lobby(){var f=document.createDocumentFragment(),row=el('div','i100Row');row.appendChild(el('span','','Vaqt: '+tc));row.appendChild(button(queued?'Bekor qilish':'Raqib qidirish',function(){if(queued)cancel();else if(window.sp100Quick)window.sp100Quick(tc);else if(!send({type:'i100Queue',tc:tc}))msg='Ulanish yo‘q.';ui();}));f.appendChild(row);
  f.appendChild(el('div','i100Note',queued?'Raqib qidirilmoqda…':'Hozircha raqib tanlanmagan.'));var t=el('div','i100Row');t.appendChild(el('b','','Jonli 100 katakli stollar'));t.appendChild(button('Yangilash',function(){send({type:'i100Live'});}));f.appendChild(t);
- live.forEach(function(x){f.appendChild(button((x.names[1]||'Oqlar')+' — '+(x.names[2]||'Qoralar')+' · '+x.tc,function(){cancel();fresh('watch');watch=x.id;send({type:'i100Watch',id:x.id});},'i100LiveCard'));});U.lobby.replaceChildren(f);}
+ live.forEach(function(x){f.appendChild(button((x.names[1]||'Oqlar')+' — '+(x.names[2]||'Qoralar')+' · '+x.tc,function(){look(x.id);},'i100LiveCard'));});U.lobby.replaceChildren(f);}
 function ui(){if(!ov)return;var s=cur(),end=s&&last().result;
  Object.keys(U.tabs).forEach(function(k){U.tabs[k].classList.toggle('on',mode===k||(k==='online'&&mode==='watch'));});
  U.game.hidden=U.side.hidden=!s;U.lobby.hidden=!!s;txt(U.msg,msg);if(!s){lobby();return;}
@@ -150,13 +151,13 @@ function ui(){if(!ov)return;var s=cur(),end=s&&last().result;
  txt(U.cap,o.length&&o[0].captures.length?o[0].captures.length+' ta olish majburiy':'');
  U.nav[0].disabled=U.nav[1].disabled=!at;U.nav[2].disabled=U.nav[3].disabled=atEnd();
  var play=busyGame();U.fresh.hidden=online();U.resign.hidden=!play;U.back.hidden=!online()||play;U.retry.hidden=!(mode==='scan'&&last().turn===R.B&&!end&&!pending);txt(U.num,NUMS[num]);}
-function cancel(){if(queued)send({type:'i100Cancel'});queued=false;}
+function cancel(){if(queued){if(window.sp100CancelQuick)window.sp100CancelQuick();else send({type:'i100Cancel'});}queued=false;}
 function keys(e){if(e.key==='ArrowLeft')go(at-1);else if(e.key==='ArrowRight')go(at+1);}
-function close(){cancel();run++;if(timer)clearInterval(timer);timer=null;document.removeEventListener('keydown',keys);if(ov)ov.remove();ov=null;U={};sel=[];drag=null;}
+function close(){run++;if(timer)clearInterval(timer);timer=null;document.removeEventListener('keydown',keys);if(ov)ov.remove();ov=null;U={};sel=[];drag=null;}
 function sync(){if(!ov)return;if(online()&&Date.now()-syncAt>=2500){syncAt=Date.now();if(mode==='watch'&&watch){if(!remote||!remote.result)send({type:'i100Watch',id:watch});}else if(remote&&!remote.result)send({type:'i100Sync',id:remote.id});else if(!remote)send({type:'i100Sync'});}
  if(remote&&!remote.result&&H.length){tick(U.top.ck);tick(U.bot.ck);}}
 window.sp100Msg=function(m){if(!ov)return;
- if(m.type==='i100State'){if(mode==='watch'&&watch!==m.id)return;if(mode!=='watch'&&!m.side)return;
+ if(m.type==='i100State'){if(m.start&&!busyGame()){mode='online';watch=null;remote=null;}if(mode==='watch'&&watch!==m.id)return;if(mode!=='watch'&&!m.side)return;
   var old=remote;if(m.side&&mode!=='online'){mode='online';watch=null;old=null;}
   remote=m;received=Date.now();
   if(old&&old.id===m.id&&old.ply===m.ply&&H.length){
@@ -172,6 +173,8 @@ window.sp100Msg=function(m){if(!ov)return;
  if(m.type==='i100BotMove'){var s=last();if(mode==='scan'&&s&&!s.result&&s.turn===R.B&&m.position===R.hubPosition(s.board,s.turn)){pending=0;var n=null;try{n=R.play(s,m.path);}catch(e){}if(n){msg='';advance(n,1);}else msg='Scan yurishi tekshiruvdan o‘tmadi.';ui();}return;}
  if(m.type==='i100Error'){msg=String(m.text||'Xatolik');if(pending){pending=0;sent=null;if(online())build();}ui();}
 };
-window.sp100Open=function(t){if(ov)return;css();tc=t||'5+3';scan=!!window.SP100_SCAN;turned=false;queued=false;ov=el('div');ov.id='i100Ov';document.body.appendChild(ov);skeleton();document.addEventListener('keydown',keys);
+window.sp100Busy=function(){return !!ov&&busyGame();};
+window.sp100Watch=function(id){if(!ov)window.sp100Open();if(!busyGame())look(id);};
+window.sp100Open=function(t){if(ov){if(t)tc=t;if(!busyGame()&&mode!=='online')tab('online');else ui();return;}css();tc=t||'5+3';scan=!!window.SP100_SCAN;turned=false;queued=!!(window.sp100QuickState&&window.sp100QuickState());ov=el('div');ov.id='i100Ov';document.body.appendChild(ov);skeleton();document.addEventListener('keydown',keys);
  if(window.SP100_ONLINE)tab('online');else fresh('local');timer=setInterval(sync,1000);};
 })();

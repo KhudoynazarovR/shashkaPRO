@@ -1,27 +1,36 @@
 'use strict';
-// Free, isolated 100-square pilot. No rewards, stakes or changes to 64-square rooms.
+// 100 katakli onlayn o'yin: navbat, taklif/guruh orqali qo'shilish (intlads.js), xona, soat. Tanga va tikish yo'q; 64 katakli xonalarga tegmaydi.
+// O'chirish kerak bo'lsa: INTL100_OFF=1.
 const R=require('./intl100'),crypto=require('node:crypto');
+const online=()=>process.env.INTL100_OFF!=='1';
+const FIRST_MS=30000,OFF_MS=45000; // birinchi yurishga bepul vaqt; aloqa uzilganda navbat saqlanadigan vaqt
 const TIMES=['1+0','1+1','3+0','3+2','5+0','5+3','10+0','10+5','15+10','30+0'];
 function createService(opts={}){
  const now=opts.now||Date.now,send=opts.send||((c,m)=>{if(c.ws&&c.ws.readyState===1)c.ws.send(JSON.stringify(m));});
- const enabled=opts.enabled||(()=>process.env.INTL100_PILOT==='1'),allowed=opts.allowed||((u)=>{const st=require('./store');const x=st.users()[u];return st.isReady()&&!!x&&!x.banned;});
+ const enabled=opts.enabled||online,allowed=opts.allowed||((u)=>{const st=require('./store');const x=st.users()[u];return st.isReady()&&!!x&&!x.banned;});
  const q=new Map(),rooms=new Map(),byUser=new Map(),bots=new Map();
  const rate=opts.rate||((r)=>require('./intlratings').rate(r)),visible=opts.visible||((u)=>!require('./economy').isHidden(u));
  const scanEnabled=opts.scanEnabled||(()=>!!process.env.SCAN100_BIN&&process.env.INTL100_SCAN==='1'),search=opts.search||((b,t)=>require('./scan100').search(b,t));
+ const why=opts.why||((u,c)=>{const L=global.spLobby;return L&&L.intlWhy?L.intlWhy(u,c):'';}),blocked=opts.blocked||((a,b)=>{const L=global.spLobby;return !!(L&&L.quickBlocked&&L.quickBlocked(a,b));});
+ const ads=opts.ads||{open:()=>0,cancel(){},found(){},finished(){},sweep(){}},links=new Map(); // links: taklif id -> xona id
  const uid=c=>c&&c.lb&&c.lb.tg&&/^\d+$/.test(String(c.lb.uid))?String(c.lb.uid):null;
  const name=c=>String(c.lb.name||'O‘yinchi').slice(0,40);
  function out(c,m){try{send(c,m);}catch(e){}}
  function err(c,text){out(c,{type:'i100Error',text});}
- function clock(r,t=now()){const a=r.clock.slice();if(!r.result&&r.state.turn)a[r.state.turn]=Math.max(0,a[r.state.turn]-Math.max(0,t-r.at));return a;}
- function packet(r,u){const side=r.ids.indexOf(u);return {type:'i100State',id:r.id,tc:r.tc,side:side<1?0:side,board:r.state.board,turn:r.state.turn,ply:r.state.ply,last:r.state.last||null,clock:clock(r),result:r.result,names:r.names};}
+ function clock(r,t=now()){const a=r.clock.slice();if(!r.result&&r.state.turn)a[r.state.turn]=Math.max(0,a[r.state.turn]-Math.max(0,t-r.at-(r.state.ply<2?FIRST_MS:0)));return a;}
+ function packet(r,u){const side=r.ids.indexOf(u);return {type:'i100State',id:r.id,tc:r.tc,side:side<1?0:side,board:r.state.board,turn:r.state.turn,ply:r.state.ply,last:r.state.last||null,clock:clock(r),grace:!r.result&&r.state.ply<2?Math.max(0,FIRST_MS-(now()-r.at)):0,result:r.result,names:r.names};}
+ function leave(u,m){const a=q.get(u);if(!a)return;q.delete(u);ads.cancel(a);if(m)out(a.c,{type:'i100Idle',queued:false,...m});}
+ const open=a=>!!(a.c.ws&&a.c.ws.readyState===1)&&!a.off&&now()<=a.until;
  function push(r){for(const [u,c] of r.connections)out(c,packet(r,u));}
- function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();try{rate(r);}catch(e){console.error('[intl100 rating]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
+ function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();try{rate(r);}catch(e){console.error('[intl100 rating]',e.message);}try{ads.finished(r);}catch(e){console.error('[intl100 karta]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
  function timeout(r){if(!r.result&&clock(r)[r.state.turn]===0){finish(r,3-r.state.turn,'time');return true;}return !!r.result;}
  function attach(r,u,c){r.connections.set(u,c);out(c,packet(r,u));}
- function start(a,b,tc){
+ function start(a,b,tc,via){
   if(rooms.size>=128)return null;
   const [min,inc]=tc.split('+').map(Number),r={id:crypto.randomBytes(10).toString('hex'),ids:[null,a.u,b.u],names:[null,a.name,b.name],tc,inc:inc*1000,state:R.create(),clock:[0,min*60000,min*60000],at:now(),connections:new Map([[a.u,a.c],[b.u,b.c]]),result:null};
-  rooms.set(r.id,r);byUser.set(a.u,r.id);byUser.set(b.u,r.id);q.delete(a.u);q.delete(b.u);push(r);return r;
+  rooms.set(r.id,r);byUser.set(a.u,r.id);byUser.set(b.u,r.id);q.delete(a.u);leave(b.u);links.set(a.id,r.id);
+  try{ads.found(a,r,via);}catch(e){console.error('[intl100 karta]',e.message);}
+  for(const [u,c] of r.connections)out(c,{...packet(r,u),start:1});return r;
  }
  function active(u){return rooms.get(byUser.get(u));}
  function handle(c,m){
@@ -56,7 +65,7 @@ function createService(opts={}){
   if(m.type==='i100Sync'){
    if(r){timeout(r);attach(r,u,c);}
    else if(typeof m.id==='string'&&rooms.has(m.id)){const old=rooms.get(m.id);if(old.ids.includes(u)){out(c,packet(old,u));}else err(c,'O‘yin topilmadi.');}
-   else {const a=q.get(u);if(a)a.c=c;out(c,{type:'i100Idle',queued:!!a});}
+   else {const a=q.get(u);if(a){a.c=c;a.off=0;}out(c,{type:'i100Idle',queued:!!a,tc:a&&a.tc});}
    return true;
   }
   if(m.type==='i100Live'){
@@ -66,19 +75,31 @@ function createService(opts={}){
   if(m.type==='i100Watch'){
    const x=rooms.get(String(m.id||''));if(x&&(x.ids.includes(u)||x.ids.slice(1).every(visible))){timeout(x);out(c,packet(x,u));}else err(c,'O‘yin topilmadi.');return true;
   }
-  if(m.type==='i100Cancel'){q.delete(u);out(c,{type:'i100Idle',queued:false});return true;}
+  if(m.type==='i100Cancel'){leave(u);out(c,{type:'i100Idle',queued:false});return true;}
+  if(m.type==='i100Join'){ // taklif yoki guruh kartasi
+   const id=String(m.id||'');if(r){attach(r,u,c);return true;}
+   const x=rooms.get(links.get(id));
+   if(x){if(x.ids.includes(u))out(c,packet(x,u));else out(c,{type:'i100Go',watch:x.id});return true;}
+   const a=[...q.values()].find(y=>y.id===id);
+   if(a&&a.u===u){a.c=c;a.off=0;out(c,{type:'i100Idle',queued:true,tc:a.tc});return true;}
+   if(!a||!open(a)||!allowed(a.u)||active(a.u)||blocked(a.u,u)||why(a.u,a.c)){out(c,{type:'i100Gone',id});return true;}
+   const w=why(u,c);if(w){err(c,w);return true;}
+   if(!start(a,{u,name:name(c),c},a.tc,/^\d{5,16}$/.test(String(m.g||''))?String(m.g):''))err(c,'Hozir band, keyinroq urinib ko‘ring.');
+   return true;
+  }
   if(m.type==='i100Queue'){
    if(r){attach(r,u,c);return true;}
-   if(c.lb.inRoom){err(c,'Avval joriy o‘yinni yakunlang.');return true;}
+   {const w=c.lb.inRoom?'Avval joriy o‘yinni yakunlang.':why(u,c);if(w){leave(u);err(c,w);out(c,{type:'i100Idle',queued:false});return true;}}
    if(!TIMES.includes(m.tc)){err(c,'Vaqt noto‘g‘ri.');return true;}
    if(q.size>=256&&!q.has(u)){err(c,'Navbat to‘la.');return true;}
-   q.delete(u);const me={u,name:name(c),c,tc:m.tc,at:now()};
+   leave(u);const me={id:crypto.randomBytes(8).toString('hex'),u,name:name(c),c,tc:m.tc,at:now(),until:now()+120000,off:0};
    for(const a of q.values()){
-    if(a.u===u||a.tc!==me.tc||!a.c.lb||a.c.lb.inRoom||!allowed(a.u)||now()-a.at>120000||active(a.u)||!a.c.ws||a.c.ws.readyState!==1)continue;
+    if(a.u===u||a.tc!==me.tc||!a.c.lb||a.c.lb.inRoom||!allowed(a.u)||!open(a)||active(a.u)||blocked(a.u,u)||why(a.u,a.c))continue;
     if(start(a,me,me.tc))return true;
     break;
    }
-   q.set(u,me);out(c,{type:'i100Idle',queued:true});return true;
+   q.set(u,me);let n=0;try{n=ads.open(me);}catch(e){console.error('[intl100 taklif]',e.message);}
+   out(c,{type:'i100Idle',queued:true,tc:me.tc,invited:n});return true;
   }
   if(!r||m.id!==r.id||r.result){err(c,'Faol o‘yin topilmadi.');return true;}
   if(timeout(r))return true;
@@ -94,11 +115,11 @@ function createService(opts={}){
   }
   return true;
  }
- function tick(){const t=now();for(const [u,a] of bots)if(!a.busy&&t-a.at>600000)bots.delete(u);for(const [u,a] of q)if(t-a.at>120000){q.delete(u);out(a.c,{type:'i100Idle',queued:false});}
-  for(const [id,r] of rooms){if(r.result){if(t-r.ended>300000)rooms.delete(id);}else timeout(r);}
+ function tick(){const t=now();for(const [u,a] of bots)if(!a.busy&&t-a.at>600000)bots.delete(u);ads.sweep();for(const [u,a] of q)if(t>a.until||(a.off&&t-a.off>OFF_MS))leave(u,{why:'timeout'});
+  for(const [id,r] of rooms){if(r.result){if(t-r.ended>300000){rooms.delete(id);for(const [k,v] of links)if(v===id)links.delete(k);}}else timeout(r);}
  }
- function onClose(c){const u=uid(c);if(!u)return;const a=q.get(u);if(a&&a.c===c)q.delete(u);const r=active(u);if(r&&r.connections.get(u)===c)r.connections.delete(u);}
- return {handle,onClose,tick,rooms,active};
+ function onClose(c){const u=uid(c);if(!u)return;const a=q.get(u);if(a&&a.c===c)a.off=now();const r=active(u);if(r&&r.connections.get(u)===c)r.connections.delete(u);}
+ return {handle,onClose,tick,rooms,active,queue:q};
 }
-const svc=createService();setInterval(svc.tick,500).unref();
-module.exports={...svc,createService,TIMES};
+const svc=createService({ads:require('./intlads').create()});setInterval(svc.tick,500).unref();
+module.exports={...svc,createService,online,TIMES};

@@ -36,7 +36,7 @@
     var curRoom = "";
     // ?room= (o'yinga o'tish) Telegram start_param dan ustun: aks holda eski havola/turnir havolasi o'yinni bosib ketadi
     if (q.get("room")) curRoom = q.get("room");
-    else if (startParam && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|perf$|pchat$|pc_|pt_|cal_)/.test(startParam)) curRoom = startParam;
+    else if (startParam && !/^(ar_|qp_|wg_|ref_|pz_|pf_|go_|shop_|pb_|pzt_|ntf_|mm_|ug_|du_|rp_|prem$|corr_|perf$|pchat$|pc_|pt_|cal_|i100_)/.test(startParam)) curRoom = startParam;
     // havola orqali kirish: startapp=lbt_<turnir> / lbs_<sians> yoki ?t= / ?s=
     var linkTid = "", linkSid = "", linkFid = "";
     if (/^lbt_/.test(curRoom)) { var _tp = curRoom.slice(4), _rm = _tp.match(/^(.+)_r(\d{3,15})$/); if (_rm) { _tp = _rm[1]; window.__tRefInv = _rm[2]; } linkTid = _tp; curRoom = ""; window.__tvLinkTid = linkTid; }
@@ -437,7 +437,7 @@
         var _go = function () { clearInterval(_gt); if (window.mxOpen) window.mxOpen(_gid); };
         toast("<b>" + esc(m.name) + "</b> " + esc(m.gn || "") + (m.k === "host" ? " o‘yinida sizni kutyapti!" : " o‘yiningizga qo‘shildi!") + (_gb ? "" : "<br><span id=\"gmCd\">3</span> soniyadan so‘ng o‘yinga o‘tasiz…"), [["▶ O‘yinga kirish", _go]], _gb ? 30000 : 4000);
         if (!_gb) _gt = setInterval(function () { _gl--; var e = $("gmCd"); if (e) e.textContent = _gl; if (_gl <= 0) _go(); }, 1000);
-      } else if (/^i100[A-Z]/.test(m.type)) { if(window.sp100Msg)window.sp100Msg(m);
+      } else if (/^i100[A-Z]/.test(m.type)) { var _i100=window.sp100In||window.sp100Msg;if(_i100)_i100(m);
       } else if (/^mg[A-Z]/.test(m.type)) {   // 🎮 Mini o'yinlar markazi (mghub.js): navbat, chaqiruv, reyting — kerak bo'lsa skript yuklanadi
         var _mgQ = window.__mgQ = window.__mgQ || [];
         if (window.spMgMsg) { try { window.spMgMsg(m); } catch (e) {} }

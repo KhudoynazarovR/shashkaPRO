@@ -523,4 +523,4 @@ function handle(c, m) {
 }
 function onClose(c) { for (const [uid, q] of Q) if (q.c === c) dropQueue(uid); }
 
-module.exports = { GAMES, ugHall, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, ugResult, ugResultCard, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };
+module.exports = { busyPlayers, GAMES, ugHall, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, ugResult, ugResultCard, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };

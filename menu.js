@@ -36,7 +36,7 @@
     q('[data-close]').onclick=function(){ov.remove();};q('[data-back]').onclick=function(){ov.remove();window.spAppSettings();};ov.onclick=function(e){if(e.target===ov)ov.remove();};
     var tg=window.Telegram&&window.Telegram.WebApp,headers={'x-init-data':(tg&&tg.initData)||'','Content-Type':'application/json'},list=q('[data-list]'),status=q('[data-status]'),save=q('[data-save]');
     function api(method,body){return fetch('/api/quick-ad-groups',{method:method,headers:headers,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw Error(j.error||'Server xatosi');return j;});});}
-    var GM=[['sh','Shashka','#26874e'],['mm','Xotira','#2d5fd6'],['ug','Ugolki','#c0302f'],['gomoku','Gomoku','#11806f'],['go','Go','#c4730e']],rows=[];
+    var GM=[['sh','Shashka','#26874e'],['intl','100 katakli','#6c5bbd'],['mm','Xotira','#2d5fd6'],['ug','Ugolki','#c0302f'],['gomoku','Gomoku','#11806f'],['go','Go','#c4730e']],rows=[];
     function chip(on,g){return 'border:1px solid '+(on?'transparent':'#3a3480')+';background:'+(on?g[2]:'#1d1858')+';color:#fff;opacity:'+(on?1:.6)+';border-radius:999px;padding:6px 11px;font-size:13px';}
     function paint(){
       rows.forEach(function(r){GM.forEach(function(g){var b=r.btn[g[0]],on=!!r.on[g[0]];b.style.cssText=chip(on,g);b.textContent=(on?'✓ ':'')+g[1];b.setAttribute('aria-pressed',on?'true':'false');});});

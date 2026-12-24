@@ -29,4 +29,5 @@ function view(cat,uid){
  const pos=list.findIndex(x=>x.id===uid),m=pub(T[uid]||GL.fresh());
  return {cat:'intl_'+cat,list:list.slice(0,100),total:list.length,me:{...m,pos:pos<0?null:pos+1,name:(us[uid]||{}).name||'',hasAv:!!store.avOf(us[uid]||{})}};
 }
-module.exports={rate,view};
+function of(uid,tc){const c=GL.catOf(tc);return pub(table(CATS.includes(c)?c:'blits')[uid]||GL.fresh()).r;}
+module.exports={rate,view,of};

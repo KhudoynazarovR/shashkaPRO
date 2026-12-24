@@ -8,11 +8,13 @@ function selectedGroups(db) {
   return knownGroups(db).filter(id=>selected.has(id));
 }
 function allowed(db,id) { return selectedGroups(db).includes(String(id)); }
-// Mini o'yinlar (Xotira, Ugolki, Gomoku, Go): har o'yin uchun alohida ro'yxat, boshida hammasi o'chiq
-const MINI=['mm','ug','gomoku','go'];
+// Mini o'yinlar (Xotira, Ugolki, Gomoku, Go): har o'yin uchun alohida ro'yxat, boshida hammasi o'chiq.
+// 100 katakli (intl): admin alohida tanlamaguncha oddiy shashka guruhlari.
+const MINI=['mm','ug','gomoku','go','intl'];
 function miniGroups(db,g) {
   if(!MINI.includes(g))return [];
   const m=db.quickAdGroupsMini&&typeof db.quickAdGroupsMini==='object'?db.quickAdGroupsMini:{};
+  if(g==='intl'&&!Array.isArray(m.intl))return selectedGroups(db);
   const selected=new Set(Array.isArray(m[g])?m[g].map(String):[]);
   return knownGroups(db).filter(id=>selected.has(id));
 }

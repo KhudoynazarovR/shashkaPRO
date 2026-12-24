@@ -106,9 +106,9 @@
     if (sp === 'igr') return ['Instagram', 'Instagram videolari', 'Men ham olaman'];
     if (/^lbt_/.test(sp) || (q && q.searchParams.get('t'))) return ['Turnir', 'ShashkaPRO turniri', 'Qatnashish'];
     if (/^lbs_/.test(sp) || (q && q.searchParams.get('s'))) return ['Master-klass', 'Seans o‘yini', 'Ochish'];
-    if (/^(rp_|wg_)/.test(sp) || (q && q.searchParams.get('room')) || (sp && sp !== 'igr' && !/^(ref_|pz_|pzt_|pb_|mm_|ug_|du_|shop_|prem|pf_|lbf_)/.test(sp))) return ['Partiya', 'O‘yinni ko‘rish', 'Ko‘rish'];
+    if (/^(rp_|wg_)/.test(sp) || (q && q.searchParams.get('room')) || (sp && sp !== 'igr' && !/^(ref_|pz_|pzt_|pb_|mm_|ug_|du_|i100_|shop_|prem|pf_|lbf_)/.test(sp))) return ['Partiya', 'O‘yinni ko‘rish', 'Ko‘rish'];
     if (/^(pz_|pzt_)/.test(sp)) return ['Masala', 'Shashka masalasi', 'Yechish'];
-    if (/^(pb_|mm_|ug_|du_|lbf_)/.test(sp)) return ['O‘yin taklifi', 'Do‘st bilan o‘yin', 'Qo‘shilish'];
+    if (/^(pb_|mm_|ug_|du_|i100_|lbf_)/.test(sp)) return ['O‘yin taklifi', 'Do‘st bilan o‘yin', 'Qo‘shilish'];
     return ['ShashkaPRO', 'shashkapro.uz', 'Ochish'];
   }
   function openOwn(u) {

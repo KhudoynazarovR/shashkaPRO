@@ -19,14 +19,14 @@ test('100-square online match validates turns, move path, stale messages, clock 
  assert.equal(call(b,{type:'i100Move',id:x.id,ply:0,path:[31,26]}).type,'i100Error');
  assert.equal(call(a,{type:'i100Move',id:x.id,ply:0,path:[1,2]}).type,'i100Error');
  const m=R.legal(x.board,1)[0];advance(1500);call(a,{type:'i100Move',id:x.id,ply:0,path:m.path});
- const y=b.out.at(-1);assert.equal(y.ply,1);assert.equal(y.turn,2);assert.equal(y.clock[1],180500);
+ const y=b.out.at(-1);assert.equal(y.ply,1);assert.equal(y.turn,2);assert.equal(y.clock[1],182000);assert.equal(y.grace,30000);// birinchi yurish 30 soniya bepul
  assert.equal(call(a,{type:'i100Move',id:x.id,ply:0,path:m.path}).type,'i100Error');
  s.onClose(b);const b2=client(2);assert.equal(call(b2,{type:'i100Sync'}).ply,1);
- advance(181000);s.tick();assert.deepEqual(b2.out.at(-1).result,{winner:1,reason:'time'});assert.equal(rated.length,1);
+ advance(209000);s.tick();assert.equal(b2.out.at(-1).result,null);advance(1500);s.tick();assert.deepEqual(b2.out.at(-1).result,{winner:1,reason:'time'});assert.equal(rated.length,1);
  s.tick();assert.equal(rated.length,1);assert.equal(s.active('1'),undefined);
  assert.deepEqual(call(a,{type:'i100Sync',id:x.id}).result,{winner:1,reason:'time'});
 });
-test('pilot is opt-in, guests and hidden spectator rooms are restricted, and queue expires',()=>{
+test('online can be switched off, guests and hidden spectator rooms are restricted, and queue expires',()=>{
  const off=harness({enabled:()=>false});assert.equal(off.call(off.a,{type:'i100Queue',tc:'3+2'}).type,'i100Error');
  const h=harness({visible:u=>u!=='1'});const guest=h.client(4);guest.lb.tg=false;
  assert.equal(h.call(guest,{type:'i100Queue',tc:'3+2'}).type,'i100Error');
@@ -54,4 +54,19 @@ test('100 ratings never alter 64-square stats, update once per qualifying match,
  assert.equal(st.db.users['1'].elo,1700);assert.equal(r.view('blits','2').me.r,1480);
  for(let i=0;i<4;i++)r.rate({ids:[null,'1','2'],tc:'3+2',state:{ply:12},result:{winner:1}});
  assert.equal(saves,3);assert.equal(r.view('blits','1').me.n,3);
+});
+
+test('taklif va guruh havolasi: qo‘shilish, eskirgan taklif, tomosha, aloqa uzilishi, band raqib',()=>{
+ const log=[];let busy='';const h=harness({why:u=>u===busy?'Band':'',ads:{open:r=>{log.push(['open',r.id]);return 2;},cancel:r=>log.push(['cancel',r.id]),found:(r,x,via)=>log.push(['found',r.id,via]),finished:r=>log.push(['finished',r.id]),sweep(){}}});
+ const {a,b,c,call,s}=h;
+ assert.deepEqual(call(a,{type:'i100Queue',tc:'3+2'}),{type:'i100Idle',queued:true,tc:'3+2',invited:2});let id=log[0][1];assert.match(id,/^[a-f0-9]{16}$/);
+ assert.equal(call(a,{type:'i100Join',id}).queued,true); // o'z havolasi
+ busy='2';assert.equal(call(b,{type:'i100Join',id}).type,'i100Error');busy='1';assert.equal(call(b,{type:'i100Join',id}).type,'i100Gone');busy='';
+ s.onClose(a);assert.equal(call(b,{type:'i100Join',id}).type,'i100Gone');call(a,{type:'i100Sync'}); // qayta ulandi
+ const x=call(b,{type:'i100Join',id,g:'1001234567'});assert.equal(x.side,2);assert.equal(x.start,1);assert.equal(a.out.at(-1).side,1);assert.deepEqual(log.at(-1),['found',id,'1001234567']);
+ assert.deepEqual(call(c,{type:'i100Join',id}),{type:'i100Go',watch:x.id});
+ call(a,{type:'i100Resign',id:x.id});assert.equal(log.at(-1)[0],'finished');
+ h.advance(300001);s.tick();assert.equal(call(c,{type:'i100Join',id}).type,'i100Gone');
+ call(a,{type:'i100Queue',tc:'5+0'});id=log.at(-1)[1];call(a,{type:'i100Cancel'});assert.deepEqual(log.at(-1),['cancel',id]);assert.equal(call(b,{type:'i100Join',id}).type,'i100Gone');
+ call(a,{type:'i100Queue',tc:'5+0'});s.onClose(a);h.advance(46000);s.tick();assert.equal(log.at(-1)[0],'cancel');assert.equal(call(a,{type:'i100Sync'}).queued,false);
 });

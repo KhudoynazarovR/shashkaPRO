@@ -35,6 +35,8 @@ jobs:
           node --check intl100.js
           node --check intlroom.js
           node --check intlview.js
+          node --check intlquick.js
+          node --check intlads.js
           node --check intlratings.js
           node --check scan100.js
           node --check ratings.js

@@ -182,7 +182,7 @@
   }
   function miniTime(g) {
     var l = gameOpts[g][1], t = ''; try { t = localStorage.getItem('mgTc_' + g); } catch(e) {}
-    return l.indexOf(t) >= 0 ? t : g === 'go' ? '5+3' : l[0];
+    return l.indexOf(t) >= 0 ? t : g === 'go' ? '5+3' : g === 'intl' ? '3+2' : l[0];
   }
   function miniSheet() {
     var old = $('nvTcS'); if (old) old.remove();
@@ -195,6 +195,7 @@
       if(game==='ug' && active && active.g==='ug' && active.tc!==t){
         window.spMgCancelQuick(); window.spMgQuick('ug',t);
       }
+      if(game==='intl' && window.sp100QuickState && window.sp100QuickState() && window.sp100QuickState().tc!==t) window.sp100Quick(t);
       chipDraw();
     } d.remove();};
   }
@@ -202,6 +203,7 @@
     if (!Object.prototype.hasOwnProperty.call(gameOpts,g) || g===game) return;
     var s=st()||{}; if(s.inQueue && window.lbPlay) window.lbPlay.cancel();
     if(window.spMgQuickState && window.spMgQuickState() && window.spMgCancelQuick) window.spMgCancelQuick();
+    if(window.sp100QuickState && window.sp100QuickState()) window.sp100CancelQuick();
     game=g; try{localStorage.setItem('nvGame',g);}catch(e){} chipDraw(); pbDraw();
   }
   chip.onclick = function () { if(game==='sh') tcSheet(); else miniSheet(); };
@@ -387,7 +389,7 @@
     miniLoading=true; var sc=document.createElement('script');sc.src='/mghub.js?v=3';sc.onload=go;sc.onerror=function(){miniLoading=false;};document.head.appendChild(sc);
   }
   function pbDraw() {
-    var s = st() || {}, mq=window.spMgQuickState&&window.spMgQuickState(), q=game==='sh'?!!s.inQueue:!!(mq&&mq.g===game);
+    var s = st() || {}, mq=game==='intl'?window.sp100QuickState&&window.sp100QuickState():window.spMgQuickState&&window.spMgQuickState(), q=game==='sh'?!!s.inQueue:!!(mq&&mq.g===game);
     var t = q ? '⏳ Bekor qilish' : '▶ O‘ynash';
     var label=dockGameIcon(game)+'<span class="nvGameName">'+gameOpts[game][0]+' ⌄</span>'; if(mb._label!==label){mb._label=label;mb.innerHTML=label;}
     if (pb.textContent !== t) pb.textContent = t;
@@ -401,7 +403,7 @@
   }
   setInterval(pbDraw, 400);
   pb.onclick = function () {
-    if(game==='intl'){if(window.sp100Open)window.sp100Open(miniTime(game));else if(!miniLoading){miniLoading=true;var a=document.createElement('script');a.src='/intl100.js?v=1';a.onerror=function(){miniLoading=false;};a.onload=function(){var b=document.createElement('script');b.src='/intlview.js?v=2';b.onerror=function(){miniLoading=false;};b.onload=function(){miniLoading=false;if(window.sp100Open&&game==='intl')window.sp100Open(miniTime(game));};document.head.appendChild(b);};document.head.appendChild(a);}return;}
+    if(game==='intl'){if(window.sp100Quick){if(window.sp100QuickState())window.sp100CancelQuick();else window.sp100Quick(miniTime('intl'));pbDraw();}return;}
     if(game!=='sh'){miniQuick();return;}
     if(window.spMgQuickState&&window.spMgQuickState()&&window.spMgCancelQuick)window.spMgCancelQuick();
     if (!window.lbPlay) { drawPlay(); po.style.display = 'block'; return; }
