@@ -35,3 +35,6 @@ test('uchala lug‘at bir xil kalitlarga ega, # soni mos', () => {
     for (const k in D[l][0]) { const v = D[l][0][k]; assert.ok(typeof v === 'string' && v.length, l + ': ' + k); if (k.includes('#')) assert.equal(h(v), h(k), l + ': ' + k); }
   }
 });
+test('tanga belgisi tarjimada yo‘qolmaydi', () => {
+  for (const l of ['ru', 'en', 'tr']) { const d = dict(l)[0]; for (const k in d) if (k.startsWith('🪙')) assert.ok(d[k].startsWith('🪙'), l + ': ' + k); }
+});
