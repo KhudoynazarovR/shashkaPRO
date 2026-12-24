@@ -1,17 +1,17 @@
-/* i18n.js — ShashkaPRO tillari: O‘zbek (asl), Русский, English, Türkçe, Қазақша, Кыргызча, Тоҷикӣ.
+/* i18n.js — ShashkaPRO tillari: O‘zbek (asl), Русский, English, Türkçe, Қазақша, Кыргызча, Тоҷикӣ, 中文, 日本語.
    Ilova matnlari o‘zbekcha yozilgan; bu fayl tanlangan tilga qarab sahifadagi matnlarni
    (va alert/confirm/prompt, Telegram oynalarini) lug‘at bo‘yicha almashtiradi.
-   Lug‘at: i18n-ru.js / i18n-en.js / i18n-tr.js / i18n-kk.js / i18n-ky.js / i18n-tg.js (faqat kerak bo‘lganda yuklanadi).
+   Lug‘at: i18n-ru.js / i18n-en.js / i18n-tr.js / i18n-kk.js / i18n-ky.js / i18n-tg.js / i18n-zh.js / i18n-ja.js (faqat kerak bo‘lganda yuklanadi).
    index.html da telegram-web-app.js va webauth.js dan KEYIN, boshqa skriptlardan OLDIN. */
 (function () {
-  var W = window, KEY = 'spLang', LANGS = { uz: 'O‘zbekcha', ru: 'Русский', en: 'English', tr: 'Türkçe', kk: 'Қазақша', ky: 'Кыргызча', tg: 'Тоҷикӣ' };
-  var FLAGS = { uz: '🇺🇿', ru: '🇷🇺', en: '🇬🇧', tr: '🇹🇷', kk: '🇰🇿', ky: '🇰🇬', tg: '🇹🇯' };
+  var W = window, KEY = 'spLang', LANGS = { uz: 'O‘zbekcha', ru: 'Русский', en: 'English', tr: 'Türkçe', kk: 'Қазақша', ky: 'Кыргызча', tg: 'Тоҷикӣ', zh: '中文', ja: '日本語' };
+  var FLAGS = { uz: '🇺🇿', ru: '🇷🇺', en: '🇬🇧', tr: '🇹🇷', kk: '🇰🇿', ky: '🇰🇬', tg: '🇹🇯', zh: '🇨🇳', ja: '🇯🇵' };
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function detect() {
     var s = ls(KEY); if (LANGS[s]) return s;
     var tg = W.Telegram && W.Telegram.WebApp, u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
     var c = String((u && u.language_code) || (navigator.language || '')).toLowerCase().slice(0, 2);
-    if (/^(uz|tr|kk|ky|tg)$/.test(c)) return c;
+    if (/^(uz|tr|kk|ky|tg|zh|ja)$/.test(c)) return c;
     if (/^(ru|uk|be|az|hy|ka|tk)$/.test(c)) return 'ru';
     if (tg && tg.initData) return 'uz'; // Telegram ichida boshqa tillar — o‘zbekcha (asosiy auditoriya)
     return c ? 'en' : 'uz';
@@ -53,7 +53,9 @@
     tr: ['Daha sonra menüden değiştirebilirsiniz', 'Devam et'],
     kk: ['Кейін мәзірден өзгертуге болады', 'Жалғастыру'],
     ky: ['Кийин менюдан өзгөртсө болот', 'Улантуу'],
-    tg: ['Баъдтар аз меню иваз кардан мумкин', 'Идома додан']
+    tg: ['Баъдтар аз меню иваз кардан мумкин', 'Идома додан'],
+    zh: ['以后可在菜单中更改', '继续'],
+    ja: ['後でメニューから変更できます', '続ける']
   };
   function firstLang() {
     if (LANGS[ls(KEY)] || document.getElementById('spLangFirst')) return;
@@ -209,7 +211,7 @@
     W.addEventListener('load', wrapDialogs);
   };
   // lug‘atni sahifa tahlil qilinayotgan paytda sinxron yuklaymiz (matnlar o‘zbekcha "miltillamasligi" uchun)
-  var src = '/i18n-' + L + '.js?v=17' + (window.__spD ? '&d=' + window.__spD : '');   // ⚡ telefonda saqlanadi
+  var src = '/i18n-' + L + '.js?v=18' + (window.__spD ? '&d=' + window.__spD : '');   // ⚡ telefonda saqlanadi
   if (document.readyState === 'loading') document.write('<script src="' + src + '"><\/script>');
   else { var sc = document.createElement('script'); sc.src = src; document.head.appendChild(sc); }
 })();

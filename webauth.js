@@ -140,7 +140,7 @@
 
   var WEB_ID = 900000000001;
   // «Kirish» lug‘atda «turnirga qo‘shilish» ma’nosida ham bor, shuning uchun bu yerda alohida
-  function kirish() { return ({ ru: 'Войти', en: 'Sign in', tr: 'Giriş', kk: 'Кіру', ky: 'Кирүү', tg: 'Даромадан' })[W.SP_LANG] || 'Kirish'; }
+  function kirish() { return ({ ru: 'Войти', en: 'Sign in', tr: 'Giriş', kk: 'Кіру', ky: 'Кирүү', tg: 'Даромадан', zh: '登录', ja: 'ログイン' })[W.SP_LANG] || 'Kirish'; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var CSS = '#spLogin{visibility:visible!important;position:fixed;inset:0;z-index:2147483600;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;padding:16px 20px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;color:#fff;font-family:system-ui,Roboto,sans-serif;font-size:15px;line-height:1.45;background:radial-gradient(circle at 50% 20%,#3a1a7a,#140a33 70%)}' +
     '#spLogin .bx{width:100%;max-width:400px;margin:auto}' +
@@ -190,7 +190,7 @@
     function gBtn(t) { return google ? btn('g', 'google', GIC + '<span>' + t + '</span>') : ''; }
     function tBtn(t) { return btn('t', 'telegram', '✈️ <span>' + t + '</span>'); }
     function field(id, label, type, auto) { return '<label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + type + '" autocomplete="' + auto + '" autocapitalize="none" spellcheck="false">'; }
-    var LANGS = [['uz', 'O‘zbekcha'], ['ru', 'Русский'], ['en', 'English'], ['tr', 'Türkçe'], ['kk', 'Қазақша'], ['ky', 'Кыргызча'], ['tg', 'Тоҷикӣ']];
+    var LANGS = [['uz', 'O‘zbekcha'], ['ru', 'Русский'], ['en', 'English'], ['tr', 'Türkçe'], ['kk', 'Қазақша'], ['ky', 'Кыргызча'], ['tg', 'Тоҷикӣ'], ['zh', '中文'], ['ja', '日本語']];
     function foot() {
       return '<div class="or">hisobsiz</div>' + btn('m', 'close', 'Mehmon bo‘lib davom etish') + '<p class="sm">Reytingsiz. Keyin hisob ochsangiz, natijalaringiz saqlanadi.</p>' +
         '<div class="lng" data-noi18n="1">' + LANGS.map(function (l) { return '<span role="button" tabindex="0" data-l="' + l[0] + '"' + (l[0] === (W.SP_LANG || 'uz') ? ' class="on"' : '') + '>' + l[1] + '</span>'; }).join(' · ') + '</div>';
