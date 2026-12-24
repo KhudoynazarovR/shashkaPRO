@@ -4,9 +4,11 @@
   W.Telegram = W.Telegram || {};
   var tg = W.Telegram.WebApp;
   if (tg && tg.initData) return;
+  // «Desktop versiya» o'ramida (deskphone.js) tashqi manzil iframe ichida ochilmaydi (Google rad etadi)
+  function go(u) { var t = W; try { if (W.top.__spWrap) t = W.top; } catch (e) {} t.location.href = u; }
   if (!tg) { // telegram-web-app.js yuklanmagan bo'lsa — oddiy almashtiruvchi
     var noop = function () {};
-    tg = W.Telegram.WebApp = { initData: '', initDataUnsafe: {}, ready: noop, expand: noop, close: noop, onEvent: noop, offEvent: noop, setHeaderColor: noop, setBackgroundColor: noop, openLink: function (u) { W.open(u, '_blank'); }, openTelegramLink: function (u) { W.location.href = u; }, HapticFeedback: { impactOccurred: noop, notificationOccurred: noop, selectionChanged: noop }, BackButton: { show: noop, hide: noop, onClick: noop, offClick: noop }, MainButton: { show: noop, hide: noop, onClick: noop, offClick: noop, setText: noop }, platform: 'web', version: '6.0', colorScheme: 'dark', themeParams: {} };
+    tg = W.Telegram.WebApp = { initData: '', initDataUnsafe: {}, ready: noop, expand: noop, close: noop, onEvent: noop, offEvent: noop, setHeaderColor: noop, setBackgroundColor: noop, openLink: function (u) { W.open(u, '_blank'); }, openTelegramLink: function (u) { go(u); }, HapticFeedback: { impactOccurred: noop, notificationOccurred: noop, selectionChanged: noop }, BackButton: { show: noop, hide: noop, onClick: noop, offClick: noop }, MainButton: { show: noop, hide: noop, onClick: noop, offClick: noop, setText: noop }, platform: 'web', version: '6.0', colorScheme: 'dark', themeParams: {} };
   }
   // Skip these private startup widgets until an account is available.
   if (W.fetch && W.Response) {
@@ -268,7 +270,7 @@
           if (!el.isConnected) return;
           if (!j.url) throw new Error('gstart');
           if (isApp) { say('Google sahifasida chiqqan kodni eslab qoling va shu ilovaga qayting.'); waitFor(j); b.disabled = false; }
-          W.location.href = j.url;   // ilovada tashqi brauzerda, saytda shu oynada ochiladi
+          go(j.url);   // ilovada tashqi brauzerda, saytda shu oynada ochiladi
         }).catch(function () { b.disabled = false; say(OFFLINE, true); });
       },
       telegram: function (b) {
@@ -281,7 +283,7 @@
           $('.st').className = 'st';
           $('.st').innerHTML = '<span>Telegram ochildi. Botda «✅ Ha, kiraman» tugmasini bosing va shu yerga qayting.</span><br><a href="' + esc(j.link) + '" target="_blank" rel="noopener">Telegram ochilmadimi? Shu yerni bosing</a>';
           waitFor(j);
-          try { W.location.href = j.tg; } catch (e) {}
+          try { go(j.tg); } catch (e) {}
           setTimeout(function () { if (!document.hidden) try { W.open(j.link, '_blank'); } catch (e) {} }, 1200);
         }).catch(function () { b.disabled = false; say(OFFLINE, true); });
       },

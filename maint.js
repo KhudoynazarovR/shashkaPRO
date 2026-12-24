@@ -5,7 +5,7 @@
    Internet o'zi yo'q bo'lsa (navigator.onLine === false) — «Internet aloqasi yo'q» matni. */
 ;(function () {
   if (window.__spMaint) return; window.__spMaint = 1;
-  try { if (window.top !== window) return; } catch (e) { return; }   // iframe ichida (emb/pad) ko'rsatilmaydi
+  try { if (window.top !== window && !(window.parent === window.top && window.top.__spWrap)) return; } catch (e) { return; }   // iframe ichida (emb/pad) ko'rsatilmaydi
   var W = 20, ov = null, left = W, tick = null, probing = false, fails = 0, shown = false, lastTrig = 0;
   var oFetch = window.fetch ? window.fetch.bind(window) : null;
 

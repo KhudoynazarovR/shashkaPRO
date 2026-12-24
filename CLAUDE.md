@@ -48,6 +48,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Google uchun matnli sahifalar: `shashka-online.html` (uz), `shashki-online.html` (ru), `russian-checkers.html` (en), `qoidalar.html`; `/robots.txt`, `/sitemap.xml` (yangi sahifa — `seo.js` dagi `PAGES` ga); Search Console tasdig'i `google63314b7fdc302201.html` (o'chirilmasin) | `seo.js` (server.js ulaydi) |
 | Tillar (uz, ru, en, tr, kk, ky, tg): lug'atlar `i18n-<til>.js`; yangi kiruvchiga til tanlash oynasi `firstLang` (`#spLangFirst`); lug'at o'zgarsa `?v=` ni `i18n.js` va `server.js` da oshir | `i18n.js` |
 | Saytda kirish oynasi (`#spLogin`: Kirish / Ro‘yxatdan o‘tish, Google, Telegram, login+parol, parolni tiklash, mehmon, ism tanlash, Telegram hisobini ulash `spLinkTelegram`); bosh sahifada mehmon qatori `#hxGst` (`homex.js`) | `webauth.js` (server: `weblogin.js`; saytda ochilgan hisoblar — ID 9·10^11 dan, ulash `store.db.webLink` — `webaccounts.js`; sinov: `tests/webaccounts.test.js`) |
+| Telefonda brauzerning «Desktop versiya»si: sayt telefon kengligidagi iframe ichida kattalashtiriladi (`window.top.__spWrap`; tashqi manzilga `webauth.js` `go()`; o‘chirib ko‘rish `?desk=off`) | `deskphone.js` (server.js `<head>` boshiga yozadi; sinov: `tests/deskphone.test.js`) |
 | «Tizim yangilanmoqda» oynasi (server qayta ishga tushganda; `/health` tayyor bo'lsa sahifa yangilanadi) | `maint.js` (server.js `<head>` ga ulaydi), yangi ochilishda: `sw.js` |
 
 ### Server
