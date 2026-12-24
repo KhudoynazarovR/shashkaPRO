@@ -401,7 +401,7 @@
   }
   setInterval(pbDraw, 400);
   pb.onclick = function () {
-    if(game==='intl'){if(window.sp100Open)window.sp100Open(miniTime(game));else if(!miniLoading){miniLoading=true;var a=document.createElement('script');a.src='/intl100.js?v=1';a.onerror=function(){miniLoading=false;};a.onload=function(){var b=document.createElement('script');b.src='/intlview.js?v=1';b.onerror=function(){miniLoading=false;};b.onload=function(){miniLoading=false;if(window.sp100Open&&game==='intl')window.sp100Open(miniTime(game));};document.head.appendChild(b);};document.head.appendChild(a);}return;}
+    if(game==='intl'){if(window.sp100Open)window.sp100Open(miniTime(game));else if(!miniLoading){miniLoading=true;var a=document.createElement('script');a.src='/intl100.js?v=1';a.onerror=function(){miniLoading=false;};a.onload=function(){var b=document.createElement('script');b.src='/intlview.js?v=2';b.onerror=function(){miniLoading=false;};b.onload=function(){miniLoading=false;if(window.sp100Open&&game==='intl')window.sp100Open(miniTime(game));};document.head.appendChild(b);};document.head.appendChild(a);}return;}
     if(game!=='sh'){miniQuick();return;}
     if(window.spMgQuickState&&window.spMgQuickState()&&window.spMgCancelQuick)window.spMgCancelQuick();
     if (!window.lbPlay) { drawPlay(); po.style.display = 'block'; return; }
