@@ -4,7 +4,7 @@
 const R=require('./intl100'),crypto=require('node:crypto');
 const online=()=>process.env.INTL100_OFF!=='1';
 const CHAT_KEEP=60,CHAT_MAX=200,DRAW_PLY=20; // durang taklifi: har tomondan 10 yurishdan keyin (64 katakdagidek)
-const FIRST_MS=30000,OFF_MS=45000; // birinchi yurishga bepul vaqt; aloqa uzilganda navbat saqlanadigan vaqt
+const FIRST_MS=30000,OFF_MS=45000; // birinchi yurishga beriladigan vaqt (soat yurmaydi); aloqa uzilganda navbat saqlanadigan vaqt
 const TIMES=['1+0','1+1','3+0','3+2','5+0','5+3','10+0','10+5','15+10','30+0'];
 function createService(opts={}){
  const now=opts.now||Date.now,send=opts.send||((c,m)=>{if(c.ws&&c.ws.readyState===1)c.ws.send(JSON.stringify(m));});
@@ -30,7 +30,9 @@ function createService(opts={}){
  function each(r,f){for(const [u,c] of r.connections)f(c,u);for(const [u,w] of r.watchers)if(!r.connections.has(u))f(w.c,u);}
  function push(r){each(r,(c,u)=>out(c,packet(r,u,r.cv)));}
  function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();r.draw=0;if(reason!=='abort')try{const d=rate(r);if(d)r.eloD=d;else r.rated=false;r.h2h=h2h(r.ids[1],r.ids[2]);}catch(e){console.error('[intl100 rating]',e.message);}try{ads.finished(r);}catch(e){console.error('[intl100 karta]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
- function timeout(r){if(!r.result&&clock(r)[r.state.turn]===0){finish(r,3-r.state.turn,'time');return true;}return !!r.result;}
+ // birinchi yurish qilinmasa (raqibda oyna ochilmagan bo'lishi mumkin) o'yin bekor bo'ladi, reyting o'zgarmaydi
+ function timeout(r){if(!r.result&&r.state.ply<2&&now()-r.at>=FIRST_MS){finish(r,0,'abort');each(r,c=>out(c,{type:'i100Note',text:'Birinchi yurish 30 soniyada qilinmadi — o‘yin bekor qilindi'}));return true;}
+  if(!r.result&&clock(r)[r.state.turn]===0){finish(r,3-r.state.turn,'time');return true;}return !!r.result;}
  function attach(r,u,c,cv){r.connections.set(u,c);out(c,packet(r,u,cv));}
  function start(a,b,tc,via){
   if(rooms.size>=128)return null;
