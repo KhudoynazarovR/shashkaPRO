@@ -13,7 +13,7 @@ function createService(opts={}){
  const rate=opts.rate||((r)=>require('./intlratings').rate(r)),visible=opts.visible||((u)=>!require('./economy').isHidden(u));
  const scanEnabled=opts.scanEnabled||(()=>!!process.env.SCAN100_BIN&&process.env.INTL100_SCAN==='1'),search=opts.search||((b,t)=>require('./scan100').search(b,t));
  const why=opts.why||((u,c)=>{const L=global.spLobby;return L&&L.intlWhy?L.intlWhy(u,c):'';}),blocked=opts.blocked||((a,b)=>{const L=global.spLobby;return !!(L&&L.quickBlocked&&L.quickBlocked(a,b));});
- const ads=opts.ads||{open:()=>0,cancel(){},found(){},finished(){},sweep(){}},links=new Map(); // links: taklif id -> xona id
+ const ads=opts.ads||{open:()=>0,cancel(){},found(){},finished(){},sweep(){}},cards=opts.cards||null,links=new Map(); // links: taklif id -> xona id
  const info=opts.info||((u,tc)=>{try{const st=require('./store'),x=st.users()[u]||{},p=require('./intlratings').full(u,tc);return {uid:u,elo:p.r,prov:p.prov,av:!!st.avOf(x),prem:!!st.isPremium(x)};}catch(e){return {uid:u,elo:1500,prov:true,av:false};}});
  const h2h=opts.h2h||((a,b)=>{try{return require('./intlratings').h2h(a,b);}catch(e){return null;}}),mod=opts.mod||(()=>require('./mod'));
  const uid=c=>c&&c.lb&&c.lb.tg&&/^\d+$/.test(String(c.lb.uid))?String(c.lb.uid):null;
@@ -26,12 +26,12 @@ function createService(opts={}){
  // tomoshabinlar (yashirin o'yinchilar ko'rsatilmaydi)
  function seen(r){const a=[];for(const [u,w] of r.watchers)if(visible(u))a.push({u,n:name(w.c),av:!!w.av});return a;}
  function packet(r,u,cv){const side=r.ids.indexOf(u);return {link:r.link,info:r.info,on:[null,alive(r.connections.get(r.ids[1])),alive(r.connections.get(r.ids[2]))],eyes:seen(r).length,specs:seen(r).slice(0,30),h2h:r.h2h,draw:r.draw,canDraw:canDraw(r,side<1?0:side),rematch:r.rematch,eloD:r.eloD,rated:r.rated,cv:r.cv,chat:cv===r.cv?undefined:r.chat,adm:cv===r.cv?undefined:isAdm(u),type:'i100State',id:r.id,tc:r.tc,side:side<1?0:side,board:r.state.board,turn:r.state.turn,ply:r.state.ply,last:r.state.last||null,clock:clock(r),grace:!r.result&&r.state.ply<2?Math.max(0,FIRST_MS-(now()-r.at)):0,result:r.result,names:r.names};}
- function leave(u,m){const a=q.get(u);if(!a)return;q.delete(u);ads.cancel(a);if(m)out(a.c,{type:'i100Idle',queued:false,...m});}
+ function leave(u,m){const a=q.get(u);if(!a)return;q.delete(u);ads.cancel(a);if(a.card&&!a.host&&cards)cards.waiting(a.card);if(m)out(a.c,{type:'i100Idle',queued:false,...m});}
  const open=a=>!!(a.c.ws&&a.c.ws.readyState===1)&&!a.off&&now()<=a.until;
  function canDraw(r,side){return !!side&&!r.result&&!r.draw&&r.state.ply>=DRAW_PLY&&r.offerPly[side]<r.state.ply;}
  function each(r,f){for(const [u,c] of r.connections)f(c,u);for(const [u,w] of r.watchers)if(!r.connections.has(u))f(w.c,u);}
  function push(r){each(r,(c,u)=>out(c,packet(r,u,r.cv)));}
- function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();r.draw=0;if(reason!=='abort')try{const d=rate(r);if(d)r.eloD=d;else r.rated=false;r.h2h=h2h(r.ids[1],r.ids[2]);}catch(e){console.error('[intl100 rating]',e.message);}try{ads.finished(r);}catch(e){console.error('[intl100 karta]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
+ function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();r.draw=0;if(reason!=='abort')try{const d=rate(r);if(d)r.eloD=d;else r.rated=false;r.h2h=h2h(r.ids[1],r.ids[2]);}catch(e){console.error('[intl100 rating]',e.message);}if(r.card)try{cards.finished(r);}catch(e){}try{ads.finished(r);}catch(e){console.error('[intl100 karta]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
  // birinchi yurish qilinmasa (raqibda oyna ochilmagan bo'lishi mumkin) o'yin bekor bo'ladi, reyting o'zgarmaydi
  function timeout(r){if(!r.result&&r.state.ply<2&&now()-r.at>=FIRST_MS){finish(r,0,'abort');each(r,c=>out(c,{type:'i100Note',text:'Birinchi yurish 30 soniyada qilinmadi — o‘yin bekor qilindi'}));return true;}
   if(!r.result&&clock(r)[r.state.turn]===0){finish(r,3-r.state.turn,'time');return true;}return !!r.result;}
@@ -43,6 +43,18 @@ function createService(opts={}){
   rooms.set(r.id,r);byUser.set(a.u,r.id);byUser.set(b.u,r.id);q.delete(a.u);leave(b.u);links.set(a.id,r.id);
   try{ads.found(a,r,via);}catch(e){console.error('[intl100 karta]',e.message);}
   for(const [u,c] of r.connections)out(c,{...packet(r,u),start:1});return r;
+ }
+ // Inline karta (intlcard.js): yuborgan odam va birinchi kirgan raqib; ikkalasi ham ilovada bo'lsa o'yin boshlanadi (yuborgan — oqlar)
+ function viaCard(c,u,id,cd){
+  const host=cd.uid===u,w=cards.allowed()?c.lb.inRoom?'Avval joriy o‘yinni yakunlang.':why(u,c):'Bu Telegram o‘yini vaqtincha yopilgan.';if(w){err(c,w);return;}
+  const list=[...q.values()].filter(a=>a.card===id&&a.u!==u),o=list[0];
+  if(!allowed(cd.uid)||blocked(cd.uid,u)||(!host&&list.some(a=>!a.host))){out(c,{type:'i100Gone',id});return;}
+  const me={id,card:id,host,u,name:name(c),c,tc:cd.tc,at:now(),until:Math.min(now()+600000,cd.at+3600000),off:0};
+  if(o&&open(o)&&allowed(o.u)&&!active(o.u)&&!why(o.u,o.c)){
+   if(q.has(u)&&q.get(u).card!==id)leave(u);q.delete(u);q.delete(o.u);const x=host?start(me,o,cd.tc):start(o,me,cd.tc);if(x)cards.started(id,x);else err(c,'Hozir band, keyinroq urinib ko‘ring.');return;}
+  const again=q.has(u)&&q.get(u).card===id;if(!again)leave(u);q.set(u,me);out(c,{type:'i100Idle',queued:true,tc:cd.tc});
+  if(host&&!o){out(c,{type:'i100Note',text:'Raqib kutilmoqda. U kirishi bilan o‘yin boshlanadi'});return;}
+  out(c,{type:'i100Note',text:'Raqibga xabar yuborildi. U kirishi bilan o‘yin boshlanadi'});if(!host&&!again)cards.joined(id,me.name);cards.ping(id,host?o.u:cd.uid,u,me.name,cd.tc);
  }
  function active(u){return rooms.get(byUser.get(u));}
  function handle(c,m){
@@ -92,6 +104,7 @@ function createService(opts={}){
    const id=String(m.id||'');if(r){attach(r,u,c);return true;}
    const x=rooms.get(links.get(id));
    if(x){if(x.ids.includes(u))out(c,packet(x,u));else out(c,{type:'i100Go',watch:x.id});return true;}
+   if(cards&&cards.get(id)){viaCard(c,u,id,cards.get(id));return true;}
    const a=[...q.values()].find(y=>y.id===id);
    if(a&&a.u===u){a.c=c;a.off=0;out(c,{type:'i100Idle',queued:true,tc:a.tc});return true;}
    if(!a||!open(a)||!allowed(a.u)||active(a.u)||blocked(a.u,u)||why(a.u,a.c)){out(c,{type:'i100Gone',id});return true;}
@@ -106,7 +119,7 @@ function createService(opts={}){
    if(q.size>=256&&!q.has(u)){err(c,'Navbat to‘la.');return true;}
    leave(u);const me={id:crypto.randomBytes(8).toString('hex'),u,name:name(c),c,tc:m.tc,at:now(),until:now()+120000,off:0};
    for(const a of q.values()){
-    if(a.u===u||a.tc!==me.tc||!a.c.lb||a.c.lb.inRoom||!allowed(a.u)||!open(a)||active(a.u)||blocked(a.u,u)||why(a.u,a.c))continue;
+    if(a.card||a.u===u||a.tc!==me.tc||!a.c.lb||a.c.lb.inRoom||!allowed(a.u)||!open(a)||active(a.u)||blocked(a.u,u)||why(a.u,a.c))continue;
     if(start(a,me,me.tc))return true;
     break;
    }
@@ -167,5 +180,5 @@ function createService(opts={}){
   return l.sort((a,b)=>b.spectators-a.spectators||b.moves-a.moves).slice(0,10);}
  return {home,handle,onClose,tick,rooms,active,queue:q};
 }
-const ads=require('./intlads').create(),svc=createService({ads});require('./intltv').start(svc.rooms,ads.boardOn);setInterval(svc.tick,500).unref();
+const svc=createService({ads:require('./intlads').create(),cards:require('./intlcard')});setInterval(svc.tick,500).unref();
 module.exports={...svc,createService,online,TIMES};
