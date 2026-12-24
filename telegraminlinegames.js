@@ -1,7 +1,7 @@
 'use strict';
 // Controls Telegram inline invitations only; in-app games and tournaments are independent.
 const ITEMS = Object.freeze([
-  ['mini','🎮','Shashka · Mini App'], ['board','⚫','Shashka · Telegram doskasi'],
+  ['mini','🎮','Shashka · Mini App'], ['intl','🎮','100 katakli shashka'], ['board','⚫','Shashka · Telegram doskasi'],
   ['memory','🧠','Xotira'], ['ug','🏁','Ugolki'], ['go','⚪','Go 9×9'], ['gomoku','⭕','Gomoku']
 ].map(Object.freeze));
 const KEYS = new Set(ITEMS.map(x=>x[0]));
