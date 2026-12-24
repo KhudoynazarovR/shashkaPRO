@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const s = fs.readFileSync(path.join(__dirname, '..', 'roomclient.js'), 'utf8');
+const s = ['roomclient.js', 'rcui.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');   // uslublar rcui.js da
 test('room board shrinks to fit above the bottom bar', () => {
   const a = s.indexOf('    function rcFit() {'), b = s.indexOf('    rcFitSoon();', a);
   assert(a > 0 && b > a);

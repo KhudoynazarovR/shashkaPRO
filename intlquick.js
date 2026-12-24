@@ -11,7 +11,8 @@ function script(src,ok,no){var s=document.createElement('script');s.src=src;s.on
 function view(cb){if(window.sp100Open)return cb();if(loading){loading.push(cb);return;}loading=[cb];
  function done(){var l=loading;loading=null;l.forEach(function(f){f();});}
  function bad(){loading=null;toast('O‘yin yuklanmadi. Qayta urinib ko‘ring');}
- script('/intl100.js?v=1',function(){script('/intlview.js?v=3',done,bad);},bad);}
+ function main(){script('/intl100.js?v=1',function(){script('/intlview.js?v=4',done,bad);},bad);}
+ if(window.SPRcUI)main();else script('/rcui.js',main,bad);}
 function toast(text){if(note)note.remove();var t=note=el('div','position:fixed;left:50%;transform:translateX(-50%);bottom:calc(160px + env(safe-area-inset-bottom));z-index:2147483300;max-width:88vw;box-sizing:border-box;background:#302e60;color:#fff;border:1px solid #6c5bbd;border-radius:12px;padding:11px 16px;font:600 14px/1.35 system-ui,sans-serif;text-align:center',text);t.setAttribute('role','status');document.body.appendChild(t);setTimeout(function(){t.remove();},3800);}
 function drop(id){if(invite&&(!id||invite.id===id)){clearTimeout(invite.timer);invite.box.remove();invite=null;}}
 function busy(){return inRoom||!!(window.sp100Busy&&window.sp100Busy())||!!document.getElementById('mxOv')||!!document.getElementById('ugOv');}
@@ -37,6 +38,7 @@ window.sp100In=function(m){
  if(m.type==='i100InviteIn')return ask(m);
  if(m.type==='i100InviteGone')return drop(m.id);
  if(m.type==='i100Gone'){join=null;toast('Bu taklif endi amal qilmaydi');return;}
+ if(m.type==='i100Note'){toast(m.text);return;}
  if(m.type==='i100Go'){view(function(){window.sp100Watch(m.watch);});return;}
  if(m.type==='i100Idle'){booted=true;var was=Q;Q=m.queued?{g:'intl',tc:m.tc||(Q&&Q.tc)||'3+2',at:Q?Q.at:Date.now(),ok:1}:null;
   if(m.invited>0)toast(m.invited+' ta o‘yinchiga taklif yuborildi');
@@ -44,7 +46,7 @@ window.sp100In=function(m){
   if(m.queued&&!was&&join){view(function(){window.sp100Open(Q&&Q.tc);});}join=null;return pass(m);}
  if(m.type==='i100State'){
   // o'yin boshlandi, havoladan kirildi yoki ilova o'yin payti qayta ochildi — oynani o'zimiz ochamiz
-  if(m.side&&(m.start||Q||join||(!booted&&!m.result))&&!inRoom){Q=null;join=null;booted=true;drop();view(function(){window.sp100Open(m.tc);pass(Object.assign({},m,{start:1}));});return;}
+  if(m.side&&(m.start||join||(!m.result&&(Q||!booted)))&&!inRoom){Q=null;join=null;booted=true;drop();view(function(){window.sp100Open(m.tc);pass(Object.assign({},m,{start:1}));});return;}
   booted=true;return pass(m);}
  if(m.type==='i100Error'){join=null;if(Q&&!Q.ok){Q=null;pass({type:'i100Idle',queued:false});}}
  if(m.type==='i100Error'&&!document.getElementById('i100Ov'))toast(m.text||'Xatolik');

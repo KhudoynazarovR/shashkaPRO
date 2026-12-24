@@ -9,7 +9,7 @@ body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-templ
 <div class="title">Tahlil</div><div id="spBdB" class="demo">${['w','b','w k','b k'].map(c=>'<div class="sq"><i class="pc '+c+'"></i></div>').join('')}</div>
 <div class="title">Masala</div><div id="rsB" class="demo">${['w','b','w k','b k'].map(c=>'<div class="sq"><i class="pc '+c+'"></i></div>').join('')}</div>
 <div class="cell sq"><i id="roomPiece" class="piece pc w k spImg" style="background-image:url('/api/shop/img?id=old&k=wk')!important;background-size:contain!important"></i></div>
-<script>window.Telegram={WebApp:{initData:'fixture'}};</script><script src="/shop.js"></script><script src="/skin.js"></script><script src="/intl100.js"></script><script src="/intlview.js"></script>`;
+<script>window.Telegram={WebApp:{initData:'fixture'}};</script><script src="/shop.js"></script><script src="/skin.js"></script><script src="/rcui.js"></script><script src="/intl100.js"></script><script src="/intlview.js"></script>`;
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,args:['--no-sandbox']});
  try {
@@ -27,7 +27,7 @@ body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-templ
     if(u.pathname==='/app.css')return route.fulfill({contentType:'text/css',path:path.join(root,'app.css')});
     if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
     if(u.pathname==='/shop.js' && entry==='bundled'){const code=fs.readFileSync(path.join(root,'menu.js'),'utf8'), start=code.indexOf('  if (window.spShop) return;'), end=code.indexOf('\n})();',start);assert(start>0&&end>start);return route.fulfill({contentType:'text/javascript; charset=utf-8',body:'(function(){\n'+code.slice(start,end)+'\n})();'});}
-    if(['shop.js','skin.js','intl100.js','intlview.js'].includes(u.pathname.slice(1)))return route.fulfill({contentType:'text/javascript',path:path.join(root,u.pathname.slice(1))});
+    if(['shop.js','skin.js','rcui.js','intl100.js','intlview.js'].includes(u.pathname.slice(1)))return route.fulfill({contentType:'text/javascript',path:path.join(root,u.pathname.slice(1))});
     return route.fulfill({status:404,body:''});
    });
    await p.goto('https://pieces.test/');await p.evaluate(()=>spShop());

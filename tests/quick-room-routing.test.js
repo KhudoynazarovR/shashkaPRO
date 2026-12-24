@@ -52,7 +52,7 @@ test('assigned room accepts only the matched identities before touching room mem
 });
 test('room startup retains renderer before load and has a distinct cache variant',()=>{
  const s=src('server.js'),l=src('roomclient.js');
- assert(s.includes('if (/\\/roomclient\\.js/.test(src) && /[?&]room=/.test(req.url || "")) return m0;'));
+ assert(s.includes('if (/\\/(rcui|roomclient)\\.js/.test(src) && /[?&]room=/.test(req.url || "")) return m0;'));
  assert(s.match(/const flags = \[[^\n]+room=/));
  assert(l.includes('assigned:q.get("assigned")==="1"'));
  assert(l.includes('m.code === "matchSeat"'));

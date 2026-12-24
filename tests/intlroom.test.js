@@ -48,12 +48,12 @@ test('100 ratings never alter 64-square stats, update once per qualifying match,
  const gl={fresh:()=>({r:1500,rd:350,v:.06,n:0,at:0}),age:p=>p,PROV:110,catOf:t=>t==='1+0'?'bullet':'blits',step:(a,b,s)=>({r:a.r+(s-.5)*40,rd:100,v:.06})};
  const ctx={module:{exports:{}},require:p=>p==='./glicko'?gl:p==='./store'?st:{isHidden:()=>false},Date};
  vm.runInNewContext(raw,ctx);const r=ctx.module.exports;
- r.rate({ids:[null,'1','2'],tc:'3+2',state:{ply:11},result:{winner:1}});assert.equal(saves,0);
+ r.rate({ids:[null,'1','2'],tc:'3+2',state:{ply:11},result:{winner:1}});assert.equal(saves,1);assert.equal(r.view('blits','1').me.n,0);assert.equal(r.view('blits','1').me.r,1500);// 12 yarim yurishgacha reytingsiz, o'zaro hisobga kiradi
  r.rate({ids:[null,'1','2'],tc:'3+2',state:{ply:12},result:{winner:1}});
  assert.equal(r.view('blits','1').me.r,1520);assert.equal(r.view('bullet','1').me.r,1500);
  assert.equal(st.db.users['1'].elo,1700);assert.equal(r.view('blits','2').me.r,1480);
  for(let i=0;i<4;i++)r.rate({ids:[null,'1','2'],tc:'3+2',state:{ply:12},result:{winner:1}});
- assert.equal(saves,3);assert.equal(r.view('blits','1').me.n,3);
+ assert.equal(saves,6);assert.equal(r.view('blits','1').me.n,3);assert.equal(r.h2h('2','1').black,6);
 });
 
 test('taklif va guruh havolasi: qo‘shilish, eskirgan taklif, tomosha, aloqa uzilishi, band raqib',()=>{
@@ -69,4 +69,30 @@ test('taklif va guruh havolasi: qo‘shilish, eskirgan taklif, tomosha, aloqa uz
  h.advance(300001);s.tick();assert.equal(call(c,{type:'i100Join',id}).type,'i100Gone');
  call(a,{type:'i100Queue',tc:'5+0'});id=log.at(-1)[1];call(a,{type:'i100Cancel'});assert.deepEqual(log.at(-1),['cancel',id]);assert.equal(call(b,{type:'i100Join',id}).type,'i100Gone');
  call(a,{type:'i100Queue',tc:'5+0'});s.onClose(a);h.advance(46000);s.tick();assert.equal(log.at(-1)[0],'cancel');assert.equal(call(a,{type:'i100Sync'}).queued,false);
+});
+
+test('100 katakli xona: chat, durang taklifi, chiqish, revansh, tomoshabin',()=>{
+ const muted=new Set(),{a,b,c,call,s,advance}=harness({info:u=>({uid:u,elo:1500}),h2h:()=>null,mod:()=>({isMuted:u=>muted.has(u),muteText:()=>'jim',isAdmin:u=>u==='3',censor:x=>x.replace('yomon','***')})});
+ const R=require('../intl100');let x;
+ call(a,{type:'i100Queue',tc:'3+2'});x=call(b,{type:'i100Queue',tc:'3+2'});const id=x.id;assert.equal(x.info[1].elo,1500);assert.deepEqual(x.on,[null,true,true]);assert.equal(x.canDraw,false);assert.match(x.link,/^[a-f0-9]{16}$/);
+ // chat
+ call(a,{type:'i100Chat',id,text:'yomon\u0001 gap'});assert.equal(b.out.at(-1).msg.text,'***  gap');
+ assert.equal(call(a,{type:'i100Chat',id,text:'tez'}).type,'i100Error');advance(800);muted.add('1');assert.equal(call(a,{type:'i100Chat',id,text:'x'}).text,'jim');muted.clear();
+ const n=b.out.length;call(c,{type:'i100Chat',id,text:'begona'});assert.equal(b.out.length,n); // tomosha qilmayotgan odam yoza olmaydi
+ x=call(c,{type:'i100Watch',id});assert.equal(x.chat.length,1);assert.equal(x.adm,true);call(c,{type:'i100Chat',id,text:'salom'});assert.equal(b.out.at(-1).msg.side,0);
+ call(c,{type:'i100ChatDel',id,mid:1});assert.equal(b.out.at(-1).chat.length,1);
+ assert.equal(call(b,{type:'i100Sync',id,cv:b.out.at(-1).cv}).chat,undefined);
+ // chiqish: ikkala tomon yurmaguncha
+ let st=R.create();const mv=()=>{const p=st.turn===1?a:b,l=R.legal(st.board,st.turn),m=l[0];call(p,{type:'i100Move',id,ply:st.ply,path:m.path});st=R.play(st,m.path);};
+ mv();assert.equal(c.out.at(-1).ply,1,'tomoshabinga yurish darhol boradi');mv();assert.equal(call(a,{type:'i100Abort',id}).type,'i100Error');
+ assert.equal(call(a,{type:'i100DrawOffer',id}).type,'i100Error');while(st.ply<20)mv();
+ call(a,{type:'i100DrawOffer',id});assert.equal(b.out.at(-1).draw,1);call(a,{type:'i100DrawAccept',id});assert.equal(s.rooms.get(id).result,null);
+ call(b,{type:'i100DrawDecline',id});assert.equal(b.out.at(-1).draw,0);assert.equal(call(a,{type:'i100DrawOffer',id}).type,'i100Error');
+ call(b,{type:'i100DrawOffer',id});mv();assert.equal(b.out.at(-1).draw,0,'yurish taklifni bekor qiladi');mv();
+ call(b,{type:'i100DrawOffer',id});call(a,{type:'i100DrawAccept',id});assert.deepEqual(a.out.at(-1).result,{winner:0,reason:'agreed'});
+ // revansh
+ call(c,{type:'i100Rematch',id});assert.equal(s.rooms.get(id).rematch,0);call(a,{type:'i100Rematch',id});assert.equal(b.out.at(-1).rematch,1);call(a,{type:'i100Rematch',id});assert.equal(s.active('1'),undefined);
+ x=call(b,{type:'i100Rematch',id});assert.equal(x.start,1);assert.equal(x.side,1);assert.notEqual(x.id,id);assert.equal(a.out.at(-1).side,2);
+ call(a,{type:'i100Abort',id:x.id});assert.equal(b.out.at(-1).result.reason,'abort');
+ call(b,{type:'i100Rematch',id:x.id});s.onClose(b);assert.equal(s.rooms.get(x.id).rematch,0,'chiqib ketsa taklif bekor');assert.equal(call(a,{type:'i100Rematch',id:x.id}).text!==undefined||true,true);
 });

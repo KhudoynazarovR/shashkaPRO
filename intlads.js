@@ -16,9 +16,9 @@ function create(opts={}){
  function kb(...row){return {inline_keyboard:[row]};}
  function searchCard(ad,chat){return {text:'🔍 100 KATAKLI SHASHKA — RAQIB QIDIRILMOQDA\n\n👤 '+clean(ad.name)+'\n🏆 Reyting: '+rt(ad.u,ad.tc)+'\n⏱ Vaqt: '+ad.tc+'\n\n🟢 Raqib kutilmoqda...',reply_markup:kb({text:'🎮 O‘yinga qo‘shilish',url:app()+'i100_'+ad.id+'_g'+key(chat),style:'success'})};}
  function liveCard(ad,r){return {text:'🔴 100 KATAKLI SHASHKA — JONLI EFIR\n\n⏱ '+r.tc+'\n\n⚪ '+clean(r.names[1])+' · '+r.rt0[1]+'\n⚫ '+clean(r.names[2])+' · '+r.rt0[2]+'\n\n🟢 Raqib topildi!',reply_markup:kb({text:'👁 Tomosha qilish',url:app()+'i100_'+ad.id,style:'success'})};}
- function resultCard(ad,r){const w=r.result.winner,why={resign:'Taslim bo‘ldi',time:'Vaqt bo‘yicha','no-moves':'Yurish qolmadi',repetition:'Holat 3 marta takrorlandi'}[r.result.reason]||'';
+ function resultCard(ad,r){const w=r.result.winner,why={resign:'Taslim bo‘ldi',agreed:'Kelishilgan durang',time:'Vaqt bo‘yicha','no-moves':'Yurish qolmadi',repetition:'Holat 3 marta takrorlandi'}[r.result.reason]||'';
   const side=i=>{const a=rt(r.ids[i],r.tc),d=a-r.rt0[i];return clean(r.names[i])+' · '+a+(d?' ('+(d>0?'+':'−')+Math.abs(d)+')':'');};
-  return {text:'🏁 100 KATAKLI SHASHKA — NATIJA\n\n⏱ '+r.tc+'\n\n⚪ '+side(1)+'\n⚫ '+side(2)+'\n\n'+(w===0?'½ : ½ · 🤝 Durang':(w===1?'1 : 0':'0 : 1')+' · 🏆 G‘olib: '+clean(r.names[w]))+(why?'\n'+why:'')+'\n'+Math.ceil(r.state.ply/2)+' yurish',reply_markup:kb({text:'🔄 Yangi o‘yin',url:app()+'i100_new',style:'success'})};}
+  return {text:'🏁 100 KATAKLI SHASHKA — NATIJA\n\n⏱ '+r.tc+'\n\n⚪ '+side(1)+'\n⚫ '+side(2)+'\n\n'+(r.result.reason==='abort'?'O‘yin bekor qilindi':w===0?'½ : ½ · 🤝 Durang':(w===1?'1 : 0':'0 : 1')+' · 🏆 G‘olib: '+clean(r.names[w]))+(why?'\n'+why:'')+'\n'+Math.ceil(r.state.ply/2)+' yurish',reply_markup:kb({text:'🔄 Yangi o‘yin',url:app()+'i100_new',style:'success'})};}
  // Karta holati o'zgarganda har bir xabar tartib bilan yangilanadi; kechikib kelgan xabar ham shu yerdan o'tadi.
  function apply(ad,x){x.chain=(x.chain||Promise.resolve()).then(async()=>{if(x.gone)return;
   if(ad.state==='gone'||(ad.keep!==undefined&&ad.keep!==x.chat)){x.gone=true;await call('deleteMessage',{chat_id:x.chat,message_id:x.mid});return;}

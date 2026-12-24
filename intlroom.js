@@ -3,6 +3,7 @@
 // O'chirish kerak bo'lsa: INTL100_OFF=1.
 const R=require('./intl100'),crypto=require('node:crypto');
 const online=()=>process.env.INTL100_OFF!=='1';
+const CHAT_KEEP=60,CHAT_MAX=200,DRAW_PLY=20; // durang taklifi: har tomondan 10 yurishdan keyin (64 katakdagidek)
 const FIRST_MS=30000,OFF_MS=45000; // birinchi yurishga bepul vaqt; aloqa uzilganda navbat saqlanadigan vaqt
 const TIMES=['1+0','1+1','3+0','3+2','5+0','5+3','10+0','10+5','15+10','30+0'];
 function createService(opts={}){
@@ -13,21 +14,28 @@ function createService(opts={}){
  const scanEnabled=opts.scanEnabled||(()=>!!process.env.SCAN100_BIN&&process.env.INTL100_SCAN==='1'),search=opts.search||((b,t)=>require('./scan100').search(b,t));
  const why=opts.why||((u,c)=>{const L=global.spLobby;return L&&L.intlWhy?L.intlWhy(u,c):'';}),blocked=opts.blocked||((a,b)=>{const L=global.spLobby;return !!(L&&L.quickBlocked&&L.quickBlocked(a,b));});
  const ads=opts.ads||{open:()=>0,cancel(){},found(){},finished(){},sweep(){}},links=new Map(); // links: taklif id -> xona id
+ const info=opts.info||((u,tc)=>{try{const st=require('./store'),x=st.users()[u]||{};return {uid:u,elo:require('./intlratings').of(u,tc),av:!!st.avOf(x),prem:!!st.isPremium(x)};}catch(e){return {uid:u,elo:1500,av:false};}});
+ const h2h=opts.h2h||((a,b)=>{try{return require('./intlratings').h2h(a,b);}catch(e){return null;}}),mod=opts.mod||(()=>require('./mod'));
  const uid=c=>c&&c.lb&&c.lb.tg&&/^\d+$/.test(String(c.lb.uid))?String(c.lb.uid):null;
  const name=c=>String(c.lb.name||'O‘yinchi').slice(0,40);
  function out(c,m){try{send(c,m);}catch(e){}}
  function err(c,text){out(c,{type:'i100Error',text});}
  function clock(r,t=now()){const a=r.clock.slice();if(!r.result&&r.state.turn)a[r.state.turn]=Math.max(0,a[r.state.turn]-Math.max(0,t-r.at-(r.state.ply<2?FIRST_MS:0)));return a;}
- function packet(r,u){const side=r.ids.indexOf(u);return {type:'i100State',id:r.id,tc:r.tc,side:side<1?0:side,board:r.state.board,turn:r.state.turn,ply:r.state.ply,last:r.state.last||null,clock:clock(r),grace:!r.result&&r.state.ply<2?Math.max(0,FIRST_MS-(now()-r.at)):0,result:r.result,names:r.names};}
+ const isAdm=u=>{try{return !!mod().isAdmin(u);}catch(e){return false;}},alive=c=>!!(c&&c.ws&&c.ws.readyState===1);
+ // cv — mijozdagi chat nusxasi: eskirgan bo'lsa chat ham yuboriladi
+ function packet(r,u,cv){const side=r.ids.indexOf(u);return {link:r.link,info:r.info,on:[null,alive(r.connections.get(r.ids[1])),alive(r.connections.get(r.ids[2]))],eyes:r.watchers.size,h2h:r.h2h,draw:r.draw,canDraw:canDraw(r,side<1?0:side),rematch:r.rematch,eloD:r.eloD,rated:r.rated,cv:r.cv,chat:cv===r.cv?undefined:r.chat,adm:cv===r.cv?undefined:isAdm(u),type:'i100State',id:r.id,tc:r.tc,side:side<1?0:side,board:r.state.board,turn:r.state.turn,ply:r.state.ply,last:r.state.last||null,clock:clock(r),grace:!r.result&&r.state.ply<2?Math.max(0,FIRST_MS-(now()-r.at)):0,result:r.result,names:r.names};}
  function leave(u,m){const a=q.get(u);if(!a)return;q.delete(u);ads.cancel(a);if(m)out(a.c,{type:'i100Idle',queued:false,...m});}
  const open=a=>!!(a.c.ws&&a.c.ws.readyState===1)&&!a.off&&now()<=a.until;
- function push(r){for(const [u,c] of r.connections)out(c,packet(r,u));}
- function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();try{rate(r);}catch(e){console.error('[intl100 rating]',e.message);}try{ads.finished(r);}catch(e){console.error('[intl100 karta]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
+ function canDraw(r,side){return !!side&&!r.result&&!r.draw&&r.state.ply>=DRAW_PLY&&r.offerPly[side]<r.state.ply;}
+ function each(r,f){for(const [u,c] of r.connections)f(c,u);for(const [u,w] of r.watchers)if(!r.connections.has(u))f(w.c,u);}
+ function push(r){each(r,(c,u)=>out(c,packet(r,u,r.cv)));}
+ function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();r.draw=0;if(reason!=='abort')try{const d=rate(r);if(d)r.eloD=d;else r.rated=false;r.h2h=h2h(r.ids[1],r.ids[2]);}catch(e){console.error('[intl100 rating]',e.message);}try{ads.finished(r);}catch(e){console.error('[intl100 karta]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
  function timeout(r){if(!r.result&&clock(r)[r.state.turn]===0){finish(r,3-r.state.turn,'time');return true;}return !!r.result;}
- function attach(r,u,c){r.connections.set(u,c);out(c,packet(r,u));}
+ function attach(r,u,c,cv){r.connections.set(u,c);out(c,packet(r,u,cv));}
  function start(a,b,tc,via){
   if(rooms.size>=128)return null;
-  const [min,inc]=tc.split('+').map(Number),r={id:crypto.randomBytes(10).toString('hex'),ids:[null,a.u,b.u],names:[null,a.name,b.name],tc,inc:inc*1000,state:R.create(),clock:[0,min*60000,min*60000],at:now(),connections:new Map([[a.u,a.c],[b.u,b.c]]),result:null};
+  const [min,inc]=tc.split('+').map(Number),r={id:crypto.randomBytes(10).toString('hex'),ids:[null,a.u,b.u],names:[null,a.name,b.name],tc,inc:inc*1000,state:R.create(),clock:[0,min*60000,min*60000],at:now(),connections:new Map([[a.u,a.c],[b.u,b.c]]),result:null,
+   link:a.id,info:[null,info(a.u,tc),info(b.u,tc)],h2h:h2h(a.u,b.u),watchers:new Map(),chat:[],cv:0,chatN:0,draw:0,offerPly:[0,-1,-1],rematch:0,eloD:null,rated:true};
   rooms.set(r.id,r);byUser.set(a.u,r.id);byUser.set(b.u,r.id);q.delete(a.u);leave(b.u);links.set(a.id,r.id);
   try{ads.found(a,r,via);}catch(e){console.error('[intl100 karta]',e.message);}
   for(const [u,c] of r.connections)out(c,{...packet(r,u),start:1});return r;
@@ -63,8 +71,8 @@ function createService(opts={}){
   if(!u||!allowed(u)){err(c,'Tasdiqlangan hisob bilan kiring.');return true;}
   const r=active(u);
   if(m.type==='i100Sync'){
-   if(r){timeout(r);attach(r,u,c);}
-   else if(typeof m.id==='string'&&rooms.has(m.id)){const old=rooms.get(m.id);if(old.ids.includes(u)){out(c,packet(old,u));}else err(c,'O‘yin topilmadi.');}
+   if(r){timeout(r);attach(r,u,c,m.id===r.id?m.cv:undefined);}
+   else if(typeof m.id==='string'&&rooms.has(m.id)){const old=rooms.get(m.id);if(old.ids.includes(u)){old.connections.set(u,c);out(c,packet(old,u,m.cv));}else err(c,'O‘yin topilmadi.');}
    else {const a=q.get(u);if(a){a.c=c;a.off=0;}out(c,{type:'i100Idle',queued:!!a,tc:a&&a.tc});}
    return true;
   }
@@ -73,7 +81,7 @@ function createService(opts={}){
    out(c,{type:'i100Live',list});return true;
   }
   if(m.type==='i100Watch'){
-   const x=rooms.get(String(m.id||''));if(x&&(x.ids.includes(u)||x.ids.slice(1).every(visible))){timeout(x);out(c,packet(x,u));}else err(c,'O‘yin topilmadi.');return true;
+   const x=rooms.get(String(m.id||''));if(x&&(x.ids.includes(u)||x.ids.slice(1).every(visible))){timeout(x);if(!x.ids.includes(u)&&(x.watchers.has(u)||x.watchers.size<200))x.watchers.set(u,{c,at:now()});out(c,packet(x,u,m.cv));}else err(c,'O‘yin topilmadi.');return true;
   }
   if(m.type==='i100Cancel'){leave(u);out(c,{type:'i100Idle',queued:false});return true;}
   if(m.type==='i100Join'){ // taklif yoki guruh kartasi
@@ -101,24 +109,55 @@ function createService(opts={}){
    q.set(u,me);let n=0;try{n=ads.open(me);}catch(e){console.error('[intl100 taklif]',e.message);}
    out(c,{type:'i100Idle',queued:true,tc:me.tc,invited:n});return true;
   }
+  if(m.type==='i100Chat'||m.type==='i100ChatDel'){ // o'yinchilar va tomoshabinlar; tugagan o'yinda ham
+   const x=rooms.get(String(m.id||''));if(!x||!(x.ids.includes(u)||x.watchers.has(u)))return true;
+   const M=mod(),t=now();
+   if(m.type==='i100ChatDel'){if(!M.isAdmin(u))return true;const n=x.chat.length;x.chat=x.chat.filter(z=>z.id!==Number(m.mid));if(n!==x.chat.length){x.cv++;each(x,k=>out(k,{type:'i100ChatAll',id:x.id,cv:x.cv,chat:x.chat}));}return true;}
+   const text=String(m.text||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,CHAT_MAX);if(!text)return true;
+   if(c.lastChat&&t-c.lastChat<700){err(c,'Juda tez yozyapsiz');return true;}
+   if(M.isMuted(u)){err(c,M.muteText(u));return true;}
+   c.lastChat=t;const s=x.ids.indexOf(u),me=s>0?x.info[s]:info(u,x.tc);
+   x.chat.push({id:++x.chatN,uid:u,name:name(c),side:s>0?s:0,prem:!!(me&&me.prem),text:M.censor(text),at:t});if(x.chat.length>CHAT_KEEP)x.chat.shift();x.cv++;
+   each(x,k=>out(k,{type:'i100ChatMsg',id:x.id,cv:x.cv,msg:x.chat[x.chat.length-1]}));return true;
+  }
+  if(m.type==='i100Rematch'||m.type==='i100RematchNo'){
+   const x=rooms.get(String(m.id||'')),s=x?x.ids.indexOf(u):0;if(!x||s<1||!x.result||x.rematch==='done')return true;
+   if(m.type==='i100RematchNo'){if(x.rematch){x.rematch=0;push(x);}return true;}
+   const o=3-s,ou=x.ids[o],oc=x.connections.get(ou);x.connections.set(u,c);
+   if(r||active(ou)||!alive(oc)||!allowed(ou)||blocked(u,ou)||why(u,c)||why(ou,oc)){err(c,'Raqib hozir o‘ynay olmaydi.');return true;}
+   if(x.rematch!==o){x.rematch=s;push(x);return true;}
+   x.rematch='done';push(x);leave(ou);leave(u); // ranglar almashadi
+   const p=i=>({id:crypto.randomBytes(8).toString('hex'),u:x.ids[i],name:x.names[i],c:x.connections.get(x.ids[i])});
+   if(!start(p(2),p(1),x.tc)){x.rematch=0;push(x);err(c,'Hozir band, keyinroq urinib ko‘ring.');}
+   return true;
+  }
   if(!r||m.id!==r.id||r.result){err(c,'Faol o‘yin topilmadi.');return true;}
   if(timeout(r))return true;
   const side=r.ids.indexOf(u);
   if(m.type==='i100Resign'){finish(r,3-side,'resign');return true;}
+  if(m.type==='i100Abort'){if(r.state.ply<2)finish(r,0,'abort');else err(c,'O‘yin boshlangan — taslim bo‘lish yoki durang taklif qilish mumkin.');return true;}
+  if(m.type==='i100DrawOffer'){
+   if(r.draw)return true;
+   if(r.state.ply<DRAW_PLY){err(c,'Durang taklif qilish uchun har tomondan kamida 10 yurish kerak');return true;}
+   if(!canDraw(r,side)){err(c,'Durang taklifini keyingi yurishdan so‘ng qayta yuboring');return true;}
+   r.draw=side;r.offerPly[side]=r.state.ply;push(r);return true;
+  }
+  if(m.type==='i100DrawAccept'){if(r.draw===3-side)finish(r,0,'agreed');return true;}
+  if(m.type==='i100DrawDecline'){if(r.draw===3-side){r.draw=0;push(r);out(r.connections.get(r.ids[3-side]),{type:'i100Note',text:'Raqib durangni rad etdi'});}return true;}
   if(m.type==='i100Move'){
    if(side!==r.state.turn||m.ply!==r.state.ply||!Array.isArray(m.path)||m.path.length<2||m.path.length>21){err(c,'Yurish navbati yoki yo‘li noto‘g‘ri.');return true;}
    let next;try{next=R.play(r.state,m.path);}catch(e){err(c,'Bu yurish mumkin emas.');return true;}
    const t=now(),cl=clock(r,t);if(cl[side]===0){finish(r,3-side,'time');return true;}
-   cl[side]+=r.inc;r.clock=cl;r.state=next;r.at=t;r.connections.set(u,c);
+   cl[side]+=r.inc;r.clock=cl;r.state=next;r.at=t;r.draw=0;r.connections.set(u,c);
    if(next.result)finish(r,next.result.winner,next.result.reason);else push(r);
    return true;
   }
   return true;
  }
  function tick(){const t=now();for(const [u,a] of bots)if(!a.busy&&t-a.at>600000)bots.delete(u);ads.sweep();for(const [u,a] of q)if(t>a.until||(a.off&&t-a.off>OFF_MS))leave(u,{why:'timeout'});
-  for(const [id,r] of rooms){if(r.result){if(t-r.ended>300000){rooms.delete(id);for(const [k,v] of links)if(v===id)links.delete(k);}}else timeout(r);}
+  for(const [id,r] of rooms){for(const [u,w] of r.watchers)if(t-w.at>8000)r.watchers.delete(u);if(r.result){if(t-r.ended>300000){rooms.delete(id);for(const [k,v] of links)if(v===id)links.delete(k);}}else timeout(r);}
  }
- function onClose(c){const u=uid(c);if(!u)return;const a=q.get(u);if(a&&a.c===c)a.off=now();const r=active(u);if(r&&r.connections.get(u)===c)r.connections.delete(u);}
+ function onClose(c){const u=uid(c);if(!u)return;const a=q.get(u);if(a&&a.c===c)a.off=now();for(const r of rooms.values()){if(r.connections.get(u)===c){r.connections.delete(u);if(r.result&&r.rematch&&r.rematch!=='done')r.rematch=0;push(r);}const w=r.watchers.get(u);if(w&&w.c===c)r.watchers.delete(u);}}
  return {handle,onClose,tick,rooms,active,queue:q};
 }
 const svc=createService({ads:require('./intlads').create()});setInterval(svc.tick,500).unref();
