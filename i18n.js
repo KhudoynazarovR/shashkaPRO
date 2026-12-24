@@ -1,18 +1,18 @@
-/* i18n.js — ShashkaPRO tillari: O‘zbek (asl), Русский, English, Türkçe.
+/* i18n.js — ShashkaPRO tillari: O‘zbek (asl), Русский, English, Türkçe, Қазақша, Кыргызча, Тоҷикӣ.
    Ilova matnlari o‘zbekcha yozilgan; bu fayl tanlangan tilga qarab sahifadagi matnlarni
    (va alert/confirm/prompt, Telegram oynalarini) lug‘at bo‘yicha almashtiradi.
-   Lug‘at: i18n-ru.js / i18n-en.js / i18n-tr.js (faqat kerak bo‘lganda yuklanadi).
+   Lug‘at: i18n-ru.js / i18n-en.js / i18n-tr.js / i18n-kk.js / i18n-ky.js / i18n-tg.js (faqat kerak bo‘lganda yuklanadi).
    index.html da telegram-web-app.js va webauth.js dan KEYIN, boshqa skriptlardan OLDIN. */
 (function () {
-  var W = window, KEY = 'spLang', LANGS = { uz: 'O‘zbekcha', ru: 'Русский', en: 'English', tr: 'Türkçe' };
-  var FLAGS = { uz: '🇺🇿', ru: '🇷🇺', en: '🇬🇧', tr: '🇹🇷' };
+  var W = window, KEY = 'spLang', LANGS = { uz: 'O‘zbekcha', ru: 'Русский', en: 'English', tr: 'Türkçe', kk: 'Қазақша', ky: 'Кыргызча', tg: 'Тоҷикӣ' };
+  var FLAGS = { uz: '🇺🇿', ru: '🇷🇺', en: '🇬🇧', tr: '🇹🇷', kk: '🇰🇿', ky: '🇰🇬', tg: '🇹🇯' };
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function detect() {
     var s = ls(KEY); if (LANGS[s]) return s;
     var tg = W.Telegram && W.Telegram.WebApp, u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
     var c = String((u && u.language_code) || (navigator.language || '')).toLowerCase().slice(0, 2);
-    if (c === 'uz' || c === 'tr') return c;
-    if (/^(ru|uk|be|kk|ky|tg|az|hy|ka|tk)$/.test(c)) return 'ru';
+    if (/^(uz|tr|kk|ky|tg)$/.test(c)) return c;
+    if (/^(ru|uk|be|az|hy|ka|tk)$/.test(c)) return 'ru';
     if (tg && tg.initData) return 'uz'; // Telegram ichida boshqa tillar — o‘zbekcha (asosiy auditoriya)
     return c ? 'en' : 'uz';
   }
@@ -33,7 +33,7 @@
     var old = document.getElementById('spLangSheet'); if (old) old.remove();
     var ov = document.createElement('div'); ov.id = 'spLangSheet'; ov.setAttribute('data-noi18n', '1');
     ov.style.cssText = 'position:fixed;inset:0;z-index:2147482600;background:rgba(0,0,0,.55);display:flex;align-items:flex-end';
-    var h = '<div style="width:100%;background:#141040;color:#fff;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;font-family:system-ui,sans-serif">' +
+    var h = '<div style="width:100%;max-height:88vh;overflow:auto;background:#141040;color:#fff;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;font-family:system-ui,sans-serif">' +
       '<div style="display:flex;align-items:center;margin-bottom:10px"><b style="font-size:20px">🌐 Til · Язык · Language</b><span data-x="1" style="margin-left:auto;font-size:24px;padding:4px 8px;cursor:pointer">✕</span></div>';
     for (var k in LANGS) h += '<div data-l="' + k + '" style="display:flex;align-items:center;gap:14px;padding:15px 4px;border-bottom:1px solid #26305a;cursor:pointer;font-size:18px">' +
       '<span style="font-size:26px">' + FLAGS[k] + '</span><b style="flex:1">' + LANGS[k] + '</b>' + (k === L ? '<span style="color:#7ee081;font-size:22px">✓</span>' : '') + '</div>';
@@ -50,7 +50,10 @@
     uz: ['Keyin Menyudan o‘zgartirish mumkin', 'Davom etish'],
     ru: ['Позже можно изменить в меню', 'Продолжить'],
     en: ['You can change it later in the menu', 'Continue'],
-    tr: ['Daha sonra menüden değiştirebilirsiniz', 'Devam et']
+    tr: ['Daha sonra menüden değiştirebilirsiniz', 'Devam et'],
+    kk: ['Кейін мәзірден өзгертуге болады', 'Жалғастыру'],
+    ky: ['Кийин менюдан өзгөртсө болот', 'Улантуу'],
+    tg: ['Баъдтар аз меню иваз кардан мумкин', 'Идома додан']
   };
   function firstLang() {
     if (LANGS[ls(KEY)] || document.getElementById('spLangFirst')) return;
@@ -58,7 +61,7 @@
     ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'spLfT');
     ov.innerHTML = '<style>#spLangFirst{position:fixed;inset:0;z-index:2147483000;background:#0b0f33;color:#fff;overflow:auto;font-family:system-ui,sans-serif;box-sizing:border-box;padding:calc(28px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));display:flex}' +
       '#spLangFirst .bx{width:100%;max-width:440px;margin:auto}#spLfT b{display:block;font-size:21px;font-weight:700;line-height:1.4;color:#fff}#spLfS{font-size:14px;color:#c9c3f2;margin:6px 0 18px}' +
-      '#spLangFirst .r{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;height:54px;padding:0 14px;margin:0 0 8px;border:1px solid #3a3785;border-radius:14px;background:#1a1650;color:#fff;font:600 17px system-ui,sans-serif;text-align:left;cursor:pointer}' +
+      '#spLangFirst .r{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;height:50px;padding:0 14px;margin:0 0 7px;border:1px solid #3a3785;border-radius:14px;background:#1a1650;color:#fff;font:600 17px system-ui,sans-serif;text-align:left;cursor:pointer}' +
       '#spLangFirst .r[aria-checked=true]{border-color:#8f87f0;background:#3a30a0}#spLangFirst .r i{margin-left:auto;font-style:normal;color:#7ee081;font-size:21px;visibility:hidden}#spLangFirst .r[aria-checked=true] i{visibility:visible}' +
       '#spLfG{width:100%;height:54px;margin-top:10px;border:0;border-radius:14px;background:#5b4be0;color:#fff;font:700 17px system-ui,sans-serif;cursor:pointer}</style>' +
       '<div class="bx"><div id="spLfT"><b lang="uz">Tilni tanlang</b><b lang="ru">Выберите язык</b><b lang="en">Choose your language</b></div><div id="spLfS"></div><div role="radiogroup" aria-labelledby="spLfT">' +
@@ -206,7 +209,7 @@
     W.addEventListener('load', wrapDialogs);
   };
   // lug‘atni sahifa tahlil qilinayotgan paytda sinxron yuklaymiz (matnlar o‘zbekcha "miltillamasligi" uchun)
-  var src = '/i18n-' + L + '.js?v=13' + (window.__spD ? '&d=' + window.__spD : '');   // ⚡ telefonda saqlanadi
+  var src = '/i18n-' + L + '.js?v=14' + (window.__spD ? '&d=' + window.__spD : '');   // ⚡ telefonda saqlanadi
   if (document.readyState === 'loading') document.write('<script src="' + src + '"><\/script>');
   else { var sc = document.createElement('script'); sc.src = src; document.head.appendChild(sc); }
 })();
