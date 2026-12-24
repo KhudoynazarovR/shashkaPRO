@@ -137,3 +137,12 @@ test('Google hisobi: ism bir marta tanlanadi, Telegram hisobiga ulanadi, keyingi
   // Telegram hisobi o'zini boshqasiga ulay olmaydi
   assert.equal((await post('/api/auth/start', {}, { 'x-sp-link': '1', 'x-init-data': tg.initData })).error, 'auth');
 });
+
+test('Google qaytish manzili doim asosiy domen, vaqtinchalik server manzili emas', () => {
+  const { gRedirect } = require('../weblogin.js')._t, old = process.env.PUBLIC_URL;
+  try {
+    for (const u of ['', 'https://77-216-198-13.sslip.io', 'https://77-216-198-13.sslip.io/', 'https://shashkapro-eu.onrender.com', 'https://shashkapro.uz/']) {
+      process.env.PUBLIC_URL = u; assert.equal(gRedirect(), 'https://shashkapro.uz/api/auth/gcb', u);
+    }
+  } finally { if (old === undefined) delete process.env.PUBLIC_URL; else process.env.PUBLIC_URL = old; }
+});

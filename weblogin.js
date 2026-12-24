@@ -69,8 +69,13 @@ function botConfirm(code, from) { // «✅ Ha, kiraman» tugmasi
 // Render Environment: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Google Cloud → OAuth client, turi «Web application»)
 // Redirect URI: https://shashkapro.uz/api/auth/gcb
 function gconf() { return { id: process.env.GOOGLE_CLIENT_ID || '', secret: process.env.GOOGLE_CLIENT_SECRET || '' }; }
-function baseUrl(req) { return (process.env.PUBLIC_URL || 'https://shashkapro.uz').replace(/\/$/, ''); }
-function gRedirect(req) { return baseUrl(req) + '/api/auth/gcb'; }
+// PUBLIC_URL ko'chish davridagi vaqtinchalik manzil (sslip.io, onrender.com) bo'lib qolgan bo'lsa — asosiy domen:
+// Google faqat ro'yxatdagi manzilni qabul qiladi, sessiya ham shu domenda saqlanishi kerak
+function baseUrl() {
+  const u = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  return !u || /\.(sslip\.io|onrender\.com)$/i.test(u) ? 'https://shashkapro.uz' : u;
+}
+function gRedirect() { return baseUrl() + '/api/auth/gcb'; }
 // Google foydalanuvchisiga barqaror raqamli ID (Telegram ID lar bilan to'qnashmaydi: 9·10^11 dan boshlanadi)
 function gUid(sub) {
   const store = require('./store');
@@ -91,7 +96,7 @@ async function gCallback(req, res, url) {
   try {
     const g = gconf();
     const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ code, client_id: g.id, client_secret: g.secret, redirect_uri: gRedirect(req), grant_type: 'authorization_code' }).toString() });
+      body: new URLSearchParams({ code, client_id: g.id, client_secret: g.secret, redirect_uri: gRedirect(), grant_type: 'authorization_code' }).toString() });
     const j = await r.json();
     if (!j.id_token) throw new Error(j.error_description || j.error || 'token');
     // id_token Google'ning token manzilidan to'g'ridan-to'g'ri (TLS) keldi — imzoni qayta tekshirish shart emas
@@ -147,7 +152,7 @@ function handle(req, res, p, ctx) {
       if (PEND.size > 5000) return send(res, 429, { error: 'Keyinroq urinib ko‘ring' });
       const code = rcode();
       PEND.set(code, { at: Date.now(), user: null, ok: false, provider: 'google', app: !!j.app, guestId: guestId() });
-      const q = new URLSearchParams({ client_id: g.id, redirect_uri: gRedirect(req), response_type: 'code', scope: 'openid email profile', state: code, prompt: 'select_account' });
+      const q = new URLSearchParams({ client_id: g.id, redirect_uri: gRedirect(), response_type: 'code', scope: 'openid email profile', state: code, prompt: 'select_account' });
       send(res, 200, { code, url: 'https://accounts.google.com/o/oauth2/v2/auth?' + q.toString(), ttl: TTL });
     });
     return true;
@@ -233,4 +238,4 @@ function handle(req, res, p, ctx) {
   return false;
 }
 
-module.exports = { handle, botStart, botConfirm, _t: { mintInitData, mintRefresh, readRefresh, PEND } };
+module.exports = { handle, botStart, botConfirm, _t: { gRedirect, mintInitData, mintRefresh, readRefresh, PEND } };
