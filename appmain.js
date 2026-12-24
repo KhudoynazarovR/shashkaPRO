@@ -5,7 +5,8 @@ const sq=i=>'abcdefgh'[i&7]+(8-(i>>3)),fmt=m=>m.path.map(sq).join(m.caps.length?
 const K='new undo redo hint flip resign draw analyze play settings editor copy imp exp clear reset start think turnW turnB winW winB drw tap ok no'.split(' ');
 const L={uz:`Yangi o'yin|Orqaga|Oldinga|Maslahat|Aylantirish|Taslim|Durang|Tahlil|O'yin|Sozlamalar|Muharrir|Nusxa|Import|Eksport|Tozalash|Boshlang'ich|Shundan o'ynash|AI o'ylamoqda…|Oq yuradi|Qora yuradi|Oq g'alaba qozondi|Qora g'alaba qozondi|Durang|Yana bosing|Durang qabul qilindi|AI rad etdi`,
 ru:`Новая игра|Назад|Вперёд|Подсказка|Повернуть|Сдаться|Ничья|Анализ|Игра|Настройки|Редактор|Копировать|Импорт|Экспорт|Очистить|Сброс|Играть отсюда|ИИ думает…|Ход белых|Ход чёрных|Победили белые|Победили чёрные|Ничья|Нажмите ещё раз|Ничья принята|ИИ отказал`,
-en:`New game|Undo|Redo|Hint|Flip|Resign|Draw|Analyze|Play|Settings|Editor|Copy|Import|Export|Clear|Reset|Play from here|AI thinking…|White to move|Black to move|White wins|Black wins|Draw|Tap again|Draw accepted|AI declined`};
+en:`New game|Undo|Redo|Hint|Flip|Resign|Draw|Analyze|Play|Settings|Editor|Copy|Import|Export|Clear|Reset|Play from here|AI thinking…|White to move|Black to move|White wins|Black wins|Draw|Tap again|Draw accepted|AI declined`,
+tr:`Yeni oyun|Geri|İleri|İpucu|Çevir|Terk|Berabere|Analiz|Oyun|Ayarlar|Editör|Kopyala|İçe aktar|Dışa aktar|Temizle|Başlangıç|Buradan oyna|Yapay zekâ düşünüyor…|Beyaz oynar|Siyah oynar|Beyaz kazandı|Siyah kazandı|Berabere|Tekrar dokunun|Beraberlik kabul edildi|Yapay zekâ reddetti`};
 const T=k=>(L[S.lang]||L.en).split('|')[K.indexOf(k)];
 /* ---------- settings ---------- */
 let S={lang:'uz',lvl:'2',mode:'ai',col:'w',tc:'300+3',th:'edeon',ps:'img',theme:'auto',co:true,dots:true,hl:true,mc:true,snd:true,open:'std',mm:false,km:'♛',bw:'100',pz:'80'};

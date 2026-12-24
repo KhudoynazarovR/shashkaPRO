@@ -45,6 +45,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Instagram videolari (bosh sahifa qatori `#igRl` «Tavsiya etilgan raqib» dan oldin, to'liq ekran `#igRv`; izohga shaxsiy kod SP-XXXX → har video uchun 50 tanga, bitta IG akkaunt = bitta Telegram akkaunt; shashkapro.uz nomidan izohga javob: tanga berilganda va «tanga/kod» savoliga (har videoda bir marta), ruxsat yo'q bo'lsa `S.replyOff`, /ig ruxsatlarni ko'rsatadi) | `igreels.js` (server: `igsync.js` — `/igtoken`, `/ig`, `/api/ig/reels`, kv `ig` va `igcoin`) |
 | Yangi Instagram video xabari: guruhlar va kanalga «Kodni olish» (`/start igcode`); admin `/igpost`, `/igpost sinov`, `/igpost yubor` | `igpost.js` (kv `igpost`, `igsync.poll()` dan chaqiriladi) |
 | Google uchun matnli sahifalar: `shashka-online.html` (uz), `shashki-online.html` (ru), `russian-checkers.html` (en), `qoidalar.html`; `/robots.txt`, `/sitemap.xml` (yangi sahifa — `seo.js` dagi `PAGES` ga); Search Console tasdig'i `google63314b7fdc302201.html` (o'chirilmasin) | `seo.js` (server.js ulaydi) |
+| Tillar (uz, ru, en, tr): lug'atlar `i18n-ru.js`, `i18n-en.js`, `i18n-tr.js`; yangi kiruvchiga til tanlash oynasi `firstLang` (`#spLangFirst`); lug'at o'zgarsa `?v=` ni `i18n.js` va `server.js` da oshir | `i18n.js` |
 | «Tizim yangilanmoqda» oynasi (server qayta ishga tushganda; `/health` tayyor bo'lsa sahifa yangilanadi) | `maint.js` (server.js `<head>` ga ulaydi), yangi ochilishda: `sw.js` |
 
 ### Server

@@ -226,7 +226,7 @@
     var av = u.id ? "<img src='/api/av/" + encodeURIComponent(u.id) + "?t=" + Date.now() + "' onerror=\"this.outerHTML='👤'\">" : "👤";
     function v(x) { return x == null ? "—" : x; }
     var P = pst || {};
-    var lc = "UZ"; try { lc = String(localStorage.getItem("shashkaPRO_lang") || "uz").slice(0, 2).toUpperCase(); } catch (e) {}
+    var lc = String(window.SP_LANG || "uz").toUpperCase();
     var tk = window.spThemeMode ? window.spThemeMode() : "dark";
     var ti = tk === "auto" ? "🌗" : tk === "light" ? "☀️" : "🌙";
     var h = "<div class='mqT'><div class='mqH'>☰ Menyu</div>" +
