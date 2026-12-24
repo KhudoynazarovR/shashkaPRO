@@ -242,6 +242,7 @@ function createLobby({ send, clients, roomsApi }) {
     const id = String(uid);
     if (typeof pairSvc !== 'undefined' && pairSvc && pairSvc.playing(id)) return 'Juftlik turniridagi o‘yiningiz tugamagan';
     if (guests.linked(id)) return 'Hisobingiz mehmon sessiyasi bilan bog‘langan';
+    if (require('./intlroom.js').active(id)) return 'Xalqaro o‘yin davom etyapti';
     const cs = connection ? [connection] : connsOf(uid);
     if (!cs.some(c => c.lb && c.lb.uid === uid && c.ws && c.ws.readyState === 1 && !c.lb.inRoom)) return 'Zal bilan aloqa yo‘q yoki boshqa o‘yin oynasi ochiq';
     if (roomsApi.rooms) for (const r of roomsApi.rooms.values()) {
@@ -260,6 +261,22 @@ function createLobby({ send, clients, roomsApi }) {
     if (require('./mod.js').isPlayBanned(uid)) return 'O‘ynash cheklangan';
     if (require('./intlroom.js').active(uid)) return 'Xalqaro o‘yin davom etyapti';
     return quickWhy(uid, connection, true);
+  }
+  // 100 katakli: qidirish mumkinmi va zaldagi kimlarga taklif boradi
+  function intlWhy(uid, connection) {
+    const w = ugWhy(uid, connection, true);
+    return w || (require('./mgplay.js').busyPlayers().has(String(uid)) ? 'Mini o‘yiningiz tugamagan' : '');
+  }
+  function intlTargets(from) {
+    const inTour = new Set(), out = [];
+    for (const t of tournaments.values()) if (t.status === 'reg' || t.status === 'running') for (const p of t.players.values()) if (!p.withdrawn) inTour.add(String(p.uid));
+    const mini = require('./mgplay.js').busyPlayers();
+    for (const p of playersList(true)) {
+      const id = String(p.uid);
+      if (!/^\d+$/.test(id) || id === String(from) || p.busy || p.bot || inTour.has(id) || botByUid(p.uid) || mini.has(id) || quickBlocked(from, id) || ugWhy(p.uid)) continue;
+      out.push(id);
+    }
+    return out;
   }
   function ugAvailable(uid, connection, hid) { return !ugWhy(uid, connection, hid); }
   const quickRetryPairs = new Map();
@@ -641,6 +658,7 @@ function createLobby({ send, clients, roomsApi }) {
       else { p.busy = p.busy && !!c.lb.inRoom; if (c.isBot) { p.elo = botElo(c.lb.uid) || p.elo; const x = botX(c.lb.uid); p.hasAv = !!x.a; if (x.n) p.name = x.n; } }
     }
     const _out = [...seen.values()].filter(p => !economy.isHidden(p.uid));
+    { const _i = require('./intlroom.js'); for (const p of _out) if (!p.busy && _i.active(String(p.uid))) p.busy = true; }   // 100 katakli o'yinda
     if (skipPresence !== true) { try { _enrichPresence(_out); } catch (e) {} }
     return _out;
   }
@@ -3709,7 +3727,7 @@ function createLobby({ send, clients, roomsApi }) {
     announce:t=>{ try{require('./pchat.js').announce('pt:'+t.id,'👥 '+t.name+' (juftliklar) boshlandi! Kuzatib boring',(process.env.TG_APP_LINK||'https://t.me/DraughtsPRObot/play')+'?startapp=pt_'+t.id);}catch(e){} }
   }):null;
   if(pairSvc)setInterval(()=>{try{pairSvc.tick();}catch(e){console.error('[pair]',e.message);}},1000).unref();
-  return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, ugAvailable, ugWhy, quickBlocked, refreshUg: push, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
+  return { handle, onClose, onRoomFinished, tournaments, arenaTick, pushUid, ugAvailable, ugWhy, intlWhy, intlTargets, quickBlocked, refreshUg: push, players: playersList };   // players — mgplay.js (mini o'yinlar: onlayn ro'yxat)
 }
 
 module.exports = { createLobby };

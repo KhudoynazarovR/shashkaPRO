@@ -185,7 +185,7 @@
   // O'yin havolasi orqali kirilganda kunlik oyna o'yinni to'smasin.
   var params = new URLSearchParams(location.search);
   var startParam = (tg.initDataUnsafe && tg.initDataUnsafe.start_param) || params.get('tgWebAppStartParam') || '';
-  var openingGame = /^[A-Za-z0-9-]{6,32}$/.test(startParam) || /^mm_/i.test(startParam) || params.has('room');
+  var openingGame = /^[A-Za-z0-9-]{6,32}$/.test(startParam) || /^(mm|i100)_/i.test(startParam) || params.has('room');
   if (!openingGame) {
     var showOnFirstVisit = function () {
       if (!document.body) { setTimeout(showOnFirstVisit, 50); return; }

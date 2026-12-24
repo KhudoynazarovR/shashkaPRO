@@ -3,21 +3,22 @@
 const { chromium } = require('playwright');
 const path=require('node:path'),assert=require('node:assert/strict'),R=require('../intl100'),{createService}=require('../intlroom');
 const root=path.resolve(__dirname,'..'),imgs=require(root+'/public/pieces/lidraughts/images.json');
-const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script src="/skin.js"></script><script src="/intl100.js"></script><script src="/intlview.js"></script>';
+const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script src="/skin.js"></script>';
 let seed=7;const rnd=n=>(seed=(seed*1103515245+12345)%2147483648)%n;
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  const out=process.env.ARTIFACT_DIR||require('node:os').tmpdir(),errors=[];
- const svc=createService({enabled:()=>true,allowed:()=>true,visible:()=>true,rate:()=>{},scanEnabled:()=>true,search:async(b,t)=>{const l=R.legal(b,t);return l[rnd(l.length)];},send:(c,m)=>c.page.evaluate(x=>window.sp100Msg&&sp100Msg(x),m).catch(()=>{})});
- async function user(id,on,view){
+ const people=new Map(),ads=require('../intlads').create({groups:()=>[],rating:()=>1500,tg:async()=>null,lobby:()=>({intlTargets:u=>[...people.keys()].filter(x=>x!==u),pushUid:(u,m)=>people.get(u).page.evaluate(x=>sp100In(x),m)})});
+ const svc=createService({enabled:()=>true,allowed:()=>true,visible:()=>true,rate:()=>{},scanEnabled:()=>true,search:async(b,t)=>{const l=R.legal(b,t);return l[rnd(l.length)];},ads,send:(c,m)=>c.page.evaluate(x=>window.sp100In&&sp100In(x),m).catch(()=>{})});
+ async function user(id,on,view,sp){
   const x=await browser.newContext({viewport:view||{width:390,height:844}}),p=await x.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
   await p.route('**/*',r=>{const u=new URL(r.request().url());
    if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:html});
    if(u.pathname==='/api/shop/img')return r.fulfill({contentType:'image/png',body:Buffer.from(imgs[u.searchParams.get('k')].split(',')[1],'base64')});
-   if(/^\/(skin|intl100|intlview)\.js$/.test(u.pathname))return r.fulfill({contentType:'text/javascript; charset=utf-8',path:root+u.pathname});return r.fulfill({status:404,body:''});});
+   if(/^\/(skin|intl100|intlview|intlquick)\.js$/.test(u.pathname))return r.fulfill({contentType:'text/javascript; charset=utf-8',path:root+u.pathname});return r.fulfill({status:404,body:''});});
   const c={page:p,ws:{readyState:1},lb:{tg:true,uid:id,name:'O‘yinchi '+id}};
   await p.exposeFunction('__srv',m=>{svc.handle(c,m);});await p.goto('https://intl.test/');
-  await p.evaluate(on=>{window.SP100_ONLINE=on;window.SP100_SCAN=true;window.__i100Send=m=>{if(window.__drop)return true;__srv(m);return true;};sp100Open('5+3');},on);return {p,c};
+  await p.evaluate(([on,sp])=>{window.SP100_ONLINE=on;window.SP100_SCAN=true;window.__i100Send=m=>{if(window.__drop)return true;__srv(m);return true;};if(sp)window.Telegram={WebApp:{initDataUnsafe:{start_param:sp}}};},[on,sp]);await p.addScriptTag({url:'/intlquick.js'});return {p,c};
  }
  const at=(p,n)=>p.locator('[aria-label="Katak '+n+'"]').boundingBox().then(b=>[b.x+b.width/2,b.y+b.height/2]);
  async function move(p,m,drag){let rest=m.path.slice(1);await p.mouse.move(...await at(p,m.path[0]));await p.mouse.down();
@@ -26,7 +27,7 @@ let seed=7;const rnd=n=>(seed=(seed*1103515245+12345)%2147483648)%n;
   await p.waitForFunction(w=>[...document.querySelectorAll('.i100Board .i100P')].map(e=>e.dataset.n+(e.classList.contains('w')?'w':'b')+(e.classList.contains('k')?'k':'')).sort().join()===w&&!document.querySelector('.i100Gh'),want,{timeout:6000}).catch(()=>{throw Error('doska mos emas: '+what);});}
  try{
   // Mashq: ikkala tomon, bosish va sudrash almashib
-  const a=await user('1',false);await a.p.click('text=Mashq');let s=R.create(),multi=0;
+  const a=await user('1',false);await a.p.evaluate(()=>sp100Quick('5+3'));await a.p.waitForSelector('#i100Ov');await a.p.click('text=Mashq');let s=R.create(),multi=0;
   for(let i=0;i<160&&!s.result;i++){const l=R.legal(s.board,s.turn),m=l[rnd(l.length)];multi+=m.path.length>2;await move(a.p,m,i%2);s=R.play(s,m.path);await same(a.p,s.board,'mashq '+i+' '+m.path);}
   assert(s.ply>40);assert(multi>0);await a.p.click('[aria-label="Boshiga"]');await same(a.p,R.initial(),'boshiga');await a.p.click('[aria-label="Oxiriga"]');await same(a.p,s.board,'oxiriga');
   await a.p.click('text=Aylantirish');await same(a.p,s.board,'aylantirish');assert(await a.p.evaluate(()=>document.querySelector('#i100Ov').scrollWidth<=innerWidth));
@@ -38,14 +39,23 @@ let seed=7;const rnd=n=>(seed=(seed*1103515245+12345)%2147483648)%n;
    await move(a.p,R.legal(x,1)[0],i%2);await a.p.waitForFunction(n=>document.querySelectorAll('.i100Moves .i100Btn').length===n,n+2);await a.p.waitForTimeout(1200);}
   // Onlayn: ikki o'yinchi va tomoshabin
   const b=await user('2',true),c=await user('3',true,{width:1280,height:800}),w=await user('4',true);
-  await b.p.click('text=Raqib qidirish');await b.p.waitForSelector('text=Bekor qilish');await c.p.click('text=Raqib qidirish');await b.p.waitForSelector('.i100Board .i100P');await c.p.waitForSelector('.i100Board .i100P');
-  await w.p.click('text=Yangilash');await w.p.click('.i100LiveCard');await w.p.waitForSelector('.i100Board .i100P');
+  // O'ynash: b qidiradi, zaldagi c ga taklif chiqadi; rad etsa qidiruv davom etadi, qabul qilsa o'yin ikkalasida ochiladi
+  people.set('3',c.c);await b.p.evaluate(()=>sp100Quick('5+3'));await b.p.waitForSelector('text=Bekor qilish');await c.p.waitForSelector('#i100Inv');await c.p.screenshot({path:out+'/intl-taklif.png'});await b.p.screenshot({path:out+'/intl-qidiruv.png'});
+  await b.p.click('text=Bekor qilish');await c.p.waitForSelector('#i100Inv',{state:'detached'});assert.equal(await b.p.evaluate(()=>sp100QuickState()),null);
+  await b.p.waitForTimeout(10100);await b.p.click('text=Raqib qidirish');await b.p.click('[aria-label="Yopish"]');await c.p.click('text=Qabul qilish');await b.p.waitForSelector('.i100Board .i100P');await c.p.waitForSelector('.i100Board .i100P');
+  await w.p.evaluate(()=>{const s=document.createElement('script');return new Promise(f=>{s.src='/intl100.js';s.onload=()=>{const v=document.createElement('script');v.src='/intlview.js';v.onload=()=>{sp100Open();f();};document.head.append(v);};document.head.append(s);});});await w.p.click('text=Yangilash');await w.p.click('.i100LiveCard');await w.p.waitForSelector('.i100Board .i100P');
   const r=[...svc.rooms.values()][0];let t=0;
   for(let i=0;i<40&&!r.result;i++){const l=R.legal(r.state.board,r.state.turn),m=l[rnd(l.length)],me=r.state.turn===1?b:c,ply=r.state.ply,t0=Date.now();await move(me.p,m,i%2);while(r.state.ply===ply&&Date.now()-t0<3000)await new Promise(q=>setTimeout(q,5));assert.equal(r.state.ply,ply+1,'server yurishni oldi');await same(b.p,r.state.board,'oq '+i);await same(c.p,r.state.board,'qora '+i);t++;}
   await c.p.screenshot({path:out+'/intl-online.png'});await same(w.p,r.state.board,'tomoshabin');
   // Yo'qolgan yurish: dona joyiga qaytadi, keyin qayta yurish mumkin
   if(!r.result){const me=r.state.turn===1?b:c,m=R.legal(r.state.board,r.state.turn)[0];await me.p.evaluate(()=>{window.__drop=true;});await move(me.p,m,0);await me.p.evaluate(()=>{window.__drop=false;});await me.p.waitForTimeout(8000);await same(me.p,r.state.board,'qaytish');await move(me.p,m,0);await me.p.waitForTimeout(400);await same(me.p,r.state.board,'qayta');assert.equal(r.state.ply,t+1);
    await b.p.click('text=Taslim bo‘lish');await b.p.waitForSelector('text=Qoralar g‘olib');await c.p.waitForSelector('text=Qoralar g‘olib');await c.p.click('text=Orqaga');await c.p.waitForSelector('text=Raqib qidirish');}
+  // Guruh kartasi havolasi bilan kirish; keyin shu havola tomosha ochadi; o'yin paytida ilovani qayta ochish
+  people.clear();await b.p.click('text=Orqaga');await b.p.click('text=Raqib qidirish');await b.p.waitForSelector('text=Bekor qilish');const id=[...svc.queue.values()][0].id;
+  const g=await user('5',true,null,'i100_'+id+'_g1001234567');await g.p.waitForSelector('.i100Board .i100P');await b.p.waitForSelector('.i100Board .i100P');assert(svc.active('5')&&svc.active('5')===svc.active('2'));
+  const v=await user('6',true,null,'i100_'+id+'_g1001234567');await v.p.waitForSelector('.i100Board .i100P');assert.equal(await v.p.locator('text=Taslim bo‘lish').isVisible(),false);
+  const g2=await user('5',true);await g2.p.waitForSelector('.i100Board .i100P');assert.equal(await g2.p.locator('text=Taslim bo‘lish').isVisible(),true);
+  const old=await user('7',true,null,'i100_'+'0'.repeat(16));await old.p.waitForSelector('text=Bu taklif endi amal qilmaydi');
   await a.p.click('[aria-label="Yopish"]');assert.equal(await a.p.locator('#i100Ov').count(),0);
   assert.deepEqual(errors,[]);console.log('OK: mashq '+s.ply+', ko‘p olish '+multi+', onlayn '+t+' yurish, xato 0');
  }finally{await browser.close();}
