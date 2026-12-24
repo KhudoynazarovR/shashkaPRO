@@ -50,7 +50,7 @@ test('100 ratings never alter 64-square stats, update once per qualifying match,
  vm.runInNewContext(raw,ctx);const r=ctx.module.exports;
  r.rate({ids:[null,'1','2'],tc:'3+2',state:{ply:11},result:{winner:1}});assert.equal(saves,1);assert.equal(r.view('blits','1').me.n,0);assert.equal(r.view('blits','1').me.r,1500);// 12 yarim yurishgacha reytingsiz, o'zaro hisobga kiradi
  r.rate({ids:[null,'1','2'],tc:'3+2',state:{ply:12},result:{winner:1}});
- assert.equal(r.view('blits','1').me.r,1520);assert.equal(r.view('bullet','1').me.r,1500);
+ assert.equal(r.full('9','3+2').r,1500);assert.equal(r.full('9','3+2').prov,true,'yangi o‘yinchi: 1500?');assert.equal(r.view('blits','1').me.r,1520);assert.equal(r.view('bullet','1').me.r,1500);
  assert.equal(st.db.users['1'].elo,1700);assert.equal(r.view('blits','2').me.r,1480);
  for(let i=0;i<4;i++)r.rate({ids:[null,'1','2'],tc:'3+2',state:{ply:12},result:{winner:1}});
  assert.equal(saves,6);assert.equal(r.view('blits','1').me.n,3);assert.equal(r.h2h('2','1').black,6);

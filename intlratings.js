@@ -32,7 +32,7 @@ function rate(room){
  const ax=GL.step(x,y,sc),by=GL.step(y,x,1-sc);
  function update(p,v,s){return {...p,...v,at:t,n:(p.n||0)+1,w:(p.w||0)+(s===1?1:0),l:(p.l||0)+(s===0?1:0),d:(p.d||0)+(s===.5?1:0)};}
  T[a]=update(x,ax,sc);T[b]=update(y,by,1-sc);pairs[key]=(pairs[key]||0)+1;store.save();
- const na=of(a,room.tc),nb=of(b,room.tc);return {white:na-oa,black:nb-ob,we:na,be:nb};
+ const na=full(a,room.tc),nb=full(b,room.tc);return {white:na.r-oa,black:nb.r-ob,we:na.r,be:nb.r,wp:na.prov,bp:nb.prov};
 }
 function view(cat,uid){
  if(!CATS.includes(cat))throw Error('category');
@@ -43,5 +43,7 @@ function view(cat,uid){
  const pos=list.findIndex(x=>x.id===uid),m=pub(T[uid]||GL.fresh());
  return {cat:'intl_'+cat,list:list.slice(0,100),total:list.length,me:{...m,pos:pos<0?null:pos+1,name:(us[uid]||{}).name||'',hasAv:!!store.avOf(us[uid]||{})}};
 }
-function of(uid,tc){const c=GL.catOf(tc);return pub(table(CATS.includes(c)?c:'blits')[uid]||GL.fresh()).r;}
-module.exports={rate,view,of,h2h};
+// prov — hali aniq emas: lidraughts va 64 katakdagidek reyting yonida «?»
+function full(uid,tc){const c=GL.catOf(tc);return pub(table(CATS.includes(c)?c:'blits')[uid]||GL.fresh());}
+function of(uid,tc){return full(uid,tc).r;}
+module.exports={rate,view,of,full,h2h};

@@ -189,7 +189,7 @@ function who(o,side){var s=cur(),r=online()&&remote,c=COL[side],nm=r&&r.names[si
   if(nm)o.nm.setAttribute('data-noi18n','1');else o.nm.removeAttribute('data-noi18n');o.nm.textContent='';o.nm.appendChild(el('span','',dot));o.nm.appendChild(el('span','',name));if(r&&r.side===side)o.nm.appendChild(el('span','',' (siz)'));
   o.sm.textContent='';
   if(r){var on=!!(r.on&&r.on[side]),st=el('i','',on?'Onlayn':'Oflayn');st.style.color=on?'#7fc25a':'#e0705a';o.sm.appendChild(st);
-   if(i){var d=E?E[c]:null;o.sm.appendChild(el('span','',' ('+(E?(side===1?E.we:E.be):i.elo)));if(E){var x=el('i','',(d>0?' +':d<0?' −':' ±')+Math.abs(d));x.style.color=d>0?'#43a047':d<0?'#e53935':'#9e9e9e';o.sm.appendChild(x);}o.sm.appendChild(el('span','',')'));}}
+   if(i){var d=E?E[c]:null;o.sm.appendChild(el('span','',' ('+(E?(side===1?E.we:E.be):i.elo)+((E?(side===1?E.wp:E.bp):i.prov)?'?':'')));if(E){var x=el('i','',(d>0?' +':d<0?' −':' ±')+Math.abs(d));x.style.color=d>0?'#43a047':d<0?'#e53935':'#9e9e9e';o.sm.appendChild(x);}o.sm.appendChild(el('span','',')'));}}
   else o.sm.appendChild(el('span','',n+' dona'));}
  o.ck.hidden=!r;o.ck.dataset.side=side;if(r)tick(o.ck);}
 function left(side){return remote.clock[side]-(remote.turn===side&&!remote.result?Math.max(0,Date.now()-received-(remote.grace||0)):0);}
@@ -261,7 +261,7 @@ window.sp100Open=function(t){if(ov){if(t)tc=t;if(!busyGame()&&mode!=='online')ta
  P={night:false,sound:true,flat:false,board:0,pieces:-1,auto:false,autoPro:false,tapOne:false,tapTo:true,drag:true,chat:true};try{Object.assign(P,JSON.parse(localStorage.getItem('rc_menu_v1')||'{}'));}catch(e){}if(!(P.board>=0))P.board=0;
  try{var n=localStorage.getItem('i100Num2');num=n===null?2:+n%3;}catch(e){}
  ov=el('div');ov.id='i100Ov';document.body.appendChild(ov);skeleton();
- panel=K.result({st:roomState,id:function(){return remote&&remote.id;},send:send,leave:close,pre:'i100',an:function(){ui();},anText:'🔍 Yurishlar',z:2147483250});
+ panel=K.result({st:roomState,id:function(){return remote&&remote.id;},send:send,leave:close,pre:'i100',an:function(){ui();},prov:true,anText:'🔍 Yurishlar',z:2147483250});
  menu=K.menu({root:ov,rcm:P,save:save,apply:apply,box:function(){return U.menu.firstChild;},hide:function(){U.menu.hidden=true;},extra:menuExtra,wire:menuWire,equip:function(){},
   canExit:function(){return !!remote&&(!busyGame()||remote.ply<2);},needAbort:busyGame,exit:close,abort:function(){act('i100Abort');}});
  H=[];apply();document.addEventListener('keydown',keys);addEventListener('resize',fit);

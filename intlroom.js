@@ -14,7 +14,7 @@ function createService(opts={}){
  const scanEnabled=opts.scanEnabled||(()=>!!process.env.SCAN100_BIN&&process.env.INTL100_SCAN==='1'),search=opts.search||((b,t)=>require('./scan100').search(b,t));
  const why=opts.why||((u,c)=>{const L=global.spLobby;return L&&L.intlWhy?L.intlWhy(u,c):'';}),blocked=opts.blocked||((a,b)=>{const L=global.spLobby;return !!(L&&L.quickBlocked&&L.quickBlocked(a,b));});
  const ads=opts.ads||{open:()=>0,cancel(){},found(){},finished(){},sweep(){}},links=new Map(); // links: taklif id -> xona id
- const info=opts.info||((u,tc)=>{try{const st=require('./store'),x=st.users()[u]||{};return {uid:u,elo:require('./intlratings').of(u,tc),av:!!st.avOf(x),prem:!!st.isPremium(x)};}catch(e){return {uid:u,elo:1500,av:false};}});
+ const info=opts.info||((u,tc)=>{try{const st=require('./store'),x=st.users()[u]||{},p=require('./intlratings').full(u,tc);return {uid:u,elo:p.r,prov:p.prov,av:!!st.avOf(x),prem:!!st.isPremium(x)};}catch(e){return {uid:u,elo:1500,prov:true,av:false};}});
  const h2h=opts.h2h||((a,b)=>{try{return require('./intlratings').h2h(a,b);}catch(e){return null;}}),mod=opts.mod||(()=>require('./mod'));
  const uid=c=>c&&c.lb&&c.lb.tg&&/^\d+$/.test(String(c.lb.uid))?String(c.lb.uid):null;
  const name=c=>String(c.lb.name||'O‘yinchi').slice(0,40);
