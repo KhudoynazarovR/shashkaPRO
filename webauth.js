@@ -136,92 +136,213 @@
   if (!A || !A.refresh) startGuest();
   W.addEventListener('online', function () { attempts = 0; startGuest(); });
 
-  function screen() {
+  var WEB_ID = 900000000001;
+  // «Kirish» lug‘atda «turnirga qo‘shilish» ma’nosida ham bor, shuning uchun bu yerda alohida
+  function kirish() { return ({ ru: 'Войти', en: 'Sign in', tr: 'Giriş', kk: 'Кіру', ky: 'Кирүү', tg: 'Даромадан' })[W.SP_LANG] || 'Kirish'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var CSS = '#spLogin{visibility:visible!important;position:fixed;inset:0;z-index:2147483600;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;padding:16px 20px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;color:#fff;font-family:system-ui,Roboto,sans-serif;font-size:15px;line-height:1.45;background:radial-gradient(circle at 50% 20%,#3a1a7a,#140a33 70%)}' +
+    '#spLogin .bx{width:100%;max-width:400px;margin:auto}' +
+    '#spLogin .lg{width:72px;height:72px;margin:0 auto;border-radius:18px;display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.4)}#spLogin .lg i{display:block}' +
+    '#spLogin h1{margin:8px 0 0;font-size:24px;font-weight:900;text-align:center}#spLogin h2{margin:16px 0 0;font-size:21px;font-weight:800}#spLogin p{margin:8px 0 0;color:#d9d2ff}' +
+    '#spLogin button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;margin:10px 0 0;border:0;border-radius:14px;padding:8px 12px;box-sizing:border-box;font:700 16px system-ui,Roboto,sans-serif;color:#fff;background:#5b46d8;cursor:pointer}#spLogin button:disabled{opacity:.6}#spLogin button:focus-visible,#spLogin input:focus-visible{outline:2px solid #a9d8ff;outline-offset:2px}' +
+    '#spLogin button.g{background:#fff;color:#1f1f1f}#spLogin button.t{background:#1d7fbd}#spLogin button.d{background:#2b2475}#spLogin button.m{background:transparent;border:1px solid #7d70e0}#spLogin button.l{min-height:44px;margin-top:2px;background:transparent;color:#a9d8ff;font-size:14px}#spLogin button.b{width:auto;min-height:44px;margin:0;background:#2b2475;font-size:14px}' +
+    '#spLogin .tb{display:flex;margin-top:14px;padding:4px;border-radius:14px;background:#2b2475}#spLogin .tb button{flex:1;min-width:0;min-height:44px;margin:0;font-size:15px;background:transparent}#spLogin .tb button[aria-pressed=true]{background:#5b46d8}' +
+    '#spLogin label{display:block;margin-top:10px;font-size:13px;color:#d9d2ff}#spLogin input{width:100%;height:48px;box-sizing:border-box;margin-top:4px;border:1px solid #5b52c0;border-radius:14px;padding:0 14px;background:#1a1450;color:#fff;font-size:16px}' +
+    '#spLogin .or{margin-top:12px;text-align:center;font-size:13px;color:#b9b2e6}#spLogin .sm{text-align:center;font-size:13px}#spLogin .st{min-height:21px;margin-top:8px;font-size:14px;color:#ffe08a}#spLogin .st.er{color:#ffb3b3}#spLogin .st a{color:#9fd6ff}' +
+    '#spLogin .lng{margin-top:12px;text-align:center;font-size:14px;line-height:2.1;color:#b9b2e6}#spLogin .lng span{padding:6px 4px;cursor:pointer;text-decoration:underline}#spLogin .lng span.on{color:#fff;font-weight:800;text-decoration:none}';
+  var GIC = '<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.7 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+  var OFFLINE = 'Server bilan aloqa yo‘q. Birozdan keyin qayta urinib ko‘ring.', EXPIRED = 'Vaqt tugadi. Qaytadan bosing.';
+
+  function screen(view) {
     if (!document.body || document.getElementById('spLogin')) return;
-    var loginHeaders = function () {
+    var css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
+    var el = document.createElement('div'); el.id = 'spLogin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'ShashkaPRO');
+    document.documentElement.appendChild(el);
+    var isApp = !!(W.Capacitor && W.Capacitor.isNativePlatform && W.Capacitor.isNativePlatform());
+    var google = false, poll = null, seq = 0;
+    function after(v) { try { if (v) W.sessionStorage.setItem('spAfter', v); else W.sessionStorage.removeItem('spAfter'); } catch (e) {} }
+    function $(s) { return el.querySelector(s); }
+    function say(t, bad) { var s = $('.st'); if (s) { s.textContent = t; s.className = 'st' + (bad ? ' er' : ''); } }
+    function post(url, body, extra) {
       var h = { 'Content-Type': 'application/json' };
       if (W.SP_GUEST && tg.initData) h['x-sp-guest'] = tg.initData;
-      return h;
+      for (var k in extra || {}) h[k] = extra[k];
+      return fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body || {}) }).then(function (r) { return r.json(); });
+    }
+    function stop() { clearInterval(poll); poll = null; seq++; }
+    function close() { stop(); after(null); el.remove(); css.remove(); loginChosen = false; startGuest(); }
+    function done(j, fresh) {
+      stop();
+      if (fresh) write('spFresh', fresh);
+      save(sess(j)); say('Xush kelibsiz!');
+      setTimeout(function () { W.location.reload(); }, 400);
+    }
+
+    var logo = '<div class="lg" aria-hidden="true">';
+    for (var i = 0; i < 16; i++) logo += '<i style="background:' + ((Math.floor(i / 4) + i) % 2 ? '#7b2f13' : '#f3bb86') + '"></i>';
+    logo += '</div>';
+    var st = '<div class="st" aria-live="polite"></div>';
+    function btn(c, act, t) { return '<button type="button" class="' + c + '" data-a="' + act + '">' + t + '</button>'; }
+    function own(t) { return '<span data-noi18n="1">' + t + '</span>'; }
+    function back(to) { return btn('b', to, '← <span>Qaytish</span>'); }
+    function gBtn(t) { return google ? btn('g', 'google', GIC + '<span>' + t + '</span>') : ''; }
+    function tBtn(t) { return btn('t', 'telegram', '✈️ <span>' + t + '</span>'); }
+    function field(id, label, type, auto) { return '<label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + type + '" autocomplete="' + auto + '" autocapitalize="none" spellcheck="false">'; }
+    var LANGS = [['uz', 'O‘zbekcha'], ['ru', 'Русский'], ['en', 'English'], ['tr', 'Türkçe'], ['kk', 'Қазақша'], ['ky', 'Кыргызча'], ['tg', 'Тоҷикӣ']];
+    function foot() {
+      return '<div class="or">hisobsiz</div>' + btn('m', 'close', 'Mehmon bo‘lib davom etish') + '<p class="sm">Reytingsiz. Keyin hisob ochsangiz, natijalaringiz saqlanadi.</p>' +
+        '<div class="lng" data-noi18n="1">' + LANGS.map(function (l) { return '<span role="button" tabindex="0" data-l="' + l[0] + '"' + (l[0] === (W.SP_LANG || 'uz') ? ' class="on"' : '') + '>' + l[1] + '</span>'; }).join(' · ') + '</div>';
+    }
+    function head(up) {
+      return back('close') + logo + '<h1 data-noi18n="1">ShashkaPRO</h1><div class="tb"><button type="button" data-a="in" aria-pressed="' + !up + '">' + own(kirish()) + '</button><button type="button" data-a="up" aria-pressed="' + up + '">Ro‘yxatdan o‘tish</button></div>';
+    }
+    var V = {
+      in: function () {
+        return head(false) + gBtn('Google orqali kirish') + tBtn('Telegram orqali kirish') + '<div class="or">yoki login bilan</div>' +
+          field('spLgL', 'Login', 'text', 'username') + field('spLgW', 'Parol', 'password', 'current-password') + st +
+          btn('', 'pass', own(kirish())) + btn('l', 'reset', 'Parolni unutdingizmi?') + foot();
+      },
+      up: function () {
+        return head(true) + gBtn('Google orqali ro‘yxatdan o‘tish') + tBtn('Telegram orqali') + '<div class="or">yoki login yarating</div>' +
+          field('spLgL', 'Login (4–20 ta lotin harfi, raqam yoki _)', 'text', 'username') + field('spLgW', 'Parol (kamida 6 ta belgi)', 'password', 'new-password') + st +
+          btn('', 'register', 'Hisob ochish') + foot();
+      },
+      reset: function () {
+        return back('in') + '<h2>Parolni tiklash</h2><p>Hisobingizga ulangan usul bilan tasdiqlang, so‘ng yangi parol qo‘yasiz.</p>' + gBtn('Google bilan tasdiqlash') + tBtn('Telegram bilan tasdiqlash') + st;
+      },
+      name: function () {
+        return '<h2>O‘yindagi ismingiz</h2><p>Boshqa o‘yinchilar shu ismni ko‘radi. Gmail manzilingiz ko‘rinmaydi.</p>' + field('spLgN', 'Ism', 'text', 'nickname') + st + btn('', 'name', 'Davom etish');
+      },
+      link: function () {
+        return '<h2>Telegram’da hisobingiz bormi?</h2><p>Ulasangiz, Telegram’dagi tangalar, reyting va natijalar shu yerda ham ochiladi. Bu yerdagi tangalar Telegram hisobiga qo‘shilmaydi.</p>' +
+          '<p>Parolni unutsangiz ham, Telegram orqali tiklay olasiz.</p>' + tBtn('Telegram hisobimni ulash') + btn('d', 'close', 'Hozir emas') + st;
+      },
+      pin: function () {
+        return back('in') + '<h2>Kodni kiriting</h2><p>Google sahifasida chiqqan 6 xonali kodni shu yerga yozing.</p>' + field('spLgC', 'Kod', 'text', 'one-time-code') + st + btn('', 'pin', 'Davom etish');
+      }
     };
-    var css = document.createElement('style');
-    css.textContent = '#spLogin{visibility:visible!important;position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;color:#fff;font-family:system-ui,Roboto,sans-serif;text-align:center;background:radial-gradient(circle at 50% 20%,#3a1a7a,#140a33 70%)}' +
-      '#spLogin .lg{width:120px;height:120px;border-radius:28px;background:#f3bb86;display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5)}#spLogin .lg i{display:block}#spLogin .lg i:nth-child(odd){background:#7b2f13}' +
-      '#spLogin h1{margin:6px 0 0;font-size:30px;font-weight:900}#spLogin p{margin:0;max-width:340px;color:#d9d2ff;font-size:16px;line-height:1.45}' +
-      '#spLogin button{width:100%;max-width:340px;border:0;border-radius:16px;padding:16px;font:800 18px system-ui;color:#fff;background:linear-gradient(180deg,#38b0e8,#1d8bd1);box-shadow:0 4px 0 #0f5b8c}#spLogin button:disabled{opacity:.6}#spLogin button.g{display:flex;align-items:center;justify-content:center;white-space:nowrap;background:#fff;color:#1f1f1f;box-shadow:0 4px 0 #b9b2e6}' +
-      '#spLogin input{width:100%;box-sizing:border-box;border:1px solid #5b52c0;background:#1a1450;color:#fff;border-radius:14px;padding:14px;font-size:16px;margin-top:8px}' +
-      '#spLogin #spLgClose{width:auto;margin:0;background:#2b2475}#spLogin .st{min-height:44px;font-size:15px;color:#ffe08a;max-width:340px}#spLogin a{color:#9fd6ff;font-size:14px;word-break:break-all}#spLogin .lng{font-size:15px;color:#b9b2e6}#spLogin .lng span{padding:6px;cursor:pointer;text-decoration:underline}#spLogin .lng span.on{color:#fff;font-weight:800;text-decoration:none}';
-    document.head.appendChild(css);
-    var el = document.createElement('div'); el.id = 'spLogin';
-    var sq = ''; for (var i = 0; i < 16; i++) sq += '<i style="' + ((Math.floor(i / 4) + i) % 2 ? 'background:#7b2f13' : 'background:#f3bb86') + '"></i>';
-    el.innerHTML = '<button id="spLgClose" type="button">← Qaytish</button><div class="lg" style="grid-template-columns:repeat(4,1fr)">' + sq + '</div><h1>ShashkaPRO</h1><p>Rus shashkasi: onlayn o‘yinlar, turnirlar, masalalar va AI bilan o‘yin.</p>' +
-      '<button id="spLgG" class="g" style="display:none"><svg width="22" height="22" viewBox="0 0 48 48" style="vertical-align:-5px;margin-right:10px"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.7 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Google orqali kirish</button>' +
-      '<button id="spLgBtn">✈️ Telegram orqali kirish</button><button id="spLgP" style="background:#2b2475;box-shadow:0 4px 0 #160f4a">🔑 Login va parol bilan</button><div id="spLgF" style="display:none;width:100%;max-width:340px"><input id="spLgL" autocomplete="username" placeholder="Login"><input id="spLgW" type="password" autocomplete="current-password" placeholder="Parol"><button id="spLgPg" style="margin-top:6px">Kirish</button></div><div class="st" id="spLgSt">Telegram yoki Google hisobingiz bilan kiring — tangalar, reyting va natijalar saqlanadi.</div>' +
-      '<div class="lng" data-noi18n="1"><span data-l="uz">O‘zbekcha</span> · <span data-l="ru">Русский</span> · <span data-l="en">English</span> · <span data-l="tr">Türkçe</span> · <span data-l="kk">Қазақша</span> · <span data-l="ky">Кыргызча</span> · <span data-l="tg">Тоҷикӣ</span></div>';
-    document.documentElement.appendChild(el);
-    var btn = el.querySelector('#spLgBtn'), gb = el.querySelector('#spLgG'), st = el.querySelector('#spLgSt'), poll = null;
-    el.querySelector('#spLgClose').onclick = function () { clearInterval(poll); el.remove(); css.remove(); loginChosen = false; startGuest(); };
-    Array.prototype.forEach.call(el.querySelectorAll('.lng [data-l]'), function (s) {
-      if (s.getAttribute('data-l') === (W.SP_LANG || 'uz')) s.className = 'on';
-      s.onclick = function () { if (W.spSetLang) W.spSetLang(s.getAttribute('data-l')); };
-    });
-    var isApp = !!(W.Capacitor && W.Capacitor.isNativePlatform && W.Capacitor.isNativePlatform());
-    fetch('/api/auth/config').then(function (r) { return r.json(); }).then(function (c) { if (c.google) gb.style.display = ''; else st.textContent = 'Telegram’dagi hisobingiz bilan kirasiz — tangalar, reyting va natijalar saqlanadi.'; }).catch(function () {});
-    function waitFor(j, b, seenMsg) { // kirish tasdiqlanishini kutish (Telegram boti yoki Google sahifasi)
-      b.disabled = false; b.textContent = '🔄 Qaytadan';
-      if (poll) clearInterval(poll);
-      var t0 = Date.now();
-      var checking = false;
+    var cur = null, code = null;
+    function show(v) {
+      stop(); cur = v;
+      if (v !== 'reset' && v !== 'pin') after(null);
+      el.innerHTML = '<div class="bx">' + V[v]() + '</div>'; el.scrollTop = 0;
+      if (v === 'name') { var n = $('#spLgN'); n.maxLength = 20; n.value = (tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) || ''; }
+      if (v === 'pin') { var c = $('#spLgC'); c.inputMode = 'numeric'; c.maxLength = 6; c.focus(); }
+    }
+    // Tasdiqlashni kutish (Telegram boti yoki ilovadagi Google sahifasi)
+    function waitFor(j) {
+      stop(); code = j.code;
+      var t0 = Date.now(), busy = false, my = seq;
       poll = setInterval(function () {
-        if (checking) return;
-        if (Date.now() - t0 > (j.ttl || 600000)) { clearInterval(poll); st.textContent = '⌛ Vaqt tugadi. Qaytadan bosing.'; return; }
-        checking = true;
-        fetch('/api/auth/poll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: j.code }) }).then(function (r) { return r.json(); }).then(function (p) {
-          if (!el.isConnected) return;
-          if (p.initData) { clearInterval(poll); save(sess(p)); st.textContent = '✅ Xush kelibsiz, ' + (p.user.first_name || '') + '!'; setTimeout(function () { W.location.reload(); }, 400); }
-          else if (p.error === 'expired') { clearInterval(poll); st.textContent = '⌛ Vaqt tugadi. Qaytadan bosing.'; }
-          else if (p.seen && seenMsg) st.innerHTML = seenMsg;
-        }).catch(function () {}).finally(function () { checking = false; });
+        if (busy) return;
+        if (Date.now() - t0 > (j.ttl || 600000)) { stop(); say(EXPIRED, true); return; }
+        busy = true;
+        post('/api/auth/poll', { code: j.code }).then(function (p) {
+          if (my !== seq || !el.isConnected) return;
+          if (p.initData) done(p, p.fresh ? 'name' : null);
+          else if (p.error) { stop(); say(EXPIRED, true); }
+          else if (p.pin) show('pin');
+        }).catch(function () {}).finally(function () { busy = false; });
       }, 2000);
     }
-    gb.onclick = function () {
-      loginChosen = true;
-      gb.disabled = true; st.textContent = '⏳ Google ochilmoqda…';
-      fetch('/api/auth/gstart', { method: 'POST', headers: loginHeaders(), body: JSON.stringify({ app: isApp }) }).then(function (r) { return r.json(); }).then(function (j) {
-        if (!el.isConnected) return;
-        if (!j.url) throw new Error(j.error || 'xato');
-        if (!isApp) { W.location.href = j.url; return; } // saytda: shu oynada Google, so'ng o'yinga qaytadi
-        st.innerHTML = '🌐 Brauzerda Google hisobingizni tanlang, so‘ng <b>shu ilovaga qayting</b> — o‘yin o‘zi ochiladi.';
-        W.location.href = j.url; // ilovada tashqi brauzerda ochiladi
-        waitFor(j, gb, null); gb.innerHTML = '🔄 Google orqali qaytadan';
-      }).catch(function (e) { gb.disabled = false; st.textContent = '⚠️ ' + (e && e.message && e.message !== 'xato' ? e.message : 'Server bilan aloqa yo‘q. Birozdan keyin qayta urinib ko‘ring.'); });
-    };
-    var pb = el.querySelector('#spLgP'), pf = el.querySelector('#spLgF');
-    pb.onclick = function () { pf.style.display = ''; pb.style.display = 'none'; st.textContent = 'Login va parolni ilovadagi Profil → «Parol o‘rnating» bo‘limida yaratasiz.'; el.querySelector('#spLgL').focus(); };
-    el.querySelector('#spLgPg').onclick = function () {
-      var b = this, l = el.querySelector('#spLgL').value.trim(), w = el.querySelector('#spLgW').value;
-      if (!l || !w) { st.textContent = 'Login va parolni kiriting'; return; }
-      loginChosen = true;
-      b.disabled = true; st.textContent = '⏳';
-      fetch('/api/auth/pass', { method: 'POST', headers: loginHeaders(), body: JSON.stringify({ login: l, password: w }) }).then(function (r) { return r.json(); }).then(function (j) {
-        if (!el.isConnected) return;
+    function creds(url, b) {
+      var l = $('#spLgL').value.trim(), w = $('#spLgW').value;
+      if (!l || !w) { say('Login va parolni kiriting', true); return; }
+      loginChosen = true; b.disabled = true; say('Kuting…');
+      var my = seq;
+      post(url, { login: l, password: w }).then(function (j) {
+        if (my !== seq || !el.isConnected) return;
         b.disabled = false;
-        if (!j.initData) { st.textContent = '⚠️ ' + (j.error || 'Xato'); return; }
-        save(sess(j)); st.textContent = '✅ Xush kelibsiz, ' + (j.user.first_name || '') + '!'; setTimeout(function () { W.location.reload(); }, 400);
-      }).catch(function () { b.disabled = false; st.textContent = '⚠️ Server bilan aloqa yo‘q'; });
+        if (!j.initData) { say(j.error || OFFLINE, true); return; }
+        done(j, url === '/api/auth/register' ? 'link' : null);
+      }).catch(function () { b.disabled = false; if (my === seq) say(OFFLINE, true); });
+    }
+    var A = {
+      close: close,
+      pass: function (b) { creds('/api/auth/pass', b); },
+      register: function (b) { creds('/api/auth/register', b); },
+      google: function (b) {
+        loginChosen = true; b.disabled = true; say('Google ochilmoqda…');
+        if (cur === 'reset') after('pass');
+        post('/api/auth/gstart', { app: isApp }).then(function (j) {
+          if (!el.isConnected) return;
+          if (!j.url) throw new Error('gstart');
+          if (isApp) { say('Google sahifasida chiqqan kodni eslab qoling va shu ilovaga qayting.'); waitFor(j); b.disabled = false; }
+          W.location.href = j.url;   // ilovada tashqi brauzerda, saytda shu oynada ochiladi
+        }).catch(function () { b.disabled = false; say(OFFLINE, true); });
+      },
+      telegram: function (b) {
+        loginChosen = true; b.disabled = true; say('Tayyorlanmoqda…');
+        if (cur === 'reset') after('pass');
+        post('/api/auth/start', {}, cur === 'link' ? { 'x-sp-link': '1', 'x-init-data': tg.initData } : null).then(function (j) {
+          if (!el.isConnected) return;
+          if (!j.code) throw new Error('start');
+          b.disabled = false;
+          $('.st').className = 'st';
+          $('.st').innerHTML = '<span>Telegram ochildi. Botda «✅ Ha, kiraman» tugmasini bosing va shu yerga qayting.</span><br><a href="' + esc(j.link) + '" target="_blank" rel="noopener">Telegram ochilmadimi? Shu yerni bosing</a>';
+          waitFor(j);
+          try { W.location.href = j.tg; } catch (e) {}
+          setTimeout(function () { if (!document.hidden) try { W.open(j.link, '_blank'); } catch (e) {} }, 1200);
+        }).catch(function () { b.disabled = false; say(OFFLINE, true); });
+      },
+      name: function (b) {
+        var n = $('#spLgN').value.trim();
+        if (n.length < 2) { say('Ism juda qisqa', true); return; }
+        b.disabled = true;
+        post('/api/auth/name', { name: n }, { 'x-init-data': tg.initData }).then(function (j) {
+          b.disabled = false;
+          if (!j.initData) { say(j.error || OFFLINE, true); return; }
+          done(j, 'link');
+        }).catch(function () { b.disabled = false; say(OFFLINE, true); });
+      },
+      pin: function (b) {
+        var c = $('#spLgC').value.replace(/\D/g, '');
+        if (c.length !== 6) { say('Kod 6 ta raqamdan iborat', true); return; }
+        b.disabled = true;
+        post('/api/auth/poll', { code: code, pin: c }).then(function (j) {
+          b.disabled = false;
+          if (j.initData) done(j, j.fresh ? 'name' : null);
+          else say(j.bad ? 'Kod noto‘g‘ri' : EXPIRED, true);
+        }).catch(function () { b.disabled = false; say(OFFLINE, true); });
+      }
     };
-    el.querySelector('#spLgW').onkeydown = function (e) { if (e.key === 'Enter') el.querySelector('#spLgPg').click(); };
-    btn.onclick = function () {
-      loginChosen = true;
-      btn.disabled = true; st.textContent = '⏳ Tayyorlanmoqda…';
-      fetch('/api/auth/start', { method: 'POST', headers: loginHeaders() }).then(function (r) { return r.json(); }).then(function (j) {
-        if (!el.isConnected) return;
-        if (!j.code) throw new Error(j.error || 'xato');
-        st.innerHTML = '📲 Telegram ochildi. Botda <b>«✅ Ha, kiraman»</b> tugmasini bosing va shu yerga qayting.<br><a href="' + j.link + '" target="_blank" rel="noopener">Telegram ochilmadimi? Shu yerni bosing</a>';
-        try { W.location.href = j.tg; } catch (e) {}
-        setTimeout(function () { if (!document.hidden) try { W.open(j.link, '_blank'); } catch (e) {} }, 1200);
-        waitFor(j, btn, '👆 Botda <b>«✅ Ha, kiraman»</b> tugmasini bosing…');
-      }).catch(function () { btn.disabled = false; st.textContent = '⚠️ Server bilan aloqa yo‘q. Birozdan keyin qayta urinib ko‘ring.'; });
+    ['in', 'up', 'reset'].forEach(function (v) { A[v] = function () { show(v); }; });
+    el.onclick = function (e) {
+      var l = e.target.closest('[data-l]'), b = e.target.closest('[data-a]');
+      if (l) { if (W.spSetLang) W.spSetLang(l.getAttribute('data-l')); return; }
+      if (b && !b.disabled) A[b.getAttribute('data-a')](b);
     };
+    el.onkeydown = function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.target.hasAttribute('data-l')) { e.preventDefault(); e.target.click(); return; }
+      if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+      var b = $({ in: '[data-a=pass]', up: '[data-a=register]', name: '[data-a=name]', pin: '[data-a=pin]' }[cur]);
+      if (b && !b.disabled) b.click();
+    };
+    show(view);
+    fetch('/api/auth/config').then(function (r) { return r.json(); }).then(function (c) {
+      if (!c.google || !el.isConnected) return;
+      google = true;
+      var t = { in: 'Google orqali kirish', up: 'Google orqali ro‘yxatdan o‘tish', reset: 'Google bilan tasdiqlash' }[cur], x = $('[data-a=telegram]');
+      if (t && x && !$('[data-a=google]')) x.insertAdjacentHTML('beforebegin', gBtn(t));   // yozilgan matnni o'chirmaslik uchun qayta chizilmaydi
+    }).catch(function () {});
   }
-  W.spOpenLogin = screen;
+  W.spOpenLogin = function () { screen('in'); };
+  W.spLoginWord = kirish;
+  W.spIsWebAccount = function () { return !!tg.initData && !W.SP_GUEST && Number(tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) >= WEB_ID; };
+  W.spLinkTelegram = function () { screen('link'); };
+
+  // Kirgandan keyin bir marta: ism tanlash / Telegram hisobini ulash / yangi parol
+  function afterLogin() {
+    if (!tg.initData || W.SP_GUEST) return;
+    var fresh = read('spFresh'), after = null;
+    try { after = W.sessionStorage.getItem('spAfter'); W.sessionStorage.removeItem('spAfter'); } catch (e) {}
+    if (fresh) { remove('spFresh'); if (W.spIsWebAccount()) { screen(fresh === 'name' ? 'name' : 'link'); return; } }
+    if (after === 'pass') {
+      var sc = document.createElement('script'); sc.src = '/socialview.js?v=1';
+      sc.onload = function () { if (W.spSocial) W.spSocial.pass(); };
+      document.head.appendChild(sc);
+    }
+  }
+  if (document.readyState === 'complete') afterLogin(); else W.addEventListener('load', afterLogin);
 })();

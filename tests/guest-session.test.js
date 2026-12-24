@@ -194,7 +194,9 @@ test('Google web and APK login link the original device guest through their resp
     assert.equal(callback.status, 200);
     if (app) {
       assert.equal((await api('/api/profile', { auth: guest.initData })).status, 200);
-      const poll = await api('/api/auth/poll', { body: { code: start.code } });
+      const pin = /id="pin">(\d{6})</.exec(callback.data)[1];
+      assert.deepEqual((await api('/api/auth/poll', { body: { code: start.code } })).data, { wait: true, pin: true });
+      const poll = await api('/api/auth/poll', { body: { code: start.code, pin } });
       assert.equal(poll.data.user.first_name, 'Google player');
     } else assert.match(callback.data, /localStorage\.setItem\("spAuth"/);
     assert.equal((await api('/api/profile', { auth: guest.initData })).status, 401);

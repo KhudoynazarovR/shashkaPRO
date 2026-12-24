@@ -6,6 +6,7 @@
 // initData 24 soat amal qiladi; uzoq muddatli «refresh» kalit bilan yangilanadi (180 kun).
 const crypto = require('crypto');
 const guests = require('./guests');
+const accounts = require('./webaccounts');
 
 const TTL = 10 * 60e3;                 // kirish kodi 10 daqiqa amal qiladi
 const REFRESH_DAYS = 180;
@@ -73,9 +74,9 @@ function gRedirect(req) { return baseUrl(req) + '/api/auth/gcb'; }
 // Google foydalanuvchisiga barqaror raqamli ID (Telegram ID lar bilan to'qnashmaydi: 9·10^11 dan boshlanadi)
 function gUid(sub) {
   const store = require('./store');
-  const db = store.db; db.gauth = db.gauth || {}; db.gnext = db.gnext || 900000000001;
-  if (!db.gauth[sub]) { db.gauth[sub] = db.gnext++; store.save(); }
-  return db.gauth[sub];
+  const db = store.db; db.gauth = db.gauth || {};
+  if (!db.gauth[sub]) { db.gauth[sub] = accounts.nextId(); store.save(); }
+  return accounts.resolve(db.gauth[sub]);
 }
 function htmlPage(title, body) {
   return '<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title>' +
@@ -99,14 +100,21 @@ async function gCallback(req, res, url) {
     const user = { id: gUid(String(c.sub)), first_name: String(c.given_name || c.name || (c.email || '').split('@')[0] || 'O‘yinchi').slice(0, 40) };
     if (c.family_name) user.last_name = String(c.family_name).slice(0, 40);
     if (c.locale) user.language_code = String(c.locale).slice(0, 2);
-    P.user = pickUser(user); P.ok = true; P.via = 'google';
-    try { require('./store').getOrCreate(P.user); } catch (e) {}
-    if (P.app) return sendHtml(res, 200, htmlPage('ShashkaPRO', '<h1>✅ Kirdingiz, ' + P.user.first_name.replace(/[<>&"]/g, '') + '!</h1><p>Endi <b>ShashkaPRO ilovasiga qayting</b> — o‘yin o‘zi ochiladi.</p><p style="font-size:14px;opacity:.75">Bu oynani yopsangiz bo‘ladi.</p>'));
+    // Bor hisob o'yindagi ismini saqlaydi (Google'dagi ism uning ustiga yozilmaydi); yangisi ismini o'zi tanlaydi
+    const known = accounts.session(user.id);
+    P.user = pickUser(known || user); P.fresh = !known;
+    if (!known) { const u = require('./store').getOrCreate(P.user); u.pickName = 1; require('./store').save(); }
+    P.ok = true; P.via = 'google';
+    if (P.app) {
+      // Havolani birov yuborgan bo'lishi mumkin: sessiya faqat shu sahifadagi kod ilovaga yozilsagina beriladi
+      P.pin = String(crypto.randomInt(0, 1000000)).padStart(6, '0'); P.tries = 0;
+      return sendHtml(res, 200, htmlPage('ShashkaPRO', '<h1>Ilovaga shu kodni yozing</h1><p style="font-size:38px;font-weight:800;letter-spacing:6px;color:#fff" id="pin">' + P.pin + '</p><p>ShashkaPRO ilovasiga qayting va kodni kiriting.</p><p>Bu havolani sizga boshqa odam yuborgan bo‘lsa, kodni unga aytmang: u sizning hisobingizga kirib oladi.</p>'));
+    }
     // brauzerda (sayt): sessiyani shu yerning o'zida saqlab, o'yinga qaytamiz
     guests.link(P.guestId, P.user);
     const s = session(P.user); PEND.delete(st);
     const a = JSON.stringify({ initData: s.initData, user: s.user, refresh: s.refresh, at: Date.now() }).replace(/</g, '\\u003c');
-    return sendHtml(res, 200, htmlPage('ShashkaPRO', '<h1>✅ Kirdingiz!</h1><p>O‘yin ochilmoqda…</p><script>try{localStorage.setItem("spAuth",' + JSON.stringify(a) + ')}catch(e){}location.replace("/")</script>'));
+    return sendHtml(res, 200, htmlPage('ShashkaPRO', '<h1>✅ Kirdingiz!</h1><p>O‘yin ochilmoqda…</p><script>try{localStorage.setItem("spAuth",' + JSON.stringify(a) + ');' + (P.fresh ? 'localStorage.setItem("spFresh","name")' : '') + '}catch(e){}location.replace("/")</script>'));
   } catch (e) {
     PEND.delete(st);
     console.log('[gauth]', e.message);
@@ -149,7 +157,14 @@ function handle(req, res, p, ctx) {
     cleanup();
     if (PEND.size > 5000) { send(res, 429, { error: 'Keyinroq urinib ko‘ring' }); return true; }
     const code = rcode();
-    PEND.set(code, { at: Date.now(), user: null, ok: false, provider: 'telegram', guestId: guestId() });
+    // Google yoki login bilan ochilgan hisobni Telegram hisobiga ulash
+    let linkFrom = null;
+    if (req.headers['x-sp-link'] === '1') {
+      const me = require('./auth').verifyInitData(req.headers['x-init-data'] || '', tok());
+      if (!me || !accounts.isWeb(me.id)) { send(res, 401, { error: 'auth' }); return true; }
+      linkFrom = me.id;
+    }
+    PEND.set(code, { at: Date.now(), user: null, ok: false, provider: 'telegram', guestId: guestId(), linkFrom });
     send(res, 200, { code, link: 'https://t.me/' + botName() + '?start=login_' + code, tg: 'tg://resolve?domain=' + botName() + '&start=login_' + code, ttl: TTL });
     return true;
   }
@@ -160,9 +175,38 @@ function handle(req, res, p, ctx) {
       if (!P || Date.now() - P.at > TTL) return send(res, 200, { error: 'expired' });
       if (P.provider === 'google' && !P.app) return send(res, 200, { error: 'expired' });
       if (!P.ok) return send(res, 200, { wait: true, seen: !!P.user });
+      if (P.pin) {
+        if (!j.pin) return send(res, 200, { wait: true, pin: true });
+        if (String(j.pin) !== P.pin) {
+          if (++P.tries >= 5) { PEND.delete(String(j.code)); return send(res, 200, { error: 'expired' }); }
+          return send(res, 200, { wait: true, pin: true, bad: true });
+        }
+      }
+      if (P.linkFrom) accounts.link(P.linkFrom, P.user);
       guests.link(P.guestId, P.user);
       PEND.delete(String(j.code));
-      send(res, 200, session(P.user));
+      send(res, 200, Object.assign(session(P.user), P.fresh ? { fresh: true } : {}));
+    });
+    return true;
+  }
+  if (p === '/api/auth/register' && req.method === 'POST') {   // login + parol bilan yangi hisob
+    readBody(req, 500, body => {
+      let j = {}; try { j = JSON.parse(body); } catch (e) {}
+      if (!require('./store').isReady()) return send(res, 503, { error: 'Keyinroq urinib ko‘ring' });
+      const r = accounts.register(accounts.clientIp(req), j.login, j.password);
+      if (r.error) return send(res, 200, { error: r.error });
+      guests.link(guestId(), r.user);
+      send(res, 200, session(r.user));
+    });
+    return true;
+  }
+  if (p === '/api/auth/name' && req.method === 'POST') {   // Google bilan birinchi kirgan odam ismini bir marta tanlaydi
+    const me = require('./auth').verifyInitData(req.headers['x-init-data'] || '', tok());
+    if (!me) { send(res, 401, { error: 'auth' }); return true; }
+    readBody(req, 500, body => {
+      let j = {}; try { j = JSON.parse(body); } catch (e) {}
+      const r = accounts.pickName(me.id, j.name);
+      send(res, 200, r.error ? { error: r.error } : session(r.user));
     });
     return true;
   }
@@ -182,7 +226,7 @@ function handle(req, res, p, ctx) {
       let j = {}; try { j = JSON.parse(body); } catch (e) {}
       const r = readRefresh(j.refresh);
       if (!r) return send(res, 200, { error: 'relogin' });
-      send(res, 200, session(r.u));
+      send(res, 200, session((accounts.isWeb(r.u.id) && accounts.session(accounts.resolve(r.u.id))) || r.u));
     });
     return true;
   }

@@ -95,13 +95,17 @@ function checkPw(pw, h) {
   const a = Buffer.from(crypto.scryptSync(String(pw), salt, 32).toString('hex')), b = Buffer.from(hex);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+function checkCreds(me, login, pw) {   // xato matni yoki '' (hammasi joyida)
+  if (!LOGIN_RE.test(login)) return 'Login: 4–20 ta lotin harfi, raqam yoki _';
+  if (pw.length < 6 || pw.length > 64) return 'Parol kamida 6 ta belgi bo‘lsin';
+  const L = store.db.logins || {};
+  return Object.hasOwn(L, login) && L[login] !== me ? 'Bu login band, boshqasini tanlang' : '';
+}
 function setPass(me, login, pw) {
   const u = users()[me]; if (!u) return { error: 'Avval o‘yinga kiring' };
   login = String(login || '').trim().toLowerCase(); pw = String(pw || '');
-  if (!LOGIN_RE.test(login)) return { error: 'Login: 4–20 ta lotin harfi, raqam yoki _' };
-  if (pw.length < 6 || pw.length > 64) return { error: 'Parol kamida 6 ta belgi bo‘lsin' };
+  const bad = checkCreds(me, login, pw); if (bad) return { error: bad };
   const L = store.db.logins = store.db.logins || {};
-  if (L[login] && L[login] !== me) return { error: 'Bu login band, boshqasini tanlang' };
   if (u.login && u.login !== login) delete L[u.login];
   L[login] = me; u.login = login; u.pw = hashPw(pw); store.save();
   return { ok: true, login };
@@ -223,4 +227,4 @@ function handle(req, res, p, h) {
   });
   return true;
 }
-module.exports = { handle, onCallback, passLogin, rankOf, RANKS, _t: { hashPw, checkPw } };
+module.exports = { handle, onCallback, passLogin, setPass, checkCreds, rankOf, RANKS, _t: { hashPw, checkPw } };
