@@ -372,6 +372,8 @@ function serveFile(req, res) {
     }
     // 🪟 o'yin xonasi zal ichidagi oynada (emb=1): Telegram obyekti asosiy sahifadan olinadi (qayta yuklanmaydi, tebranish va h.k. ishlaydi)
     if (/[?&]emb=1/.test(req.url || "")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script>try{if(window.parent!==window&&window.parent.Telegram&&window.parent.Telegram.WebApp){window.Telegram=window.parent.Telegram;window.__spEmb=1}}catch(e){}</script>');
+    // 📱 telefonda «Desktop versiya»: eng birinchi skript bo'lishi shart (qolganlari yuklanmasidan oldin sahifani almashtiradi)
+    if (!html.includes("__spWrap = 1")) { try { const _dp = fs.readFileSync(path.join(__dirname, "deskphone.js"), "utf8"); html = html.replace("<head>", () => "<head><script>" + _dp + "</script>"); } catch (e) {} }
     const page = { buf: Buffer.from(html), tag: "h-" + _cr.createHash("md5").update(html).digest("hex"), until: now + 5000 };
     if (_htmlCache.size >= 8 && !_htmlCache.has(cacheKey)) _htmlCache.delete(_htmlCache.keys().next().value);
     _htmlCache.set(cacheKey, page);
