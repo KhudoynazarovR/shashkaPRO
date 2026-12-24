@@ -11,7 +11,7 @@ function script(src,ok,no){var s=document.createElement('script');s.src=src;s.on
 function view(cb){if(window.sp100Open)return cb();if(loading){loading.push(cb);return;}loading=[cb];
  function done(){var l=loading;loading=null;l.forEach(function(f){f();});}
  function bad(){loading=null;toast('O‘yin yuklanmadi. Qayta urinib ko‘ring');}
- function main(){script('/intl100.js?v=1',function(){script('/intlview.js?v=4',done,bad);},bad);}
+ function main(){script('/intl100.js?v=1',function(){script('/intlview.js?v=5',done,bad);},bad);}
  if(window.SPRcUI)main();else script('/rcui.js',main,bad);}
 function toast(text){if(note)note.remove();var t=note=el('div','position:fixed;left:50%;transform:translateX(-50%);bottom:calc(160px + env(safe-area-inset-bottom));z-index:2147483300;max-width:88vw;box-sizing:border-box;background:#302e60;color:#fff;border:1px solid #6c5bbd;border-radius:12px;padding:11px 16px;font:600 14px/1.35 system-ui,sans-serif;text-align:center',text);t.setAttribute('role','status');document.body.appendChild(t);setTimeout(function(){t.remove();},3800);}
 function drop(id){if(invite&&(!id||invite.id===id)){clearTimeout(invite.timer);invite.box.remove();invite=null;}}

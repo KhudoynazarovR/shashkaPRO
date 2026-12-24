@@ -22,9 +22,10 @@ test('100-square online match validates turns, move path, stale messages, clock 
  const y=b.out.at(-1);assert.equal(y.ply,1);assert.equal(y.turn,2);assert.equal(y.clock[1],182000);assert.equal(y.grace,30000);// birinchi yurish 30 soniya bepul
  assert.equal(call(a,{type:'i100Move',id:x.id,ply:0,path:m.path}).type,'i100Error');
  s.onClose(b);const b2=client(2);assert.equal(call(b2,{type:'i100Sync'}).ply,1);
- advance(209000);s.tick();assert.equal(b2.out.at(-1).result,null);advance(1500);s.tick();assert.deepEqual(b2.out.at(-1).result,{winner:1,reason:'time'});assert.equal(rated.length,1);
+ call(b2,{type:'i100Move',id:x.id,ply:1,path:R.legal(y.board,2)[0].path});assert.equal(b2.out.at(-1).ply,2);
+ advance(181999);s.tick();assert.equal(b2.out.at(-1).result,null);advance(1);s.tick();assert.deepEqual(b2.out.at(-1).result,{winner:2,reason:'time'});assert.equal(rated.length,1);
  s.tick();assert.equal(rated.length,1);assert.equal(s.active('1'),undefined);
- assert.deepEqual(call(a,{type:'i100Sync',id:x.id}).result,{winner:1,reason:'time'});
+ assert.deepEqual(call(a,{type:'i100Sync',id:x.id}).result,{winner:2,reason:'time'});
 });
 test('online can be switched off, guests and hidden spectator rooms are restricted, and queue expires',()=>{
  const off=harness({enabled:()=>false});assert.equal(off.call(off.a,{type:'i100Queue',tc:'3+2'}).type,'i100Error');
@@ -95,4 +96,18 @@ test('100 katakli xona: chat, durang taklifi, chiqish, revansh, tomoshabin',()=>
  x=call(b,{type:'i100Rematch',id});assert.equal(x.start,1);assert.equal(x.side,1);assert.notEqual(x.id,id);assert.equal(a.out.at(-1).side,2);
  call(a,{type:'i100Abort',id:x.id});assert.equal(b.out.at(-1).result.reason,'abort');
  call(b,{type:'i100Rematch',id:x.id});s.onClose(b);assert.equal(s.rooms.get(x.id).rematch,0,'chiqib ketsa taklif bekor');assert.equal(call(a,{type:'i100Rematch',id:x.id}).text!==undefined||true,true);
+});
+
+test('birinchi yurish 30 soniyada qilinmasa o‘yin bekor, reyting o‘zgarmaydi, «O‘ynash» yangi raqib izlaydi',()=>{
+ for(const moved of [false,true]){
+  let rated=0;const h=harness({rate:()=>{rated++;return null;}}),{s}=h,a=h.client('1','Ali'),b=h.client('2','Vali');
+  const call=(c,m)=>{s.handle(c,m);return c.out.at(-1);};
+  call(a,{type:'i100Queue',tc:'3+2'});call(b,{type:'i100Queue',tc:'3+2'});
+  const r=[...s.rooms.values()][0],w=r.ids[1]==='1'?a:b;
+  if(moved){h.advance(20000);call(w,{type:'i100Move',id:r.id,ply:0,path:[32,28]});}
+  h.advance(29999);s.tick();assert.equal(r.result,null);
+  h.advance(1);s.tick();assert.deepEqual(r.result,{winner:0,reason:'abort'});assert.equal(rated,0);
+  assert.ok([a,b].every(c=>c.out.at(-1).type==='i100Note'&&c.out.at(-2).type==='i100State'));
+  const x=call(a,{type:'i100Queue',tc:'3+2'});assert.equal(x.type,'i100Idle');assert.equal(x.queued,true);
+ }
 });

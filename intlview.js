@@ -3,7 +3,15 @@
    Sozlamalar 64 katak bilan umumiy: rc_menu_v1 (doska, ovoz, avtohod...), rcBg (fon), do'kon donalari (.i100P.w/.b/.k). */
 (function(){
 'use strict';
-var R=window.SPIntl100,K=window.SPRcUI;if(!R||!K)return;
+var R=window.SPIntl100,K=window.SPRcUI;if(!R)return;
+if(!K){ // yangilanishdan oldin ochilgan sahifa rcui.js ni bilmaydi: o'zimiz yuklaymiz, shu paytdagi chaqiruvlar navbatda kutadi
+ if(window.sp100Open)return;
+ var wait=[],names=['sp100Open','sp100Watch','sp100Msg'],fail=function(){names.forEach(function(n){delete window[n];});};
+ names.forEach(function(n){window[n]=function(){wait.push([n,arguments]);};});
+ var add=function(src,ok){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){s.remove();fail();};document.head.appendChild(s);};
+ add('/rcui.js',function(){fail();if(!window.SPRcUI)return;add('/intlview.js?v=5',function(){wait.forEach(function(w){if(window[w[0]])window[w[0]].apply(null,w[1]);});});});
+ return;
+}
 var syncAt=0,ov=null,U={},mode='local',remote=null,watch=null,pending=0,queued=false,timer=null,tc='5+3',live=[],msg='',received=0,scan=false;
 var H=[],at=0,sel=[],els={},drag=null,anim=0,run=0,turned=false,sent=null,num=2,P={},menu=null,panel=null;
 var chat=[],cv=-1,unread=0,chatOpen=false,adm=false,endAt=0,oppAt=0,low={};
