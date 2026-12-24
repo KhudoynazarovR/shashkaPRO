@@ -2400,7 +2400,7 @@ document.head.appendChild(_as); }
 
 ;(function () {
   var list = [], sig = "", box = null, n = 0;
-  var ugList = [];
+  var ugList = [], inList = [];   // inList — 100 katakli
   var COL = { "1+1": "#c0605f", "2+2": "#6aaed4", "3+2": "#6aaed4", "5+3": "#88aa3c", "7+5": "#88aa3c" };
   // jonli stol kartasidagi kichik emoji ikonlar
   var LVE = { bot: "🤖", rocket: "🚀", zap: "⚡", timer: "⏱️", eye: "👁" };
@@ -2413,20 +2413,21 @@ document.head.appendChild(_as); }
   }
   function render() {
     if (!box) return;
-    var s = JSON.stringify([list,ugList]); if (s === sig) return; sig = s;
-    var h = "<div class=\"hzLvH\"><span>Jonli stollar</span><small>" + (list.length + ugList.length) + " ta o‘yin</small></div>";
-    if (!list.length && !ugList.length) h += "<div class=\"hzLvE\">Hozir o‘ynalayotgan o‘yin yo‘q</div>";
+    var s = JSON.stringify([list,ugList,inList]); if (s === sig) return; sig = s;
+    var h = "<div class=\"hzLvH\"><span>Jonli stollar</span><small>" + (list.length + ugList.length + inList.length) + " ta o‘yin</small></div>";
+    if (!list.length && !ugList.length && !inList.length) h += "<div class=\"hzLvE\">Hozir o‘ynalayotgan o‘yin yo‘q</div>";
     else {
       h += "<div class=\"hzLvG\">";
-      var mixed = []; for (var j=0;j<10 && mixed.length<10;j++){if(list[j])mixed.push(list[j]);if(ugList[j]&&mixed.length<10)mixed.push(ugList[j]);} mixed.slice(0,10).forEach(function (r) {
-        var ug = r.g === "ug"; var bot = !ug && (r.vsBot || /BOT/.test(String(r.white)+String(r.black))); var tcl = bot ? (r.tc && r.tc !== "∞" ? r.tc.replace(/^0\.25\+/, "¼+").replace(/^0\.5\+/, "½+").replace(/^0\.75\+/, "¾+") : "∞") : r.tc; var c = bot ? "#8e6bd6" : (COL[r.tc] || "#6aaed4");
+      var mixed = []; for (var j=0;j<10 && mixed.length<10;j++){if(inList[j])mixed.push(inList[j]);if(list[j]&&mixed.length<10)mixed.push(list[j]);if(ugList[j]&&mixed.length<10)mixed.push(ugList[j]);} mixed.slice(0,10).forEach(function (r) {
+        var ug = r.g === "ug", x100 = r.g === "intl"; var bot = !ug && !x100 && (r.vsBot || /BOT/.test(String(r.white)+String(r.black))); var tcl = bot ? (r.tc && r.tc !== "∞" ? r.tc.replace(/^0\.25\+/, "¼+").replace(/^0\.5\+/, "½+").replace(/^0\.75\+/, "¾+") : "∞") : r.tc; var c = bot ? "#8e6bd6" : (COL[r.tc] || "#6aaed4");
         var bm = bot ? "" : (function (t) { var m = /^(\d+(?:\.\d+)?)(?:\+(\d+))?/.exec(String(t || "")); if (!m) return ""; var x = +m[1] * 60 + (+m[2] || 0) * 40; return x < 180 ? "🚀 Bullet " : x < 480 ? "⚡ Blits " : "⏱ Rapid "; })(r.tc);
         if (!bot) c = /Bullet/.test(bm) ? "#d9534f" : /Blits/.test(bm) ? "#3b82f6" : /Rapid/.test(bm) ? "#16a34a" : c;
         var mb = ""; if (r.bd && r.bd.length === 64) { mb = "<div class=\"hzLvB\">"; for (var q = 0; q < 64; q++) { var rr = q >> 3, cc = q & 7, dk = (rr + cc) % 2 === 1, pv = r.bd.charAt(q); mb += "<i class=\"" + (dk ? "d" : "l") + "\">" + (pv !== "0" ? "<s class=\"p" + pv + "\"></s>" : "") + "</i>"; } mb += "</div>"; }
-        if(ug)c="#7754bd"; var kd = ug ? null : bot ? ["bot", "Bot"] : /Bullet/.test(bm) ? ["rocket", "Bullet"] : /Blits/.test(bm) ? ["zap", "Blits"] : /Rapid/.test(bm) ? ["timer", "Rapid"] : null;
-        h += "<div class=\"hzLvC\" data-r=\"" + esc(r.id) + "\"><b style=\"background:" + c + "\">" + (ug ? "Ugolki · " : kd ? LVI(kd[0]) + "<span>" + kd[1] + "</span> " : "") + esc(tcl) + "</b>" + mb +
-          "<div class=\"hzLp\"><span class=\"hzDw\"></span><span class=\"hzNm\">" + esc(r.white) + "</span><em>" + (ug ? "" : (r.wElo || 1000)) + "</em></div>" +
-          "<div class=\"hzLp\"><span class=\"hzDb\"></span><span class=\"hzNm\">" + esc(r.black) + "</span><em>" + (ug ? "" : (r.bElo || 1000)) + "</em></div>" +
+        if (x100 && r.bd && r.bd.length === 50) { mb = "<div class=\"hzLvB x100\">"; for (var z = 0; z < 100; z++) { var zd = ((z / 10 | 0) + z % 10) % 2 === 1, zp = zd ? r.bd.charAt(z >> 1) : "0"; mb += "<i class=\"" + (zd ? "d" : "l") + "\">" + (zp !== "0" ? "<s class=\"p" + zp + "\"></s>" : "") + "</i>"; } mb += "</div>"; }
+        if(ug)c="#7754bd"; if(x100)c="#5a4fb0"; var kd = ug || x100 ? null : bot ? ["bot", "Bot"] : /Bullet/.test(bm) ? ["rocket", "Bullet"] : /Blits/.test(bm) ? ["zap", "Blits"] : /Rapid/.test(bm) ? ["timer", "Rapid"] : null;
+        h += "<div class=\"hzLvC\" data-r=\"" + esc(r.id) + "\"><b style=\"background:" + c + "\">" + (ug ? "Ugolki · " : x100 ? "<span>100 katakli</span> " : kd ? LVI(kd[0]) + "<span>" + kd[1] + "</span> " : "") + esc(tcl) + "</b>" + mb +
+          "<div class=\"hzLp\"><span class=\"hzDw\"></span><span class=\"hzNm\">" + esc(r.white) + "</span><em>" + (ug ? "" : esc(r.wElo || 1000)) + "</em></div>" +
+          "<div class=\"hzLp\"><span class=\"hzDb\"></span><span class=\"hzNm\">" + esc(r.black) + "</span><em>" + (ug ? "" : esc(r.bElo || 1000)) + "</em></div>" +
           "<u>" + LVI("eye") + (r.spectators || 0) + " · " + Math.ceil((r.moves || 0) / 2) + " yurish</u></div>";
       });
       h += "</div>";
@@ -2437,7 +2438,7 @@ document.head.appendChild(_as); }
   // 🟢 «Jonli stollar» zal ulanishi orqali so'raladi (ilgari bu yerda ikkinchi WebSocket ochilardi — har foydalanuvchiga 2 ta ulanish).
   // Javob (roomLive) zalning onMsg'idan window.__lvLive ga keladi. Birinchi javobgacha har soniyada, keyin 5 s da bir so'raladi.
   var got = false;
-  window.__lvLive = function (m) { got = true; list = (m && m.list) || []; ugList = (m && m.ugList) || []; render(); };
+  window.__lvLive = function (m) { got = true; list = (m && m.list) || []; ugList = (m && m.ugList) || []; inList = (m && m.intlList) || []; render(); };
   function ask() { if (window.__lbLiveAsk) window.__lbLiveAsk(); }
   setInterval(function () {
     var hero = document.getElementById("hzHero");
@@ -2449,7 +2450,7 @@ document.head.appendChild(_as); }
       box.onclick = function (e) {
         var t = e.target; while (t && t !== box && !(t.getAttribute && t.getAttribute("data-r"))) t = t.parentNode;
         var id = t && t.getAttribute ? t.getAttribute("data-r") : "";
-        if (id) { if (/^mx:ug:/.test(id) && window.mxOpen) window.mxOpen(id); else if (window.rcOpen) window.rcOpen(id); else location.href = location.pathname + "?room=" + encodeURIComponent(id); }
+        if (id) { if (/^i100:/.test(id)) { if (window.sp100See) window.sp100See(id.slice(5)); } else if (/^mx:ug:/.test(id) && window.mxOpen) window.mxOpen(id); else if (window.rcOpen) window.rcOpen(id); else location.href = location.pathname + "?room=" + encodeURIComponent(id); }
       };
       sig = ""; render();
     }

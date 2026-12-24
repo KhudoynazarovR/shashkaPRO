@@ -111,3 +111,11 @@ test('birinchi yurish 30 soniyada qilinmasa o‘yin bekor, reyting o‘zgarmaydi
   const x=call(a,{type:'i100Queue',tc:'3+2'});assert.equal(x.type,'i100Idle');assert.equal(x.queued,true);
  }
 });
+
+test('jonli stollar ro‘yxati va tomoshabinlar: yashirin o‘yinchi ko‘rinmaydi, tugagan o‘yin chiqmaydi',()=>{
+ const h=harness({visible:u=>u!=='9',info:u=>({uid:u,elo:1500,prov:true,av:u==='3'})}),{s,a,c,call}=h,x=h.start();
+ call(c,{type:'i100Watch',id:x.id});call(h.client(9),{type:'i100Watch',id:x.id});
+ const y=call(a,{type:'i100Sync'});assert.equal(y.eyes,1);assert.deepEqual(y.specs,[{u:'3',n:'P3',av:true}]);
+ const l=s.home();assert.equal(l.length,1);assert.equal(l[0].id,'i100:'+x.id);assert.equal(l[0].bd.length,50);assert.equal(l[0].wElo,'1500?');assert.equal(l[0].spectators,1);
+ call(a,{type:'i100Abort',id:x.id});assert.equal(s.home().length,0);
+});
