@@ -23,7 +23,9 @@ function createService(opts={}){
  function clock(r,t=now()){const a=r.clock.slice();if(!r.result&&r.state.turn)a[r.state.turn]=Math.max(0,a[r.state.turn]-Math.max(0,t-r.at-(r.state.ply<2?FIRST_MS:0)));return a;}
  const isAdm=u=>{try{return !!mod().isAdmin(u);}catch(e){return false;}},alive=c=>!!(c&&c.ws&&c.ws.readyState===1);
  // cv — mijozdagi chat nusxasi: eskirgan bo'lsa chat ham yuboriladi
- function packet(r,u,cv){const side=r.ids.indexOf(u);return {link:r.link,info:r.info,on:[null,alive(r.connections.get(r.ids[1])),alive(r.connections.get(r.ids[2]))],eyes:r.watchers.size,h2h:r.h2h,draw:r.draw,canDraw:canDraw(r,side<1?0:side),rematch:r.rematch,eloD:r.eloD,rated:r.rated,cv:r.cv,chat:cv===r.cv?undefined:r.chat,adm:cv===r.cv?undefined:isAdm(u),type:'i100State',id:r.id,tc:r.tc,side:side<1?0:side,board:r.state.board,turn:r.state.turn,ply:r.state.ply,last:r.state.last||null,clock:clock(r),grace:!r.result&&r.state.ply<2?Math.max(0,FIRST_MS-(now()-r.at)):0,result:r.result,names:r.names};}
+ // tomoshabinlar (yashirin o'yinchilar ko'rsatilmaydi)
+ function seen(r){const a=[];for(const [u,w] of r.watchers)if(visible(u))a.push({u,n:name(w.c),av:!!w.av});return a;}
+ function packet(r,u,cv){const side=r.ids.indexOf(u);return {link:r.link,info:r.info,on:[null,alive(r.connections.get(r.ids[1])),alive(r.connections.get(r.ids[2]))],eyes:seen(r).length,specs:seen(r).slice(0,30),h2h:r.h2h,draw:r.draw,canDraw:canDraw(r,side<1?0:side),rematch:r.rematch,eloD:r.eloD,rated:r.rated,cv:r.cv,chat:cv===r.cv?undefined:r.chat,adm:cv===r.cv?undefined:isAdm(u),type:'i100State',id:r.id,tc:r.tc,side:side<1?0:side,board:r.state.board,turn:r.state.turn,ply:r.state.ply,last:r.state.last||null,clock:clock(r),grace:!r.result&&r.state.ply<2?Math.max(0,FIRST_MS-(now()-r.at)):0,result:r.result,names:r.names};}
  function leave(u,m){const a=q.get(u);if(!a)return;q.delete(u);ads.cancel(a);if(m)out(a.c,{type:'i100Idle',queued:false,...m});}
  const open=a=>!!(a.c.ws&&a.c.ws.readyState===1)&&!a.off&&now()<=a.until;
  function canDraw(r,side){return !!side&&!r.result&&!r.draw&&r.state.ply>=DRAW_PLY&&r.offerPly[side]<r.state.ply;}
@@ -83,7 +85,7 @@ function createService(opts={}){
    out(c,{type:'i100Live',list});return true;
   }
   if(m.type==='i100Watch'){
-   const x=rooms.get(String(m.id||''));if(x&&(x.ids.includes(u)||x.ids.slice(1).every(visible))){timeout(x);if(!x.ids.includes(u)&&(x.watchers.has(u)||x.watchers.size<200))x.watchers.set(u,{c,at:now()});out(c,packet(x,u,m.cv));}else err(c,'O‘yin topilmadi.');return true;
+   const x=rooms.get(String(m.id||''));if(x&&(x.ids.includes(u)||x.ids.slice(1).every(visible))){timeout(x);if(!x.ids.includes(u)&&(x.watchers.has(u)||x.watchers.size<200)){const w=x.watchers.get(u);x.watchers.set(u,{c,at:now(),av:w?w.av:!!info(u,x.tc).av});}out(c,packet(x,u,m.cv));}else err(c,'O‘yin topilmadi.');return true;
   }
   if(m.type==='i100Cancel'){leave(u);out(c,{type:'i100Idle',queued:false});return true;}
   if(m.type==='i100Join'){ // taklif yoki guruh kartasi
@@ -160,7 +162,10 @@ function createService(opts={}){
   for(const [id,r] of rooms){for(const [u,w] of r.watchers)if(t-w.at>8000)r.watchers.delete(u);if(r.result){if(t-r.ended>300000){rooms.delete(id);for(const [k,v] of links)if(v===id)links.delete(k);}}else timeout(r);}
  }
  function onClose(c){const u=uid(c);if(!u)return;const a=q.get(u);if(a&&a.c===c)a.off=now();for(const r of rooms.values()){if(r.connections.get(u)===c){r.connections.delete(u);if(r.result&&r.rematch&&r.rematch!=='done')r.rematch=0;push(r);}const w=r.watchers.get(u);if(w&&w.c===c)r.watchers.delete(u);}}
- return {handle,onClose,tick,rooms,active,queue:q};
+ // bosh sahifadagi «Jonli stollar» (rooms.js roomLive)
+ function home(){const l=[];for(const r of rooms.values())if(!r.result&&r.ids.slice(1).every(visible)&&r.ids.slice(1).some(u=>alive(r.connections.get(u))))l.push({id:'i100:'+r.id,g:'intl',white:r.names[1],black:r.names[2],tc:r.tc,wElo:r.info[1].elo+(r.info[1].prov?'?':''),bElo:r.info[2].elo+(r.info[2].prov?'?':''),moves:r.state.ply,bd:r.state.board.slice(1).join(''),spectators:seen(r).length});
+  return l.sort((a,b)=>b.spectators-a.spectators||b.moves-a.moves).slice(0,10);}
+ return {home,handle,onClose,tick,rooms,active,queue:q};
 }
-const svc=createService({ads:require('./intlads').create()});setInterval(svc.tick,500).unref();
+const ads=require('./intlads').create(),svc=createService({ads});require('./intltv').start(svc.rooms,ads.boardOn);setInterval(svc.tick,500).unref();
 module.exports={...svc,createService,online,TIMES};

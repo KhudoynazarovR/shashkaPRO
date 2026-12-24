@@ -187,9 +187,9 @@
   function miniSheet() {
     var old = $('nvTcS'); if (old) old.remove();
     var d = document.createElement('div'); d.id = 'nvTcS';
-    d.innerHTML = '<div class="hd"><button data-x="1">←</button>Vaqt · ' + gameOpts[game][0] + '</div><div class="gr">' + gameOpts[game][1].map(function(t){return '<button data-t="'+t+'"'+(t===miniTime(game)?' class="on"':'')+'>'+(t==='30'?'30 s':tcLabel(t))+'</button>';}).join('')+'</div>';
+    d.innerHTML = '<div class="hd"><button data-x="1">←</button>Vaqt · ' + gameOpts[game][0] + '</div><div class="gr">' + gameOpts[game][1].map(function(t){return '<button data-t="'+t+'"'+(t===miniTime(game)?' class="on"':'')+'>'+(t==='30'?'30 s':tcLabel(t))+'</button>';}).join('')+'</div>'+(game==='intl'?'<div class="cu"><button data-x="1" data-prac="1" style="margin-top:0">Mashq</button></div>':'');
     document.body.appendChild(d);
-    d.onclick = function(e){var b=e.target.closest('[data-t],[data-x]'); if(!b)return; var t=b.getAttribute('data-t'); if(t){
+    d.onclick = function(e){var b=e.target.closest('[data-t],[data-x]'); if(!b)return; if(b.hasAttribute('data-prac')&&window.sp100Practice){if(window.sp100QuickState&&window.sp100QuickState())window.sp100CancelQuick();window.sp100Practice(miniTime('intl'));} var t=b.getAttribute('data-t'); if(t){
       var active = window.spMgQuickState && window.spMgQuickState();
       try{localStorage.setItem('mgTc_'+game,t);}catch(e){}
       if(game==='ug' && active && active.g==='ug' && active.tc!==t){
@@ -206,6 +206,7 @@
     if(window.sp100QuickState && window.sp100QuickState()) window.sp100CancelQuick();
     game=g; try{localStorage.setItem('nvGame',g);}catch(e){} chipDraw(); pbDraw();
   }
+  window.nvPickGame = selectGame;
   chip.onclick = function () { if(game==='sh') tcSheet(); else miniSheet(); };
   function chipDraw() {
     try { window.__nvTc = TC; window.__nvPos = POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = POS; } catch (e) {} var t = '<span class="nvClockIcon" aria-hidden="true">⏱</span><span class="nvClockText">' + (game==='sh' ? tcLabel(TC) : miniTime(game)==='30' ? '30 s' : tcLabel(miniTime(game))) + ' <i aria-hidden="true">⌄</i></span>' + (game==='sh' && POS === 'idf' ? '<small>IDF 780</small>' : ''); if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }

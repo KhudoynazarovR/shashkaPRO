@@ -44,8 +44,10 @@ function create(opts={}){
   ad.state='found';ad.keep=x.chat;ad.card=liveCard(ad,r);r.ad=ad;
   call('sendMessage',{_cat:'game',chat_id:row.u,text:clean(r.names[2])+' 100 katakli o‘yiningizga qo‘shildi. Birinchi yurish uchun 30 soniya bor.',reply_markup:kb({text:'▶ O‘yinga kirish',url:app()+'i100_'+ad.id})});
   return all(ad);}
+ // jonli doska rasmi guruhga tushgach matnli karta ortiqcha (intltv.js)
+ function boardOn(chat,r){const ad=r.ad;if(!ad||ad.keep!==chat)return;r.ad=null;ad.state='gone';return all(ad);}
  function finished(r){if(!r.ad)return;r.ad.card=resultCard(r.ad,r);return all(r.ad);}
  function sweep(){const t=now();for(const m of [chatCd,userCd,inviteCd])for(const [k,v] of m)if(v<=t)m.delete(k);}
- return {open,cancel,found,finished,publish,sweep};
+ return {open,cancel,found,finished,boardOn,publish,sweep};
 }
 module.exports={create};

@@ -819,6 +819,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       ugList.sort((a,b) => b.spectators-a.spectators || b.moves-a.moves);
       liveSnapshot = { type: "roomLive", list: list.slice(0, 30), ugList: ugList.slice(0, 10) };
       liveSnapshotAt = now;
+      try { liveSnapshot.intlList = require('./intlroom.js').home(); } catch (e) { liveSnapshot.intlList = []; }   // 100 katakli
       send(c.ws, liveSnapshot);
       return true;
     }

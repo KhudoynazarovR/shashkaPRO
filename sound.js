@@ -295,7 +295,7 @@
     try {
       if (!cfg.on || !cfg.btn) return;
       var t = e.target; if (!t || !t.closest) return;
-      if (t.closest("#rcBerserk,#rcBoard,#board,[data-r][data-c],input,textarea,[contenteditable]")) return;
+      if (t.closest("#rcBerserk,#rcBoard,.i100Board,#board,[data-r][data-c],input,textarea,[contenteditable]")) return;
       var b = t.closest(BTN_SEL); if (!b || b.disabled) return;
       var now = Date.now(); if (now - lastClick < 60) return; lastClick = now;
       play("click");

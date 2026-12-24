@@ -27,7 +27,7 @@ let seed=7;const rnd=n=>(seed=(seed*1103515245+12345)%2147483648)%n;
   await p.waitForFunction(w=>[...document.querySelectorAll('.i100Board .i100P')].map(e=>e.dataset.n+(e.classList.contains('w')?'w':'b')+(e.classList.contains('k')?'k':'')).sort().join()===w&&!document.querySelector('.i100Gh'),want,{timeout:6000}).catch(()=>{throw Error('doska mos emas: '+what);});}
  try{
   // Mashq: ikkala tomon, bosish va sudrash almashib
-  const a=await user('1',false);await a.p.evaluate(()=>sp100Quick('5+3'));await a.p.waitForSelector('#i100Ov');await a.p.click('text=Mashq');let s=R.create(),multi=0;
+  const a=await user('1',false);await a.p.evaluate(()=>sp100Practice('5+3'));await a.p.waitForSelector('#i100Ov');await a.p.click('text=Mashq');let s=R.create(),multi=0;
   for(let i=0;i<160&&!s.result;i++){const l=R.legal(s.board,s.turn),m=l[rnd(l.length)];multi+=m.path.length>2;await move(a.p,m,i%2);s=R.play(s,m.path);await same(a.p,s.board,'mashq '+i+' '+m.path);}
   assert(s.ply>40);assert(multi>0);await a.p.click('[aria-label="Boshiga"]');await same(a.p,R.initial(),'boshiga');await a.p.click('[aria-label="Oxiriga"]');await same(a.p,s.board,'oxiriga');
   await a.p.click('#i100Ov >> text=Aylantirish');await same(a.p,s.board,'aylantirish');assert(await a.p.evaluate(()=>document.querySelector('#i100Ov').scrollWidth<=innerWidth));
@@ -40,13 +40,13 @@ let seed=7;const rnd=n=>(seed=(seed*1103515245+12345)%2147483648)%n;
   // Onlayn: ikki o'yinchi va tomoshabin
   const b=await user('2',true),c=await user('3',true,{width:1280,height:800}),w=await user('4',true);
   // O'ynash: b qidiradi, zaldagi c ga taklif chiqadi; rad etsa qidiruv davom etadi, qabul qilsa o'yin ikkalasida ochiladi
-  people.set('3',c.c);await b.p.evaluate(()=>sp100Quick('5+3'));await b.p.waitForSelector('text=Bekor qilish');await c.p.waitForSelector('#i100Inv');await c.p.screenshot({path:out+'/intl-taklif.png'});await b.p.screenshot({path:out+'/intl-qidiruv.png'});
-  await b.p.click('text=Bekor qilish');await c.p.waitForSelector('#i100Inv',{state:'detached'});assert.equal(await b.p.evaluate(()=>sp100QuickState()),null);
-  await b.p.waitForTimeout(10100);await b.p.click('text=Raqib qidirish');await b.p.click('[aria-label="Yopish"]');await c.p.click('text=Qabul qilish');await b.p.waitForSelector('.i100Board .i100P');await c.p.waitForSelector('.i100Board .i100P');
+  people.set('3',c.c);await b.p.evaluate(()=>sp100Quick('5+3'));await c.p.waitForSelector('#i100Inv');await b.p.waitForTimeout(600);assert.equal(await b.p.locator('#i100Ov').count(),0,'qidiruvda oyna ochilmaydi');await c.p.screenshot({path:out+'/intl-taklif.png'});await b.p.screenshot({path:out+'/intl-qidiruv.png'});
+  await b.p.evaluate(()=>sp100CancelQuick());await c.p.waitForSelector('#i100Inv',{state:'detached'});assert.equal(await b.p.evaluate(()=>sp100QuickState()),null);
+  await b.p.waitForTimeout(10100);await b.p.evaluate(()=>sp100Quick('5+3'));await c.p.waitForSelector('#i100Inv');await c.p.click('text=Qabul qilish');await b.p.waitForSelector('.i100Board .i100P');await c.p.waitForSelector('.i100Board .i100P');
   for(const f of ['rcui','intl100','intlview'])await w.p.addScriptTag({url:'/'+f+'.js'});await w.p.evaluate(()=>sp100Open());await w.p.click('text=Yangilash');await w.p.click('.i100LiveCard');await w.p.waitForSelector('.i100Board .i100P');
   const r=[...svc.rooms.values()][0];let t=0;
   for(let i=0;i<40&&!r.result;i++){const l=R.legal(r.state.board,r.state.turn),m=l[rnd(l.length)],me=r.state.turn===1?b:c,ply=r.state.ply,t0=Date.now();await move(me.p,m,i%2);while(r.state.ply===ply&&Date.now()-t0<3000)await new Promise(q=>setTimeout(q,5));assert.equal(r.state.ply,ply+1,'server yurishni oldi');await same(b.p,r.state.board,'oq '+i);await same(c.p,r.state.board,'qora '+i);t++;}
-  await c.p.screenshot({path:out+'/intl-online.png'});await same(w.p,r.state.board,'tomoshabin');
+  await b.p.waitForSelector('#ixPC:not([data-empty])');assert.equal(await b.p.innerText('#ixPC .sv b'),'1');await b.p.click('#ixPC .sv');await b.p.waitForSelector('#ixPC .ls >> text=O‘yinchi 4');await b.p.screenshot({path:out+'/intl-tomoshabin.png'});await b.p.click('#ixPC .sv');await c.p.screenshot({path:out+'/intl-online.png'});await same(w.p,r.state.board,'tomoshabin');
   // Yo'qolgan yurish: dona joyiga qaytadi, keyin qayta yurish mumkin
   if(!r.result){const me=r.state.turn===1?b:c,m=R.legal(r.state.board,r.state.turn)[0];await me.p.evaluate(()=>{window.__drop=true;});await move(me.p,m,0);await me.p.evaluate(()=>{window.__drop=false;});await me.p.waitForTimeout(8000);await same(me.p,r.state.board,'qaytish');await move(me.p,m,0);await me.p.waitForTimeout(400);await same(me.p,r.state.board,'qayta');assert.equal(r.state.ply,t+1);
    // chat: matn, tez ibora, o'qilmagan belgisi, senzura chaqirilishi
