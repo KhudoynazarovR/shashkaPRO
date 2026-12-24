@@ -49,11 +49,11 @@ body{margin:0;background:#eee;font:14px sans-serif}.demo{display:grid;grid-templ
      R.create=function(){const s=create();s.board.fill(0);s.board[6]=R.W;s.board[45]=R.B;s.board[30]=R.BK;return s;};
      sp100Open();
    });
-   assert.equal(await p.locator('.i100P').count(),3);
-   const bounds=await p.locator('.i100P').first().boundingBox();assert(Math.abs(bounds.width-bounds.height)<1,'100-square pieces retain square proportions');
+   assert.equal(await p.locator('.i100Board .i100P').count(),3);
+   const bounds=await p.locator('.i100Board .i100P').first().boundingBox();assert(Math.abs(bounds.width-bounds.height)<1,'100-square pieces retain square proportions');
    await p.locator('[aria-label="Katak 6"]').click();await p.locator('[aria-label="Katak 1"]').click();
-   await p.waitForFunction(()=>document.querySelector('[aria-label="Katak 1"] .i100P.k'));
-   const king=await p.locator('[aria-label="Katak 1"] .i100P').evaluate(e=>({url:getComputedStyle(e).backgroundImage,color:getComputedStyle(e).color,radius:getComputedStyle(e).borderRadius}));
+   await p.waitForFunction(()=>document.querySelector('.i100Board .i100P[data-n="1"].k'));
+   const king=await p.locator('.i100Board .i100P[data-n="1"]').evaluate(e=>({url:getComputedStyle(e).backgroundImage,color:getComputedStyle(e).color,radius:getComputedStyle(e).borderRadius}));
    assert(king.url.includes('&k=wk'));assert.equal(king.color,'rgba(0, 0, 0, 0)');assert.equal(king.radius,'0px');
    await p.locator('#i100Ov button').filter({hasText:'✕'}).click();
    await p.reload();await p.waitForFunction(id=>spEqId===id,id);await verify('#board .pc',['w','b','wk','bk']);
