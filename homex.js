@@ -48,6 +48,10 @@
     H + ' #hxTick .it small{font-size:12px;color:var(--spMute,#b6c4ee)}' + H + ' #hxTick .it b{font-weight:700;max-width:170px;overflow:hidden;text-overflow:ellipsis}' + H + ' #hxTick .it i{font-style:normal;font-weight:800;color:#ffc53d}' +
     H + ' #hxTick .sep{color:#e8c46a;opacity:.6;font-size:10px}' +
     '@media (prefers-reduced-motion: reduce){' + H + ' #hxTick .tr{animation:none!important}' + H + ' #hxTick{overflow-x:auto}}' +
+    // ── mehmon qatori: hisobga kirish
+    H + ' #hxGst{grid-row:1;grid-column:1/-1;display:flex;align-items:center;gap:10px;min-width:0;box-sizing:border-box;padding:8px 8px 8px 14px;border-radius:14px;background:#4a35b8;color:#fff}' +
+    H + ' #hxGst>div{flex:1;min-width:0}' + H + ' #hxGst b{display:block;font-size:14px;line-height:1.3;color:#fff}' + H + ' #hxGst small{display:block;font-size:12px;line-height:1.3;color:#e2dcff}' +
+    H + ' #hxGst button{flex:none;border:0;border-radius:11px;min-height:44px;padding:0 20px;font:700 15px system-ui,sans-serif;color:#2c1d86;background:#fff;cursor:pointer}' +
     // ── profil kartasi
     H + '.hz #pfCard{grid-row:1;grid-column:1;order:0!important;display:flex!important;align-items:flex-start!important;gap:10px!important;margin:0!important;padding:10px 12px 12px!important;min-height:92px;border-radius:16px!important;box-sizing:border-box;cursor:pointer;' + GL + '}' +
     H + ' #pfCard .pfA{width:44px!important;height:44px!important;border-radius:50%!important;flex:none;background:linear-gradient(150deg,#3b82f6,#1e3a8a)!important;box-shadow:0 0 0 2px #e8c46a!important;font-size:16px!important;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:1px 0 0 1px}' +
@@ -489,7 +493,20 @@
     // 🏅 reyting lentasi
     var items = LD && window.hxTick !== false ? LDK.filter(function (k) { return LD[k[0]] && LD[k[0]].v > 0; }) : [];
     var tk = $('hxTick');
-    if (items.length) {
+    var gs = $('hxGst');
+    if (window.SP_GUEST && window.spOpenLogin) {   // mehmonga: lenta o'rnida «Kirish» qatori
+      if (tk) tk.remove();
+      if (!gs) {
+        gs = mk('hxGst');
+        gs.innerHTML = '<div><b>Siz mehmonsiz</b><small>Natijalar saqlansin, hisob oching</small></div><button type="button" data-noi18n="1"></button>';
+        gs.lastChild.textContent = window.spLoginWord ? window.spLoginWord() : 'Kirish';
+        gs.lastChild.onclick = function () { window.spOpenLogin(); };
+      }
+      if (gs.parentNode !== hero) hero.insertBefore(gs, hero.firstChild);
+      hero.classList.add('hxTk');
+    } else if (gs) gs.remove();
+    if (window.SP_GUEST && window.spOpenLogin) { /* yuqorida chizildi */ }
+    else if (items.length) {
       if (!tk) { tk = mk('hxTick'); tk.setAttribute('role', 'button'); tk.onclick = function () { nav(/Reyting|Рейтинг|Rating/); }; }
       var one = items.map(function (k) { var c = k[2].split(','), x = LD[k[0]]; return '<span class="it"><span class="e" style="background:linear-gradient(145deg,' + c[0] + ',' + c[1] + ')">' + k[1] + '</span><small>' + k[3] + '</small><b>' + esc(x.name) + '</b><i>' + num(x.v) + '</i></span><span class="sep">◆</span>'; }).join('');
       var th = '<div class="tr" style="animation-duration:' + Math.max(18, items.length * 7) + 's!important">' + one + one + '</div>';
