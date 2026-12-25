@@ -18,7 +18,9 @@ function info(sm){
  return {name:clip(sm.name||'Master-klass',60),host:hostLabel(sm),tc,hostTc,date,timed:!!(d&&!isNaN(d)),max:Number(sm.max)||0,win:Number(sm.winReward)||0,draw:Number(sm.drawReward)||0};
 }
 const words=tc=>{const [m,s]=String(tc).split('+').map(Number);return (m?m+' daqiqa':'')+(s?(m?', ':'')+'har yurishga +'+s+' soniya':'');};
-function caption(sm,now=Date.now()){
+// admin Tahrirlashda o'zi yozgan matn bo'lsa — aynan o'sha, bo'lmasa avtomatik
+function caption(sm,now=Date.now()){return String(sm.adText||'').trim()||autoCaption(sm,now);}
+function autoCaption(sm,now=Date.now()){
  const i=info(sm),day=t=>Math.floor((Number(t)+18000000)/864e5),today=i.timed&&day(sm.startAt)===day(now)?'Bugun, ':'';
  const when=i.timed?today+i.date.replace(', ',', soat ')+' (Toshkent vaqti)':i.date,gm=/^grossmeyster(?![\p{L}])/iu.test(i.host);
  const out=['👑 '+i.name.replace(/^👑\s*/u,''),'',i.host+' bilan o‘ynang!','','📅 '+when,'👥 Joylar: '+i.max];
@@ -54,4 +56,4 @@ async function jpeg(sm){
  }catch(e){console.log('[master-share] rasm:',e.message);}
  return sharp(require('path').join(__dirname,'public','img','mk_bg.jpg')).composite([{input:Buffer.from(svg(sm)),left:0,top:0}]).jpeg({quality:90}).toBuffer();
 }
-module.exports={info,hostLabel,caption,version,imageUrl,link,svg,jpeg};
+module.exports={info,hostLabel,caption,autoCaption,version,imageUrl,link,svg,jpeg};

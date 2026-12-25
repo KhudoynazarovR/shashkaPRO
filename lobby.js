@@ -2139,7 +2139,7 @@ function createLobby({ send, clients, roomsApi }) {
       }
       if (sm.weekly && sm.startAt && ['finished','cancelled'].includes(sm.status) && !sm.nextId) {
         let at = sm.startAt + 604800000; while (at <= now) at += 604800000;
-        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],chat:[],chatBlocked:[],chatPin:null,paused:false,posts:[],dm:null,lastAnnouncement:0,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
+        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],chat:[],chatBlocked:[],chatPin:null,paused:false,posts:[],dm:null,adText:'',lastAnnouncement:0,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
         sm.nextId = next.id; simuls.set(next.id,next); changed = true;
         smNotify(next,'♛ '+next.name+' — yangi Master-klass: '+new Date(at+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent).',true);
       }
@@ -2514,7 +2514,7 @@ function createLobby({ send, clients, roomsApi }) {
           const cover=m.cover===undefined?sm.cover:masterCover(m.cover);
           if(cover===null)return err(c,'Rasm noto‘g‘ri'),true;
           if(cover!==sm.cover)sm.coverRev=Date.now();
-          Object.assign(sm,{name:masterTitle(m.name)||sm.name,hostTitle:m.hostTitle===undefined?sm.hostTitle:String(m.hostTitle||'').replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,48),cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus:keepLegacy?sm.bonus:bonus,hostTc:explicit&&!keepLegacy?String(m.hostTc):undefined,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
+          Object.assign(sm,{name:masterTitle(m.name)||sm.name,adText:m.adText===undefined?sm.adText:String(m.adText||'').replace(/\r/g,'').replace(/[\u0000-\u0009\u000b-\u001f]/g,' ').trim().slice(0,1000),hostTitle:m.hostTitle===undefined?sm.hostTitle:String(m.hostTitle||'').replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,48),cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus:keepLegacy?sm.bonus:bonus,hostTc:explicit&&!keepLegacy?String(m.hostTc):undefined,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
           for(const p of sm.players.values())p.ready=false;
           smNotify(sm,'♛ '+sm.name+' — sozlamalari yangilandi. Tayyorlikni qayta tasdiqlang.',false);
           send(c.ws,{type:'lbSMEdited',sid:sm.id});
@@ -2531,6 +2531,10 @@ function createLobby({ send, clients, roomsApi }) {
       frames.push(pos.b.flat().join(''));
       for(const mv of replay.moves){const z=vr._t.step(pos,pos.turn,mv,null);if(z.error)break;pos=z.st;frames.push(pos.b.flat().join(''));}
       send(c.ws,{type:'lbSMReplay',name:g.name,replay,frames});return true;
+    }
+    if(m.type==='lbSMAdText'){   // Tahrirlash oynasi: hozirgi e'lon matni
+      const sm=simuls.get(String(m.sid));if(!sm||!sm.master||sm.test||!smCanManage(sm,uid))return true;
+      send(c.ws,{type:'lbSMAdText',sid:sm.id,text:require('./mastershare').caption(sm)});return true;
     }
     if(m.type==='lbSMStats'){
       const period=['week','month','year','all'].includes(m.period)?m.period:'all',data=smStats(uid,period);
