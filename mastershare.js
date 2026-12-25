@@ -18,12 +18,14 @@ function info(sm){
  return {name:clip(sm.name||'Master-klass',60),host:hostLabel(sm),tc,hostTc,date,timed:!!(d&&!isNaN(d)),max:Number(sm.max)||0,win:Number(sm.winReward)||0,draw:Number(sm.drawReward)||0};
 }
 const words=tc=>{const [m,s]=String(tc).split('+').map(Number);return (m?m+' daqiqa':'')+(s?(m?', ':'')+'har yurishga +'+s+' soniya':'');};
-function caption(sm){
- const i=info(sm),out=['👑 '+i.name,'',i.host+' bilan o‘ynang!','','📅 '+i.date+(i.timed?' (Toshkent vaqti)':''),'👥 Joylar: '+i.max];
+function caption(sm,now=Date.now()){
+ const i=info(sm),day=t=>Math.floor((Number(t)+18000000)/864e5),today=i.timed&&day(sm.startAt)===day(now)?'Bugun, ':'';
+ const when=i.timed?today+i.date.replace(', ',', soat ')+' (Toshkent vaqti)':i.date,gm=/^grossmeyster(?![\p{L}])/iu.test(i.host);
+ const out=['👑 '+i.name.replace(/^👑\s*/u,''),'',i.host+' bilan o‘ynang!','','📅 '+when,'👥 Joylar: '+i.max];
  if(i.win||i.draw)out.push('');
  if(i.win)out.push('🏆 Yutsangiz: '+i.win+' tanga');
  if(i.draw)out.push('🤝 Durang: '+i.draw+' tanga');
- out.push('','⏱ Sizga '+words(i.tc),'Mezbonga '+words(i.hostTc),'','Dvigatel va tashqi yordam taqiqlanadi. Mukofot natijalar tekshirilgach beriladi.','','👇 Joyingizni band qiling');
+ out.push('','⏱ Sizga '+words(i.tc),(gm?'Grossmeysterga ':'Mezbonga ')+words(i.hostTc),'','Dvigatel va tashqi yordam taqiqlanadi. Mukofot natijalar tekshirilgach beriladi.','','👇 Joyingizni band qiling');
  return out.join('\n');
 }
 const LOOK=2;   // rasm ko'rinishi o'zgarsa oshiriladi — Telegram eski rasmni keshdan olmasin
