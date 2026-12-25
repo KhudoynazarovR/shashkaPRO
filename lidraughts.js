@@ -8,12 +8,15 @@ const https = require('https');
 const R = require('./russian-rules.js');
 const K = require('./kestoai.js');
 
-const TOKEN = process.env.LIDRAUGHTS_TOKEN || '';
-const HOST = 'lidraughts.org';
+let TOKEN = process.env.LIDRAUGHTS_TOKEN || '';   // yoki «Dragon ustaxonasi → Lidraughts» da kiritiladi (ldmatch.js, kv `ldtok`)
+const HOOK = {};   // ldmatch.js: full, state, end — jonli efir va match hisobi
+const HOST = process.env.LIDRAUGHTS_HOST || 'lidraughts.org', PORT_ = Number(process.env.LIDRAUGHTS_PORT || 443), WEB = process.env.LIDRAUGHTS_HTTP === '1' ? require('http') : https;
 const MAX_GAMES = Number(process.env.LIDRAUGHTS_MAX || 1);
 // 🦍 sukut bo'yicha lidraughts'da haqiqiy King Kong o'ynaydi (o'rgatilgan yurishlar, Colette, baza, qo'riqchi — serverdagi bilan bir xil).
 // Eski Monster rejimi: LIDRAUGHTS_BOT=monster
-const KKMODE = String(process.env.LIDRAUGHTS_BOT || '').toLowerCase() !== 'monster';
+// 🐉 endi sukut bo'yicha Dragon o'ynaydi; King Kong — LIDRAUGHTS_BOT=kingkong
+const BOT_MODE = String(process.env.LIDRAUGHTS_BOT || 'dragon').toLowerCase(), KKMODE = BOT_MODE === 'kingkong', DGMODE = BOT_MODE !== 'kingkong' && BOT_MODE !== 'monster';
+const DG = DGMODE ? require('./dragonai.js') : null;
 const tRun = () => { try { return !!(global.__tRunning && global.__tRunning()); } catch (e) { return false; } };
 // King Kong yurishi — rooms.js dagi bilan bir xil vaqt hisobi (qisqa nazoratda qo'shimcha vaqtdan foydalanadi)
 function kkMove(G, pos, state, moves) {
@@ -41,6 +44,29 @@ function kkMove(G, pos, state, moves) {
     fin(null, 'dvigatel band');
   });
 }
+// Dragon yurishi: soat, qo'shimcha vaqt va internet kechikishi hisobga olinadi; javob kechiksa — xavfsiz yurish
+function dgMove(G, pos, state, moves) {
+  return new Promise(async res => {
+    const w = G.color === R.WHITE, my = ((w ? state.wtime : state.btime) || 0) / 1000, inc = ((w ? state.winc : state.binc) || 0) / 1000, net = G.net || 0.35;
+    let secs = Math.max(0.05, Math.min(12, my / 32 + Math.max(0, inc - net) * 0.8, Math.max(0.05, (my - net) / 6)));
+    if (pos.plies < 2) secs = Math.min(secs, 1);
+    const cap = Math.max(500, Math.min(my * 1000 * 0.4, secs * 1000 + 1500));
+    let done = false; const fin = (m, why) => { if (done) return; done = true; clearTimeout(tm); if (why) log('🐉', G.id, '#' + pos.plies, why); res(m); };
+    const tm = setTimeout(() => fin(null, 'javob kechikdi — xavfsiz yurish'), cap);
+    for (let i = 0; i < 40 && !done; i++) {
+      const r = await new Promise(rs => DG.move({ board: to64(pos.board), side: pos.side === R.WHITE ? 1 : -1, time: secs, maxTime: secs, workshop: true, openingBook: true }, rs));
+      if (done) return;
+      if (r && !r.error) {
+        const fr = r.from >> 3, fc = r.from & 7, tr = r.to >> 3, tc = r.to & 7, c = moves.filter(m => m.from[0] === fr && m.from[1] === fc && m.to[0] === tr && m.to[1] === tc && (m.captures || []).length === r.jumps);
+        const key = a => a.map(x => Array.isArray(x) ? x[0] * 8 + x[1] : x).sort((a, b) => a - b).join();
+        return fin((c.length > 1 && r.caps ? c.find(m => key(m.captures) === key(r.caps)) : null) || c[0] || null, c.length ? '' : 'yurish topilmadi');
+      }
+      if (r && (r.error === 'busy' || r.error === 'notready')) { await sleep(100); continue; }
+      return fin(null, 'dvigatel xato: ' + (r && r.error));
+    }
+    fin(null, 'dvigatel band');
+  });
+}
 // tugagan o'yin King Kong paneliga (tahlil → ⚡ tuzatishlar)
 function kkRecord(G, state, res) {
   try {
@@ -60,7 +86,7 @@ function log(...a) { const s = a.join(' '); console.log('[lidraughts]', s); ST.l
 // ---------- HTTP
 function req(method, path, body, cb) {
   const data = body ? new URLSearchParams(body).toString() : null;
-  const r = https.request({ host: HOST, path, method, headers: Object.assign({ Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0' }, data ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(data) } : {}) }, res => {
+  const r = WEB.request({ host: HOST, port: PORT_, path, method, headers: Object.assign({ Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0' }, data ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(data) } : {}) }, res => {
     let t = ''; res.on('data', d => t += d); res.on('end', () => { let j = null; try { j = JSON.parse(t); } catch (e) {} cb && cb(res.statusCode, j, t); });
   });
   r.on('error', e => cb && cb(0, null, String(e.message)));
@@ -72,7 +98,7 @@ const post = (p, b) => new Promise(res => req('POST', p, b, (s, j, t) => res({ s
 const get = p => new Promise(res => req('GET', p, null, (s, j, t) => res({ s, j, t })));
 // ndjson oqimi: har bir qator — alohida JSON; uzilsa qayta ulanadi
 function stream(path, onObj, onEnd) {
-  const r = https.get({ host: HOST, path, headers: { Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0' } }, res => {
+  const r = WEB.get({ host: HOST, port: PORT_, path, headers: { Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0' } }, res => {
     if (res.statusCode !== 200) { log('oqim xato', path, res.statusCode); res.resume(); return onEnd && onEnd(res.statusCode); }
     let buf = '';
     res.setEncoding('utf8');
@@ -122,7 +148,22 @@ function applyToken(board, tok) {
   }
   return { wasCap, last };
 }
-function position(fen, moves) {
+const VT = require('./vrules.js')._t, V2R = ['', 'w', 'b', 'W', 'B'], R2V = { w: 1, b: 2, W: 3, B: 4 };
+function position(fen, moves) {   // urilgan donalar zanjir oxirigacha doskada turadi (turk urishi) — navbat ham shunga qarab aniqlanadi
+  const { board, side } = parseFen(fen), toks = String(moves || '').trim().split(/\s+/).filter(Boolean);
+  let st = { b: board.map(r => r.map(p => R2V[p] || 0)), dead: [], forced: null, turn: side === R.WHITE ? 'white' : 'black' };
+  for (const t of toks) {
+    const q = (t.match(/\d\d/g) || []).map(Number); if (q.length < 2) continue;
+    const [fr, fc] = locToRC(q[0]), [tr, tc] = locToRC(q[1]), dr = Math.sign(tr - fr), dc = Math.sign(tc - fc), captures = [];
+    for (let r = fr + dr, c = fc + dc; r !== tr; r += dr, c += dc) if (st.b[r][c]) captures.push({ r, c });
+    const x = VT.step(st, st.turn, { from: { r: fr, c: fc }, to: { r: tr, c: tc }, captures }, null);
+    if (x.error) { log('yurish o‘qilmadi', t, x.error); return positionOld(fen, moves); }
+    st = x.st;
+  }
+  for (const d of st.dead) st.b[d.r][d.c] = 0;
+  return { board: st.b.map(r => r.map(p => V2R[p] || null)), side: st.turn === 'white' ? R.WHITE : R.BLACK, plies: toks.length };
+}
+function positionOld(fen, moves) {
   let { board, side } = parseFen(fen);
   const toks = String(moves || '').trim().split(/\s+/).filter(Boolean);
   for (const t of toks) {
@@ -132,6 +173,17 @@ function position(fen, moves) {
     if (!more) side = side === R.WHITE ? R.BLACK : R.WHITE;
   }
   return { board, side, plies: toks.length };
+}
+// lidraughts qadamlari → xona qadamlari (jonli efir uchun)
+function stepsOf(fen, moves) {
+  const { board } = parseFen(fen), out = [];
+  for (const t of String(moves || '').trim().split(/\s+/).filter(Boolean)) {
+    const q = (t.match(/\d\d/g) || []).map(Number); if (q.length < 2) continue;
+    const [fr, fc] = locToRC(q[0]), [tr, tc] = locToRC(q[1]), dr = Math.sign(tr - fr), dc = Math.sign(tc - fc), captures = [];
+    for (let r = fr + dr, c = fc + dc; r !== tr; r += dr, c += dc) if (board[r][c]) captures.push({ r, c });
+    out.push({ from: { r: fr, c: fc }, to: { r: tr, c: tc }, captures }); applyToken(board, t);
+  }
+  return out;
 }
 function to64(b) { const o = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = b[r][c]; o.push(p === 'w' ? 1 : p === 'W' ? 2 : p === 'b' ? -1 : p === 'B' ? -2 : 0); } return o; }
 function engine(board, side, secs, room, maxTime, maxWait, fast, noBook) {
@@ -198,7 +250,7 @@ try { ANTI.colettebot = JSON.parse(require('fs').readFileSync(require('path').jo
 // istalgan bot uchun avtomatik: uning lidraughts'dagi o'yinlarini yuklab, raqiblari durang/yutuq qilgan yo'llardan kitob tuzamiz
 function fetchText(path, ms) {
   return new Promise(res => {
-    const r = https.get({ host: HOST, path, headers: { Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0', Accept: 'application/x-chess-pgn' } }, rs => {
+    const r = WEB.get({ host: HOST, port: PORT_, path, headers: { Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0', Accept: 'application/x-chess-pgn' } }, rs => {
       if (rs.statusCode !== 200) { rs.resume(); return res(null); }
       let t = ''; rs.setEncoding('utf8'); rs.on('data', d => { t += d; if (t.length > 30e6) r.destroy(); }); rs.on('end', () => res(t)); rs.on('error', () => res(t || null));
     });
@@ -420,12 +472,13 @@ function playGame(id) {
     const pos = position(G.fen, state.moves);
     if (pos.side !== G.color || pos.plies === G.lastPlies) return;
     const moves = R.getAllMoves(pos.board, pos.side); if (!moves.length) return;
-    G.busy = true; G.lastPlies = pos.plies;
+    G.busy = true; G.lastPlies = pos.plies; let hops = 1;
     try {
       let mv = moves[0];
       // tez o'yinda: umumiy kitob va anti-kitob ishlatilmaydi (ular sekin o'yinlardan — tez o'yinda bizni zaif tuzilmalarga olib kirdi); faqat oldindan hisoblangan daraxt va dvigatel
-      const am = KKMODE ? null : moves.length > 1 ? (G.bullet ? (treeMove(G.opp, pos.board, pos.side, moves, G) || longMove(G.opp, pos.board, pos.side, moves)) : antiMove(G.opp, pos.board, pos.side, moves)) : null;
+      const am = KKMODE || DGMODE ? null : moves.length > 1 ? (G.bullet ? (treeMove(G.opp, pos.board, pos.side, moves, G) || longMove(G.opp, pos.board, pos.side, moves)) : antiMove(G.opp, pos.board, pos.side, moves)) : null;
       if (am) { mv = am; G.lastEv = null; log(G.bullet ? 'yurish (daraxt)' : 'yurish (anti-kitob)', id, '#' + pos.plies, 'vs', G.opp); }
+      else if (moves.length > 1 && DGMODE) mv = (await dgMove(G, pos, state, moves)) || safeMove(pos.board, pos.side, moves);
       else if (moves.length > 1 && KKMODE) {
         const k = await kkMove(G, pos, state, moves);
         mv = k || safeMove(pos.board, pos.side, moves);
@@ -464,18 +517,20 @@ function playGame(id) {
           mv = c.find(m => (m.captures || []).length === r.jumps) || c[0] || mv;
         }
       }
-      const pts = [mv.from].concat(mv.path && mv.path.length ? mv.path : [mv.to]);
+      const pts = [mv.from].concat(mv.path && mv.path.length ? mv.path : [mv.to]); hops = pts.length - 1;
       for (let i = 1; i < pts.length; i++) {
         const part = two(rcToLoc(pts[i - 1][0], pts[i - 1][1])) + two(rcToLoc(pts[i][0], pts[i][1]));
-        let x = await post('/api/bot/game/' + id + '/move/' + part);
+        const tp = Date.now(); let x = await post('/api/bot/game/' + id + '/move/' + part);
+        if (x.s === 200) G.net = Math.min(1, (G.net || 0.35) * 0.7 + (Date.now() - tp) / 1000 * 1.3 * 0.3);   // yo'lga ketgan vaqt
         for (let t = 0; t < 4 && (x.s === 0 || x.s >= 500 || x.s === 429); t++) { await sleep((G.bullet ? 250 : 1500) * (t + 1)); x = await post('/api/bot/game/' + id + '/move/' + part); }   // tarmoq uzilsa — qayta yuboramiz
         if (x.s !== 200) { log('yurish rad etildi', id, part, x.s, (x.t || '').slice(0, 120), '| fen:', String(G.fen).slice(0, 90), '| moves:', String(state.moves || '').slice(-80)); G.lastPlies = -1; break; }
       }
       // ⚡ tez o'yinda raqib o'ylayotganda biz ham o'ylaymiz: uning javobini taxmin qilib, o'z javobimizni oldindan hisoblab qo'yamiz
-      if (G.bullet && G.lastPlies !== -1 && ((G.color === R.WHITE ? state.wtime : state.btime) || 0) > 12000) { try { const nb = R.applyMove(pos.board, mv); K.ponder(to64(nb), pos.side === R.WHITE ? -1 : 1, 0.15, 'ld_' + id, 0.1); } catch (e) {} }   // ponder qisqa: dvigatel bitta — uzun ponder bizning navbatdagi yurishimizni kechiktiradi
+      if (!DGMODE && G.bullet && G.lastPlies !== -1 && ((G.color === R.WHITE ? state.wtime : state.btime) || 0) > 12000) { try { const nb = R.applyMove(pos.board, mv); K.ponder(to64(nb), pos.side === R.WHITE ? -1 : 1, 0.15, 'ld_' + id, 0.1); } catch (e) {} }   // ponder qisqa: dvigatel bitta — uzun ponder bizning navbatdagi yurishimizni kechiktiradi
     } catch (e) { log('xato', e.message); }
     G.busy = false;
     if (G.lastPlies === -1 && !G.done && G.last && (G.rej = (G.rej || 0) + 1) <= 5) setTimeout(() => think(G.last), 2000);
+    else if (G.lastPlies !== -1 && !G.done && G.last !== state && position(G.fen, G.last.moves).plies > pos.plies + hops) { G.rej = 0; setImmediate(() => think(G.last)); }   // raqib bizning so'rov javobidan oldin yurib ulgurgan bo'lsa — o'sha holatni o'tkazib yubormaymiz
     else if (G.lastPlies !== -1) G.rej = 0;   // rad etildi — holatni qayta tekshirib, yana urinamiz
   };
   const onEnd = (state) => {
@@ -487,8 +542,9 @@ function playGame(id) {
     ST.results.unshift({ id, opp: G.opp, res, at: Date.now(), url: 'https://lidraughts.org/' + id });
     ST.results.length = Math.min(ST.results.length, 50);
     log('o‘yin tugadi', id, 'vs', G.opp, '→', res, '| sabab:', state && state.status, '| yurishlar:', String(state && state.moves || '').split(' ').filter(Boolean).length);
-    if (w && w !== G.color && !/noStart|aborted/i.test(String(state && state.status)) && (G.bullet || !/outoftime|timeout/i.test(String(state && state.status)))) { try { K.learn('ld_' + id); } catch (e) {} if (!/outoftime|timeout/i.test(String(state && state.status)) || G.bullet) analyzeLoss(G, state, id); }   // yutqazdi — o'yinni chuqur tahlil qilib, haqiqiy xatoni topadi va faqat o'shani tuzatadi
-    if (!/aborted|noStart/i.test(String(state && state.status))) opResult(G, !w ? 'd' : w === G.color ? 'w' : 'l');
+    try { if (HOOK.end) HOOK.end(G, !w ? 'd' : w === G.color ? 'w' : 'l', state || {}, w || null); } catch (e) { log('match hisobi', e.message); }
+    if (!DGMODE && w && w !== G.color && !/noStart|aborted/i.test(String(state && state.status)) && (G.bullet || !/outoftime|timeout/i.test(String(state && state.status)))) { try { K.learn('ld_' + id); } catch (e) {} if (!/outoftime|timeout/i.test(String(state && state.status)) || G.bullet) analyzeLoss(G, state, id); }   // yutqazdi — o'yinni chuqur tahlil qilib, haqiqiy xatoni topadi va faqat o'shani tuzatadi
+    if (!DGMODE && !/aborted|noStart/i.test(String(state && state.status))) opResult(G, !w ? 'd' : w === G.color ? 'w' : 'l');
     if (KKMODE && !/aborted|noStart/i.test(String(state && state.status))) kkRecord(G, state, !w ? 'd' : w === G.color ? 'w' : 'l');
   };
   stream('/api/bot/game/stream/' + id, async o => {
@@ -499,32 +555,38 @@ function playGame(id) {
       log('fen:', String(G.fen).slice(0, 120), '| variant:', o.variant && (o.variant.key || o.variant.name));
       G.opp = (G.color === R.WHITE ? o.black : o.white) || {}; G.opp = G.opp.name || G.opp.id || '?';
       log('o‘yin boshlandi', id, G.color, 'vs', G.opp);
-      if (G.bullet && !G.op && String(G.opp).toLowerCase() === 'colettebot' && !(o.state && o.state.moves)) { const v = pickOpening(G.opp, G.color); if (v) { G.op = v.id; log('🎯 debyut tanlandi:', v.name); } }
-      const ob = G.color === R.WHITE ? o.black : o.white; G.oppElo = (ob && +ob.rating) || 0; if (ob && /BOT/i.test(ob.title || '')) learnBot(G.opp);
-      if (!greeted) { greeted = true; post('/api/bot/game/' + id + '/chat', { room: 'player', text: KKMODE ? '🦍 ShashkaPRO King Kong — omad! Rus shashkasi: t.me/DraughtsPRObot' : '👹 ShashkaPRO Monster — omad! Rus shashkasi: t.me/DraughtsPRObot' }); }
+      if (!DGMODE && G.bullet && !G.op && String(G.opp).toLowerCase() === 'colettebot' && !(o.state && o.state.moves)) { const v = pickOpening(G.opp, G.color); if (v) { G.op = v.id; log('🎯 debyut tanlandi:', v.name); } }
+      const ob = G.color === R.WHITE ? o.black : o.white; G.oppElo = (ob && +ob.rating) || 0; if (!DGMODE && ob && /BOT/i.test(ob.title || '')) learnBot(G.opp);
+      G.myElo = +((G.color === R.WHITE ? o.white : o.black) || {}).rating || 0;
+      try { if (HOOK.full) HOOK.full(G, o); } catch (e) { log('efir', e.message); }
+      if (!greeted) { greeted = true; post('/api/bot/game/' + id + '/chat', { room: 'player', text: DGMODE ? '🐉 ShashkaPRO DragonBOT — omad! Rus shashkasi: t.me/DraughtsPRObot' : KKMODE ? '🦍 ShashkaPRO King Kong — omad! Rus shashkasi: t.me/DraughtsPRObot' : '👹 ShashkaPRO Monster — omad! Rus shashkasi: t.me/DraughtsPRObot' }); }
       if (o.state) { if (o.state.status && o.state.status !== 'started' && o.state.status !== 'created') onEnd(o.state); else think(o.state); }
     } else if (o.type === 'gameState') {
+      try { if (HOOK.state) HOOK.state(G, o); } catch (e) { log('efir', e.message); }
       if (o.status && o.status !== 'started' && o.status !== 'created') onEnd(o); else think(o);
     }
   }, () => { delete ST.games[id]; });
 }
 
 // ---------- hodisalar va chaqiruvlar
+let EVS = null, GEN = 0;
 function events() {
-  stream('/api/stream/event', async o => {
+  const gen = GEN;
+  EVS = stream('/api/stream/event', async o => {
     if (o.type === 'challenge') {
       const c = o.challenge || {}, v = c.variant && c.variant.key, sp = c.speed;
       if (c.challenger && ST.me && String(c.challenger.id).toLowerCase() === ST.me) return;   // o'zimizning chaqiruvimiz
       let why = null;
       if (v !== 'russian') why = 'variant';
       else if (sp === 'correspondence') why = 'timeControl';
-      else if (Object.keys(ST.games).length >= MAX_GAMES) why = 'later';
+      else if (Object.keys(ST.games).length >= MAX_GAMES || (HOOK.busy && HOOK.busy())) why = 'later';
       if (why) { post('/api/challenge/' + c.id + '/decline', { reason: why }); log('chaqiruv rad etildi', c.id, why); }
       else { const x = await post('/api/challenge/' + c.id + '/accept'); log('chaqiruv qabul qilindi', c.id, c.challenger && c.challenger.name, x.s); }
+    } else if (/challenge(Declined|Canceled)/.test(String(o.type))) { try { if (HOOK.declined) HOOK.declined(o.challenge || {}); } catch (e) {}
     } else if (o.type === 'gameStart') {
       playGame(o.game && (o.game.id || o.game.gameId));
     }
-  }, async () => { await sleep(5000); events(); });
+  }, async () => { await sleep(5000); if (gen === GEN && TOKEN) events(); });
 }
 async function autoChallenge() {
   if (process.env.LIDRAUGHTS_AUTO !== '1') return;
@@ -560,12 +622,12 @@ async function start() {
   await sleep(2500);   // server qayta yonganda davom etayotgan o'yinga tezroq qaytamiz (dvigatel build paytida kompilyatsiya qilinadi)
   const a = await get('/api/account');
   if (a.s !== 200 || !a.j) { log('token xato yoki lidraughts javob bermadi:', a.s); ST.on = false; return; }
-  ST.me = String(a.j.id || a.j.username || '').toLowerCase();
+  ST.me = String(a.j.id || a.j.username || '').toLowerCase(); ST.name = String(a.j.username || a.j.id || '');
   log('ulandi:', a.j.username, a.j.title ? '(' + a.j.title + ')' : '');
   events();
-  resume(); setInterval(resume, 60000).unref();
-  (async () => { const tg = String(process.env.LIDRAUGHTS_TARGETS || 'RipeCherry,Adder,coletteBOT').split(',').map(x => x.trim()).filter(Boolean); for (const t of tg) { await learnBot(t); await sleep(3000); } })();   // server qayta yonganda davom etayotgan o'yinlarga qaytamiz
-  autoChallenge();
+  resume(); if (!start.iv) { start.iv = setInterval(() => { if (TOKEN && ST.on) resume(); }, 60000); start.iv.unref(); }
+  if (!DGMODE) (async () => { const tg = String(process.env.LIDRAUGHTS_TARGETS || 'RipeCherry,Adder,coletteBOT').split(',').map(x => x.trim()).filter(Boolean); for (const t of tg) { await learnBot(t); await sleep(3000); } })();   // server qayta yonganda davom etayotgan o'yinlarga qaytamiz
+  if (!start.au) { start.au = 1; autoChallenge(); }
   // Render bepul tarifida server uxlab qolmasligi uchun (bot onlayn tursin)
   const base = process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '';
   if (base) setInterval(() => { try { https.get(base.replace(/\/$/, '') + '/api/auth/config', r => r.resume()).on('error', () => {}); } catch (e) {} }, 10 * 60 * 1000).unref();
@@ -606,10 +668,20 @@ async function importOld(max) {
   st.save(); log('🌐 eski o‘yinlar yuklandi:', add, '(ko‘rildi', seen + ')');
   return { add, seen };
 }
-function status() { return { on: ST.on, me: ST.me, games: Object.values(ST.games).map(g => ({ id: g.id, opp: g.opp, color: g.color })), results: ST.results.slice(0, 20), log: ST.log.slice(0, 30) }; }
+function status() { return { on: ST.on, me: ST.me, name: ST.name || ST.me, games: Object.values(ST.games).map(g => ({ id: g.id, opp: g.opp, color: g.color })), results: ST.results.slice(0, 20), log: ST.log.slice(0, 30) }; }
 async function challenge(user, tc, rated) {
   const [lim, inc] = String(tc || '3+2').split('+').map(Number);
   return post('/api/challenge/' + encodeURIComponent(user), { rated: rated ? 'true' : 'false', 'clock.limit': String(Math.round((Number.isFinite(lim) ? lim : 3) * 60)), 'clock.increment': String(inc || 0), variant: 'russian', color: 'random' });
 }
+// kalit panelda kiritildi: hisob tekshiriladi va qayta ulanadi
+async function setToken(t) {
+  GEN++; try { if (EVS) EVS.destroy(); } catch (e) {} EVS = null; ST.on = false; ST.me = null; TOKEN = String(t || '');
+  if (!TOKEN) return { ok: true };
+  const a = await get('/api/account');
+  if (a.s !== 200 || !a.j) { TOKEN = ''; return { error: a.s === 401 ? 'Kalit noto‘g‘ri yoki o‘chirilgan' : 'Lidraughts javob bermadi (' + a.s + ')' }; }
+  if (a.j.title !== 'BOT') { TOKEN = ''; return { error: '«' + a.j.username + '» bot hisobi emas' }; }
+  await start(); return { ok: true, me: a.j.username };
+}
+async function online(name) { const x = await get('/api/users/status?ids=' + encodeURIComponent(name)); return x.s === 200 && Array.isArray(x.j) ? x.j.some(u => u.online && String(u.id || u.name).toLowerCase() === String(name).toLowerCase()) : null; }
 start();
-module.exports = { status, challenge, importOld, _t: { kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };
+module.exports = { HOOK, setToken, online, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.keys(ST.games).length, status, challenge, importOld, _t: { kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };

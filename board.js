@@ -1238,9 +1238,11 @@
       }
       s += '</div>';
       var dragonPanel = g && g.workshop ? ov.querySelector('#dwRoot') : null;
+      var dpAct = dragonPanel && dragonPanel.contains(document.activeElement) ? document.activeElement : null;   // yozilayotgan katak qayta chizishda uzilmasin
       if (dragonPanel) dragonPanel.remove();
       ov.innerHTML = s;
       if (dragonPanel) (ov.querySelector('#dwSlot') || ov).appendChild(dragonPanel);
+      if (dpAct) try { dpAct.focus({ preventScroll: true }); } catch (e) {}
       function on(id, f) { var el = ov.querySelector(id); if (el) el.onclick = f; }
       on('#bdX', function () { ov.remove(); if (g && g.onClose) try { g.onClose(); } catch (e) {} });
       on('#bd0', function () { go(0); }); on('#bd1', function () { go(cur - 1); });
