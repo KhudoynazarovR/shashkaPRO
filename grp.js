@@ -209,7 +209,7 @@ async function onCallback(q) {
   if (d[1] === 'v') {   // 🗳 ovoz
     const room = R && R.get(d[2]); learnCi(G.msgOf(d[2]), q);
     if (!room || room.finished || !room.white || !room.black) return answer(q, 'Ovoz berish yopilgan'), true;
-    if ((room.plies || 0) >= 20) return answer(q, '⌛ Ovoz berish 10-yurishgacha edi'), true;
+    if ((room.plies || 0) >= 20 || (room.gamesTotal > 1 && room.played)) return answer(q, '⌛ Ovoz berish 10-yurishgacha edi'), true;
     if (room.white.uid === uid || room.black.uid === uid) return answer(q, 'O‘yinchilar ovoz bera olmaydi 🙂'), true;
     if (!store.users()[uid]) return answer(q, 'Avval @DraughtsPRObot ni ochib ro‘yxatdan o‘ting — keyin ovoz bera olasiz', true), true;
     room.votes = room.votes || {}; room.votes[uid] = d[3] === 'b' ? 'b' : 'w';

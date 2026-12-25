@@ -121,14 +121,14 @@
       var on = st.rmOk && st.finished && st.white && st.black && st.color && st.color !== "spectator";
       var key = on ? String(roomId) + '|' + (st.moves || []).length + '|' + (st.winner || '') : '';
       if (!on) { if (RM.el) { RM.el.remove(); RM.el = null; } if (RM.t) { clearInterval(RM.t); RM.t = null; } RM.key = ''; return; }
-      if (RM.key !== key) { RM.key = key; RM.end = Date.now() + 10000; RM.done = false; RM.hid = false; }
+      if (RM.key !== key) { RM.key = key; RM.end = Date.now() + (st.gamesTotal > 1 ? 60000 : 10000); RM.done = false; RM.hid = false; }
       if (RM.hid) return;
       if (!RM.el) {
         RM.el = document.createElement('div'); RM.el.id = 'rcRm';
         RM.el.style.cssText = 'position:fixed;inset:0;z-index:' + (ctx.z || 2147481000) + ';background:rgba(5,4,20,.55);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box';
         document.body.appendChild(RM.el);
       }
-      var me = st.color, op = me === 'white' ? 'black' : 'white', win = st.winner, dr = win === 'draw' || !win, iw = win === me;
+      var me = st.color, op = me === 'white' ? 'black' : 'white', mt = st.gamesTotal > 1 && st.seriesScore, mf = function (x) { return String(x || 0).replace('.', ','); }, win = mt ? (mt.white > mt.black ? 'white' : mt.black > mt.white ? 'black' : 'draw') : st.winner, dr = win === 'draw' || !win, iw = win === me;
       var nm = function (c) { return String(st[c] || '').replace(/[<>&"]/g, ''); };
       var ini = function (c) { var m0 = nm(c).match(/[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ0-9]/); return (m0 ? m0[0] : (Array.from(nm(c))[0] || '?')).toUpperCase(); };
       var avH = function (c) { var inf = c === 'white' ? st.wInfo : st.bInfo, w = !dr && win === c, bd = 'width:66px;height:66px;margin:0 auto;border-radius:50%;position:relative;border:3px solid ' + (w ? '#ffd34d;box-shadow:0 0 16px rgba(255,211,77,.5)' : '#2f3a5c') + ';';
@@ -137,6 +137,7 @@
       var ed = st.eloD, elH = function (c) { if (!ed || ed[c] == null) return '<div style="font-size:12px;margin-top:3px;opacity:.5">' + (st.unrated ? 'reytingsiz' : '…') + '</div>'; var d = ed[c], nw = c === 'white' ? ed.we : ed.be, q = ctx.prov && (c === 'white' ? ed.wp : ed.bp) ? '?' : ''; return '<div style="font-size:13px;margin-top:3px;opacity:.9">' + (nw ? (nw - d) + ' → ' : '') + '<b style="color:' + (d >= 0 ? '#7ee08a' : '#ff8a8a') + '">' + (nw ? nw + q + ' ' : '') + '(' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + ')</b></div>'; };
       var pl = function (c) { return '<div style="width:140px">' + avH(c) + '<div style="font-size:14px;margin-top:7px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (c === me ? nm(c) + ' (siz)' : nm(c)) + '</div>' + elH(c) + '</div>'; };
       var R = st.reason, why = dr ? (R === 'agreed' ? 'Kelishilgan durang' : R === 'abort' ? 'O‘yin bekor qilindi' : 'Durang') : R === 'timeout' ? (iw ? 'Raqib vaqti tugadi' : 'Vaqtingiz tugadi') : R === 'resign' ? (iw ? 'Raqib taslim bo‘ldi' : 'Siz taslim bo‘ldingiz') : R === 'abandon' ? (iw ? 'Raqib o‘yindan chiqib ketdi' : 'Siz o‘yindan chiqib ketdingiz') : R === 'noshow' ? 'Birinchi yurish qilinmadi' : (iw ? 'Raqibning yurishi qolmadi' : 'Yurishingiz qolmadi');
+      if (mt) why = 'Match tugadi · ' + st.played + ' o‘yin';
       why += st.tc ? ' · ' + st.tc : '';
       var hd = dr ? 'radial-gradient(circle at 50% 0,#7a641f 0,#3b3214 55%,#141b2e 100%)' : iw ? 'radial-gradient(circle at 50% 0,#3d7a1f 0,#1f3b14 55%,#141b2e 100%)' : 'radial-gradient(circle at 50% 0,#7a1f2a 0,#3b141b 55%,#141b2e 100%)';
       var h2 = '', H = st.h2h;
@@ -155,7 +156,7 @@
       var sm = '<div style="display:flex;gap:8px;margin:0 0 14px"><button data-rm="an" style="' + ss + '">' + (ctx.anText || '🔍 Tahlil') + '</button>' + (iw && window.spShareCard ? '<button data-rm="sh" style="' + ss + '">📸 Ulashish</button>' : '') + '</div>';
       var h = '<div style="width:100%;max-width:420px;background:#141b2e;border-radius:24px;text-align:center;overflow:hidden;color:#fff;font-family:Roboto,system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)">' +
         '<div style="padding:20px 16px 16px;background:' + hd + '"><div style="font-size:40px;line-height:1">' + (dr ? '🤝' : iw ? '🏆' : '😔') + '</div><div style="font-size:28px;font-weight:900;margin-top:6px;color:' + (dr ? '#ffe08a' : iw ? '#fff' : '#ffb3b3') + '">' + (dr ? 'Durang' : iw ? 'G‘alaba!' : 'Mag‘lubiyat') + '</div><div style="font-size:14px;opacity:.78;margin-top:4px">' + why + '</div></div>' +
-        '<div style="padding:4px 16px 0"><div style="display:flex;justify-content:space-around;align-items:flex-start;padding:14px 0 4px">' + pl(me) + '<div style="font-size:' + (dr ? 24 : 30) + 'px;font-weight:900;padding-top:18px;letter-spacing:1px;white-space:nowrap">' + (dr ? '½ : ½' : iw ? '1 : 0' : '0 : 1') + '</div>' + pl(op) + '</div>' + h2 +
+        '<div style="padding:4px 16px 0"><div style="display:flex;justify-content:space-around;align-items:flex-start;padding:14px 0 4px">' + pl(me) + '<div style="font-size:' + (dr ? 24 : 30) + 'px;font-weight:900;padding-top:18px;letter-spacing:1px;white-space:nowrap">' + (mt ? mf(mt[me]) + ' : ' + mf(mt[op]) : dr ? '½ : ½' : iw ? '1 : 0' : '0 : 1') + '</div>' + pl(op) + '</div>' + h2 +
         (msg ? '<div style="font-size:15px;margin:12px 0 0">' + msg + '</div>' : '') +
         '<div style="display:flex;gap:10px;margin:14px 0 10px">' + b1 + b2 + '</div>' + sm + '</div>' +
         '<div style="height:6px;background:#2a3147"><i id="rcRmBar" style="display:block;height:100%;background:#4f7dff;width:100%"></i></div></div>';
@@ -174,8 +175,8 @@
       }
       if (!RM.t) RM.t = setInterval(function () {
         if (!RM.el) { clearInterval(RM.t); RM.t = null; return; }
-        var left = Math.max(0, RM.end - Date.now()), bar = document.getElementById('rcRmBar'); if (bar) bar.style.width = (left / 100) + '%';
-        var st = ctx.st(); if (left <= 0 && !RM.done && st.finished && st.rematch !== 'done') { RM.done = true; if (st.rematch) ctx.send({ type: ctx.pre + "RematchNo", roomId: ctx.id(), id: ctx.id() }); ctx.leave(); }
+        var st = ctx.st(), left = Math.max(0, RM.end - Date.now()), bar = document.getElementById('rcRmBar'); if (bar) bar.style.width = (left / (st.gamesTotal > 1 ? 600 : 100)) + '%';
+        if (left <= 0 && !RM.done && st.finished && st.rematch !== 'done') { RM.done = true; if (st.rematch) ctx.send({ type: ctx.pre + "RematchNo", roomId: ctx.id(), id: ctx.id() }); ctx.leave(); }
       }, 100);
     }
   }
