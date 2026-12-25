@@ -274,30 +274,43 @@ function clubOfIn(uid, ids) { for (const id of ids) { const c = clubs.get(id); i
 function nameOf(id) { const c = clubs.get(id); return c ? c.name : '?'; }
 function eloOf(id) { const c = clubs.get(id); return c ? (c.elo || 1000) : 1000; }
 
-// 🏆 klub reytingi: hamma 1000 dan boshlaydi. Turnir tugagach klublar juft-juft solishtiriladi (Elo).
-// rows: [{ id, avg, n }] — avg: eng yaxshi 5 a'zoning o'rtacha ochkosi, n: qatnashgan a'zo soni
+// 🏆 klub reytingi: hamma 1000 dan boshlaydi, har rasmiy turnirdan keyin o'rniga qarab ball qo'shiladi.
+// Ball hech qachon kamaymaydi va oy boshida nolga qaytmaydi.
+const PLACE_PTS = [200, 100, 50, 20, 20], REST_PTS = 10;
+const placePts = i => i < PLACE_PTS.length ? PLACE_PTS[i] : REST_PTS;
+// Rasmiy: tizim yoki admin ochgan turnir (klub admini ochganida ball yo'q — sun'iy yig'ib olinmasin)
+const official = t => !!t && (String(t.creatorUid) === 'sys' || isEnvAdm(t.creatorUid));
+// rows: [{ id, score }] — jadval tartibida (1-o'rin birinchi). Ochko olmaganlar va botlar klubi o'rin egallamaydi.
 function rate(rows) {
-  const A = (rows || []).filter(r => clubs.get(r.id) && (r.n || 0) >= 2);   // kamida 2 a'zo chiqqan klublar
+  const A = (rows || []).filter(r => r && r.id !== SYS && clubs.get(r.id) && (Number(r.score) || 0) > 0);
   if (A.length < 2) return [];
-  const out = [];
-  for (const r of A) {
-    const c = clubs.get(r.id), Ra = c.elo || 1000, K = (c.tn || 0) < 5 ? 40 : 20;   // dastlabki 5 turnir — tezroq
-    let d = 0;
-    for (const o of A) {
-      if (o.id === r.id) continue;
-      const Rb = clubs.get(o.id).elo || 1000, tot = (r.avg || 0) + (o.avg || 0);
-      const S = tot > 0 ? (r.avg || 0) / tot : 0.5;                      // haqiqiy natija
-      const E = 1 / (1 + Math.pow(10, (Rb - Ra) / 1200));                // kutilgan natija (arenada ochko nisbati 0.4–0.6 atrofida bo'lgani uchun yumshoq shkala)
-      d += K * (S - E);
-    }
-    out.push({ id: r.id, name: c.name, before: Ra, d: Math.max(-50, Math.min(50, Math.round(d))) });
-  }
-  for (const o of out) { const c = clubs.get(o.id); c.elo = Math.max(100, (c.elo || 1000) + o.d); c.tn = (c.tn || 0) + 1; o.after = c.elo; }
+  const out = A.map((r, i) => {
+    const c = clubs.get(r.id), before = c.elo || 1000, d = placePts(i);
+    c.elo = before + d; c.tn = (c.tn || 0) + 1;
+    return { id: r.id, reg: c.reg || '', name: c.name, place: i + 1, before, d, after: c.elo };
+  });
   save();
   return out;
+}
+// 🏳️ viloyatlar kubogi: regStandings natijasi viloyat klublariga yoziladi
+function rateRegions(regs) {
+  ensureRegions();
+  const A = (regs || []).filter(r => r && r.r !== 'Chet el' && (Number(r.score) || 0) > 0).map(r => ({ id: regSlug(r.r), score: r.score }));
+  const out = rate(A);
+  if (out.length) { const w = clubs.get(out[0].id); w.tw = (w.tw || 0) + 1; }
+  return out;
+}
+// 📊 Reyting oynasi: klublar (reg = false) yoki viloyatlar (reg = true)
+function board(uid, reg) {
+  ensureRegions();
+  const u = String(uid), L = [...clubs.values()].filter(c => c.id !== SYS && isReg(c) === !!reg)
+    .sort((a, b) => (b.elo || 1000) - (a.elo || 1000) || (b.tw || 0) - (a.tw || 0) || b.members.size - a.members.size || String(a.name).localeCompare(String(b.name)));
+  const row = c => ({ id: c.id, club: 1, name: String(c.name || '').replace(/^🏳️\s*/u, ''), r: c.elo || 1000, n: c.members.size, tw: c.tw || 0, hasImg: !!c.img, iv: c.imgAt || 0 });
+  const mi = L.findIndex(c => c.members.has(u));
+  return { list: L.slice(0, 100).map(row), total: L.length, me: mi < 0 ? null : { pos: mi + 1, ...row(L[mi]) } };
 }
 function award(cs) {
   cs.forEach((x, i) => { const c = clubs.get(x.id); if (!c) return; c.pts = (c.pts || 0) + x.score; if (i === 0 && x.score > 0) c.tw = (c.tw || 0) + 1; });
   save();
 }
-module.exports = { list, one, imgOf, act, check, inAny, clubOfIn, nameOf, eloOf, award, rate, syncRegion, syncAllRegions, SYS, sysBots: () => SYS_BOTS.map(b => b[0]) };
+module.exports = { list, one, imgOf, act, check, inAny, clubOfIn, nameOf, eloOf, award, rate, rateRegions, official, board, syncRegion, syncAllRegions, SYS, sysBots: () => SYS_BOTS.map(b => b[0]) };
