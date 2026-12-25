@@ -1,16 +1,23 @@
 "use strict";
-/* dragonai.js — DragonBOT dvigateli (engine/dragon.c) bilan ko'prik.
-   Baholash Skifi 0.39 jadvallariga asoslangan, qidiruv — alfa-beta + xesh + urishlar qidiruvi.
+/* dragonai.js — DragonBOT dvigateli bilan ko'prik.
+   Asosiysi engine/dragon2.c (2-avlod: bitli doska, chuqur qidiruv, partiyalardan o'rgatilgan baho dragon2.w, ichida 5 donali baza tb5.wld).
+   U yig'ilmasa yoki ketma-ket xato bersa, eski engine/dragon.c ga o'zi qaytadi (baholari bir xil o'lchovda: 200 = dona, oq nuqtai nazaridan).
    Interfeys kestoai.js bilan bir xil: move({ board, side, time }, cb) → { from, to, jumps, ev, ms }.
    Keyinchalik Kolisto dvigateliga o'tilsa, faqat shu fayl ichi o'zgaradi. */
 const { spawn, execFile } = require("child_process");
 const fs = require("fs"), path = require("path");
 const DIR = path.join(__dirname, "engine");
-const BIN = process.env.DRAGON_BIN || path.join(DIR, "dragon-book-v2.bin");
+const ENGINES = process.env.DRAGON_BIN ? [{ bin: process.env.DRAGON_BIN, src: path.join(DIR, "dragon.c") }] : [
+  { v: 2, bin: path.join(DIR, "dragon2.bin"), src: path.join(DIR, "dragon2.c"), flags: ["-march=native"] },
+  { v: 1, bin: path.join(DIR, "dragon-book-v2.bin"), src: path.join(DIR, "dragon.c") }];
+let EI = 0, BIN = ENGINES[0].bin, SRC = ENGINES[0].src, fails = 0;
 const BOOK_PROTOCOL = !process.env.DRAGON_BIN || process.env.DRAGON_BOOK_PROTOCOL === "1";
 const Opening = require("./dragonbook");
-const SRC = path.join(DIR, "dragon.c");
+const TBF = path.join(DIR, "tb5.wld"), TBSIZE = 93555150;
+let KITOB = {}; try { KITOB = JSON.parse(fs.readFileSync(path.join(DIR, "dragon2-kitob.json"), "utf8")); } catch (e) {}   // sarmat777, coletteBOT, Adder yurishlari
+const LINE = /^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+){0,3}$/;
 
+let reload = false;
 let ready = false, child = null, buf = "", cur = null, queue = [], trainingChild=null;
 const TRAIN_TOKEN=Symbol('internal Dragon training');
 const ENG = { ms: 0, n: 0, qmax: 0 };
@@ -33,7 +40,7 @@ function spawnEngine() {
     let i;
     while ((i = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (cur && /^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+){0,2}$/.test(line)) finish(null, line.split(" ").map(Number));
+      if (cur && LINE.test(line)) finish(null, line.split(" ").map(Number));
     }
   });
 }
@@ -42,7 +49,10 @@ function finish(err, val) {
   const c = cur; cur = null; clearTimeout(c.tm);
   if (c.t0) { ENG.ms += Date.now() - c.t0; ENG.n++; }
   if (err && child) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} }
+  fails = err ? fails + 1 : 0;
+  if (fails >= 3 && ready && EI + 1 < ENGINES.length) { console.log("[Dragon] dvigatel ketma-ket xato berdi:", err); ready = false; setTimeout(() => useEngine(EI + 1), 0); }
   c.cb(err, val);
+  if (!cur && reload && child) { const o = child; child = null; reload = false; try { o.kill("SIGKILL"); } catch (e) {} }   // yangi baza fayli keyingi yurishda ulanadi
   next();
 }
 function next() {
@@ -75,7 +85,7 @@ function runTraining(input,secs,cb){
     if(settled)return;buffer+=d;if(buffer.length>65536)return finishTraining('bad output');
     const nl=buffer.indexOf('\n');if(nl<0)return;
     const line=buffer.slice(0,nl).trim();
-    if(!/^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+){0,2}$/.test(line))return finishTraining('bad output');
+    if(!LINE.test(line))return finishTraining('bad output');
     finishTraining(null,line.split(' ').map(Number));
   });
   timer=setTimeout(()=>finishTraining('timeout'),(secs+8)*1000);
@@ -113,11 +123,12 @@ function move(j, cb) {
   if(!training&&trainingChild)trainingChild.cancel();
   let profile=null;
   if (!j.workshop && j.eng === 'dragon' && typeof j.dragonMode === 'string') {
-    const defaults={Bullet:[12,250],Blits:[18,300],Rapid:[24,500],Klassik:[30,1000]};
+    const defaults={Bullet:[40,250],Blits:[44,300],Rapid:[50,500],Klassik:[60,1000]};
     if (Object.prototype.hasOwnProperty.call(defaults,j.dragonMode)) {
       const d=defaults[j.dragonMode];
       let saved={}; try { saved=require('./dragonlearn').db().profiles?.[j.dragonMode]||{}; } catch(e){}
       profile=Object.assign({depth:d[0],reserve:d[1],adaptive:true,base:true},saved);
+      if(saved.v!==2)profile.depth=d[0];   // eski dvigatel uchun saqlangan chuqurlik yangisiga to'g'ri kelmaydi
     }
   }
   const done=cb; cb=r=>{try{require('./dragonlearn').record(j,r);}catch(e){} done(r);};
@@ -141,6 +152,7 @@ function move(j, cb) {
     if (hit) return cb(hit);
   }
   if (!j.workshop) { try { const t=require('./dragonlearn').pick(j); if(t)return cb(t); } catch(e){} }
+  if(ENGINES[EI].v===2&&Opening.options(j)){const e=KITOB[b.map(v=>v+2).join("")+(side>0?"w":"b")];if(e){const q=e[0].split("-").map(Number),m=require("./kkrules.js").moves(b,side).find(m=>m.from===q[0]&&m.path.join()===q.slice(1).join());if(m)return cb({from:m.from,to:m.to,jumps:m.caps.length,ev:null,ms:0,book:1,bookSource:"bots",path:m.path,caps:m.caps});}}
   let hint=null;
   if(Opening.options(j)){try{const hit=Opening.pick(b,side,j);if(hit)return cb(hit);hint=Opening.hint(b,side);}catch(e){console.log('[Dragon opening]',e.message);}}
   if (queue.length >= 12) return cb({ error: "busy", code: 429 });
@@ -152,14 +164,16 @@ function move(j, cb) {
     secs=Math.min(secs,available,budget);
   }
   const t0=Date.now();
-  const depth = Number.isInteger(j.maxDepth) ? Math.max(1, Math.min(40, j.maxDepth)) : profile ? Math.max(1,Math.min(40,Number(profile.depth)||40)) : 40;
+  const depth = Number.isInteger(j.maxDepth) ? Math.max(1, Math.min(60, j.maxDepth)) : profile ? Math.max(1,Math.min(60,Number(profile.depth)||60)) : 60;
   const hintCmd=BOOK_PROTOCOL ? "7 "+(hint?hintIndex(hint.from)*32+hintIndex(hint.to):-1)+"\n" : "";
-  (training?runTraining:run)(((newGame(b)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + depth + "\n" + encode(b, side, secs), secs, (err, v) => {
+  (training?runTraining:run)(((newGame(b)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + (ENGINES[EI].v === 2 ? depth : Math.min(40, depth)) + "\n" + encode(b, side, secs), secs, (err, v) => {
     if (err) return cb({ error: err, code: 500 });
     const from = v[1] * 8 + (7 - v[0]), to = v[3] * 8 + (7 - v[2]);
-    if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || from === to) return cb({ error: "nomove", code: 500 });
+    if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || (from === to && !(v[4] > 0))) return cb({ error: "nomove", code: 500 });
     const out={from,to,jumps:v[4],ev:v.length>5?v[5]:null,depth:v.length>6?v[6]:null,ms:Date.now()-t0};
-    const legal=require("./kkrules.js").moves(b,side).filter(m=>m.from===from&&m.to===to&&m.caps.length===out.jumps);
+    let legal=require("./kkrules.js").moves(b,side).filter(m=>m.from===from&&m.to===to&&m.caps.length===out.jumps);
+    // bir joydan bir joyga har xil yo'l bilan urish: dvigatel aynan qaysi donalarni urganini aytadi (32 bit)
+    if(legal.length>1&&v.length>7)legal=legal.filter(m=>m.caps.reduce((x,c)=>(x|1<<((7-(c>>3))*4+((c&7)>>1)))>>>0,0)===v[7]).slice(0,1);
     if(legal.length!==1)return cb({error:"illegal_or_ambiguous_move",code:422});
     out.path=legal[0].path;out.caps=legal[0].caps;cb(out);
   });
@@ -169,24 +183,40 @@ function selfTest() {
   const b = Array(64).fill(0);
   for (let i = 0; i < 64; i++) { const r = i >> 3, c = i & 7; if ((r + c) % 2 === 1) { if (r < 3) b[i] = -1; else if (r > 4) b[i] = 1; } }
   ready = true;
-  move({ board: b, side: 1, time: 0.3 }, w => {
-    move({ board: b, side: -1, time: 0.3 }, k => {
+  move({ board: b, side: 1, time: 0.3, workshop: true }, w => {
+    move({ board: b, side: -1, time: 0.3, workshop: true }, k => {
       const okW = w.from != null && (w.from >> 3) === 5 && (w.to >> 3) === 4;
       const okB = k.from != null && (k.from >> 3) === 2 && (k.to >> 3) === 3;
       ready = okW && okB;
-      console.log(ready ? "[Dragon] tayyor" : "[Dragon] orientatsiya mos kelmadi, o'chirildi", JSON.stringify([w, k]));
+      if (!ready && EI + 1 < ENGINES.length) { console.log("[Dragon] sinovdan o'tmadi, eski dvigatelga o'tiladi", JSON.stringify([w, k])); return useEngine(EI + 1); }
+      if (ready && ENGINES[EI].v === 2) makeTb();
+      console.log(ready ? "[Dragon] tayyor (" + (ENGINES[EI].v || "?") + "-avlod)" : "[Dragon] orientatsiya mos kelmadi, o'chirildi", JSON.stringify([w, k]));
     });
   });
 }
+function failed(why) { console.log("[Dragon]", why, path.basename(SRC)); if (EI + 1 < ENGINES.length) useEngine(EI + 1); }
+function useEngine(i) { EI = i; BIN = ENGINES[i].bin; SRC = ENGINES[i].src; fails = 0; if (child) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} } build(); }
+// endshpil bazasining qidiruv uchun ixcham nusxasi: bir marta, past ustuvorlikda, alohida jarayonda. Bo'lmasa ham dvigatel ishlayveradi
+function makeTb() {
+  try { if (fs.statSync(TBF).size === TBSIZE) return; } catch (e) {}
+  const ch = execFile(process.execPath, [path.join(DIR, "mktb5.js"), TBF], { timeout: 600000 }, err => {
+    if (err) return console.log("[Dragon] baza nusxasi tayyorlanmadi:", String(err.message).slice(0, 200));
+    console.log("[Dragon] qidiruv bazasi tayyor (≤5 dona)");
+    if (child && !cur) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} } else reload = true;
+  });
+  try { require("os").setPriority(ch.pid, 19); } catch (e) {}
+}
 function build() {
-  if (!fs.existsSync(SRC)) return console.log("[Dragon] engine/dragon.c yo'q");
+  if (!fs.existsSync(SRC)) return failed("manba yo'q");
   if (fresh()) return selfTest();
   console.log("[Dragon] kompilyatsiya boshlandi...");
-  const CCS = [process.env.CC, "gcc", "clang", "cc"].filter(Boolean);
+  const FL = ENGINES[EI].flags || [], T = BIN + ".part";
+  const CCS = []; for (const cc of [process.env.CC, "gcc", "clang", "cc"].filter(Boolean)) { if (FL.length) CCS.push([cc, FL]); CCS.push([cc, []]); }
   (function tryCc(i) {
-    if (i >= CCS.length) return console.log("[Dragon] kompilyator topilmadi (gcc/clang)");
-    execFile(CCS[i], ["-O3", "-w", "-o", BIN, SRC, "-lm"], { cwd: DIR, timeout: 240000 }, err => {
-      if (err) { if (err.code === "ENOENT") return tryCc(i + 1); return console.log("[Dragon] kompilyatsiya bo'lmadi:", String(err.message).slice(0, 200)); }
+    if (i >= CCS.length) return failed("kompilyatsiya bo'lmadi (gcc/clang)");
+    execFile(CCS[i][0], ["-O3", ...CCS[i][1], "-w", "-o", T, SRC, "-lm"], { cwd: DIR, timeout: 240000 }, err => {
+      if (err) { if (err.code !== "ENOENT") console.log("[Dragon] kompilyatsiya:", String(err.message).slice(0, 200)); return tryCc(i + 1); }
+      try { fs.renameSync(T, BIN); } catch (e) { return failed(e.message); }
       selfTest();
     });
   })(0);
@@ -197,6 +227,7 @@ module.exports = {
   move,
   trainMove:(j,cb)=>BOOK_PROTOCOL?move({...j,bookTrain:TRAIN_TOKEN},cb):cb({error:'training protocol unavailable'}),
   isReady: () => ready,
+  version: () => ENGINES[EI].v || 0,
   load: () => (cur ? 1 : 0) + queue.length,
   engStat: () => { const o = Object.assign({}, ENG, { q: queue.length, pid: child ? child.pid : 0 }); ENG.ms = ENG.n = ENG.qmax = 0; return o; }
 };

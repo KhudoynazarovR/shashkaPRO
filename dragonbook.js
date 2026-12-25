@@ -63,7 +63,7 @@ function state(){
  const o=d.dragonOpening;
  if(o.seedVersion!==1){let n=0;for(const [s,side,a,b] of NATIVE_SEEDS){const board=seedBoard(s),k=key(board,side),e=validated({b:board,s:side},seedReply(a),seedReply(b));if(e&&!o.entries[k]){e.seed=true;o.entries[k]=e;n++;}}o.seedVersion=1;if(n&&store().isReady())store().save();}
  // A changed native evaluator/rule generator invalidates the old score, not the saved theory.
- if(o.engineRevision!==2){for(const e of Object.values(o.entries))e.suspect=true;o.retry={};o.engineRevision=2;if(store().isReady())store().save();}
+ if(o.engineRevision!==3){for(const e of Object.values(o.entries))e.suspect=true;o.retry={};o.engineRevision=3;if(store().isReady())store().save();}
  o.attempts||={};
  return o;
 }
@@ -114,9 +114,9 @@ async function train(E,manual=false){
  const [k,n]=q;working=true;
  try{
    const deep=!!d.entries[k]||manual||!!d.attempts[k];
-   const a=await engineCall(E,n,deep?3:1.2,deep?24:18);
+   const a=await engineCall(E,n,deep?3:1.2,deep?50:40);
    if(a?.error==='training_preempted'||E.load())return {skip:'live game'};
-   const b=await engineCall(E,n,deep?6:2.5,deep?32:24);
+   const b=await engineCall(E,n,deep?6:2.5,deep?60:50);
    if(b?.error==='training_preempted')return {skip:'live game'};
    d.checks++;lastRun=Date.now();
    const entry=validated(n,a,b);

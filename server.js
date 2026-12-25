@@ -503,6 +503,7 @@ function handleReq(req, res) {
       players: clients.size,
       matches: matches.size,
       waiting: waiting.size,
+      dragon: dragonVer(),
       rooms: roomsApi.rooms.size
     }));
   }
@@ -843,6 +844,9 @@ wss.on("connection", (ws, req) => {
   ws.on("error", () => {});
 });
 
+// 🐉 Dragon dvigateli server yonganda oldindan yig'iladi — birinchi o'yinchi kutmasin. /health: 2 — yangi, 1 — zaxira, 0 — tayyor emas
+function dragonVer() { const m = require.cache[path.join(__dirname, "dragonai.js")]; try { return m && m.exports.isReady() ? m.exports.version() : 0; } catch (e) { return 0; } }
+if (process.env.DRAGON_WARM !== "0") setTimeout(() => { try { require("./dragonai.js"); } catch (e) { console.log("[Dragon]", e.message); } }, 8000).unref();
 server.listen(PORT, HOST, () => {
   console.log("");
   console.log("================================");
