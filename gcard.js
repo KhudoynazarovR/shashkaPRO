@@ -35,17 +35,20 @@ function boardOf(room) {   // yurishlarni qayta o'ynab joriy pozitsiya
   }
   return b;
 }
+const MT = require('./roommatch.js');
 const NUM = { w: 1, b: 2, W: 3, B: 4 };
 function info(room, from) {
   const w = room && room.white ? room.white.name : null, k = room && room.black ? room.black.name : null;
-  const st = !room || !w || !k ? 'wait' : room.finished ? 'over' : 'live';
-  let win = null; if (st === 'over') win = room.winner === 'white' ? w : room.winner === 'black' ? k : null;
+  const mt = !!(w && k) && MT.isMatch(room), gap = mt && MT.pending(room);   // match: bitta karta, hisob yangilanib boradi
+  const st = !room || !w || !k ? 'wait' : room.finished && !gap ? 'over' : 'live';
+  const wr = room && (mt ? MT.leader(room) : room.winner);
+  let win = null; if (st === 'over') win = wr === 'white' ? w : wr === 'black' ? k : null;
   let v = 0; if (room && room.members) for (const id of room.members) { if (!(room.white && room.white.clientId === id) && !(room.black && room.black.clientId === id)) v++; }
-  return { w, k, st, win, v, tc: room ? room.tc : '', turn: room ? room.turn : 'white', n: room ? Math.ceil((room.plies || 0) / 2) : 0, from };
+  return { w, k, st, win, v, tc: room ? room.tc : '', turn: room ? room.turn : 'white', n: room ? Math.ceil((room.plies || 0) / 2) : 0, from, gap, mt: mt ? MT.title(room) : '', sc: mt ? MT.num(MT.pts(room, room.white)) + ' – ' + MT.num(MT.pts(room, room.black)) : '' };
 }
 async function render(roomId, from) {
   const room = ROOMS && ROOMS.get(roomId), I = info(room, from);
-  const key = roomId + ':' + (room ? (room.moves || []).length + ':' + I.st + ':' + I.w + ':' + I.k + ':' + I.v : 'x') + ':' + from;
+  const key = roomId + ':' + (room ? (room.moves || []).length + ':' + I.st + ':' + I.w + ':' + I.k + ':' + I.v + ':' + (I.mt ? I.mt + I.sc + I.gap : '') : 'x') + ':' + from;
   if (cache.has(key)) return cache.get(key);
   const sharp = require('sharp');
   const bd = boardOf(room).map(r => r.map(x => NUM[x] || 0));
@@ -66,6 +69,7 @@ async function render(roomId, from) {
     '<text x="855" y="104" font-size="20" fill="#cbd5f5" text-anchor="middle" font-family="' + F + '">Rus shashkasi' + (I.tc ? ' · ' + esc(I.tc) : '') + '</text>' +
     pl(170, bk, 'bpx', live && I.turn === 'black', I.st === 'over' ? (I.win && I.win === I.k ? '★ g‘olib' : '') : live && I.turn === 'black' ? 'navbat' : '') +
     '<text x="855" y="330" font-size="26" text-anchor="middle" fill="#cbd5f5" font-family="' + F + '">' + (live ? I.n + '-yurish' + (I.v ? ' · ' + I.v + ' tomosha' : '') : I.st === 'over' ? (I.win ? '★ ' + esc(I.win.slice(0, 14)) : 'Durang') : 'vs') + '</text>' +
+    (I.mt ? '<text x="855" y="366" font-size="30" font-weight="800" text-anchor="middle" fill="#ffd54f" font-family="' + F + '">' + esc(I.sc.split(' – ').reverse().join(' – ')) + '</text><text x="855" y="396" font-size="18" text-anchor="middle" fill="#9fb0d8" font-family="' + F + '">' + esc(I.st === 'over' ? 'Match tugadi' : I.mt) + '</text>' : '') +
     pl(420, wt, 'wpx', live && I.turn === 'white', I.st === 'over' ? '' : live && I.turn === 'white' ? 'navbat' : '') +
     '<rect x="740" y="575" width="230" height="80" rx="20" fill="' + bc + '"/>' + (live ? '<circle cx="785" cy="615" r="11" fill="#fff"/>' : '') +
     '<text x="' + (live ? 870 : 855) + '" y="626" font-size="30" font-weight="800" fill="#fff" text-anchor="middle" font-family="' + F + '">' + badge + '</text></svg>';
@@ -81,7 +85,9 @@ function caption(roomId, from) {
     const who = room && (room.white || room.black), side = room && room.white ? '⚫ qora' : '⚪ oq';
     return '♟ <b>' + esc(from || (who && who.name) || 'Kimdir') + '</b> shashka o‘ynashga chaqiryapti!' + tc + '\nBosing — ' + side + ' bilan raqib bo‘lasiz. Qolganlar tomosha qiladi 👁';
   }
+  if (I.st === 'live' && I.mt) return '🔴 <b>' + esc(I.mt) + '</b>' + (I.gap ? ' tugadi, tanaffus' : ' · ' + I.n + '-yurish') + tc + (I.v ? ' · ' + I.v + ' tomosha' : '') + '\n⚪ ' + esc(I.w) + ' <b>' + I.sc + '</b> ' + esc(I.k) + ' ⚫' + (vt.length ? '\n🗳 Kim yutadi? ⚪ ' + vw + ' · ⚫ ' + vb : '');
   if (I.st === 'live') return '🔴 <b>Jonli</b>: ⚪ ' + esc(I.w) + ' — ⚫ ' + esc(I.k) + ' · ' + I.n + '-yurish' + tc + (I.v ? ' · ' + I.v + ' tomosha' : '') + (vt.length ? '\n🗳 Kim yutadi? ⚪ ' + vw + ' · ⚫ ' + vb : '\n🗳 Kim yutadi? Ovoz bering — topganlarga +5 💰');
+  if (I.mt) return '🏁 Match tugadi: ' + (I.win ? '🏆 G‘olib — <b>' + esc(I.win) + '</b>' : '🤝 durang') + '\n⚪ ' + esc(I.w) + ' <b>' + I.sc + '</b> ' + esc(I.k) + ' ⚫' + (vt.length ? '\n🗳 To‘g‘ri topganlar +5 💰 oldi' : '');
   return '🏁 O‘yin tugadi: ' + (I.win ? '🏆 G‘olib — <b>' + esc(I.win) + '</b>' : '🤝 durang') + '\n⚪ ' + esc(I.w) + ' — ⚫ ' + esc(I.k) + (vt.length ? '\n🗳 To‘g‘ri topganlar +5 💰 oldi' : '');
 }
 function markup(link, roomId) {
@@ -90,7 +96,7 @@ function markup(link, roomId) {
   if (I.st === 'live') {
     const vt = room.votes ? Object.values(room.votes) : [], vw = vt.filter(x => x === 'w').length;
     const rows = [[{ text: (room.moves || []).length ? '👁 Tomosha qilish' : '▶ O‘yinga kirish', url: link }]];
-    if ((room.plies || 0) < 20) rows.push([{ text: '⚪ ' + String(I.w).slice(0, 12) + ' yutadi · ' + vw, callback_data: 'g:v:' + roomId + ':w' }, { text: '⚫ ' + String(I.k).slice(0, 12) + ' yutadi · ' + (vt.length - vw), callback_data: 'g:v:' + roomId + ':b' }]);
+    if ((room.plies || 0) < 20 && !(I.mt && room.played)) rows.push([{ text: '⚪ ' + String(I.w).slice(0, 12) + ' yutadi · ' + vw, callback_data: 'g:v:' + roomId + ':w' }, { text: '⚫ ' + String(I.k).slice(0, 12) + ' yutadi · ' + (vt.length - vw), callback_data: 'g:v:' + roomId + ':b' }]);
     return { inline_keyboard: rows };
   }
   return { inline_keyboard: [[{ text: '🔁 Revansh', callback_data: 'g:r:' + roomId }, { text: '📊 TOP 50', callback_data: 'g:t:' + roomId }]] };
@@ -123,10 +129,11 @@ function edit(room, m) {
 function touch(room) {   // rooms.js dan: xonada o'zgarish bo'ldi
   const m = room && msgs.get(room.id); if (!m || m.done) return;
   if (!room.finished && !(room.white && room.black) && !(room.moves && room.moves.length)) return;
-  if (room.finished && !m.fin) { m.fin = true; try { require('./grp.js').gameOver(room, m); } catch (e) { console.log('[grp]', e.message); } }
+  const end = MT.open(room);
+  if (end && !m.fin) { m.fin = true; try { require('./grp.js').gameOver(MT.isMatch(room) ? Object.assign({}, room, { winner: MT.leader(room) }) : room, m); } catch (e) { console.log('[grp]', e.message); } }
   if (m.tmr) return;
   const wait = Math.max(0, 3000 - (Date.now() - m.last));
-  m.tmr = setTimeout(() => { m.tmr = null; edit(room, m); if (room.finished) m.done = true; }, wait);
+  m.tmr = setTimeout(() => { m.tmr = null; edit(room, m); if (MT.open(room)) m.done = true; }, wait);
 }
 function now(room) { const m = room && msgs.get(room.id); if (m) { if (m.tmr) { clearTimeout(m.tmr); m.tmr = null; } edit(room, m); } }   // darhol yangilash (ovoz berilganda)
 function msgOf(roomId) { return msgs.get(roomId); }

@@ -49,6 +49,7 @@ function verifyInitData(initData) {
   }
 }
 
+const MT = require('./roommatch.js');
 function createRooms({ send, clients, onFinish }) {
   const rooms = new Map();
   const results = []; // tugagan o'yinlar natijasi (bot olib turadi)
@@ -57,7 +58,7 @@ function createRooms({ send, clients, onFinish }) {
   const botColorOf = room => (room.vsBot ? (room.white && isBotUid(room.white.uid) ? "white" : (room.black && isBotUid(room.black.uid) ? "black" : null)) : null);
   // vaqt/pozitsiya/rangni kim tanlaydi: oddiy xonada oq, bot xonasida odam (qaysi rangda bo'lmasin)
   // 🔁 o'yin tugagach 10 soniyalik revansh paneli: do'stlar xonasi (casual) va zaldagi oddiy o'yin (L…), tikishsiz, turnir/arena emas
-  const rmOk = room => !!((room.casual || /^L/.test(String(room.id))) && !room.vsBot && !room.arena && !room.locked && !room.etude && !room.stake && !((room.gamesTotal || 1) > 1 && (room.played || 0) < room.gamesTotal));
+  const rmOk = room => !!((room.casual || /^L/.test(String(room.id))) && !room.vsBot && !room.arena && !room.locked && !room.etude && !room.stake && !(MT.isMatch(room) && !MT.over(room)));
   const isOwner = (room, col) => !!col && (room.vsBot ? col !== botColorOf(room) : col === "white");
 
   function colorOf(room, c) {
@@ -155,6 +156,19 @@ function createRooms({ send, clients, onFinish }) {
     return !!uid && ((room.white && String(room.white.uid) === uid) || (room.black && String(room.black.uid) === uid));
   }
   function isSpectator(room, cl) { return !!cl && !colorOf(room, cl) && !isSeatUser(room, cl); }
+  // 🤫 tomoshabinlar chati va admin sharhi o'yinchilarga o'yin (matchda — butun match) tugagunicha yuborilmaydi
+  function maySee(room, cl) { return MT.open(room) || isSpectator(room, cl); }
+  function chatFor(room, cl) { return !cl || maySee(room, cl) ? room.chat : room.chat.filter(x => !x.spec); }
+  function revealSecrets(room) {
+    if (!MT.open(room)) return;
+    const N = require('./roomnote.js'), note = N.current(room), saved = N.saved(room);
+    if (!note && !saved.length && !room.chat.some(x => x.spec)) return;
+    for (const id of room.members) { const cl = clients.get(id); if (cl && !isSpectator(room, cl)) send(cl.ws, { type: 'roomSecrets', roomId: room.id, chat: room.chat, note, saved }); }
+  }
+  function adminHere(room) {
+    for (const id of room.members) { const cl = clients.get(id); if (cl && cl.roomUser && isSpectator(room, cl) && require('./mod.js').isAdmin(String(cl.roomUser.id || ''))) return true; }
+    return false;
+  }
   function _specList(room) {
     const out = [], seen = new Set();
     for (const id of room.members) {
@@ -288,9 +302,9 @@ function createRooms({ send, clients, onFinish }) {
       drawInfo: (room.dr && room.dr.st && room.dr.st.info) || null,
       drawText: room.drawText || null,
       canDraw: DRAW.canOfferDraw(room.dr && room.dr.st), drawMoves: (room.dr && room.dr.st && room.dr.st.moves) ? { w: room.dr.st.moves.white, b: room.dr.st.moves.black } : null,
-      note: room.finished || (cl && isSpectator(room, cl)) ? (room.note && room.note.by && !room.members.has(room.note.by) ? null : require('./roomnote.js').current(room)) : null,
-      saved: room.finished || (cl && isSpectator(room, cl)) ? require('./roomnote.js').saved(room) : [],
-      chat: room.chat, adm: !!(cl && cl.roomUser && require('./mod.js').isAdmin(String(cl.roomUser.id || ''))), gamesTotal: room.gamesTotal || 1, played: room.played || 0, seriesScore: (room.gamesTotal > 1 ? { white: (room.white && room.pts && room.pts[room.white.uid]) || 0, black: (room.black && room.pts && room.pts[room.black.uid]) || 0 } : null), seriesDone: (room.gamesTotal > 1 && (room.played || 0) >= room.gamesTotal), nextIn: !!room.nextTimer, rematch: room.rematch || null, casual: !!room.casual
+      note: MT.open(room) || (cl && isSpectator(room, cl)) ? (room.note && room.note.by && !room.members.has(room.note.by) ? null : require('./roomnote.js').current(room)) : null,
+      saved: MT.open(room) || (cl && isSpectator(room, cl)) ? require('./roomnote.js').saved(room) : [],
+      chat: chatFor(room, cl), secret: !MT.open(room), adm: !!(cl && cl.roomUser && require('./mod.js').isAdmin(String(cl.roomUser.id || ''))), gamesTotal: room.gamesTotal || 1, played: room.played || 0, seriesScore: (room.gamesTotal > 1 ? { white: (room.white && room.pts && room.pts[room.white.uid]) || 0, black: (room.black && room.pts && room.pts[room.black.uid]) || 0 } : null), seriesDone: MT.over(room), matchWalk: !!room.matchWalk, matchPaused: !!room.matchPaused, nextMs: room.nextTimer ? Math.max(0, (room.nextAt || 0) - Date.now()) : 0, cfgLock: !!room.cfgLock, nextIn: !!room.nextTimer, rematch: room.rematch || null, casual: !!room.casual
     };
   }
 
@@ -318,8 +332,12 @@ function createRooms({ send, clients, onFinish }) {
 
   function startNextGame(room, swap, fresh) {
     if (room.nextTimer) { clearTimeout(room.nextTimer); room.nextTimer = null; }
-    if (fresh) { room.played = 0; room.pts = {}; }
-    if (swap) { const t = room.white; room.white = room.black; room.black = t; }
+    room.matchPaused = false;
+    if (fresh) MT.reset(room);
+    if (swap) {
+      const t = room.white; room.white = room.black; room.black = t;
+      if (!fresh && room.votes) for (const k in room.votes) room.votes[k] = room.votes[k] === 'w' ? 'b' : 'w';   // guruhdagi ovoz o'yinchiga berilgan, rangga emas
+    }
     if (room.opening) {
       if (fresh || (room.played || 0) % 2 === 0) {
         const o = pickIdf();
@@ -341,26 +359,24 @@ function createRooms({ send, clients, onFinish }) {
   function afterFinish(room, winner) {
     if (room.nextTimer) { clearTimeout(room.nextTimer); room.nextTimer = null; }
     room.rematch = null;
-    if (!(room.gamesTotal > 1) || room.arena || room.locked) return;
-    const wu = room.white && room.white.uid, bu = room.black && room.black.uid;
-    if (!wu || !bu) return;
-    room.pts = room.pts || {};
-    room.pts[wu] = room.pts[wu] || 0; room.pts[bu] = room.pts[bu] || 0;
-    if (winner === "white") room.pts[wu] += 1;
-    else if (winner === "black") room.pts[bu] += 1;
-    else { room.pts[wu] += 0.5; room.pts[bu] += 0.5; }
-    room.played = (room.played || 0) + 1;
-    if (room.played < room.gamesTotal) {
-      room.nextTimer = setTimeout(() => {
-        room.nextTimer = null;
-        if (rooms.get(room.id) !== room || !room.finished || !room.white || !room.black) return;
-        startNextGame(room, true, false);
-      }, 5000);
-    }
+    if (!MT.isMatch(room)) return;
+    if (!room.white || !room.black || !room.white.uid || !room.black.uid) return;
+    MT.add(room, winner);
+    if (!MT.over(room)) scheduleNext(room, adminHere(room) ? MT.GAP_ADMIN_MS : MT.GAP_MS);
     pushState(room);
   }
+  // matchning keyingi o'yini: ranglar almashadi, har ikki o'yindan keyin yangi pozitsiya (startNextGame)
+  function scheduleNext(room, ms) {
+    if (room.nextTimer) clearTimeout(room.nextTimer);
+    room.matchPaused = false; room.nextAt = Date.now() + ms;
+    room.nextTimer = setTimeout(() => {
+      room.nextTimer = null;
+      if (rooms.get(room.id) !== room || !MT.pending(room) || !room.white || !room.black) return;
+      startNextGame(room, true, false);
+    }, ms);
+    if (room.nextTimer.unref) room.nextTimer.unref();
+  }
 
-  
   const BOT_COINS = { bot_easy: 1, bot_mid: 2, bot: 3, bot_pro: 5, bot_gm: 8, bot_champ: 12, bot_monster: 25, bot_terminator: 40, bot_kingkong: 65, bot_dragon: 80 };
   const BOT_DAILY = 20, BOT_MIN_PLIES = 8;
   function botReward(room, winner) {
@@ -484,7 +500,7 @@ function createRooms({ send, clients, onFinish }) {
         st.save();
       }
     } catch (e) { console.log('Arxiv xatosi:', e.message); }
-    broadcast(room, { type: "roomFinished", roomId: room.id, winner, reason: room.reason, clock: room.clock, text: room.drawText || undefined }); try { require('./gcard.js').touch(room); } catch (e) {} try { require('./grp.js').roomFinished(room); } catch (e) {} try { require('./chatrate.js').finished(room); } catch (e) { console.log('[chatrate]', e.message); } try { afterFinish(room, winner); } catch (e) { console.error("[afterFinish]", e); }
+    broadcast(room, { type: "roomFinished", roomId: room.id, winner, reason: room.reason, clock: room.clock, text: room.drawText || undefined }); try { require('./gcard.js').touch(room); } catch (e) {} try { require('./grp.js').roomFinished(room); } catch (e) {} try { require('./chatrate.js').finished(room); } catch (e) { console.log('[chatrate]', e.message); } try { afterFinish(room, winner); } catch (e) { console.error("[afterFinish]", e); } try { revealSecrets(room); } catch (e) { console.error("[revealSecrets]", e); }
     if (typeof onFinish === "function") {
       try { onFinish(room); } catch (e) { console.error("[onFinish]", e); }
       setTimeout(function () { try { if (room.eloD) broadcast(room, { type: "roomElo", roomId: room.id, eloD: room.eloD, wu: room.white && room.white.uid, bu: room.black && room.black.uid }); } catch (e) {} }, 400);
@@ -923,6 +939,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       const _pb = !room.vsBot && require("./mod.js").playText(user.id);   // ⛔ o'yin taqiqi — faqat tomoshabin
       if (room.white && String(room.white.uid) === String(user.id)) room.white = Object.assign({}, room.white, seat, {uid:String(user.id),name:String(user.name || "").trim() || seatName(room.white),offSince:0});
       else if (room.black && String(room.black.uid) === String(user.id)) room.black = Object.assign({}, room.black, seat, {uid:String(user.id),name:String(user.name || "").trim() || seatName(room.black),offSince:0});
+      else if (room.watchers && room.watchers.includes(String(user.id))) { /* doskani ochgan admin — sharhlovchi, joy olmaydi */ }
       else if (_pb) { if (!room.finished && !(room.white && room.black)) err(c, _pb); }
       else if (guests.isGuest(user.id) && (room.inline || room.arena || room.locked || room.masterSimul || room.stake)) { /* spectator */ }
       else if (room.inline) {
@@ -983,7 +1000,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       const toViewers = data => {
         for (const id of room.members) {
           const cl = clients.get(id);
-          if (cl && (room.finished || isSpectator(room, cl))) send(cl.ws, data);
+          if (cl && maySee(room, cl)) send(cl.ws, data);
         }
       };
       if (m.type === "roomNoteAnn") {   // umumiy chatga e'lon
@@ -995,7 +1012,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         return true;
       }
       if (m.type === "roomNoteSave") {
-        if (N.save(room)) toViewers({ type: "roomNoteSaved", roomId, saved: N.saved(room) });
+        if (N.save(room, m)) toViewers({ type: "roomNoteSaved", roomId, saved: N.saved(room) });
         return true;
       }
       if (!N.set(room, m, c.roomUser.name, c.id)) { send(c.ws, snapshot(room, col, c)); return true; }   // yurish o'tib ketgan — yangi holat
@@ -1006,7 +1023,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       const u = c.roomUser;
       if (!room.members.has(c.id)) return true;
       if(room.masterSimul&&!room.finished){send(c.ws,{type:"roomEval",roomId,off:1});return true;}
-      if (!room.finished && (col || (u && ((room.white && room.white.uid === u.id) || (room.black && room.black.uid === u.id))))) return true;   // o'yinchi (boshqa qurilmadan kirsa ham) — yo'q
+      if (!MT.open(room) && (col || (u && ((room.white && room.white.uid === u.id) || (room.black && room.black.uid === u.id))))) return true;   // o'yinchi (boshqa qurilmadan kirsa ham) — yo'q
       if (!u || !require("./dgwatch.js").allowed(u.id)) { send(c.ws, { type: "roomEval", roomId, off: 1 }); return true; }   // admin bu odamga (yoki hammaga) o'chirgan
       const P = evLine(room);
       if (!P) { send(c.ws, { type: "roomEval", roomId, err: 1 }); return true; }
@@ -1059,7 +1076,8 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (!col) return err(c, "Siz tomoshabinsiz"), true;
       if (room.finished) return true;
       if ((room.plies || 0) >= 2) return err(c, "Ikki tomon ham yurgandan keyin chiqib bo‘lmaydi"), true;   // ikki tomon ham birinchi yurishni qilmaguncha bekor qilish mumkin
-      finish(room, "draw", "abort");   // rc-menu-v1
+      if (MT.isMatch(room) && (room.played || 0) > 0) finish(room, other(col), "resign");   // match o'rtasida chiqib ketish — shu o'yin raqibga
+      else finish(room, "draw", "abort");   // rc-menu-v1
       return true;
     }
 
@@ -1094,6 +1112,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
 
     if (m.type === "roomSetTime") {
       if (room.arena || room.locked) return err(c, "Bu o‘yinda vaqtni o‘zgartirib bo‘lmaydi"), true;
+      if (room.cfgLock) return err(c, "Sozlamalarni admin belgilagan"), true;
       if (!isOwner(room, col)) return err(c, "Vaqtni faqat xona egasi tanlaydi"), true;
       if (room.moves.length > 0 || room.finished || room.botStarted) return err(c, "O‘yin boshlangan, vaqtni o‘zgartirib bo‘lmaydi"), true;
       const t = room.vsBot && m.tc === "∞" ? [BOT_INF_MS / 1000, 0] : tcParse(m.tc);
@@ -1108,6 +1127,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
 
     if (m.type === "roomSetPos") {
       if (room.arena || room.locked) return err(c, "Bu o‘yinda pozitsiyani o‘zgartirib bo‘lmaydi"), true;
+      if (room.cfgLock) return err(c, "Sozlamalarni admin belgilagan"), true;
       if (!isOwner(room, col)) return err(c, "Pozitsiyani faqat xona egasi tanlaydi"), true;
       if (room.moves.length > 0 || room.finished || room.botStarted) return err(c, "O‘yin boshlangan, pozitsiyani o‘zgartirib bo‘lmaydi"), true;
       if (m.pos === "idf") {
@@ -1117,6 +1137,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       } else {
         room.opening = null;
       }
+      room._vs = null;   // vrules.js keshi eski pozitsiyani ushlab qolmasin (yurishlar massivi o'zgarmagan)
       room.turn = room.opening && room.opening.side === "b" ? "black" : "white";
       room.first = room.turn;
       pushState(room);
@@ -1125,19 +1146,36 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
 
     if (m.type === "roomSetGames") {
       if (!room.casual || room.arena || room.locked) return err(c, "Bu o‘yinda o‘yinlar sonini o‘zgartirib bo‘lmaydi"), true;
+      if (room.cfgLock) return err(c, "Sozlamalarni admin belgilagan"), true;
       if (col !== "white") return err(c, "O‘yinlar sonini faqat xona egasi (oq) tanlaydi"), true;
       if (room.moves.length > 0 || room.finished || (room.played || 0) > 0) return err(c, "O‘yin boshlangan, o‘zgartirib bo‘lmaydi"), true;
       const n = Number(m.games);
-      if (![1, 2, 4].includes(n)) return err(c, "Noto‘g‘ri son"), true;
-      room.gamesTotal = n; room.played = 0; room.pts = {};
+      if (!MT.okGames(n)) return err(c, "Noto‘g‘ri son"), true;
+      MT.reset(room); room.gamesTotal = n;
       pushState(room);
+      return true;
+    }
+
+    if (m.type === "roomWatch") {   // doskani ochgan admin joyini bo'shatadi va sharhlovchi bo'ladi; tanlagan vaqt/pozitsiya/match qoladi
+      const u = c.roomUser;
+      if (!col || !u || !room.casual || !require("./mod.js").isAdmin(String(u.id || ""))) return true;
+      if (room.white && room.black || room.moves.length || room.finished || room.vsBot) return err(c, "O‘yin boshlangan, joyni bo‘shatib bo‘lmaydi"), true;
+      room[col] = null; room.watchers = [String(u.id)]; room.cfgLock = true;
+      pushState(room);
+      return true;
+    }
+
+    if (m.type === "roomMatchPause") {   // sharhlovchi admin: o'yinlar orasidagi tanaffusni ushlab turish / keyingi o'yinni boshlash
+      if (!room.members.has(c.id) || !c.roomUser || !require("./mod.js").isAdmin(String(c.roomUser.id || "")) || !isSpectator(room, c) || !MT.pending(room)) return true;
+      if (m.on) { if (room.nextTimer) { clearTimeout(room.nextTimer); room.nextTimer = null; } room.matchPaused = true; room.pauseSeen = Date.now(); pushState(room); }
+      else startNextGame(room, true, false);
       return true;
     }
 
     if (m.type === "roomRematch") {
       if (!col) return err(c, "Siz tomoshabinsiz"), true;
       if ((!room.casual && !room.vsBot && !rmOk(room)) || room.arena || room.locked || !room.finished || room.nextTimer) return true;
-      if ((room.gamesTotal || 1) > 1 && (room.played || 0) < room.gamesTotal) return true;
+      if (MT.isMatch(room) && !MT.over(room)) return true;
       if (!room.white || !room.black) return err(c, "Raqib yo‘q"), true;
       if (room.vsBot) { startNextGame(room, true, true); return true; }   // bot darhol rozi, ranglar almashadi
       if (room.rematch && room.rematch !== col) {
@@ -1228,11 +1266,12 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       const _M = require("./mod.js"), _cu = c.roomUser && c.roomUser.id;
       if (_cu && _M.isMuted(_cu)) return err(c, "🔇 " + _M.muteText(_cu)), true;
       c.lastChat = now;
-      const msg = { uid: _cu || "", prem: !!(_cu && require("./store").isPremium(require("./store").users()[String(_cu)] || {})) || undefined, name: room.names.get(c.id) || "Mehmon", color: col || "spectator", text: _M.censor(text), at: now };
+      const msg = { uid: _cu || "", prem: !!(_cu && require("./store").isPremium(require("./store").users()[String(_cu)] || {})) || undefined, name: room.names.get(c.id) || "Mehmon", color: col || (isSeatUser(room, c) ? (String(room.white && room.white.uid) === String(_cu) ? "white" : "black") : "spectator"), text: _M.censor(text), at: now };
+      if (msg.color === "spectator" && room.white && room.black) msg.spec = 1;   // faqat tomoshabinlarga
       room.chatN = (room.chatN || 0) + 1; msg.id = room.chatN;
       room.chat.push(msg);
       if (room.chat.length > CHAT_KEEP) room.chat.shift();
-      broadcast(room, { type: "roomChat", roomId, msg });
+      for (const id of room.members) { const cl = clients.get(id); if (cl && (!msg.spec || maySee(room, cl))) send(cl.ws, { type: "roomChat", roomId, msg }); }
       return true;
     }
 
@@ -1273,11 +1312,17 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     const now = Date.now();
     for (const room of rooms.values()) {
       if (firstDeadline(room) && now >= firstDeadline(room)) { finish(room, other(room.turn), "quick_noshow"); continue; }
-      // Seriyaning 2+ o'yinida birinchi yurish uchun 30 soniya
-      if (!room.masterSimul && room.white && room.black && !room.finished && room.plies < 2 && room.gamesTotal > 1 && (room.played || 0) > 0 && !room.arena) {
+      // tanaffusni ushlab turgan admin chiqib ketsa — bir daqiqadan keyin match o'zi davom etadi
+      if (room.matchPaused && MT.pending(room)) {
+        if (adminHere(room)) room.pauseSeen = now;
+        else if (now - (room.pauseSeen || 0) >= 60000) { scheduleNext(room, 10000); pushState(room); }
+        continue;
+      }
+      // Matchning har o'yinida birinchi yurish uchun 60 soniya
+      if (!room.masterSimul && room.white && room.black && !room.finished && room.plies < 2 && MT.isMatch(room)) {
         const k = room.played + ":" + room.plies + ":" + room.turn;
         if (room._fmKey !== k) { room._fmKey = k; room._fmSince = now; }
-        else if (now - room._fmSince >= 30000) { finish(room, other(room.turn), "timeout"); continue; }
+        else if (now - room._fmSince >= MT.NOMOVE_MS) { finish(room, other(room.turn), "timeout"); continue; }
       }
       // Arena: after both first moves, a disconnected player has 30s to return.
       if (room.arena && !room.finished && room.white && room.black && room.plies >= 2) {
@@ -1305,7 +1350,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
   setInterval(() => {
     const now = Date.now();
     for (const rm of rooms.values()) {
-      if (rm.quickFirst || rm.gt || rm.arena || rm.masterSimul || rm.finished || rm.vsBot || rm.simul || /^S/.test(String(rm.id || "")) || !rm.white || !rm.black || rm.plies >= 2) continue;
+      if (MT.isMatch(rm) || rm.quickFirst || rm.gt || rm.arena || rm.masterSimul || rm.finished || rm.vsBot || rm.simul || /^S/.test(String(rm.id || "")) || !rm.white || !rm.black || rm.plies >= 2) continue;
       if (rm._fmP !== rm.plies) { rm._fmP = rm.plies; rm.waitSince = 0; }
       if (!rm._crAt) rm._crAt = now;
       if (!rm.waitSince) { if (isOnline(rm[rm.turn]) || now - rm._crAt > 60000) rm.waitSince = now; continue; }
@@ -1353,7 +1398,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
   function rSnap() {
     const arr = [];
     for (const r of rooms.values()) {
-      if (r.finished || !r.white || !r.black || r.vsBot || r._tmp) continue;
+      if ((r.finished && !MT.pending(r)) || !r.white || !r.black || r.vsBot || r._tmp) continue;   // match tanaffusi ham saqlanadi
       arr.push(roomSaveCopy(r));
     }
     return arr;
@@ -1362,7 +1407,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     if (!rReady) return;
     try {
       const arr = rSnap();
-      const sig = JSON.stringify(arr.map(o => [o.id, o.moves.length, o.turn, o.berserk, o.drawOffer]));
+      const sig = JSON.stringify(arr.map(o => [o.id, o.moves.length, o.turn, o.berserk, o.drawOffer, o.finished, o.played, o.matchPaused]));
       if (!force && sig === rSig) return;
       rSig = sig;
       const st = require('./store'), s = JSON.stringify(arr, _rrep);
@@ -1387,6 +1432,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
             for (const k of ['white', 'black']) for (const s2 of [ex.white, ex.black]) if (s2 && o[k] && String(s2.uid) === String(o[k].uid)) o[k].clientId = s2.clientId;
           }
           rooms.set(o.id, o); n++;
+          if (MT.pending(o)) { if (o.matchPaused) o.pauseSeen = now; else scheduleNext(o, MT.GAP_ADMIN_MS); }
           if (ex) pushState(o);
         }
         console.log('[xona] tiklandi:', n);

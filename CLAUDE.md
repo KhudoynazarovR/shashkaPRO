@@ -61,6 +61,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Zal, Shveytsar va Arena turnirlari | `lobby.js` |
 | Xonalar (guruh o'yinlari) | `rooms.js` |
 | Admin sharhi: o'yin doskasiga o'q/doira/izoh, faqat tomoshabinlarga (`roomNote`, `roomNoteSave` «Saqlash» lahzalari, `roomNoteAnn` chatga «E‘lon»; sudrab o‘q, variantda dona surish, yurishlar lentasi; mijoz: `roomclient.js` `spNote*`) | `roomnote.js` |
+| Match 1–10 (bitta IDF pozitsiyasi oq va qorada; `room.gamesTotal` = match × 2): hisob, muddatidan oldin tugash, kelmagan o'yinchi, tanaffus (`roomMatchPause`), admin sharhlovchi bo'lib joy bo'shatishi (`roomWatch`), tomoshabinlar chati va sharhni o'yinchilardan yashirish (`maySee`, `roomSecrets`); mijoz: `roomclient.js` `mtBar`, `spMini` (kichik jonli doska), `chHead`; sinov: `tests/roommatch.test.js`, `tests/roommatch.browser.cjs` | `roommatch.js` + `rooms.js` |
 | Telegram bot: `getUpdates`, buyruqlar (`/efir`, `/doska`, `/doskastat`) | `bot.js` |
 | Bitta nusxa qulfi (409 Conflict oldini oladi) | `botlock.js` |
 | Guruhga jonli efir | `tvgrp.js` · Guruh doskasi: `gboard.js` · Guruh kartasi: `gcard.js` |

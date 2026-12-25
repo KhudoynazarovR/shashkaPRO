@@ -9,7 +9,7 @@ const xy = p => p && int(p.r, 7) && int(p.c, 7) ? { r: p.r, c: p.c } : null;
 function cleanPos(p) {
   if (!p || !Array.isArray(p.b) || p.b.length !== 8 || !p.b.every(row => Array.isArray(row) && row.length === 8 && row.every(v => int(v, 4)))) return null;
   const from = p.last && xy(p.last.from), to = p.last && xy(p.last.to);
-  return { b: p.b.map(r => r.slice()), at: int(p.at, 2000) ? p.at : 0, v: !!p.v, last: from && to ? { from, to } : null };
+  return { b: p.b.map(r => r.slice()), at: int(p.at, 2000) ? p.at : 0, v: !!p.v, t: p.t === 1 || p.t === -1 ? p.t : undefined, last: from && to ? { from, to } : null };
 }
 function clean(m) {
   const shapes = (Array.isArray(m.shapes) ? m.shapes : [])
@@ -30,11 +30,14 @@ function set(room, m, name, by) {
   room.note = Object.assign({ arr: room.moves, ply: room.moves.length, name: String(name || '').slice(0, 40), by }, c);
   return true;
 }
-function saved(room) { return room.noteSaved && room.noteSaved.arr === room.moves ? room.noteSaved.list : []; }
-function save(room) {
-  const n = current(room);
-  if (!n || saved(room).length >= MAX_SAVED) return false;
-  if (!room.noteSaved || room.noteSaved.arr !== room.moves) room.noteSaved = { arr: room.moves, list: [] };
+// matchda lahzalar butun match davomida qoladi (yangi matchda rooms.js tozalaydi)
+const matchOf = room => require('./roommatch.js').isMatch(room);
+function saved(room) { return room.noteSaved && (matchOf(room) || room.noteSaved.arr === room.moves) ? room.noteSaved.list : []; }
+function save(room, m) {
+  const n = current(room), mt = matchOf(room);
+  if (!n || saved(room).length >= MAX_SAVED * (mt ? 3 : 1)) return false;
+  if (!room.noteSaved || (!mt && room.noteSaved.arr !== room.moves)) room.noteSaved = { arr: room.moves, list: [] };
+  if (mt) { n.g = (room.played || 0) + (room.finished ? 0 : 1); if (!n.pos) n.pos = cleanPos(m && m.pos); }   // boshqa o'yinda ham ochilishi uchun doskasi bilan
   room.noteSaved.list.push(n);
   return true;
 }
