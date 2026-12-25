@@ -1634,7 +1634,7 @@ function createLobby({ send, clients, roomsApi }) {
       const cs = clubStandings(t);
       if (cs.length > 1) {
         clubsApi.award(cs);
-        const rt = clubsApi.rate(cs.map(c => ({ id: c.id, avg: c.avg, n: c.players })));   // 🏆 klub reytingi yangilanadi
+        const rt = clubsApi.official(t) ? clubsApi.rate(cs) : [];   // 🏆 klub reytingi: o'ringa qarab ball (faqat rasmiy turnir)
         const rBy = new Map(rt.map(x => [x.id, x]));
         if (cs[0]) for (const p of t.players.values()) {
           let ln = '🏅 Klublar hisobida g‘olib: ' + cs[0].name + ' (' + cs[0].score + ')';
@@ -1661,13 +1661,18 @@ function createLobby({ send, clients, roomsApi }) {
         }
       }
     } catch (e) { console.log('[bhunt]', e.message); }
-    let regsF = [];
-    if (t.flag) { try { regsF = require('./flags.js').regStandings(st); } catch (e) {} }
+    let regsF = [], regRt = new Map();
+    if (t.flag) {
+      try { regsF = require('./flags.js').regStandings(st); } catch (e) {}
+      try { if (clubsApi.official(t) && t.players.size >= MIN_T_PLAYERS) regRt = new Map(clubsApi.rateRegions(regsF).map(x => [x.reg, x])); } catch (e) { console.log('[viloyat reytingi]', e.message); }
+    }
     for (const p of t.players.values()) {
       const rank = st.findIndex(x => x.uid === p.uid) + 1;
       toast(p.uid, '🏆 ' + t.name + ' tugadi. G‘olib: ' + top + '. Sizning o‘rningiz: ' + rank);
       if (t.flag && regsF.length && /^\d+$/.test(String(p.uid))) {   // 🛡 viloyatingiz natijasi — shaxsiy xabar
         const b = require('./flags.js').badge(p.uid), ri = b ? regsF.findIndex(r => r.r === b.reg) : -1;
+        const rr = b && regRt.get(b.reg);
+        if (rr) toast(p.uid, '🏆 ' + rr.name + ' reytingi: ' + rr.before + ' → ' + rr.after + ' (+' + rr.d + ')');
         if (ri >= 0) { const R = regsF[ri]; tgCall('sendMessage', { chat_id: Number(p.uid), text: '🏁 ' + t.name + ' yakunlandi!\n\n👑 G‘olib viloyat: ' + regsF[0].k + ' ' + regsF[0].r + ' — ' + regsF[0].score + ' ochko\n🛡 Viloyatingiz: ' + (ri + 1) + '-o‘rin — ' + R.score + ' ochko\n⭐ Viloyatingiz yulduzlari: ' + R.top.slice(0, 3).map(x => x.name + ' — ' + x.score).join(' · ') + '\n\nSizning o‘rningiz: ' + rank }).catch(() => {}); }
       }
     }

@@ -31,7 +31,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Bepul LiDraughts donalari (4 ta PNG, SVG manbalari va litsenziya) | `builtin-pieces.js`, `public/pieces/lidraughts/`; tanlash: `shop.js`, `skin.js`, `roomclient.js` |
 | Tosh do'konidagi 14 ta tayyor to'plam (bir marta bazaga qo'shiladi, `store.db.shopSeeded`; yangi to'plam — `SETS` ga qator va `<slug>-w/b/wk/bk.webp`) | `shopseed.js`, `public/pieces/shop/` |
 | Doska mavzulari (`data-th`: classic, edeon…) | `app.css`, `edeon` — `appmain.js` ichida |
-| Profil | `profile.js` · Reytinglar | `ratings.js` |
+| Profil | `profile.js` · Reytinglar | `ratings.js` (server: `economy.js` `/api/rating`; Klublar/Viloyatlar, Boyvachcha, Ko‘p o‘ynagan, Chiroyli o‘yin — `ratingx.js`; klub balli o‘ringa qarab — `clubs.js` `rate`, `rateRegions`) |
 | Turnirlar ro'yxati / ko'rinishi | `tlist.js`, `tview.js`, `tarena.js` |
 | Swiss turniri ichi (`#tvP`: Jadval, Juftliklar, Jonli — rasmli qatorlar, uslubi `#swCardCss`; `tview.js` emas) | `lobbyclient.js` (`renderMain`, `renderPairs`, `renderLive`) |
 | Turnir kalendari («Kalendar» bo'limi: ixcham oy, bitta qatorli doimiy turnirlar, pastdan ochiladigan oyna, eslatma, ulashish `startapp=cal_<id>`; admin: guruhlarga yuborish, kunni o'tkazib yuborish, kundan turnir ochish) | `tcal.js` (server: `reccal.js` — sanalar, eslatmalar `store.db.calRem`; xabarlar `lbCal`, `lbCalWho`, `lbCalSign` (oldindan «Qatnashaman»: `store.db.calSign`, ro'yxat ochilganda `joinAll` → lobby.js `calJoin`, tanga o'shanda), `lbCalRem`, `lbRecAct skipday`) |

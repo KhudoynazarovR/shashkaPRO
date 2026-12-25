@@ -4,9 +4,12 @@
   var TABS = [["bullet","🚀","Bullet"],["blits","⚡","Blits"],["rapid","⏱","Rapid"],["ug","🏁","Ugolki"],["mm","🧠","Xotira"],["go","⚪","Go 9×9"],["gomoku","⭕","Gomoku"],["puz","🧩","Masalalar"],["bots","🤖","Botlar"]];
   var MINI = ["ug","mm","go","gomoku"], SH = ["bullet","blits","rapid"], loadSeq=0;
   if(window.SP100_ONLINE){TABS.splice(3,0,["intl_bullet","🚀","100 Bullet"],["intl_blits","⚡","100 Blits"],["intl_rapid","⏱","100 Rapid"]);MINI.push("intl_bullet","intl_blits","intl_rapid");}
+  // qo'shimcha bo'limlar (server: ratingx.js): [nomi, ustun, qiymat ustuni, tugma tagidagi yozuv]
+  var EX = {clubs:["Klublar","KLUB","REYTING","Reyting bo‘yicha"],rich:["Boyvachcha","O‘YINCHI","TANGA","Eng ko‘p tanga"],most:["Eng ko‘p o‘ynaganlar","O‘YINCHI","O‘YIN","O‘yinlar soni"],art:["Eng chiroyli o‘yinlar","O‘YIN","OVOZ","Ovozlar bo‘yicha"]};
+  TABS.splice(3,0,["clubs","👥","Klublar"],["rich","🪙","Boyvachcha"],["most","🎮","Ko‘p o‘ynagan"],["art","♥","Chiroyli o‘yin"]);
   function isMini(t) { return MINI.indexOf(t)>=0; }
   function isSh(t) { return SH.indexOf(t)>=0; }
-  function tabName(t) { var a=TABS.find(function(x){return x[0]===t;});return a?a[2]:"Reyting"; }
+  function tabName(t) { var a=TABS.find(function(x){return x[0]===t;});return EX[t]?(t==="clubs"&&flt==="reg"?"Viloyatlar":EX[t][0]):a?a[2]:"Reyting"; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
   function idata() { var tg = window.Telegram && window.Telegram.WebApp; return (tg && tg.initData) || ""; }
@@ -31,16 +34,25 @@
       ".rkMe{position:fixed;left:12px;right:12px;bottom:74px;z-index:9001;display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:16px;background:linear-gradient(90deg,#4b3ac9,#6d5cf0);box-shadow:0 8px 24px rgba(0,0,0,.4)}" +
       ".rkMe .ra{width:38px;height:38px}.rkMe b{font-size:18px}.rkMe small{opacity:.85;font-size:12px;display:block}.rkMe .x{margin-left:auto;text-align:right}";
     st.textContent += ".rk2{padding:10px 12px 0}.rkHero{position:relative;isolation:isolate;overflow:hidden;border-radius:21px;padding:14px 12px 12px;margin-bottom:14px;background:linear-gradient(125deg,#29245c 0%,#4334a2 55%,#5748ba 100%);border:1px solid rgba(197,191,255,.25);box-shadow:0 6px 20px rgba(8,8,40,.2)}.rkHero:before{content:'';position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 85% 0,rgba(230,215,255,.20),transparent 55%);pointer-events:none}.rkHd b{font-size:23px;letter-spacing:-.5px}.rkHd button{flex:none}.rkHd .rkKicker{font-size:11px;color:#e1dcff;font-weight:600;margin-top:3px;letter-spacing:.4px}.rkTb{gap:8px;margin:14px -12px 0;padding:0 12px 4px;scroll-snap-type:x proximity}.rkTb button{width:111px;min-height:65px;box-sizing:border-box;border:1px solid rgba(222,215,255,.21);border-radius:14px;text-align:left;padding:10px 9px;background:rgba(245,242,255,.10);scroll-snap-align:start;box-shadow:none;white-space:nowrap;overflow:hidden}.rkTb button.on{border-color:#e0d5ff;background:#eeeaff;color:#30256d;box-shadow:0 3px 10px rgba(14,8,51,.18)}.rkTb .rkCatTitle{display:flex;gap:5px;align-items:center;font-size:14px;font-weight:800}.rkTb .rkCatMeta{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;margin-top:6px;opacity:.78;font-weight:600}.rkCaption{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:15px 1px 9px}.rkCaption b{font-size:17px}.rkCaption small{font-size:11px;opacity:.7}.rkWeek{flex:none;border:1px solid rgba(255,255,255,.24);border-radius:11px;padding:7px 10px;background:rgba(255,255,255,.08);color:inherit;font-size:12px;font-weight:600;font-family:inherit}.rkWeek.on{background:#7060db;color:#fff}.rkPd{margin:20px 0 14px;gap:7px}.rkPd>div{padding:17px 4px 12px;background:linear-gradient(170deg,rgba(111,117,181,.23),rgba(35,36,78,.47));border-radius:17px}.rkPd .q1{padding-top:22px;border-color:#d9b35d;background:linear-gradient(160deg,rgba(179,130,45,.28),rgba(56,40,87,.54));box-shadow:0 0 18px rgba(245,184,46,.11)}.rkPd .q2{border-color:#a6afcd}.rkPd .q3{border-color:#b98a66}.rkPd .q1 .ra{box-shadow:0 0 0 3px #e7c16b,0 0 15px rgba(246,198,102,.24)}.rkPd .md{font-size:23px;line-height:1;top:-13px}.rkPd em{font-size:21px;color:#f2d389}.rkPd .q2 em,.rkPd .q3 em{color:inherit}.rkPd small{display:block;line-height:1.25}.rkListHd{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;font-size:11px;letter-spacing:.7px;font-weight:700;opacity:.75;border-bottom:1px solid rgba(255,255,255,.11)}.rkListHd span:nth-child(2){margin-left:10px;flex:1}.rkL{background:rgba(28,30,66,.38)}.rkR{min-height:49px;padding:9px 10px;box-sizing:border-box}.rkR .v b{font-weight:800}.rkMe{border:1px solid rgba(222,215,255,.24)}.rkEnter .rkPd>div{animation:rkRise .38s ease-out both}.rkEnter .rkPd .q1{animation-delay:.06s}.rkEnter .rkPd .q3{animation-delay:.11s}@keyframes rkRise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.rkEnter .rkPd>div{animation:none}}";
+    st.textContent += ".rkTb button{width:auto;min-width:111px}.rkTb .rkCatMeta{max-width:125px}.rkTb button.on{scroll-snap-align:center}.rkSeg{display:flex;gap:6px;flex:none}.rkCl{font-weight:800;background:linear-gradient(135deg,#5b46d6,#3b2fa0)}.rkBd{width:76px;height:76px;flex:none;display:grid;grid-template-columns:repeat(8,1fr);border-radius:7px;overflow:hidden}.rkBd i{display:flex;align-items:center;justify-content:center;background:#e9dcc3;min-width:0;min-height:0}.rkBd i.d{background:#a5744b}.rkBd u{width:78%;height:78%;border-radius:50%;box-sizing:border-box;border:1px solid #0006}.rkBd u.w{background:#fff}.rkBd u.b{background:#1b1b22}.rkBd u.k{box-shadow:inset 0 0 0 1.5px #7060db}";
     document.head.appendChild(st);
   }
-  function av(p) { return "<div class='ra'>" + (p.id && p.hasAv ? "<img src='/api/av/" + encodeURIComponent(p.id) + "'>" : (p.bot ? "🤖" : "👤")) + "</div>"; }
+  // chiroyli o'yin: kombinatsiya boshlanishidagi kichik doska
+  function mini(p) {
+    var h = "", b = String(p.board || "");
+    for (var i = 0; i < 64; i++) { var v = +b[i] || 0, d = ((i >> 3) + i) % 2; h += "<i" + (d ? " class='d'" : "") + ">" + (v ? "<u class='" + (v === 1 || v === 3 ? "w" : "b") + (v > 2 ? " k" : "") + "'></u>" : "") + "</i>"; }
+    return "<div class='rkBd' aria-hidden='true'>" + h + "</div>";
+  }
+  function clubAv(p) { return "<div class='ra rkCl'>" + (p.hasImg ? "<img src='/api/clubav/" + encodeURIComponent(p.id) + "?v=" + (p.iv || 0) + "'>" : esc(Array.from(String(p.name || "").replace(/^[^\p{L}\p{N}]+/u, ""))[0] || "K")) + "</div>"; }
+  function av(p) { return p.board ? mini(p) : p.club ? clubAv(p) : "<div class='ra'>" + (p.id && p.hasAv ? "<img src='/api/av/" + encodeURIComponent(p.id) + "'>" : (p.bot ? "🤖" : "👤")) + "</div>"; }
   function rv(p) { return fmt(p.r) + (p.prov ? "<span class='rkQ'>?</span>" : ""); }
   function dlt(d) { if (d == null) return "<small style='opacity:.35'>—</small>"; if (d > 0) return "<small class='rkUp'>▲ " + d + "</small>"; if (d < 0) return "<small class='rkDn'>▼ " + (-d) + "</small>"; return "<small style='opacity:.5'>0</small>"; }
-  function sub(p) { return tab === "puz" ? "✅ " + p.n + " ta masala" : tab === "bots" ? (p.n ? p.n + " o‘yin · " + (p.w || 0) + "/" + (p.l || 0) + "/" + (p.dr || 0) : "hali o‘yin yo‘q") : p.n + " o‘yin" + (p.pct != null ? " · " + p.pct + "%" : ""); }
-  function val(p) { return tab === "puz" ? "<b>" + fmt(p.n) + "</b>" : "<b>" + rv(p) + "</b>" + (tab === "bots" || isMini(tab) ? "" : dlt(p.d)); }
-  function click(p) { return p.bot ? "" : " onclick=\"spUser('" + esc(p.id) + "')\""; }
+  function sub(p) { return tab === "clubs" ? p.n + " a‘zo" + (p.tw ? " · " + p.tw + " g‘alaba" : "") : tab === "rich" ? fmt(p.n) + " o‘yin" : tab === "most" ? (flt === "month" ? "Jami " + fmt(p.n) + " o‘yin" : fmt(p.w) + " g‘alaba") : tab === "art" ? p.men + " dona" + (p.kings ? ", " + p.kings + " damka" : "") + " urildi" : tab === "puz" ? "✅ " + p.n + " ta masala" : tab === "bots" ? (p.n ? p.n + " o‘yin · " + (p.w || 0) + "/" + (p.l || 0) + "/" + (p.dr || 0) : "hali o‘yin yo‘q") : p.n + " o‘yin" + (p.pct != null ? " · " + p.pct + "%" : ""); }
+  function val(p) { return EX[tab] ? "<b>" + (tab === "art" ? "♥ " : "") + fmt(p.r) + (tab === "rich" ? " 🪙" : "") + "</b>" : tab === "puz" ? "<b>" + fmt(p.n) + "</b>" : "<b>" + rv(p) + "</b>" + (tab === "bots" || isMini(tab) ? "" : dlt(p.d)); }
+  function click(p) { return tab === "clubs" ? " onclick=\"rkClub('" + esc(p.id) + "')\"" : tab === "art" ? " onclick=\"rkArt('" + esc(p.id) + "')\"" : p.bot ? "" : " onclick=\"spUser('" + esc(p.id) + "')\""; }
   function render() {
     if (!panel) return;
+    if (tab === "art" && D && D.list) D.list.forEach(function (p) { p.name = p.w + " — " + p.b; });
     var prevTabs=panel.querySelector(".rkTb"), prevScroll=prevTabs?prevTabs.scrollLeft:0;
     var prevSearch=document.getElementById("rkS"), searchOpen=!!(prevSearch&&prevSearch.style.display==="block");
     var se=document.getElementById("rkSeason");
@@ -49,13 +61,13 @@
       "<div class='rkS2' id='rkS'><input id='rkQ' placeholder='Ism bo‘yicha qidirish' value=\"" + esc(q) + "\" oninput='rkQ(this.value)'></div>" +
       "<div class='rkTb' role='tablist' aria-label='Reyting turi'>" + TABS.map(function(t){
         var cached=t[0]===tab&&flt==="all"?D:(CACHE[t[0]+"|all"]||{}).d, lead=cached&&cached.list&&cached.list[0];
-        return "<button role='tab' aria-selected='"+(t[0]===tab)+"' class='"+(t[0]===tab?"on":"")+"' onclick=\"rkTab('"+t[0]+"')\"><span class='rkCatTitle'>"+t[1]+" "+t[2]+"</span><span class='rkCatMeta'>"+(lead?"👑 "+esc(lead.name):isSh(t[0])?"Shashka":t[0]==="puz"?"Yechilgan masalalar":t[0]==="bots"?"Botlar reytingi":"Mini o‘yin")+"</span></button>";
+        return "<button role='tab' aria-selected='"+(t[0]===tab)+"' class='"+(t[0]===tab?"on":"")+"' onclick=\"rkTab('"+t[0]+"')\"><span class='rkCatTitle'>"+t[1]+" "+t[2]+"</span><span class='rkCatMeta'>"+(lead?"👑 "+esc(lead.name):EX[t[0]]?EX[t[0]][3]:isSh(t[0])?"Shashka":t[0]==="puz"?"Yechilgan masalalar":t[0]==="bots"?"Botlar reytingi":"Mini o‘yin")+"</span></button>";
       }).join("") + "</div></div>" +
-      "<div class='rkCaption'><div><b>"+esc(tabName(tab))+" reytingi</b><br><small>"+(D&&D.list?(D.total==null?D.list.length:D.total)+" ta o‘yinchi jadvalda":"")+"</small></div>"+
-      (isSh(tab)?"<button class='rkWeek "+(flt==="week"?"on":"")+"' aria-pressed='"+(flt==="week")+"' onclick='rkWeek()'>📅 Hafta</button>":"")+"</div>"+
+      "<div class='rkCaption'><div><b>"+esc(tabName(tab))+(EX[tab]?"":" reytingi")+"</b><br><small>"+(D&&D.list?(D.total==null?D.list.length:D.total)+(tab==="clubs"?(flt==="reg"?" ta viloyat":" ta klub"):tab==="art"?" ta o‘yin":" ta o‘yinchi")+" jadvalda":"")+"</small></div>"+
+      (tab==="most"?"<button class='rkWeek "+(flt==="month"?"on":"")+"' aria-pressed='"+(flt==="month")+"' onclick='rkMonth()'>📅 Shu oy</button>":tab==="clubs"?"<div class='rkSeg'><button class='rkWeek "+(flt==="reg"?"":"on")+"' aria-pressed='"+(flt!=="reg")+"' onclick=\"rkClubs('all')\">Klublar</button><button class='rkWeek "+(flt==="reg"?"on":"")+"' aria-pressed='"+(flt==="reg")+"' onclick=\"rkClubs('reg')\">Viloyatlar</button></div>":isSh(tab)?"<button class='rkWeek "+(flt==="week"?"on":"")+"' aria-pressed='"+(flt==="week")+"' onclick='rkWeek()'>📅 Hafta</button>":"")+"</div>"+
       "<div id='rkSeasonSlot'"+(isSh(tab)?"":" style='display:none'")+"></div><div id='rkBody'></div></div><div class='rkMe' id='rkMe' style='display:none'></div>";
     panel.innerHTML=h;
-    var t=panel.querySelector(".rkTb");if(t){t.scrollLeft=prevScroll;var active=t.querySelector(".on");if(active){var left=active.offsetLeft-t.offsetLeft,right=left+active.offsetWidth;if(left<t.scrollLeft)t.scrollLeft=left;else if(right>t.scrollLeft+t.clientWidth)t.scrollLeft=right-t.clientWidth;}}
+    var t=panel.querySelector(".rkTb");if(t){t.scrollLeft=prevScroll;var active=t.querySelector(".on");if(active){var left=active.offsetLeft-t.offsetLeft,right=left+active.offsetWidth;if(left<t.scrollLeft)t.scrollLeft=left;else if(right>t.scrollLeft+t.clientWidth)t.scrollLeft=left-(t.clientWidth-active.offsetWidth)/2;}}
     var search=document.getElementById("rkS");if(search&&(q||searchOpen))search.style.display="block";
     if(se)document.getElementById("rkSeasonSlot").appendChild(se);
     body();
@@ -67,15 +79,15 @@
     if (qq) arr = arr.filter(function (p) { return String(p.name || "").toLowerCase().indexOf(qq) >= 0; });
     var h = "";
     if (!arr.length) {
-      h = "<div class='rkE'>" + (qq ? "Topilmadi." : flt === "week" ? "Bu hafta hali hech kim reyting yig‘magan." : isMini(tab) ? "Hozircha reytingli o‘yinlar yo‘q." : tab === "puz" || tab === "bots" ? "Hozircha bo‘sh." :
+      h = "<div class='rkE'>" + (qq ? "Topilmadi." : EX[tab] ? (tab === "art" ? "Hali ovoz olgan o‘yin yo‘q." : "Hozircha bo‘sh.") : flt === "week" ? "Bu hafta hali hech kim reyting yig‘magan." : isMini(tab) ? "Hozircha reytingli o‘yinlar yo‘q." : tab === "puz" || tab === "bots" ? "Hozircha bo‘sh." :
         "Jadvalga oxirgi 2 haftada kamida 3 ta o‘yin o‘ynaganlar chiqadi (<b>?</b> — reyting hali aniqlanmoqda).<br>O‘ynang — reytingingiz shu yerda paydo bo‘ladi!") + "</div>";
     } else {
-      var top = !qq && arr.length >= 3, rest = top ? arr.slice(3) : arr;
+      var top = !qq && tab !== "art" && arr.length >= 3, rest = top ? arr.slice(3) : arr;
       if (top) {
-        var pc = function (p, k) { return "<div class='q" + k + "'" + click(p) + "><span class='md'>" + (k === 1 ? "👑" : k === 2 ? "🥈" : "🥉") + "</span>" + av(p) + "<b>" + esc(p.name) + "</b><em>" + (tab === "puz" ? fmt(p.n) : rv(p)) + "</em><small>" + sub(p) + "</small></div>"; };
+        var pc = function (p, k) { return "<div class='q" + k + "'" + click(p) + "><span class='md'>" + (k === 1 ? "👑" : k === 2 ? "🥈" : "🥉") + "</span>" + av(p) + "<b>" + esc(p.name) + "</b><em>" + (tab === "puz" ? fmt(p.n) : rv(p) + (tab === "rich" ? " 🪙" : "")) + "</em><small>" + sub(p) + "</small></div>"; };
         h += "<div class='rkPd'>" + pc(arr[1], 2) + pc(arr[0], 1) + pc(arr[2], 3) + "</div>";
       }
-      if (rest.length) h += "<div class='rkL'><div class='rkListHd'><span>#</span><span>O‘YINCHI</span><span>"+(tab==="puz"?"MASALA":"REYTING")+"</span></div>" + rest.map(function (p) {
+      if (rest.length) h += "<div class='rkL'><div class='rkListHd'><span>#</span><span>"+(tab==="clubs"&&flt==="reg"?"VILOYAT":EX[tab]?EX[tab][1]:"O‘YINCHI")+"</span><span>"+(EX[tab]?EX[tab][2]:tab==="puz"?"MASALA":"REYTING")+"</span></div>" + rest.map(function (p) {
         return "<div class='rkR" + (p.id === myId() ? " me" : "") + "'" + click(p) + "><span class='n'>" + (full.indexOf(p) + 1) + "</span>" + av(p) + "<div class='t'><b>" + esc(p.name) + (p.premium ? " 👑" : "") + "</b><small>" + sub(p) + "</small></div><div class='v'>" + val(p) + "</div></div>";
       }).join("") + "</div>";
     }
@@ -84,7 +96,12 @@
     // pastda: sizning o'rningiz
     if (me) {
       var M = D.me;
-      if (!M || tab === "bots" || tab === "puz") { me.style.display = "none"; }
+      if (EX[tab]) {
+        me.style.display = M ? "flex" : "none";
+        if (M) me.innerHTML = (M.club ? clubAv(M) : av({ id: myId(), hasAv: M.hasAv })) + "<div><small>" + (tab === "clubs" ? (flt === "reg" ? "Sizning viloyatingiz" : "Sizning klubingiz") : "Sizning o‘rningiz") + "</small><b>" + (M.pos ? "#" + M.pos + " · " : "") + fmt(M.r) + (tab === "rich" ? " 🪙" : "") + "</b></div>" +
+          (M.club ? "<div class='x'><small>" + M.n + " a‘zo</small></div>" : M.gap ? "<div class='x'><small>Keyingi o‘ringacha</small><b>" + fmt(M.gap) + "</b></div>" : "");
+      }
+      else if (!M || tab === "bots" || tab === "puz") { me.style.display = "none"; }
       else {
         me.style.display = "flex";
         me.innerHTML = av({ id: myId(), hasAv: M.hasAv }) + "<div><small>Sizning o‘rningiz</small><b>" + (M.pos ? "#" + M.pos + " · " : "") + fmt(M.r) + (M.prov ? "?" : "") + "</b></div>" +
@@ -95,6 +112,19 @@
   function myId() { var tg = window.Telegram && window.Telegram.WebApp; var u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; return u ? String(u.id) : ""; }
   window.rkTab = function (t) { if(!TABS.some(function(x){return x[0]===t;}))return;tab=t;flt="all";load(); };
   window.rkWeek = function () { if(!isSh(tab))return;flt=flt==="week"?"all":"week";load(); };
+  window.rkMonth = function () { if (tab !== "most") return; flt = flt === "month" ? "all" : "month"; load(); };
+  window.rkClubs = function (f) { if (tab !== "clubs") return; flt = f === "reg" ? "reg" : "all"; load(); };
+  // klub sahifasi: Turnir → Klublar bo'limida ochiladi
+  window.rkClub = function (id) {
+    var nav = document.querySelector('#nvBar button[data-k="t"]'), n = 0; if (!nav) return;
+    nav.click();
+    (function go() {
+      var k = document.querySelector('#tlKinds [data-kind="club"]');
+      if (k && window.lbCA) { k.click(); window.lbCA("cv", id); return; }
+      if (++n < 40) setTimeout(go, 100);
+    })();
+  };
+  window.rkArt = function (k) { if (window.spWeekly && window.spWeekly.open) window.spWeekly.open(k, panel); };
   window.rkQ = function (v) { q = v; body(); };
   window.rkSearch = function () {
     var s = document.getElementById("rkS"); if (!s) return;
