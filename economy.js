@@ -596,7 +596,7 @@ function handle(req, res, url) {
       (url.searchParams.get('cat') === 'bots' ? guests.verify(req.headers['x-init-data']) : null);
     if (!_tg) { send(res, 401, { error: 'auth' }); return true; }
     const miniCat = url.searchParams.get('cat');
-    if (['clubs', 'rich', 'most', 'art'].includes(miniCat)) { require('./ratingx.js').send(res, send, miniCat, url.searchParams.get('f') || 'all', String(_tg.id), { isHidden }); return true; }   // 👥 klublar, tanga, o'yin soni, chiroyli o'yinlar
+    if (['liga', 'clubs', 'rich', 'most', 'art'].includes(miniCat)) { require('./ratingx.js').send(res, send, miniCat, url.searchParams.get('f') || 'all', String(_tg.id), { isHidden }); return true; }   // 👥 klublar, tanga, o'yin soni, chiroyli o'yinlar
     if(['intl_bullet','intl_blits','intl_rapid'].includes(miniCat)&&require('./intlroom').online()){send(res,200,require('./intlratings').view(miniCat.slice(5),String(_tg.id)));return true;}
     if (['ug','mm','go','gomoku'].includes(miniCat)) {
       const MG = require('./mgplay.js'), us = store.users(), uid = String(_tg.id);

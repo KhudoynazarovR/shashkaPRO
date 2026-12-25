@@ -445,7 +445,7 @@ function createRooms({ send, clients, onFinish }) {
         for (const c of ['white', 'black']) {
           const id = seats[c]; if (!id || isBotUid(id)) continue;
           q.bump(id, 'game');
-          if (winner === c) { q.bump(id, 'win'); const o = seats[c === 'white' ? 'black' : 'white']; if (isBotUid(o)) { q.bump(id, 'bot'); try { require('./leagues.js').event(id, 'beat_' + o); } catch (e) {} } }
+          if (winner === c) { q.bump(id, 'win'); const o = seats[c === 'white' ? 'black' : 'white']; try { require('./levels.js').win(id, o, isBotUid(o)); } catch (e) { console.log('[unvon]', e.message); } if (isBotUid(o)) { q.bump(id, 'bot'); try { require('./leagues.js').event(id, 'beat_' + o); } catch (e) {} } }
           else if (winner === 'draw') { const o = seats[c === 'white' ? 'black' : 'white']; if (o === 'bot_kingkong') try { require('./leagues.js').event(id, 'draw_bot_kingkong'); } catch (e) {} }
         }
       }

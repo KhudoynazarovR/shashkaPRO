@@ -65,6 +65,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Bitta nusxa qulfi (409 Conflict oldini oladi) | `botlock.js` |
 | Guruhga jonli efir | `tvgrp.js` · Guruh doskasi: `gboard.js` · Guruh kartasi: `gcard.js` |
 | Master-klass e'loni: rasm va matn `mastershare.js` (fon `public/img/mk_bg.jpg`), guruhga yuborish, tahrirdan keyin yangilash (`sm.posts`), `/yangila`, «Bot a'zolariga» (`sm.dm`, 10 ta/soniya) | `mastersend.js` |
+| 100 ta unvon (faqat g'alaba bilan, `u.lv`), Reyting → Liga (`ratingx.js` `liga`), yangi unvon oynasi `leagueview.js` `levelUp`, istoriya ranglari `sharecard.js` `lv1..lv10` | `levels.js` |
 | Guruh reytingi (Elo K=20, `store.db.grpElo`) | `grp.js` |
 
 ### Qoidalar va dvigatel

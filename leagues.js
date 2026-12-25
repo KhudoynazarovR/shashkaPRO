@@ -127,8 +127,8 @@ function table(u, uid) {
   const n = rows.filter(r => r.xp > 0).length;
   const up = t < TIERS.length - 1 && n >= 2 ? Math.max(1, Math.floor(n * UP)) : 0, dn = t > 0 && n >= 5 ? Math.floor(n * DOWN) : 0;
   const me = rows.findIndex(r => r.k === uid);
-  const out = rows.slice(0, 30).map((r, i) => ({ p: i + 1, name: r.name, xp: r.xp, me: r.k === uid, av: r.k }));
-  if (me >= 30) out.push({ p: me + 1, name: rows[me].name, xp: rows[me].xp, me: true, av: uid });
+  const out = rows.slice(0, 100).map((r, i) => ({ p: i + 1, name: r.name, xp: r.xp, me: r.k === uid, av: r.k }));
+  if (me >= 100) out.push({ p: me + 1, name: rows[me].name, xp: rows[me].xp, me: true, av: uid });
   return { rows: out, n, up, dn, rank: me + 1 };
 }
 function view(uid) {
@@ -152,12 +152,13 @@ function handle(req, res, p, ctx) {
   if (!tgu) { send(res, 401, { error: 'auth' }); return true; }
   const uid = String(tgu.id), u = users()[uid];
   if (!u) { send(res, 200, { error: 'no_user' }); return true; }
-  if (p === '/api/league' && req.method === 'GET') { send(res, 200, view(uid)); return true; }
+  if (p === '/api/league' && req.method === 'GET') { send(res, 200, Object.assign(view(uid), { lv: require('./levels.js').view(uid) })); return true; }
   if (p === '/api/league/seen' && req.method === 'POST') {
     readBody(req, 300, body => {
       let j = {}; try { j = JSON.parse(body); } catch (e) {}
       if (j.last && u.lg && u.lg.last) u.lg.last.seen = true;
       if (j.ach && u.ach) u.ach.fresh = [];
+      if (j.lv) require('./levels.js').seen(uid);
       store.save(); send(res, 200, { ok: true });
     });
     return true;
