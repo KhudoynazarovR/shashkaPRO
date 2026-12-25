@@ -217,14 +217,19 @@ function createRooms({ send, clients, onFinish }) {
     require("./kestoai.js").move({ board: b.slice(), side: s, time: t, tbAlways: true }, r => cb(r && !r.error && typeof r.ev === 'number' ? r.ev : null));
   }
   function evPos(room, i, cb) {   // i-pozitsiya bahosi (oq nuqtai nazaridan) va Dragon yurishi; xona bo'yicha keshlanadi
-    const C = room._evC || (room._evC = new Map()), h = C.get(i);
-    if (h) { if (h.done) return cb(h.r); h.q.push(cb); return; }
     const P = evLine(room); if (!P || !P[i]) return cb(null);
+    evAt(room, P[i].b, P[i].turn === 'white' ? 1 : -1, cb);
+  }
+  const dgKey = (bd, side) => bd.map(r => r.join("")).join("") + (side > 0 ? "w" : "b");
+  function evAt(room, bd, side, cb) {   // istalgan pozitsiya (jonli o'yin yoki sharhlovchi varianti): bir marta hisoblanadi, natija hammaga ketadi
+    const C = room._evC || (room._evC = new Map()), key = dgKey(bd, side), h = C.get(key);
+    if (h) { if (h.done) return cb(h.r); h.q.push(cb); return; }
     if (EVN >= 3) return cb({ busy: 1 });
-    const b = [], side = P[i].turn === 'white' ? 1 : -1;
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = P[i].b[r][c]; b.push(p === 1 ? 1 : p === 3 ? 2 : p === 2 ? -1 : p === 4 ? -2 : 0); }
-    const it = { q: [cb], done: false }; C.set(i, it);
-    const fin = r => { it.done = true; it.r = r; if (!r) C.delete(i); const q = it.q; it.q = []; q.forEach(f => { try { f(r); } catch (e) {} }); };
+    if (C.size >= 400) for (const [k, v] of C) if (v.done) { C.delete(k); break; }
+    const b = [];
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = bd[r][c]; b.push(p === 1 ? 1 : p === 3 ? 2 : p === 2 ? -1 : p === 4 ? -2 : 0); }
+    const it = { q: [cb], done: false }; C.set(key, it);
+    const fin = r => { it.done = true; it.r = r; if (!r) C.delete(key); const q = it.q; it.q = []; q.forEach(f => { try { f(r); } catch (e) {} }); };
     let L = []; try { L = require("./kkrules.js").moves(b, side); } catch (e) {}
     if (!L.length) return fin({ ev: -side * 9999, best: null, end: 1 });   // yurish yo'q — navbatdagi tomon yutqazgan
     EVN++;
@@ -253,6 +258,19 @@ function createRooms({ send, clients, onFinish }) {
         })();
       });
     });
+  }
+  // 🐉 sharhlash oynasidagi Dragon bahosi: ustun va strelka. O'yinchilarga o'yin (match) tugagunicha yuborilmaydi
+  function dgState(room) { return room.dg || (room.dg = { pub: require("./dgwatch.js").view().all, arr: true, cur: null, seq: 0 }); }
+  function dgFor(room, cl) {   // shu odamga ko'rsatiladigan holat; null — hech narsa
+    if (!cl || !cl.roomUser || !maySee(room, cl)) return null;
+    const W = require("./dgwatch.js"), id = String(cl.roomUser.id || ""), adm = require("./mod.js").isAdmin(id) && isSpectator(room, cl);
+    if (!adm && !room.dg) return null;
+    const d = dgState(room), cur = d.cur && d.moves === room.moves && room.members.has(d.by) ? d.cur : null;
+    if (adm) return Object.assign({ pub: d.pub, arr: d.arr }, cur);
+    return cur && d.pub && !W.blocked(id) ? Object.assign({ arr: d.arr }, cur) : null;
+  }
+  function dgSend(room) {
+    for (const id of room.members) { const cl = clients.get(id); if (cl && maySee(room, cl)) send(cl.ws, { type: "roomDg", roomId: room.id, dgv: dgFor(room, cl) }); }
   }
   function berserkAllowed(room, color) {
     if (!color || (!room.arena && !room.swissBerserk) || (room.swissBerserk && (!Number.isFinite(room.timeMs) || room.timeMs <= 0 || !require('./swissrules.js').berserkTime(room.tc))) || room.noBerserk || room.finished || !room.white || !room.black || room.berserk[color]) return false;
@@ -304,7 +322,7 @@ function createRooms({ send, clients, onFinish }) {
       canDraw: DRAW.canOfferDraw(room.dr && room.dr.st), drawMoves: (room.dr && room.dr.st && room.dr.st.moves) ? { w: room.dr.st.moves.white, b: room.dr.st.moves.black } : null,
       note: MT.open(room) || (cl && isSpectator(room, cl)) ? (room.note && room.note.by && !room.members.has(room.note.by) ? null : require('./roomnote.js').current(room)) : null,
       saved: MT.open(room) || (cl && isSpectator(room, cl)) ? require('./roomnote.js').saved(room) : [],
-      chat: chatFor(room, cl), secret: !MT.open(room), adm: !!(cl && cl.roomUser && require('./mod.js').isAdmin(String(cl.roomUser.id || ''))), gamesTotal: room.gamesTotal || 1, played: room.played || 0, seriesScore: (room.gamesTotal > 1 ? { white: (room.white && room.pts && room.pts[room.white.uid]) || 0, black: (room.black && room.pts && room.pts[room.black.uid]) || 0 } : null), seriesDone: MT.over(room), matchWalk: !!room.matchWalk, matchPaused: !!room.matchPaused, nextMs: room.nextTimer ? Math.max(0, (room.nextAt || 0) - Date.now()) : 0, cfgLock: !!room.cfgLock, nextIn: !!room.nextTimer, rematch: room.rematch || null, casual: !!room.casual
+      dgv: dgFor(room, cl), chat: chatFor(room, cl), secret: !MT.open(room), adm: !!(cl && cl.roomUser && require('./mod.js').isAdmin(String(cl.roomUser.id || ''))), gamesTotal: room.gamesTotal || 1, played: room.played || 0, seriesScore: (room.gamesTotal > 1 ? { white: (room.white && room.pts && room.pts[room.white.uid]) || 0, black: (room.black && room.pts && room.pts[room.black.uid]) || 0 } : null), seriesDone: MT.over(room), matchWalk: !!room.matchWalk, matchPaused: !!room.matchPaused, nextMs: room.nextTimer ? Math.max(0, (room.nextAt || 0) - Date.now()) : 0, cfgLock: !!room.cfgLock, nextIn: !!room.nextTimer, rematch: room.rematch || null, casual: !!room.casual
     };
   }
 
@@ -1019,6 +1037,35 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       toViewers({ type: "roomNote", roomId, note: N.current(room) });
       return true;
     }
+    if (m.type === "roomDg" || m.type === "roomDgSet") {   // sharhlovchi doskasidagi pozitsiya bahosi: faqat admin so'raydi, natija tomoshabinlarga ham ketadi
+      if (!room.members.has(c.id) || !c.roomUser || !require("./mod.js").isAdmin(String(c.roomUser.id || "")) || !isSpectator(room, c)) return true;
+      const d = dgState(room);
+      if (m.type === "roomDgSet") {
+        if (typeof m.pub === "boolean") d.pub = m.pub;
+        if (typeof m.arr === "boolean") d.arr = m.arr;
+        dgSend(room); return true;
+      }
+      if (m.off) { d.seq++; d.cur = null; dgSend(room); return true; }
+      if (room.masterSimul && !room.finished) return true;
+      const N = require("./roomnote.js"), ok = p => { const q = N.cleanPos(p); if (!q || !q.t) return null; let w = 0, b = 0; q.b.forEach((r, i) => r.forEach((v, j) => { if (!v) return; if ((i + j) % 2 === 0) w = 99; if (v % 2) w++; else b++; })); return w <= 12 && b <= 12 ? q : null; };
+      const pos = ok(m.pos), prev = m.prev ? ok(m.prev) : null, mv = m.mv || {}, sq = v => Number.isInteger(v) && v >= 0 && v < 64;
+      if (!pos) return true;
+      const seq = ++d.seq, key = dgKey(pos.b, pos.t), moves = room.moves, stale = () => d.seq !== seq || room.moves !== moves || !room.members.has(c.id);
+      evAt(room, pos.b, pos.t, z => {
+        if (stale()) return;
+        if (!z || z.busy) return send(c.ws, { type: "roomDg", roomId, busy: 1, key });
+        const cur = { key, ev: z.ev, tb: z.tb || 0, end: z.end || 0, best: z.best, mv: prev && sq(mv.f) && sq(mv.t) ? { f: mv.f, t: mv.t, c: mv.c ? 1 : 0 } : null };
+        const put = () => { d.cur = cur; d.moves = moves; d.by = c.id; dgSend(room); };
+        put();
+        if (cur.mv) evAt(room, prev.b, prev.t, a => {   // oldingi o'rin bahosi — oxirgi yurish belgisi uchun
+          if (stale()) return;
+          if (!a || a.busy) return send(c.ws, { type: "roomDg", roomId, busy: 1, key });
+          const s1 = prev.t, same = !!(a.best && a.best.from === mv.f && a.best.path[a.best.path.length - 1] === mv.t);
+          cur.loss = same ? 0 : a.ev == null || z.ev == null ? null : Math.max(0, s1 * (a.ev - z.ev)); put();
+        });
+      });
+      return true;
+    }
     if (m.type === "roomEval") {   // 🐉 Dragon bilan kuzatish — faqat tomoshabinga: hozirgi o'rindagi kuchli yurish (strelka) va oxirgi yurish bahosi
       const u = c.roomUser;
       if (!room.members.has(c.id)) return true;
@@ -1303,6 +1350,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         if (rooms.get(rid) !== room) return;
         if (color) pushState(room);
         else pushSpectators(room);
+        if (room.dg && room.dg.by === c.id && room.dg.cur) { room.dg.cur = null; dgSend(room); }   // sharhlovchi chiqib ketdi — baho ustuni yopiladi
       }, 0);
     }
   }

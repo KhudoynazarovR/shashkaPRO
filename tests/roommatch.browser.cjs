@@ -41,6 +41,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // sharh
     await adm.click('#spNB [data-n=on]'); await adm.waitForSelector('#spLM'); await wait(400); await shot(adm, '3-sharh');
     const live0 = await adm.locator('#spLM .mb i').count(); assert(live0 > 15);
+    // Dragon bahosi: ustun, strelka, Burish; o'yinchida yo'q
+    const ev = p => p.innerText('#spNE b'), ok = p => p.waitForFunction(() => /\d|yutadi/.test((document.querySelector('#spNE b') || {}).textContent || ''), null, { timeout: 20000 });
+    const mid = p => p.evaluate(() => /Urish tugamagan/.test((document.querySelector('#spNE') || {}).textContent || '')); for (let k = 0; k < 8 && await mid(adm); k++) await step();
+    await ok(adm); await ok(fan); await adm.waitForSelector('#spNE em', { timeout: 20000 }); await wait(700); assert.equal(await ev(fan), await ev(adm)); await adm.waitForSelector('#spVA', { state: 'attached' }); await fan.waitForSelector('#spVA', { state: 'attached' });
+    for (const p of [adm, fan]) { const g = await p.evaluate(() => { const q = e => document.querySelector(e).getBoundingClientRect(), b = q('#rcBoard'), e = q('#spEB'); return [e.left, b.left - e.right, innerWidth - b.right, b.width]; }); assert(g[0] >= 0 && g[1] >= 0 && g[2] >= -0.5 && g[3] >= 280, 'ustun sig\'adi ' + g);
+      assert(await p.evaluate(() => { const e = document.querySelector('#spEB'), q = e.getBoundingClientRect(); e.style.pointerEvents = 'auto'; const hit = document.elementFromPoint(q.x + 9, q.y + q.height / 3); e.style.pointerEvents = ''; return !!hit && !!hit.closest('#spEB'); }), 'ustun ko\'rinadi'); }
+    assert.equal(await a.locator('#spEB,#spNE,#spVA').count(), 0); assert.equal(await b.locator('#spEB,#spNE,#spVA').count(), 0);
+    await shot(adm, '3a-baho'); await shot(fan, '3b-baho-tomoshabin');
+    const first = p => p.evaluate(() => { const e = document.querySelector('#rcBoard .cell'); return e.dataset.r + e.dataset.c; }), f0 = await first(adm);
+    await adm.click('#spNB [data-n=flip]'); await wait(300); assert.notEqual(await first(adm), f0); assert(await adm.locator('#spEB.evF').count()); assert(await adm.locator('#spVA').count()); assert.equal(await first(fan), f0, 'tomoshabin doskasi o\'zgarmaydi'); await shot(adm, '3c-burish'); await adm.click('#spNB [data-n=flip]');
+    assert(await adm.evaluate(() => { const c = document.querySelector('#rcBoard .cell'); document.querySelector('#spNB [data-n=draw]').click(); document.querySelector('#spNB [data-n=move]').click(); return c.isConnected; }), 'doska har safar qayta qurilmaydi');
+    await adm.click('#spNE [data-d=arr]'); await fan.waitForSelector('#spVA', { state: 'detached' }); assert(await fan.locator('#spEB').count()); await adm.click('#spNE [data-d=arr]');
+    await adm.click('#spNE [data-d=pub]'); await fan.waitForSelector('#spEB', { state: 'detached' }); assert(await adm.locator('#spEB').count()); await adm.click('#spNE [data-d=pub]'); await fan.waitForSelector('#spEB', { state: 'attached' });
     // variant: surish
     let moved = false;
     for (const bx of await adm.evaluate(() => [...document.querySelectorAll('#rcBoard .cell .piece')].map(e => { const q = e.getBoundingClientRect(); return { x: q.x, y: q.y, width: q.width, height: q.height }; }))) {
@@ -52,6 +65,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const bigFan = await fan.innerText('#spNC'); assert.match(bigFan, /Tahlil[^]*Tuzoq/); assert.equal(await a.locator('#spNC,#spLM').count(), 0);
     const big = p => p.evaluate(() => [...document.querySelectorAll('#rcBoard .cell')].filter(e => e.querySelector('.piece')).map(e => e.dataset.r + e.dataset.c).sort().join());
     const v0 = await big(fan); assert(await step(), 'jonli yurish'); assert.equal(await big(fan), v0, 'tahlil doskasi qotib turadi'); assert.equal(await big(adm), v0);
+    if (!await mid(adm)) { await ok(adm); await ok(fan); await wait(1500); assert.equal(await ev(fan), await ev(adm)); } assert.equal(await a.locator('#spEB,#spNE').count(), 0);
     await adm.click('#spNB [data-n=draw]'); await shot(adm, '4-variant'); await shot(fan, '5-tomoshabin');
     await fan.click('#spLM .mb'); await wait(300); assert.equal(await big(fan), await big(a), 'bosilsa jonli doska kattalashadi'); await fan.click('#spLM .mb');
     await adm.click('#spNB [data-n=save]'); await adm.waitForSelector('#spNB [data-k="0"]');
@@ -69,5 +83,5 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await fan.waitForFunction(() => /Match tugadi/.test(document.querySelector('#spMB').textContent));
     const small = await user('viewer5678', 'S', { width: 360, height: 640 }); await shot(small, '11-kichik');
     assert.deepEqual(errors, []); console.log('Match oynasi: hammasi joyida');
-  } catch (e) { console.error(e, errors, log.slice(-1500)); process.exitCode = 1; } finally { await browser.close(); srv.kill(); }
+  } catch (e) { console.error(e, errors, log.slice(-1500)); for (const [i, q] of browser.contexts().entries()) await q.pages()[0].screenshot({ path: OUT + '/match-xato-' + i + '.png' }).catch(() => {}); process.exitCode = 1; } finally { await browser.close(); srv.kill(); }
 })();

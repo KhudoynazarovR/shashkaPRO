@@ -41,4 +41,4 @@ function save(room, m) {
   room.noteSaved.list.push(n);
   return true;
 }
-module.exports = { set, current, clean, save, saved };
+module.exports = { set, current, clean, cleanPos, save, saved };
