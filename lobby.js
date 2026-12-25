@@ -124,6 +124,7 @@ const ARENA_BERSERK_MIN_PLIES = Number(process.env.ARENA_BERSERK_MIN_PLIES || 14
 
 const hex = n => crypto.randomBytes(n).toString('hex');
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 20);
+const masterTitle = s => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 60);   // master-klass nomi (oynada ham 60)
 const cleanTitle = s => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30);
 
 // ---- IDF 780 pozitsiyalari (idf780.js dan) ----
@@ -2513,7 +2514,7 @@ function createLobby({ send, clients, roomsApi }) {
           const cover=m.cover===undefined?sm.cover:masterCover(m.cover);
           if(cover===null)return err(c,'Rasm noto‘g‘ri'),true;
           if(cover!==sm.cover)sm.coverRev=Date.now();
-          Object.assign(sm,{name:cleanTitle(m.name)||sm.name,hostTitle:m.hostTitle===undefined?sm.hostTitle:String(m.hostTitle||'').replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,48),cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus:keepLegacy?sm.bonus:bonus,hostTc:explicit&&!keepLegacy?String(m.hostTc):undefined,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
+          Object.assign(sm,{name:masterTitle(m.name)||sm.name,hostTitle:m.hostTitle===undefined?sm.hostTitle:String(m.hostTitle||'').replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,48),cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus:keepLegacy?sm.bonus:bonus,hostTc:explicit&&!keepLegacy?String(m.hostTc):undefined,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
           for(const p of sm.players.values())p.ready=false;
           smNotify(sm,'♛ '+sm.name+' — sozlamalari yangilandi. Tayyorlikni qayta tasdiqlang.',false);
           send(c.ws,{type:'lbSMEdited',sid:sm.id});
@@ -3187,7 +3188,7 @@ function createLobby({ send, clients, roomsApi }) {
         if ([...simuls.values()].filter(x => ['reg','running'].includes(x.status)).length >= MAX_SIMULS) return err(c, 'Simullar soni limitga yetdi'), true;
         if ([...simuls.values()].some(x => x.hostUid === hostUid && !!x.test===test && ['reg','running'].includes(x.status))) return err(c, 'Sizda allaqachon faol simul bor'), true;
         const sm = {
-          id: master ? 'm'+hex(8) : hex(3), name: cleanTitle(m.name) || (master ? 'Master-klass' : 'Simul '+me.name), hostUid, hostName: hostUid === me.uid ? me.name : hostUser.name,
+          id: master ? 'm'+hex(8) : hex(3), name: (master ? masterTitle : cleanTitle)(m.name) || (master ? 'Master-klass' : 'Simul '+me.name), hostUid, hostName: hostUid === me.uid ? me.name : hostUser.name,
           master, test, cover, startAt, weekly: master&&!test && !!startAt && !!m.weekly, announce: master&&!test && !!m.announce, winReward: master ? smAmount(m.winReward) : 0, drawReward: master ? smAmount(m.drawReward) : 0, minElo: master ? smAmount(m.minElo) : 0, maxElo: master ? smAmount(m.maxElo) : 0,
           tc: tcOf(m.tc),
           bonus: master&&m.hostTc!==undefined?0:SIMUL_BONUS.includes(Number(m.bonus)) ? Number(m.bonus) : 0,

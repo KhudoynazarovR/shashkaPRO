@@ -9,9 +9,27 @@ function setup(sm,reply,users={}){const calls=[];let n=100;S.bind({tg:async(m,p)
 
 test('matn: sarlavha, mezbon ismi va vaqt',()=>{
  const c=ms.caption(mk());
- assert(c.startsWith('👑 2# Master Klass 50 doska'));assert(c.includes('Grossmeyster Xudoynazarov Ramazon bilan'));assert(c.includes('25-dekabr, 20:00'));assert(!/Durrang/.test(c));assert(c.length<1024);
+ assert(c.startsWith('👑 2# Master Klass 50 doska'));assert(c.includes('Grossmeyster Xudoynazarov Ramazon bilan'));assert(ms.caption(mk(),Date.parse('2026-12-24T20:00:00+05:00')).includes('📅 25-dekabr, soat 20:00'));assert(!/Durrang/.test(c));assert(c.length<1024);
  assert.equal(ms.info(mk({hostTitle:'Ali Valiyev'})).host,'Ali Valiyev');assert.equal(ms.info(mk({hostUid:'5',hostName:'๑ Aziz♛'})).host,'Aziz');
  assert.notEqual(ms.version(mk()),ms.version(mk({name:'Yangi'})));
+});
+test('matn tasdiqlangan ko‘rinishda',()=>{
+ assert.equal(ms.caption(mk({name:'MASTER-KLASS: BIR VAQTDA 50 DOSKA'}),Date.parse('2026-12-25T13:00:00+05:00')),`👑 MASTER-KLASS: BIR VAQTDA 50 DOSKA
+
+Grossmeyster Xudoynazarov Ramazon bilan o‘ynang!
+
+📅 Bugun, 25-dekabr, soat 20:00 (Toshkent vaqti)
+👥 Joylar: 50
+
+🏆 Yutsangiz: 1000 tanga
+🤝 Durang: 50 tanga
+
+⏱ Sizga 10 daqiqa, har yurishga +5 soniya
+Grossmeysterga 30 daqiqa, har yurishga +15 soniya
+
+Dvigatel va tashqi yordam taqiqlanadi. Mukofot natijalar tekshirilgach beriladi.
+
+👇 Joyingizni band qiling`);
 });
 test('guruh e‘loni saqlanadi va tahrirdan keyin yangilanadi',async()=>{
  const sm=mk(),calls=setup(sm);
