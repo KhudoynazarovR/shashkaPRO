@@ -38,3 +38,6 @@ patch-*.js
 
 # ishlash paytida hosil bo'ladigan ma'lumot fayllari (serverni mahalliy ko'targanda yoziladi)
 clubs-data.json
+
+engine/tb5.wld*
+engine/*.part
