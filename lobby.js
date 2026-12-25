@@ -2060,6 +2060,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     for(const x of recovered)simulGameDone(x,x.room,true);
     saveSimuls();push();
+    masterSend.resume();
   }
   function masterCover(raw){
     if(raw==null||raw==='')return '';
@@ -2103,21 +2104,14 @@ function createLobby({ send, clients, roomsApi }) {
     if (!economy.add(g.uid, n, 'master-simul:' + sm.id)) return 0;
     ledger[g.roomId] = n; smStore.save(); return n;
   }
+  const masterSend=require('./mastersend');
+  masterSend.bind({tg:(method,p)=>tgCall(method,p),simuls:()=>[...simuls.values()],save:()=>saveSimuls(),users:()=>smStore.users(),isAdmin:id=>economy.isAdmin(String(id))});
   function smNotify(sm, txt, groups) {
     if (sm.test || (groups && !sm.announce)) return;
-    const ids = groups ? (smStore.db.groups || []).map(String) : [...sm.players.keys(), sm.hostUid,...(sm.subscribers||[])];
-    const ms=require('./mastershare');
-    const base=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'';
-    const link=process.env.TG_APP_LINK||process.env.APP_LINK||'';
-    const url=ms.link(sm,link);
+    if (groups) { masterSend.group(sm,(smStore.db.groups || []).map(String)).catch(e=>console.log('[master-elon]',e.message)); return; }
+    const url=require('./mastershare').link(sm,process.env.TG_APP_LINK||process.env.APP_LINK||'');
     const keyboard=url?{inline_keyboard:[[{text:'♟ Master-klassga qo‘shilish',url}]]}:undefined;
-    const photo=groups?ms.imageUrl(sm,base):'';
-    if(groups)txt=ms.caption(sm);
-    for(const id of new Set(ids))if(/^-?\d+$/.test(String(id))){
-      const body={chat_id:Number(id),text:txt,reply_markup:keyboard};
-      if(photo)tgCall('sendPhoto',{chat_id:Number(id),photo,caption:txt.slice(0,1024),reply_markup:keyboard}).then(z=>{if(!z||!z.ok)return tgCall('sendMessage',body);}).catch(()=>{tgCall('sendMessage',body).catch(()=>{});});
-      else tgCall('sendMessage',body).catch(()=>{});
-    }
+    for(const id of new Set([...sm.players.keys(), sm.hostUid,...(sm.subscribers||[])]))if(/^-?\d+$/.test(String(id)))tgCall('sendMessage',{chat_id:Number(id),text:txt,reply_markup:keyboard}).catch(()=>{});
   }
   function smTick() {
     restoreSimuls(); if (!smReady) return;
@@ -2144,7 +2138,7 @@ function createLobby({ send, clients, roomsApi }) {
       }
       if (sm.weekly && sm.startAt && ['finished','cancelled'].includes(sm.status) && !sm.nextId) {
         let at = sm.startAt + 604800000; while (at <= now) at += 604800000;
-        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],chat:[],chatBlocked:[],chatPin:null,paused:false,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
+        const next = {...sm,id:'m'+hex(8),status:'reg',created:now,startAt:at,players:new Map(),games:[],requests:[],subscribers:[],chat:[],chatBlocked:[],chatPin:null,paused:false,posts:[],dm:null,lastAnnouncement:0,reminded:[],nextId:null,finishedAt:0,startedAt:0,interrupted:false};
         sm.nextId = next.id; simuls.set(next.id,next); changed = true;
         smNotify(next,'♛ '+next.name+' — yangi Master-klass: '+new Date(at+18000000).toISOString().slice(0,16).replace('T',' ')+' (Toshkent).',true);
       }
@@ -2175,7 +2169,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     return {
       id: sm.id, name: sm.name, hostUid: sm.hostUid, hostName: sm.hostName, tc: sm.tc, bonus: sm.bonus, hostTc: sm.master ? smHostTc(sm) : undefined,
-      color: sm.color, pos: sm.pos, max: sm.max, status: sm.status, master: !!sm.master, test:!!sm.test, coverUrl: sm.master&&sm.cover?'/api/master-cover?id='+encodeURIComponent(sm.id)+(sm.coverRev?'&v='+sm.coverRev:''):'', startAt: sm.startAt || 0, weekly: !!sm.weekly, winReward: sm.winReward || 0, drawReward: sm.drawReward || 0, interrupted: !!sm.interrupted, finishedAt: sm.finishedAt || 0, minElo: sm.minElo || 0, maxElo: sm.maxElo || 0,
+      color: sm.color, pos: sm.pos, max: sm.max, status: sm.status, hostTitle: sm.master ? require('./mastershare').hostLabel(sm) : undefined, dmAt: sm.dm ? sm.dm.at : undefined, master: !!sm.master, test:!!sm.test, coverUrl: sm.master&&sm.cover?'/api/master-cover?id='+encodeURIComponent(sm.id)+(sm.coverRev?'&v='+sm.coverRev:''):'', startAt: sm.startAt || 0, weekly: !!sm.weekly, winReward: sm.winReward || 0, drawReward: sm.drawReward || 0, interrupted: !!sm.interrupted, finishedAt: sm.finishedAt || 0, minElo: sm.minElo || 0, maxElo: sm.maxElo || 0,
       paused:!!sm.paused, pendingCount:sm.master?smRequests(sm).length:0, players: [...sm.players.values()].map(p => ({ uid: p.uid, name: p.name, elo:p.elo||eloOf(p.uid), ready:!!p.ready })),
       games, score: { w, d, l }
     };
@@ -2479,7 +2473,7 @@ function createLobby({ send, clients, roomsApi }) {
       (async()=>{let game=r.archiveKey?await archive.find(r.archiveKey):null;if(!game)game=await archive.findRoom(r.rid,String(wu),String(bu));if(game&&(game.id!==String(r.rid)||game.wu!==String(wu)||game.bu!==String(bu)))game=null;send(c.ws,{...reply,game,error:game?undefined:'Partiya saqlanmagan yoki yurish bo‘lmagan'});})().catch(()=>send(c.ws,{...reply,error:'Arxiv vaqtincha ishlamayapti'}));return true;
     }
     const FEE = economy.CFG;
-    if(m.type==='lbSMDecision'||m.type==='lbSMReady'||m.type==='lbSMRemind'||m.type==='lbSMPause'||m.type==='lbSMEdit'||m.type==='lbSMAnnounce'){
+    if(m.type==='lbSMDecision'||m.type==='lbSMReady'||m.type==='lbSMRemind'||m.type==='lbSMPause'||m.type==='lbSMEdit'||m.type==='lbSMAnnounce'||m.type==='lbSMAnnounceAll'){
       const sm=simuls.get(String(m.sid));if(!sm||!sm.master)return true;
       const key=String(uid),manage=smCanManage(sm,uid);
       if(m.type==='lbSMReady'){
@@ -2504,6 +2498,10 @@ function createLobby({ send, clients, roomsApi }) {
           if(sm.lastAnnouncement&&Date.now()-sm.lastAnnouncement<60000)return err(c,'E’lonni bir daqiqadan keyin takrorlang'),true;
           sm.lastAnnouncement=Date.now();sm.announce=true;smNotify(sm,'♛ '+sm.name+' · '+sm.hostName+' · '+sm.tc+' · G‘alaba '+sm.winReward+' / Durrang '+sm.drawReward,true);
           toast(uid,'E’lon yuborishga topshirildi');
+        }else if(m.type==='lbSMAnnounceAll'){
+          if(!c.lb.tg||!economy.isAdmin(uid))return err(c,'Bot a’zolariga faqat admin yuborishi mumkin'),true;
+          const why=masterSend.start(sm,uid);if(why)return err(c,why),true;
+          toast(uid,'Bot a’zolariga yuborish boshlandi. Tugagach bot hisobot beradi');
         }else if(m.type==='lbSMEdit'){
           if(sm.status!=='reg'||sm.test)return true;
           const at=Number(m.startAt)||0,max=Number(m.max),explicit=m.hostTc!==undefined,bonus=explicit?0:Number(m.bonus);
@@ -2515,10 +2513,11 @@ function createLobby({ send, clients, roomsApi }) {
           const cover=m.cover===undefined?sm.cover:masterCover(m.cover);
           if(cover===null)return err(c,'Rasm noto‘g‘ri'),true;
           if(cover!==sm.cover)sm.coverRev=Date.now();
-          Object.assign(sm,{name:cleanTitle(m.name)||sm.name,cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus:keepLegacy?sm.bonus:bonus,hostTc:explicit&&!keepLegacy?String(m.hostTc):undefined,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
+          Object.assign(sm,{name:cleanTitle(m.name)||sm.name,hostTitle:m.hostTitle===undefined?sm.hostTitle:String(m.hostTitle||'').replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,48),cover,startAt:at,weekly:!!m.weekly,tc:String(m.tc),bonus:keepLegacy?sm.bonus:bonus,hostTc:explicit&&!keepLegacy?String(m.hostTc):undefined,max,winReward:smAmount(m.winReward),drawReward:smAmount(m.drawReward),reminded:[]});
           for(const p of sm.players.values())p.ready=false;
           smNotify(sm,'♛ '+sm.name+' — sozlamalari yangilandi. Tayyorlikni qayta tasdiqlang.',false);
           send(c.ws,{type:'lbSMEdited',sid:sm.id});
+          if((sm.posts||[]).length)masterSend.refresh(sm);   // guruhdagi e'lon ham yangilanadi
         }
       }
       saveSimuls();push();return true;
@@ -3196,6 +3195,7 @@ function createLobby({ send, clients, roomsApi }) {
           color: ['w', 'b', 'alt'].includes(m.color) ? m.color : 'alt',
           pos: m.pos === 'idf' ? 'idf' : 'std',
           max: SIMUL_MAXES.includes(Number(m.max)) ? Number(m.max) : 10,
+          hostTitle: master ? ([...simuls.values()].filter(x => x.master && x.hostUid === hostUid && x.hostTitle).pop() || {}).hostTitle || '' : undefined,
           status: 'reg', created: Date.now(), players: new Map(), games: []
         };
         if (sm.maxElo && sm.minElo > sm.maxElo) return err(c, 'Reyting oralig‘i noto‘g‘ri'), true;
