@@ -102,8 +102,23 @@
     p.querySelector('#lgPO').onclick = function () { p.remove(); popBusy = false; onOk(); setTimeout(popups, 400); };
     if (share) p.querySelector('#lgPS').onclick = function () { if (window.spShareCard) window.spShareCard(share); };
   }
+  // 🏆 yangi unvon: nomdori — katta oyna (istoriya rasmi bilan), qolgani — pastda kichik yozuv
+  function levelUp() {
+    var v = D.lv && D.lv.up; if (!v || gone['v' + v.n]) return false;
+    if (window.__rcLive && window.__rcLive()) return true;   // o'yin paytida xalaqit bermaydi
+    var done = function () { gone['v' + v.n] = 1; D.lv.up = null; api('/api/league/seen', { lv: 1 }); };
+    if (!v.big) {
+      var t = document.createElement('div'); t.id = 'lgLvT'; t.textContent = v.ic + ' Yangi unvon: ' + v.name + ' · ' + v.n + '-bosqich';
+      t.style.cssText = 'position:fixed;left:12px;right:12px;bottom:78px;z-index:2147483002;max-width:420px;margin:auto;padding:13px;border-radius:16px;text-align:center;font:800 15px system-ui,Roboto,sans-serif;color:#fff;background:linear-gradient(90deg,#4b3ac9,#6d5cf0);box-shadow:0 8px 24px rgba(0,0,0,.45);pointer-events:none';
+      document.body.appendChild(t); setTimeout(function () { t.remove(); }, 4000); done(); return true;
+    }
+    pop('<div class="ic">' + v.ic + '</div><h2>' + esc(v.name) + '</h2><p><b>Yangi unvon!</b></p><p>' + v.n + '-bosqich, ' + D.lv.max + ' dan · ' + v.w + ' g‘alaba</p>', done,
+      { theme: 'lv' + Math.ceil(v.n / 10), title: '🏆 ' + v.name.toUpperCase(), big: v.ic, unit: v.n + '-bosqich · ' + D.lv.max + ' dan', badge: v.n >= D.lv.max ? 'Eng yuqori unvon!' : 'Yangi unvon!', sub: '⭐ ' + v.w + ' g‘alaba', cap: '🏆 ShashkaPRO’da «' + v.name + '» unvonini oldim!' });
+    return true;
+  }
   function popups() {
     if (!D || popBusy || $('dqOv') || $('lgPop') || document.querySelector('#spRush,#spBattle,#shOv')) return;
+    if (levelUp()) return;
     var L = D.last && !gone['w' + D.last.w] ? D.last : null;
     if (L) {
       var nt = T(L.nt), ot = T(L.tier);
@@ -131,7 +146,11 @@
     }).catch(function () {});
   }
   setTimeout(load, 1500);
-  setInterval(function () { card(); popups(); }, 3000);
+  var wasLive = false;
+  setInterval(function () {
+    var live = !!(window.__rcLive && window.__rcLive()); if (wasLive && !live) setTimeout(load, 700); wasLive = live;   // o'yin tugashi bilan yangi unvon tekshiriladi
+    card(); popups();
+  }, 3000);
   setInterval(load, 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
 })();

@@ -10,7 +10,10 @@
     battle: ['#3a0d2e', '#b3263e', '#ffcf3f'],
     rush:   ['#2a1300', '#d9531e', '#ffe08a'],
     pzt:    ['#06392f', '#0f8a63', '#ffcf3f'],
-    streak: ['#3b0a00', '#e8590c', '#ffe08a']
+    streak: ['#3b0a00', '#e8590c', '#ffe08a'],
+    // unvonlar: har 10 bosqichga bittadan rang
+    lv1: ['#1f2937', '#4b5f7a', '#ffcf3f'], lv2: ['#1b1464', '#5b2bb5', '#ffcf3f'], lv3: ['#06392f', '#0f8a63', '#ffcf3f'], lv4: ['#3b0a00', '#c2410c', '#ffe08a'], lv5: ['#062a4f', '#0e7fc2', '#ffe08a'],
+    lv6: ['#3a0838', '#a21caf', '#ffe08a'], lv7: ['#3a0d1e', '#b3263e', '#ffcf3f'], lv8: ['#0b3b46', '#0891a5', '#ffe08a'], lv9: ['#090a2e', '#3730a3', '#ffe08a'], lv10: ['#1a0f00', '#9a6700', '#ffe08a']
   };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function me() { try { return tg.initDataUnsafe.user || {}; } catch (e) { return {}; } }
