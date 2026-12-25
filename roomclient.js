@@ -539,14 +539,14 @@
         if (root.classList.contains("rcMasterActive")) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); } return; }
         if(rcArenaFlat()){root._fitSm=0;root.style.removeProperty("--mdBoardSize");elBoard.style.setProperty("margin-left","0","important");return;}
         var vh = root.clientHeight, used = parseFloat(getComputedStyle(root).paddingTop) || 0;
-        ["spSH", "spDG", "rcStatus", "rcDrawInfo", "spPC", "rcTc", "rcTop", "rcBottom", "spMB"].concat(root.classList.contains("rcTwo") ? ["spLM", "spNC", "spNB"] : []).forEach(function (id) {
+        ["spSH", "spDG", "rcStatus", "rcDrawInfo", "spPC", "rcTc", "rcTop", "rcBottom", "spMB", "spNE"].concat(root.classList.contains("rcTwo") ? ["spLM", "spNC", "spNB"] : []).forEach(function (id) {
           var el = root.querySelector("#" + id); if (!el || !el.getClientRects().length || (id === "rcDrawInfo" && el.parentNode !== root)) return;
           var cs = getComputedStyle(el); used += el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
         });
         var bar = elBar.getClientRects().length ? elBar.offsetHeight : 0;   // fixed elementda offsetParent doim null
-        var full = Math.min(root.clientWidth, 560), size = Math.max(root.classList.contains("rcTwo") ? 290 : 220, Math.floor(Math.min(full, vh - used - bar - 8)));
-        if (size >= full) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); elBoard.style.setProperty("margin-left", "calc(50% - min(50vw, 280px))", "important"); } }
-        else { root._fitSm = 1; root.style.setProperty("--mdBoardSize", size + "px"); elBoard.style.setProperty("margin-left", "0", "important"); }
+        var evb = spDgvOn() ? DGW : 0, full = Math.min(root.clientWidth, 560) - evb, size = Math.max(root.classList.contains("rcTwo") ? 290 : 220, Math.floor(Math.min(full, vh - used - bar - 8)));
+        if (size >= full && !evb) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); elBoard.style.setProperty("margin-left", "calc(50% - min(50vw, 280px))", "important"); } }
+        else { root._fitSm = 1; root.style.setProperty("--mdBoardSize", size + "px"); elBoard.style.setProperty("margin-left", evb + "px", "important"); }
       } catch (e) {}
     }
     function rcFitSoon() { if (!rcFitQ) rcFitQ = requestAnimationFrame(rcFit); }
@@ -780,15 +780,18 @@
     }
     function spDgArrows() {   // doskada yashil strelka — navbatdagi tomon uchun Dragonning kuchli yurishi (yurishdan oldin)
       var old = document.getElementById("spDA"); if (old) old.remove();
-      if (spNoteOn() || spNoteCur().shapes.length || spNoteView()) return;   // sharh paytida Dragon o'qi aralashmasin
+      if (spDgvOn() || spNoteOn() || spNoteCur().shapes.length || spNoteView()) return;   // sharh paytida Dragon o'qi aralashmasin
       var d = st.dg; if (st.color !== "spectator" || !spDgOn() || !spDgFresh(d) || !d.best || !d.best.path || !d.best.path.length) return;
+      spDgArrow("spDA", d.best, "#3fb950");
+    }
+    function spDgArrow(id, best, col) {
       var fl = flipped();
       function pt(i) { var r = i >> 3, c = i & 7; if (fl) { r = 7 - r; c = 7 - c; } return [c + 0.5, r + 0.5]; }
-      var P = [d.best.from].concat(d.best.path).map(pt), n = P.length;
+      var P = [best.from].concat(best.path).map(pt), n = P.length;
       var a = P[n - 2], z = P[n - 1], dx = z[0] - a[0], dy = z[1] - a[1], L = Math.sqrt(dx * dx + dy * dy) || 1; P[n - 1] = [z[0] - dx / L * 0.3, z[1] - dy / L * 0.3];
-      var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.id = "spDA"; s.setAttribute("viewBox", "0 0 8 8");
-      s.innerHTML = '<defs><marker id="spAhG" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="#3fb950"/></marker></defs>' +
-        '<polyline points="' + P.map(function (p) { return p[0].toFixed(2) + "," + p[1].toFixed(2); }).join(" ") + '" fill="none" stroke="#3fb950" stroke-width=".15" stroke-linecap="round" stroke-linejoin="round" opacity=".85" marker-end="url(#spAhG)"/>';
+      var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.id = id; s.setAttribute("viewBox", "0 0 8 8");
+      s.innerHTML = '<defs><marker id="' + id + 'h" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="' + col + '"/></marker></defs>' +
+        '<polyline points="' + P.map(function (p) { return p[0].toFixed(2) + "," + p[1].toFixed(2); }).join(" ") + '" fill="none" stroke="' + col + '" stroke-width=".15" stroke-linecap="round" stroke-linejoin="round" opacity=".85" marker-end="url(#' + id + 'h)"/>';
       if (getComputedStyle(elBoard).position === "static") elBoard.style.position = "relative";
       elBoard.appendChild(s);
     }
@@ -797,6 +800,70 @@
       if (m.n != null && m.n < st.moves.length) { if (st._dgN !== st.moves.length) { st._dgN = st.moves.length; spDgReq(); } return; }   // eski doska uchun javob — yangisini so'raymiz
       st.dg = m; spDgTxt(); spDgArrows();
       if (m.busy && (st._dgB = (st._dgB || 0) + 1) <= 6) spDgReq(2500);   // Dragon band — biroz kutib qayta (ko'pi bilan 6 marta)
+    }
+    // 🐉 sharhlash oynasidagi baho: chap chetdagi ustun, siyohrang strelka va oxirgi yurish belgisi (admin so'raydi, server hammaga tarqatadi)
+    var DGW = 24;
+    function spDgvOn() { return spNoteOn() || !!(st.dgv && st.dgv.key && !spNoteAdm() && spNoteVis() && !root.classList.contains("rcMasterActive") && !rcArenaFlat()); }
+    function spDgvKey(b, t) { return b.map(function (r) { return r.join(""); }).join("") + (t === WHITE ? "w" : "b"); }
+    function spDgvPrev(v) {   // oxirgi yurishdan oldingi o'rin (ko'p olishli urish — bitta yurish)
+      if (v.v) return v.prev || null;
+      var i = v.at, h; if (!i) return null;
+      do { i--; h = spNoteHist(i); } while (i > 0 && h.forced);
+      return { b: h.b, turn: h.turn, f: st.moves[i].from };
+    }
+    function spDgvReq() {
+      if (!spNoteOn()) { if (st._dvK) { st._dvK = null; clearTimeout(st._dvT); send({ type: "roomDg", roomId: roomId, off: 1 }); } return; }
+      var v = spNoteMine() || spNoteHist(st.moves.length); if (v.forced) return;   // urish tugamagan
+      var k = spDgvKey(v.b, v.turn); if (st._dvK === k) return;
+      st._dvK = k; st._dvB = 0; spDgvAsk(250);
+    }
+    function spDgvAsk(ms) {
+      clearTimeout(st._dvT); st._dvT = setTimeout(function () {
+        if (!spNoteOn()) return;
+        var v = spNoteMine() || spNoteHist(st.moves.length); if (v.forced || spDgvKey(v.b, v.turn) !== st._dvK) return;
+        var p = v.last ? spDgvPrev(v) : null, l = v.last;
+        send({ type: "roomDg", roomId: roomId, pos: { b: v.b, t: v.turn === WHITE ? 1 : -1 }, prev: p ? { b: p.b, t: p.turn === WHITE ? 1 : -1 } : null, mv: p ? { f: p.f.r * 8 + p.f.c, t: l.to.r * 8 + l.to.c, c: l.captures && l.captures.length ? 1 : 0 } : null });
+      }, ms);
+    }
+    function spDgvSet(m) {
+      if (m.busy) { if (m.key === st._dvK && (st._dvB = (st._dvB || 0) + 1) <= 6) spDgvAsk(1500); return; }
+      st.dgv = m.dgv || null; render();
+    }
+    function spDgvDraw() {
+      spDgvReq();
+      var on = spDgvOn(), bar = document.getElementById("spEB"), row = document.getElementById("spNE"), old = document.getElementById("spVA"); if (old) old.remove();
+      if (root.classList.contains("rcDgv") !== on) { root.classList.toggle("rcDgv", on); rcFitSoon(); }
+      if (!on) { if (bar) bar.remove(); if (row) row.remove(); return; }
+      var adm = spNoteAdm(), d = st.dgv || {}, sw = spSwap(), v = sw ? null : spNoteView(), b = v ? v.b : st.board, fl = flipped();
+      var hit = !!d.key && d.key.slice(0, 64) === b.map(function (r) { return r.join(""); }).join("");
+      if (!bar) { bar = document.createElement("div"); bar.id = "spEB"; bar.innerHTML = "<i></i><u></u>"; }
+      if (bar.parentNode !== elBoard) { if (getComputedStyle(elBoard).position === "static") elBoard.style.position = "relative"; elBoard.appendChild(bar); }
+      if (!row) {
+        row = document.createElement("div"); row.id = "spNE"; row.innerHTML = '<b></b><span aria-live="polite"></span>' + (adm ? '<button type="button" data-d="pub"></button><button type="button" data-d="arr">Strelka</button>' : "");
+        row.onclick = function (e) {
+          var t = e.target.closest("button"), q = {}, g = st.dgv || {}; if (!t) return;
+          var k = t.getAttribute("data-d"); q[k] = !g[k]; st.dgv = Object.assign({}, g, q); send(Object.assign({ type: "roomDgSet", roomId: roomId }, q)); render();
+        };
+      }
+      if (elBoard.nextSibling !== row) elBoard.parentNode.insertBefore(row, elBoard.nextSibling);
+      if (adm) {
+        var pb = row.querySelector("[data-d=pub]"), ab = row.querySelector("[data-d=arr]");
+        pb.textContent = d.pub ? "Hammaga" : "Faqat menga"; pb.classList.toggle("on", !!d.pub); pb.setAttribute("aria-pressed", !!d.pub);
+        ab.classList.toggle("on", !!d.arr); ab.setAttribute("aria-pressed", !!d.arr);
+      }
+      bar.classList.toggle("evF", fl);
+      var num = row.querySelector("b"), tx = row.querySelector("span");
+      if (!hit) { num.textContent = "…"; tx.textContent = sw ? "Tahlil doskasi kichikda" : (v ? v.forced : st.forced) ? "Urish tugamagan" : "Hisoblanmoqda"; bar.style.opacity = ".5"; return; }
+      var x = typeof d.ev === "number" ? d.ev / 200 : null, big = x != null && Math.abs(x) >= 10, m = d.mv, h = "";
+      bar.style.opacity = "";
+      bar.firstChild.style.height = (x == null ? 50 : big ? (x > 0 ? 100 : 0) : Math.round(100 / (1 + Math.exp(-0.75 * x)))) + "%";
+      num.textContent = x == null ? "—" : big ? (x > 0 ? "Oq yutadi" : "Qora yutadi") : (x > 0.05 ? "+" : x < -0.05 ? "−" : "") + Math.abs(x).toFixed(1).replace(".", ",");
+      if (m) {
+        h = spSq(m.f) + (m.c ? ":" : "-") + spSq(m.t);
+        if (typeof d.loss === "number") { var L = d.loss / 200; h += L < 0.3 ? ' <em class="ok">✓ aniq</em>' : L < 0.8 ? ' <em class="mid">?! noaniq</em>' : L < 1.5 ? ' <em class="bad">? xato</em>' : ' <em class="bad">?? qo‘pol xato</em>'; }
+      } else if (!big && x != null) h = Math.abs(x) < 0.35 ? "Teng" : (x > 0 ? "Oq" : "Qora") + " ustun";
+      tx.innerHTML = h;
+      if (d.arr && d.best && d.best.path && d.best.path.length) { spDgArrow("spVA", d.best, "#8b5cf6"); }
     }
     // ✏️ Sharh: admin (tomoshabin sifatida) doskaga chizadi, boshqa tomoshabinlar shu zahoti ko'radi
     var NT_COL = ["#15781b", "#d0342c", "#2f6fd6", "#e6a700"], NT_NAME = ["Yashil", "Qizil", "Ko‘k", "Sariq"];
@@ -872,7 +939,7 @@
       if (!m) return false;
       var nb = applyStep(b, m), more = m.captures.length && captureSteps(nb, to.r, to.c).length;
       (st.nvStack = st.nvStack || []).push(st.nv || null);
-      st.nv = { b: nb, turn: more ? v.turn : (v.turn === WHITE ? BLACK : WHITE), forced: more ? { r: to.r, c: to.c } : null, last: m, at: v.at, v: true };
+      st.nv = { b: nb, turn: more ? v.turn : (v.turn === WHITE ? BLACK : WHITE), forced: more ? { r: to.r, c: to.c } : null, last: m, at: v.at, v: true, prev: v.forced ? v.prev : { b: v.b, turn: v.turn, f: from } };
       st.nvN = st.moves.length;
       spNoteSend([], "");
       return true;
@@ -947,10 +1014,12 @@
       var c = document.createElement("style"); c.id = "spNcss";
       c.textContent = ".rcNoteOn #spNC{display:flex;align-items:center;gap:8px;padding:5px 10px!important;margin:3px 0!important}.rcNoteOn #spNC>div:first-child>span:nth-child(3),.rcNoteOn #spNC [data-n=live]{display:none!important}.rcNoteOn #spNC [data-n=text]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".rcNoteOn #spDG,.rcNoteOn #rcBar,.rcNoteOn #rcEx,.rcNoteOn #rcH2H,#rcBar.rcNoteHide{display:none!important}" +
+        ".rcDgv #spDG{display:none!important}.rcDgv #rcBoard{overflow:visible!important;contain:none!important;clip-path:none!important}#spEB{position:absolute;left:-22px;top:0;width:18px;height:100%;box-sizing:border-box;background:#232328;border:1px solid #7a78b8;border-radius:4px;overflow:hidden;pointer-events:none}#spEB i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f4f4;transition:height .6s ease}#spEB.evF i{bottom:auto;top:0}#spEB u{position:absolute;left:0;right:0;top:50%;border-top:2px solid #7c6cf0}@media(prefers-reduced-motion:reduce){#spEB i{transition:none}}#spVA{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:7}" +
+        "#spNE{width:100%;box-sizing:border-box;flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:3px 8px;margin:3px 0 0;background:#1a1d4a;color:#dcd9ff;font:500 13px/1.25 system-ui,sans-serif}#spNE b{flex:none;color:#fff;font-size:17px;font-weight:600}#spNE span{flex:1;min-width:0}#spNE em{font-style:normal;white-space:nowrap}#spNE .ok{color:#5fd38a}#spNE .mid{color:#ffc857}#spNE .bad{color:#ff8a80}#spNE button{flex:none;height:32px;border:0!important;border-radius:8px;padding:0 9px;background:#343a80!important;color:#fff!important;-webkit-text-fill-color:#fff;font:600 12.5px system-ui,sans-serif;white-space:nowrap}#spNE button.on{background:#7c6cf0!important}" +
         "#spNB{width:100%;box-sizing:border-box;flex:none;padding:6px 8px;margin:4px 0;background:#1a1d4a;font:600 13px system-ui,sans-serif}" +
         "#spNB .rw{display:flex;gap:5px;margin-top:5px;align-items:center}#spNB .rw:first-child{margin-top:0}#spNB .rb{overflow-x:auto}" +
         "#spNB button{flex:1;min-width:0;height:36px;border:0!important;border-radius:8px;padding:0 6px;background:#343a80!important;color:#fff!important;-webkit-text-fill-color:#fff;font:600 13px system-ui,sans-serif;white-space:nowrap}" +
-        "#spNB button.ac{background:#5146d6!important;flex:1.5}#spNB button.on{background:#7c6cf0!important}#spNB .rb button{flex:none;padding:0 10px}" +
+        "#spNB button.ac{background:#5146d6!important;flex:1.7}#spNB .rw:first-child button{padding:0 3px;font-size:12.5px}#spNB button.on{background:#7c6cf0!important}#spNB .rb button{flex:none;padding:0 10px}" +
         "#spNB button.cl{flex:none;width:30px;height:30px;padding:0;border-radius:50%;border:3px solid transparent!important}#spNB button.cl.on{border-color:#fff!important}" +
         "#spNB input{flex:1;min-width:0;height:38px;box-sizing:border-box;border:0;border-radius:8px;background:#fff;color:#111;padding:0 10px;font-size:16px}#spNB .send{flex:none;padding:0 14px;background:#7c6cf0!important}";
       document.head.appendChild(c);
@@ -970,7 +1039,7 @@
         bar = document.createElement("div"); bar.id = "spNB"; bar.setAttribute("data-kind", kind);
         var h = "";
         if (kind === "off") h = '<div class="rw"><button type="button" data-n="on">Sharhlash</button></div>';
-        if (kind === "on") h = '<div class="rw"><button type="button" data-n="live" class="ac">Jonlidan olish</button><button type="button" data-n="move">Surish</button><button type="button" data-n="draw">Chizish</button><button type="button" data-n="undo">Bekor</button></div>' +
+        if (kind === "on") h = '<div class="rw"><button type="button" data-n="live" class="ac">Jonlidan olish</button><button type="button" data-n="move">Surish</button><button type="button" data-n="draw">Chizish</button><button type="button" data-n="flip">Burish</button><button type="button" data-n="undo">Bekor</button></div>' +
           '<div class="rw">' + NT_COL.map(function (col, k) { return '<button type="button" class="cl" data-c="' + k + '" aria-label="' + NT_NAME[k] + '" style="background:' + col + '!important"></button>'; }).join("") +
           '<button type="button" data-s="Yaxshi yurish">Yaxshi</button><button type="button" data-s="Xato">Xato</button><button type="button" data-s="Tuzoq">Tuzoq</button></div>' +
           '<div class="rw"><input maxlength="140" placeholder="Izoh yozing" enterkeyhint="send"><button type="button" class="send" data-n="txt">Yuborish</button></div>' +
@@ -994,6 +1063,7 @@
           else if (k === "draw" || k === "move") { st.noteTool = k; st.noteSel = null; st.nvSwap = false; render(); }
           else if (k === "live") { st.nvSwap = false; spNoteGo(st.moves.length); }
           else if (k === "chat") { st.chatOpen = false; elChatBtn.onclick(); }
+          else if (k === "flip") { st.specFlip = !st.specFlip; st.noteSel = null; render(); }
           else if (k === "undo") spNoteUndo();
           else if (k === "clr") { bar.querySelector("input").value = ""; spNoteSend([], ""); }
           else if (k === "txt") say();
@@ -1012,6 +1082,7 @@
       bar.querySelector('[data-n="chat"]').textContent = "Chat" + (st.unread ? " (" + st.unread + ")" : "");
       var tool = st.noteTool || "move";
       bar.querySelector('[data-n="draw"]').classList.toggle("on", tool === "draw");
+      bar.querySelector('[data-n="flip"]').classList.toggle("on", !!st.specFlip);
       bar.querySelector('[data-n="move"]').classList.toggle("on", tool === "move");
       [0, 1, 2, 3].forEach(function (k) { bar.querySelector('[data-c="' + k + '"]').classList.toggle("on", (st.noteCol || 0) === k); });
       var mv = bar.querySelector('[data-n="moves"]'), len = st.moves.length, at = spNoteMine() ? st.nv.at : len;
@@ -1715,7 +1786,7 @@
       // yuklanmaydi, animatsiya uzilmaydi, arzon telefonda ham silliq ishlaydi.
       var _skin = (window.spEqId || "") + "|" + (elBoard.dataset.ps || "") + "|" + (elBoard.dataset.th || "");
       var _nt = document.getElementById("spNT"); if (_nt) _nt.remove();
-      if (elBoard._flip !== fl || elBoard._skin !== _skin || !elBoard._cells || elBoard._cells.length !== 64 || elBoard.children.length !== 64) {
+      if (elBoard._flip !== fl || elBoard._skin !== _skin || !elBoard._cells || elBoard._cells.length !== 64 || elBoard.children.length - elBoard.querySelectorAll("#spEB,#spVA").length !== 64) {
         elBoard.innerHTML = ""; elBoard._flip = fl; elBoard._skin = _skin; elBoard._cells = [];
         for (var _q = 0; _q < 64; _q++) { var _cc = document.createElement("div"); elBoard.appendChild(_cc); elBoard._cells.push(_cc); }
       }
@@ -1744,7 +1815,7 @@
       }
 
       if (st.anim) { var _A = st.anim; st.anim = null; if (!ntView) try { rcAnim(_A); } catch (e) {} }
-      try { spSpecUI(); spDgArrows(); spNoteUI(); spMini(); mtBar(); spNoteDraw(); } catch (e) {}   // 👁 tomoshabin: tepa qator, Dragon kartasi va strelkalar
+      try { spSpecUI(); spDgArrows(); spNoteUI(); spMini(); mtBar(); spNoteDraw(); spDgvDraw(); } catch (e) {}   // 👁 tomoshabin: tepa qator, Dragon kartasi va strelkalar
       if (!document.getElementById("rcPreCss")) { var pcs = document.createElement("style"); pcs.id = "rcPreCss"; pcs.textContent = ".cell.cand{box-shadow:inset 0 0 0 4px #ffd76a!important}" +
         ".rcDragGhost{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;will-change:transform;transform:translate(-50%,-50%) scale(1.15);opacity:.95;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}" +
         ".cell.dhov{box-shadow:inset 0 0 0 5px #7dd3fc!important}" +                                  /* sudrayotganda barmoq ostidagi katak */
@@ -1755,7 +1826,7 @@
         "@media(prefers-reduced-motion:reduce){.cell.pre{animation:none}}" + "body.rcPlaying #rcZal{display:none!important}"; document.head.appendChild(pcs); }
       if (st.pre && st.finished) st.pre = null;
       runQueuedPre();
-      try { var _br = elBoard.getBoundingClientRect(), _want = (document.documentElement.clientWidth - _br.width) / 2, _ml = parseFloat(getComputedStyle(elBoard).marginLeft) || 0; if (Math.abs(_br.left - _want) > 0.5) elBoard.style.setProperty("margin-left", (_ml + _want - _br.left) + "px", "important"); } catch (e) {}
+      try { var _br = elBoard.getBoundingClientRect(), _want = (document.documentElement.clientWidth - _br.width + (spDgvOn() ? DGW : 0)) / 2, _ml = parseFloat(getComputedStyle(elBoard).marginLeft) || 0; if (Math.abs(_br.left - _want) > 0.5) elBoard.style.setProperty("margin-left", (_ml + _want - _br.left) + "px", "important"); } catch (e) {}
       if (!st.finished && !st.vsBot && st.joined && bothIn() && (st.moves || []).length < 2) { var _fk = st.moves.length + ":" + st.turn; if (st._fmK !== _fk) { st._fmK = _fk; st._fmAt = Date.now(); } } else { st._fmK = null; st._fmAt = 0; }
       if (!st._fmIv) st._fmIv = setInterval(function () {
         var el = document.getElementById("rcFM");
@@ -2523,7 +2594,7 @@
         st.berserk = m.berserk || { white: false, black: false };
         st.noBerserk = !!m.noBerserk;
         st.adm = !!m.adm;
-        st.note = m.note || null; st.saved = m.saved || []; st.peek = null;
+        st.note = m.note || null; st.saved = m.saved || []; st.peek = null; st.dgv = m.dgv || null; if (!st.dgv || !st.dgv.key) st._dvK = null;   // qayta ulanganda baho yangidan so'raladi
         if (m.chat) { st.chat = m.chat; rebuildChat(); }
         setClock(m.clock, m.clockRunning);
         if(!same||st.needRebuild){st.needRebuild=false;st.anim=null;rebuild(m.position);}
@@ -2537,6 +2608,7 @@
         st.chat = m.chat || st.chat; st.note = m.note || null; st.saved = m.saved || []; rebuildChat(); render();
       } else if (m.type === "roomNoteSaved" && m.roomId === roomId) { st.saved = m.saved || []; render();
       } else if (m.type === "roomNoteAnn" && m.roomId === roomId) { st.noteMsg = m.ok ? "Umumiy chatga e‘lon yuborildi" : "Hozir yuborib bo‘lmadi: e‘lon yaqinda chiqqan"; st.noteMsgTill = Date.now() + 5000; render();
+      } else if (m.type === "roomDg" && m.roomId === roomId) { spDgvSet(m);
       } else if (m.type === "roomEval" && m.roomId === roomId) { spDgSet(m);
       } else if (m.type === "roomLive") {   // ▶ keyingi jonli o'yin (tomoshabin)
         if (!st._nl) return; st._nl = null;

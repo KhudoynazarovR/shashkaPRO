@@ -12,6 +12,7 @@ function allowed(uid) {
   const d = cfg();
   return d.all ? !d.off[uid] : !!d.on[uid];
 }
+const blocked = uid => { const d = cfg(); return !!(d.all && d.off[String(uid || '')]); };   // aynan shu odamga o'chirilgan
 function setUser(uid, on) {
   const d = cfg(); uid = String(uid);
   delete d.on[uid]; delete d.off[uid];
@@ -45,4 +46,4 @@ function handle(req, res, p, h) {
   });
   return true;
 }
-module.exports = { allowed, isAdmin, setUser, setAll, view, handle };
+module.exports = { allowed, blocked, isAdmin, setUser, setAll, view, handle };
