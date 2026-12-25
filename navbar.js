@@ -266,7 +266,7 @@
     if (html === drawPlay.last && $('nvGo')) return;
     drawPlay.last = html; po.innerHTML = html;
     $('nvPlayX').onclick = function () { po.style.display = 'none'; };
-    $('nvTcB').onclick = tcSheet;
+    $('nvTcB').onclick = function () { tcSheet(); };
     $('nvGo').onclick = function () {
       if (!window.lbPlay) return clickText('Raqib qidirish');
       var s2 = st() || {};
@@ -274,29 +274,32 @@
       setTimeout(drawPlay, 400);
     };
   }
-  function tcSheet() {
+  function tcSheet(ev, ext) {   // ext: { tc, pos, cb(tc, pos) } — oynani boshqa joy ham ishlatadi (Dragon ustaxonasi), «O‘ynash» tanlovi o'zgarmaydi
+    var own = !ext, T0 = own ? TC : ext.tc, P0 = own ? POS : ext.pos;
+    var pickTc = function (t) { T0 = t; if (own) setTc(t); else ext.cb(T0, P0); }, pickPos = function (p) { P0 = p === 'idf' ? 'idf' : 'std'; if (own) setPos(P0); else ext.cb(T0, P0); };
     var old = $('nvTcS'); if (old) old.remove();
-    var d = document.createElement('div'); d.id = 'nvTcS';
-    var p = TC.split('+'), h = '<div class="hd"><button data-x="1">←</button>Vaqt</div>' + '<h4>♟ Pozitsiya</h4><div class="gr" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-p="std"' + (POS === 'std' ? ' class="on"' : '') + '>Standart</button><button data-p="idf"' + (POS === 'idf' ? ' class="on"' : '') + '>IDF 780</button></div>';
+    var d = document.createElement('div'); d.id = 'nvTcS'; if (!own) d.style.zIndex = '2147483400';
+    var p = T0.split('+'), h = '<div class="hd"><button data-x="1">←</button>Vaqt</div>' + '<h4>♟ Pozitsiya</h4><div class="gr" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-p="std"' + (P0 === 'std' ? ' class="on"' : '') + '>Standart</button><button data-p="idf"' + (P0 === 'idf' ? ' class="on"' : '') + '>IDF 780</button></div>';
     TCG.forEach(function (g) {
-      h += '<h4>' + g[0] + ' ' + g[1] + '</h4><div class="gr">' + g[2].map(function (t) { return '<button data-t="' + t + '"' + (t === TC ? ' class="on"' : '') + '>' + tcLabel(t) + '</button>'; }).join('') + '</div>';
+      h += '<h4>' + g[0] + ' ' + g[1] + '</h4><div class="gr">' + g[2].map(function (t) { return '<button data-t="' + t + '"' + (t === T0 ? ' class="on"' : '') + '>' + tcLabel(t) + '</button>'; }).join('') + '</div>';
     });
     h += '<div class="cu"><h4 style="margin:0">⚙️ O‘zim tanlayman</h4>' +
       '<label>Boshlang‘ich vaqt: <b id="nvCuM">' + p[0] + '</b> daq</label><input type="range" id="nvCuA" min="0" max="60" value="' + p[0] + '">' +
       '<label>Har yurishga qo‘shimcha: <b id="nvCuS">' + p[1] + '</b> soniya</label><input type="range" id="nvCuB" min="0" max="30" value="' + p[1] + '">' +
       '<button id="nvCuOk">Tanlash</button></div>';
     d.innerHTML = h; document.body.appendChild(d);
-    d.addEventListener('click', function (e) { var pb2 = e.target.closest('[data-p]'); if (!pb2) return; setPos(pb2.getAttribute('data-p')); [].forEach.call(d.querySelectorAll('[data-p]'), function (x) { x.className = x.getAttribute('data-p') === POS ? 'on' : ''; }); });
+    d.addEventListener('click', function (e) { var pb2 = e.target.closest('[data-p]'); if (!pb2) return; pickPos(pb2.getAttribute('data-p')); [].forEach.call(d.querySelectorAll('[data-p]'), function (x) { x.className = x.getAttribute('data-p') === P0 ? 'on' : ''; }); });
     var A = d.querySelector('#nvCuA'), B = d.querySelector('#nvCuB');
     function syncCustomTc() { if (+A.value === 0 && +B.value === 0) B.value = '1'; B.min = +A.value === 0 ? '1' : '0'; d.querySelector('#nvCuM').textContent = A.value; d.querySelector('#nvCuS').textContent = B.value; }
     A.oninput = B.oninput = syncCustomTc; syncCustomTc();
-    d.querySelector('#nvCuOk').onclick = function () { syncCustomTc(); setTc(A.value + '+' + B.value); d.remove(); };
+    d.querySelector('#nvCuOk').onclick = function () { syncCustomTc(); pickTc(A.value + '+' + B.value); d.remove(); };
     d.onclick = function (e) {
       var b = e.target.closest('[data-t],[data-x]'); if (!b) return;
-      if (b.getAttribute('data-t')) setTc(b.getAttribute('data-t'));
+      if (b.getAttribute('data-t')) pickTc(b.getAttribute('data-t'));
       d.remove();
     };
   }
+  window.nvTcPick = function (tc, pos, cb) { tcSheet(null, { tc: tc, pos: pos, cb: cb }); };
   function friendSheet() {
     var old = $('nvFrS'); if (old) old.remove();
     var s = st() || {};
