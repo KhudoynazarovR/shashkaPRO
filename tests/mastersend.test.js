@@ -31,6 +31,11 @@ Dvigatel va tashqi yordam taqiqlanadi. Mukofot natijalar tekshirilgach beriladi.
 
 👇 Joyingizni band qiling`);
 });
+test('admin yozgan matn aynan o‘zi chiqadi, bo‘sh bo‘lsa avtomatik',async()=>{
+ const sm=mk({adText:'O‘zim yozdim\n\nIkkinchi qator'}),calls=setup(sm);
+ await S.group(sm,['-1']);assert.equal(calls[0][1].caption,'O‘zim yozdim\n\nIkkinchi qator');
+ assert.equal(ms.caption(mk({adText:'  '})),ms.autoCaption(mk()));
+});
 test('guruh e‘loni saqlanadi va tahrirdan keyin yangilanadi',async()=>{
  const sm=mk(),calls=setup(sm);
  await S.group(sm,['-1','-2','-2','x']);
