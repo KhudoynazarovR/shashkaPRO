@@ -224,7 +224,7 @@
     ['⏱', 'Rapid', ['10+0', '10+5', '15+10', '30+0']]
   ];
   function tcName(tc) { var a = +String(tc).split('+')[0]; return a < 3 ? '⚡ Bullet' : a < 10 ? '🔥 Blits' : '⏱ Rapid'; }
-  function tcLabel(tc) { var p = String(tc).split('+'); return p[1] === '0' ? p[0] + ' daq' : p[0] + ' + ' + p[1]; }
+  function tcLabel(tc) { var p = String(tc).split('+'); if (+p[0] > 0 && +p[0] < 1) return +p[0] * 60 + ' s' + (p[1] === '0' ? '' : ' + ' + p[1]); return p[1] === '0' ? p[0] + ' daq' : p[0] + ' + ' + p[1]; }
   var TC = '3+2'; try { var _s = localStorage.getItem('nvTc'); if (/^\d{1,2}\+\d{1,2}$/.test(_s || '') && _s !== '0+0') TC = _s; } catch (x) {}
   var POS = 'std'; try { var _p = localStorage.getItem('nvPos'); if (_p === 'idf') POS = 'idf'; } catch (x) {} window.nvPos = POS;
   function setPos(p) { POS = p === 'idf' ? 'idf' : 'std'; window.nvPos = POS; try { localStorage.setItem('nvPos', POS); } catch (x) {} try { chipDraw(); } catch (x) {} }
@@ -280,19 +280,22 @@
     var old = $('nvTcS'); if (old) old.remove();
     var d = document.createElement('div'); d.id = 'nvTcS'; if (!own) d.style.zIndex = '2147483400';
     var p = T0.split('+'), h = '<div class="hd"><button data-x="1">←</button>Vaqt</div>' + '<h4>♟ Pozitsiya</h4><div class="gr" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-p="std"' + (P0 === 'std' ? ' class="on"' : '') + '>Standart</button><button data-p="idf"' + (P0 === 'idf' ? ' class="on"' : '') + '>IDF 780</button></div>';
-    TCG.forEach(function (g) {
+    var SM = own ? [] : [0.25, 0.5, 0.75], mt = function (i) { i = +i; return own ? i : i < 4 ? i / 4 : i - 3; }, mi = function (m) { m = +m; return own ? m : m < 1 ? m * 4 : m + 3; };   // 15/30/45 soniya — faqat Lidraughts matchi oynasida
+    TCG.forEach(function (g, gi) {
+      if (!gi && SM.length) g = [g[0], g[1], SM.map(function (m) { return m + '+0'; }).concat(g[2])];
       h += '<h4>' + g[0] + ' ' + g[1] + '</h4><div class="gr">' + g[2].map(function (t) { return '<button data-t="' + t + '"' + (t === T0 ? ' class="on"' : '') + '>' + tcLabel(t) + '</button>'; }).join('') + '</div>';
     });
     h += '<div class="cu"><h4 style="margin:0">⚙️ O‘zim tanlayman</h4>' +
-      '<label>Boshlang‘ich vaqt: <b id="nvCuM">' + p[0] + '</b> daq</label><input type="range" id="nvCuA" min="0" max="60" value="' + p[0] + '">' +
+      '<label>Boshlang‘ich vaqt: <b id="nvCuM">' + p[0] + '</b> <span id="nvCuU">daq</span></label><input type="range" id="nvCuA" min="0" max="60" value="' + p[0] + '">' +
       '<label>Har yurishga qo‘shimcha: <b id="nvCuS">' + p[1] + '</b> soniya</label><input type="range" id="nvCuB" min="0" max="30" value="' + p[1] + '">' +
       '<button id="nvCuOk">Tanlash</button></div>';
     d.innerHTML = h; document.body.appendChild(d);
     d.addEventListener('click', function (e) { var pb2 = e.target.closest('[data-p]'); if (!pb2) return; pickPos(pb2.getAttribute('data-p')); [].forEach.call(d.querySelectorAll('[data-p]'), function (x) { x.className = x.getAttribute('data-p') === P0 ? 'on' : ''; }); });
     var A = d.querySelector('#nvCuA'), B = d.querySelector('#nvCuB');
-    function syncCustomTc() { if (+A.value === 0 && +B.value === 0) B.value = '1'; B.min = +A.value === 0 ? '1' : '0'; d.querySelector('#nvCuM').textContent = A.value; d.querySelector('#nvCuS').textContent = B.value; }
+    A.max = mi(60); A.value = mi(p[0]);
+    function syncCustomTc() { if (+A.value === 0 && +B.value === 0) B.value = '1'; B.min = +A.value === 0 ? '1' : '0'; var mv = mt(A.value), sm = mv > 0 && mv < 1; d.querySelector('#nvCuM').textContent = sm ? mv * 60 : mv; d.querySelector('#nvCuU').textContent = sm ? 'soniya' : 'daq'; d.querySelector('#nvCuS').textContent = B.value; }
     A.oninput = B.oninput = syncCustomTc; syncCustomTc();
-    d.querySelector('#nvCuOk').onclick = function () { syncCustomTc(); pickTc(A.value + '+' + B.value); d.remove(); };
+    d.querySelector('#nvCuOk').onclick = function () { syncCustomTc(); pickTc(mt(A.value) + '+' + B.value); d.remove(); };
     d.onclick = function (e) {
       var b = e.target.closest('[data-t],[data-x]'); if (!b) return;
       if (b.getAttribute('data-t')) pickTc(b.getAttribute('data-t'));

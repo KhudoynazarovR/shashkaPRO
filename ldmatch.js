@@ -9,7 +9,7 @@ let M = null, H = [], ARC = {}, impAt = 0, impRun = false, loaded = false, rooms
 const setRooms = r => { rooms = r; };
 const adm = id => (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean).includes(String(id));
 function save() { clearTimeout(saveT); saveT = setTimeout(() => { store.kvSet('ldmatch', { M, H, ARC, impAt }).catch(() => {}); }, 300); if (saveT.unref) saveT.unref(); }
-const tcOk = s => { const m = /^(\d{1,2})\+(\d{1,2})$/.exec(String(s || '')); return !!m && +m[1] <= 60 && +m[2] <= 30 && (+m[1] > 0 || +m[2] > 0); };
+const tcOk = s => { const m = /^(\d{1,2}|0\.25|0\.5|0\.75)\+(\d{1,2})$/.exec(String(s || '')); return !!m && +m[1] <= 60 && +m[2] <= 30 && (+m[1] > 0 || +m[2] > 0); };
 function fenOf(o) {   // IDF pozitsiyasi → "W:Wa3,...:Bb8,..."
   const w = [], b = []; for (let i = 0; i < 32; i++) { const r = i >> 2, c = 2 * (i & 3) + (r % 2 ? 0 : 1), n = 'abcdefgh'[c] + (8 - r), p = o.board[i]; if (p === 'w') w.push(n); else if (p === 'b') b.push(n); }
   return (o.side === 'b' ? 'B' : 'W') + ':W' + w.join() + ':B' + b.join();
