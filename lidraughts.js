@@ -54,7 +54,7 @@ function dgMove(G, pos, state, moves) {
     if (pos.plies < 2) secs = Math.min(secs, 1);
     const cap = Math.max(500, Math.min(my * 1000 * 0.4, secs * 1000 + 1500));
     try {   // tekshirilgan teng yo'llardan shu raqib bilan kam o'ynalgani
-      const b = to64(pos.board), x = DP.pick(b, pos.side === R.WHITE ? 1 : -1, G.opp, G.dp || (G.dp = [])), xy = a => Array.isArray(a) ? a[0] * 8 + a[1] : a, ks = a => a.map(xy).sort((p, q) => p - q).join();
+      const b = to64(pos.board), sd = pos.side === R.WHITE ? 1 : -1, x = DP.safe(b, sd, G.opp) || DP.pick(b, sd, G.opp, G.dp || (G.dp = [])), xy = a => Array.isArray(a) ? a[0] * 8 + a[1] : a, ks = a => a.map(xy).sort((p, q) => p - q).join();
       const m = x && moves.find(m => xy(m.from) === x.from && xy(m.to) === x.path[x.path.length - 1] && ks(m.captures || []) === ks(x.caps));
       if (m) return res(m);
     } catch (e) { log('yo‘l', e.message); }
@@ -524,6 +524,7 @@ function playGame(id) {
           mv = c.find(m => (m.captures || []).length === r.jumps) || c[0] || mv;
         }
       }
+      if (DGMODE && moves.length > 1) { try { const xy = a => Array.isArray(a) ? a[0] * 8 + a[1] : a; DP.note(G.dall || (G.dall = []), to64(pos.board), pos.side === R.WHITE ? 1 : -1, xy(mv.from) + '-' + (mv.path && mv.path.length ? mv.path : [mv.to]).map(xy).join('-')); } catch (e) {} }
       const pts = [mv.from].concat(mv.path && mv.path.length ? mv.path : [mv.to]); hops = pts.length - 1;
       for (let i = 1; i < pts.length; i++) {
         const part = two(rcToLoc(pts[i - 1][0], pts[i - 1][1])) + two(rcToLoc(pts[i][0], pts[i][1]));
@@ -549,7 +550,7 @@ function playGame(id) {
     ST.results.unshift({ id, opp: G.opp, res, at: Date.now(), url: 'https://lidraughts.org/' + id });
     ST.results.length = Math.min(ST.results.length, 50);
     log('o‘yin tugadi', id, 'vs', G.opp, '→', res, '| sabab:', state && state.status, '| yurishlar:', String(state && state.moves || '').split(' ').filter(Boolean).length);
-    if (DGMODE && !/aborted|noStart/i.test(String(state && state.status))) { try { DP.end(G.opp, G.dp, !w ? 'd' : w === G.color ? 'w' : 'l'); } catch (e) {} }
+    if (DGMODE && !/aborted|noStart/i.test(String(state && state.status))) { try { const r = !w ? 'd' : w === G.color ? 'w' : 'l'; DP.end(G.opp, G.dp, r); DP.keep(G.opp, G.dall, r); } catch (e) {} }
     try { if (HOOK.end) HOOK.end(G, !w ? 'd' : w === G.color ? 'w' : 'l', state || {}, w || null); } catch (e) { log('match hisobi', e.message); }
     if (!DGMODE && w && w !== G.color && !/noStart|aborted/i.test(String(state && state.status)) && (G.bullet || !/outoftime|timeout/i.test(String(state && state.status)))) { try { K.learn('ld_' + id); } catch (e) {} if (!/outoftime|timeout/i.test(String(state && state.status)) || G.bullet) analyzeLoss(G, state, id); }   // yutqazdi — o'yinni chuqur tahlil qilib, haqiqiy xatoni topadi va faqat o'shani tuzatadi
     if (!DGMODE && !/aborted|noStart/i.test(String(state && state.status))) opResult(G, !w ? 'd' : w === G.color ? 'w' : 'l');

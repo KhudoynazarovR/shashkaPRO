@@ -1,7 +1,6 @@
 /* dragon2.c — Dragon dvigateli, 2-avlod (rus shashkasi).
    Bitli doska, PVS + LMR + ProbCut, 4-uyali xesh, endshpil bazasi qidiruv ichida, naqshli baho (partiyalardan o'rgatilgan).
    Protokol eski dragon.c bilan bir xil: "7 h" maslahat, "8 d" chuqurlik, "9 0" yangi o'yin, "<rang> <soniya>" + 32 katak.
-   "10 <soniya>" (oq) yoki "11 <soniya>" (qora) + 32 katak — raqib vaqtida o'ylash: javob yozilmaydi, xesh to'ladi, keyingi buyruq kelganda to'xtaydi.
    Javob: 7-c 7-r (dan) 7-c 7-r (ga) urish baho chuqurlik urilganlar(bit) */
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,7 +12,6 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <poll.h>
 typedef uint32_t u32; typedef uint64_t u64; typedef uint16_t u16; typedef int16_t i16; typedef uint8_t u8;
 #define PC __builtin_popcount
 #define LS __builtin_ctz
@@ -169,8 +167,7 @@ static TE*TT;static u64 TM;static int GEN;
 #define MAXP 100
 static u64 NODES;static double TL;static struct timespec T0;static int STOP;
 static u64 NLIM=0;static double el(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec-T0.tv_sec+(t.tv_nsec-T0.tv_nsec)*1e-9;}
-static int PND=0;static int kel(void){struct pollfd f={0,POLLIN,0};return poll(&f,1,0)>0;}   /* PND: raqib vaqtida o'ylash — yangi buyruq kelishi bilan to'xtaydi */
-static inline int tick(void){if(!(++NODES&1023)){if(PND&&kel())STOP=1;if(NLIM?NODES>=NLIM:el()>TL)STOP=1;}return STOP;}
+static inline int tick(void){if(!(++NODES&1023)){if(NLIM?NODES>=NLIM:el()>TL)STOP=1;}return STOP;}
 static u64 HS[MAXP+8];static u16 KL[MAXP+8][2];static int HI[2][32][32];
 static u16 HF,HT;static int HON;
 static int LMRB=1,PCM=45,PCD=4;
@@ -279,7 +276,7 @@ static void readwire(int*B){int k=0;memset(B,0,32*sizeof(int));for(int y=0;y<8;y
 #ifndef NOMAIN
 int main(int argc,char**argv){
   init();inittri();for(int r=0;r<8;r++)road|=1u<<(r*4+(r>>1));
-  setvbuf(stdout,NULL,_IOLBF,0);setvbuf(stdin,NULL,_IONBF,0);
+  setvbuf(stdout,NULL,_IOLBF,0);
   if(argc>1&&!strcmp(argv[1],"perft")){int s;while(scanf("%d",&s)==1){int B[32];readwire(B);Pos p=fromarr(B,s==1?1:-1);int d=argc>2?atoi(argv[2]):6;for(int i=1;i<=d;i++)printf("%llu ",(unsigned long long)perft(&p,i));printf("\n");}return 0;}
   if(argc>1&&!strcmp(argv[1],"tb")){inittb("tb5.wld");int s;while(scanf("%d",&s)==1){int B[32];readwire(B);Pos p=fromarr(B,s==1?1:-1);printf("%d\n",tbprobe(&p));}return 0;}
   const char*wf=getenv("DRAGON_W");if(!loadw(wf?wf:"dragon2.w"))defw();
@@ -290,7 +287,6 @@ int main(int argc,char**argv){
     if(c==7){int h=(int)t;HON=h>=0&&h<1024;HF=h/32;HT=h%32;continue;}
     if(c==8){md=t>=1&&t<=60?(int)t:40;continue;}
     if(c==9){memset(TT,0,(TM+1)*4*sizeof(TE));memset(HI,0,sizeof HI);continue;}
-    if(c==10||c==11){int B[32];readwire(B);Pos p=fromarr(B,c==10?1:-1);int ev,d,z;while((z=getchar())!='\n'&&z!=EOF);PND=1;think(&p,t,60,&ev,&d);PND=0;continue;}
     int B[32];readwire(B);Pos p=fromarr(B,c==1?1:-1);int ev,d;Mv m=think(&p,t,md,&ev,&d);
     int fr=m.from>>2,fc=(m.from&3)*2+(fr&1),tr=m.to>>2,tc=(m.to&3)*2+(tr&1);
     int out=ev>WIN-500?1000000-(WIN-ev):ev<-WIN+500?-1000000+(WIN+ev):ev*2;
