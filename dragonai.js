@@ -20,7 +20,7 @@ const LINE = /^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+){0,3}$/;
 
 let reload = false;
 let ready = false, child = null, buf = "", cur = null, queue = [], trainingChild=null;
-const TRAIN_TOKEN=Symbol('internal Dragon training');
+const TRAIN_TOKEN=Symbol('internal Dragon training'), DEEP_TOKEN=Symbol('Dragon deep review');
 const ENG = { ms: 0, n: 0, qmax: 0 };
 
 function fresh() {
@@ -93,6 +93,19 @@ function runTraining(input,secs,cb){
   ch.stdin.end(input);
 }
 
+// Uzoq tahlil (dragondars.js): alohida past ustuvorlikli jarayon, o'yinlardagi navbatni band qilmaydi
+let deepChild=false;
+function runDeep(input,secs,cb){
+  if(deepChild)return cb('busy');
+  let ch,out='',end=false;try{ch=spawn(BIN,[],{cwd:DIR,stdio:['pipe','pipe','ignore']});}catch(e){return cb('spawn');}
+  deepChild=true;const fin=(e,v)=>{if(end)return;end=true;clearTimeout(tm);deepChild=false;try{ch.kill('SIGKILL');}catch(x){}cb(e,v);};
+  const tm=setTimeout(()=>fin('timeout'),(secs*3+15)*1000);
+  try{require('os').setPriority(ch.pid,19);}catch(e){}
+  ch.on('error',()=>fin('spawn'));ch.on('close',()=>fin('noout'));ch.stdin.on('error',()=>{});
+  ch.stdout.on('data',d=>{out+=d;const l=out.split('\n')[0].trim();if(out.includes('\n'))LINE.test(l)?fin(null,l.split(' ').map(Number)):fin('bad output');});
+  ch.stdin.write(input);
+}
+
 /* doska → dvigatel: kestoai bilan bir xil tartib (y qatorlar, x kamayib) */
 function encode(board, side, secs) {
   const rows = [];
@@ -120,8 +133,8 @@ function move(j, cb) {
   if (!ready) return cb({ error: "notready", code: 503 });
   const b = j && j.board, side = (j && j.side > 0) ? 1 : -1;
   if (!Array.isArray(b) || b.length !== 64 || !b.every(v => Number.isInteger(v) && v >= -2 && v <= 2)) return cb({ error: "bad", code: 400 });
-  const training=j.bookTrain===TRAIN_TOKEN;
-  if(!training&&trainingChild)trainingChild.cancel();
+  const training=j.bookTrain===TRAIN_TOKEN, deep=j.deepRun===DEEP_TOKEN;
+  if(!training&&!deep&&trainingChild)trainingChild.cancel();
   let profile=null;
   if (!j.workshop && j.eng === 'dragon' && typeof j.dragonMode === 'string') {
     const defaults={Bullet:[40,250],Blits:[44,300],Rapid:[50,500],Klassik:[60,1000]};
@@ -156,7 +169,7 @@ function move(j, cb) {
   if(ENGINES[EI].v===2&&Opening.options(j)){const e=KITOB[b.map(v=>v+2).join("")+(side>0?"w":"b")];if(e){const q=e[0].split("-").map(Number),m=require("./kkrules.js").moves(b,side).find(m=>m.from===q[0]&&m.path.join()===q.slice(1).join());if(m)return cb({from:m.from,to:m.to,jumps:m.caps.length,ev:null,ms:0,book:1,bookSource:"bots",path:m.path,caps:m.caps});}}
   let hint=null;
   if(Opening.options(j)){try{const hit=Opening.pick(b,side,j);if(hit)return cb(hit);hint=Opening.hint(b,side);}catch(e){console.log('[Dragon opening]',e.message);}}
-  if (queue.length >= 12) return cb({ error: "busy", code: 429 });
+  if (queue.length >= 12 && !deep) return cb({ error: "busy", code: 429 });
   let secs = Math.min(30, Math.max(0.05, Number(j.time) || 1));
   if(profile && Number.isFinite(j.dragonRemaining) && j.dragonRemaining>0){
     const available=Math.max(0.05,j.dragonRemaining-profile.reserve/1000);
@@ -167,7 +180,7 @@ function move(j, cb) {
   const t0=Date.now();
   const depth = Number.isInteger(j.maxDepth) ? Math.max(1, Math.min(60, j.maxDepth)) : profile ? Math.max(1,Math.min(60,Number(profile.depth)||60)) : 60;
   const hintCmd=BOOK_PROTOCOL ? "7 "+(hint?hintIndex(hint.from)*32+hintIndex(hint.to):-1)+"\n" : "";
-  (training?runTraining:run)(((newGame(b)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + (ENGINES[EI].v === 2 ? depth : Math.min(40, depth)) + "\n" + encode(b, side, secs), secs, (err, v) => {
+  (deep?runDeep:training?runTraining:run)(((newGame(b)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + (ENGINES[EI].v === 2 ? depth : Math.min(40, depth)) + "\n" + encode(b, side, secs), secs, (err, v) => {
     if (err) return cb({ error: err, code: 500 });
     const from = v[1] * 8 + (7 - v[0]), to = v[3] * 8 + (7 - v[2]);
     if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || (from === to && !(v[4] > 0))) return cb({ error: "nomove", code: 500 });
@@ -244,6 +257,7 @@ build();
 module.exports = {
   move,
   trainMove:(j,cb)=>BOOK_PROTOCOL?move({...j,bookTrain:TRAIN_TOKEN},cb):cb({error:'training protocol unavailable'}),
+  deepMove:(j,cb)=>ENGINES[EI].v===2?move({...j,workshop:true,freshSearch:true,deepRun:DEEP_TOKEN},cb):cb({error:'old engine'}),
   isReady: () => ready,
   version: () => ENGINES[EI].v || 0,
   load: () => (cur ? 1 : 0) + queue.length,

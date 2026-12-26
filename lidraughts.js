@@ -550,7 +550,7 @@ function playGame(id) {
     ST.results.unshift({ id, opp: G.opp, res, at: Date.now(), url: 'https://lidraughts.org/' + id });
     ST.results.length = Math.min(ST.results.length, 50);
     log('o‘yin tugadi', id, 'vs', G.opp, '→', res, '| sabab:', state && state.status, '| yurishlar:', String(state && state.moves || '').split(' ').filter(Boolean).length);
-    if (DGMODE && !/aborted|noStart/i.test(String(state && state.status))) { try { const r = !w ? 'd' : w === G.color ? 'w' : 'l'; DP.end(G.opp, G.dp, r); DP.keep(G.opp, G.dall, r); } catch (e) {} }
+    if (DGMODE && !/aborted|noStart/i.test(String(state && state.status))) { try { const r = !w ? 'd' : w === G.color ? 'w' : 'l'; DP.end(G.opp, G.dp, r); DP.keep(G.opp, G.dall, r); if (r === 'l') require('./dragondars.js').add('ld_' + id, G.dall); } catch (e) {} }
     try { if (HOOK.end) HOOK.end(G, !w ? 'd' : w === G.color ? 'w' : 'l', state || {}, w || null); } catch (e) { log('match hisobi', e.message); }
     if (!DGMODE && w && w !== G.color && !/noStart|aborted/i.test(String(state && state.status)) && (G.bullet || !/outoftime|timeout/i.test(String(state && state.status)))) { try { K.learn('ld_' + id); } catch (e) {} if (!/outoftime|timeout/i.test(String(state && state.status)) || G.bullet) analyzeLoss(G, state, id); }   // yutqazdi — o'yinni chuqur tahlil qilib, haqiqiy xatoni topadi va faqat o'shani tuzatadi
     if (!DGMODE && !/aborted|noStart/i.test(String(state && state.status))) opResult(G, !w ? 'd' : w === G.color ? 'w' : 'l');
