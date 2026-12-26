@@ -3,6 +3,7 @@
 // shu raqib bilan kam o'ynalganini tanlaydi. Yutgan yo'l qaytariladi, yutqazgani chetlab o'tiladi. Xotira arxivdagi o'yinlardan tiklanadi.
 const fs = require('fs'), path = require('path'), KR = require('./kkrules');
 let T = {}; try { T = JSON.parse(fs.readFileSync(path.join(__dirname, 'engine', 'dragon2-yol.json'), 'utf8')); } catch (e) { console.log('[dragonpath]', e.message); }
+let J = {}; try { J = JSON.parse(fs.readFileSync(path.join(__dirname, 'engine', 'dragon2-tuzoq.json'), 'utf8')); } catch (e) { console.log('[dragonpath]', e.message); }   // bot → holat → [[yurish, tuzoqqa tushish ehtimoli, baho]]
 const MEM = new Map(), SHUT = new Map(),   // SHUT: raqib bo'yicha yopilgan yo'llar
   low = s => String(s || '').toLowerCase(), keyOf = (b, s) => b.map(v => v + 2).join('') + (s > 0 ? 'w' : 'b'), idOf = m => m.from + '-' + m.path.join('-');
 const cost = q => q ? q[0] + 3 * q[3] - 4 * q[1] : 0;   // [o'yin, yutuq, durang, mag'lubiyat]
@@ -20,11 +21,22 @@ function end(opp, trace, res) {   // res: 'w' | 'd' | 'l' (Dragon uchun)
   for (const [k, m] of trace) { const s = o.get(k) || {}, q = s[m] || (s[m] = [0, 0, 0, 0]); q[0]++; q[i]++; o.set(k, s); }
   if (res === 'l') {   // yutqazgan yo'lning oxirgi tanlovi yopiladi; holatda boshqa ochiq yo'l qolmasa — undan oldingisi ham
     let c = SHUT.get(low(opp)); if (!c) SHUT.set(low(opp), c = new Set());
-    for (let j = trace.length - 1; j >= 0; j--) { const [k, m] = trace[j]; c.add(k + m); if ((T[k] || []).some(x => !c.has(k + x[0]))) break; }
+    for (let j = trace.length - 1; j >= 0; j--) { const [k, m] = trace[j]; c.add(k + m); if ((T[k] || []).concat((J[low(opp)] || {})[k] || []).some(x => !c.has(k + x[0]))) break; }
   }
 }
 // Xavfsiz takror: shu raqib bilan yutqazilmagan partiyadagi holat yana chiqsa, o'sha yurish qaytariladi (yutgani afzal). Yutqazilsa, eng oxirgi takror unutiladi.
 const SAFE = new Map();
+// Tuzoq: bot oldin adashgan holatga tekshirilgan yurishlar bilan olib borish. Yutuq bermagan har urinish ehtimolni kamaytiradi, tugagach xavfsiz takrorga o'tiladi.
+function trap(b, side, opp, trace) {
+  const k = keyOf(b, side), L = (J[low(opp)] || {})[k]; if (!L) return null;
+  const C = SHUT.get(low(opp)), st = stat(opp, k), sc = x => { const q = st[x[0]] || [0, 0, 0, 0]; return x[1] * Math.pow(0.8, Math.max(0, q[0] - 5 * q[1])); };
+  const x = L.filter(x => !(C && C.has(k + x[0]))).sort((x, y) => sc(y) - sc(x))[0]; if (!x || sc(x) < 0.008) return null;
+  const m = KR.moves(b, side).find(m => idOf(m) === x[0]); if (m && trace && !trace.some(z => z[0] === k)) trace.push([k, x[0]]); return m || null;
+}
+function choose(b, side, opp, trace) {   // tartib: yutgan yo'l, tuzoq, xavfsiz takror, teng yo'llar
+  const o = SAFE.get(low(opp)), q = o && o.get(keyOf(b, side)), s = safe(b, side, opp);
+  return (q && q[1] && s) || trap(b, side, opp, trace) || s || pick(b, side, opp, trace);
+}
 function safe(b, side, opp) { const o = SAFE.get(low(opp)), q = o && o.get(keyOf(b, side)); return (q && KR.moves(b, side).find(m => idOf(m) === q[0])) || null; }
 function note(all, b, side, id) { all.push([keyOf(b, side), id]); }
 function keep(opp, all, res) {   // all: Dragonning o'yindagi hamma tanlovi [[holat, yurish], ...]
@@ -56,4 +68,4 @@ function seed(list) {   // arxivdagi Lidraughts o'yinlari (server qayta yonganda
 function init() {
   return seeded || (seeded = (async () => { const A = require('./gamearchive'); let next = null, all = []; for (let i = 0; i < 15; i++) { const p = await A.list('bots', '1', next || undefined); all = all.concat(p.list || []); next = p.next; if (!next) break; } console.log('[dragonpath] o‘yinlar:', seed(all), 'yo‘llar:', Object.keys(T).length); })().catch(e => { seeded = null; console.log('[dragonpath]', e.message); }));
 }
-module.exports = { pick, end, safe, note, keep, init, _t: { T, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
+module.exports = { choose, trap, pick, end, safe, note, keep, init, _t: { T, J, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };

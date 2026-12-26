@@ -54,7 +54,7 @@ function dgMove(G, pos, state, moves) {
     if (pos.plies < 2) secs = Math.min(secs, 1);
     const cap = Math.max(500, Math.min(my * 1000 * 0.4, secs * 1000 + 1500));
     try {   // tekshirilgan teng yo'llardan shu raqib bilan kam o'ynalgani
-      const b = to64(pos.board), sd = pos.side === R.WHITE ? 1 : -1, x = DP.safe(b, sd, G.opp) || DP.pick(b, sd, G.opp, G.dp || (G.dp = [])), xy = a => Array.isArray(a) ? a[0] * 8 + a[1] : a, ks = a => a.map(xy).sort((p, q) => p - q).join();
+      const b = to64(pos.board), sd = pos.side === R.WHITE ? 1 : -1, x = DP.choose(b, sd, G.opp, G.dp || (G.dp = [])), xy = a => Array.isArray(a) ? a[0] * 8 + a[1] : a, ks = a => a.map(xy).sort((p, q) => p - q).join();
       const m = x && moves.find(m => xy(m.from) === x.from && xy(m.to) === x.path[x.path.length - 1] && ks(m.captures || []) === ks(x.caps));
       if (m) return res(m);
     } catch (e) { log('yo‘l', e.message); }

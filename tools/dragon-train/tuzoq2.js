@@ -1,0 +1,8 @@
+// Tuzoqqa olib boradigan yo'llar: node tuzoq2.js tz.json — har bot va rang uchun boshlang'ich holatdan tuzoqqa tushish ehtimoli (bot o'sha holatda oldin qanday o'ynagan bo'lsa)
+const {R}=require('./lib.js'),fs=require('fs'),{D,H,E}=JSON.parse(fs.readFileSync(process.argv[2])),key=(b,s)=>b.map(v=>v+2).join('')+(s>0?'w':'b'),mk=m=>m.from+'-'+m.path.join('-'),nm=i=>String.fromCharCode(97+(i&7))+(8-(i>>3));
+const ST=Array.from({length:64},(_,i)=>((i>>3)+(i&7))%2?(i<24?-1:i>=40?1:0):0);
+for(const bot in D){const o=D[bot];for(const me of [1,-1]){const M=new Map();
+ function dr(b,s,d){const k=key(b,s);if(H[k])return [1,null,H[k]];if(d>40)return [0];const c='d'+k;if(M.has(c))return M.get(c);M.set(c,[0]);if(E[k]!=null&&E[k]<-18){return [0]}let best=[0];for(const m of R.moves(b,s)){const v=op(m.board,-s,d+1);if(v>best[0])best=[v,m]}M.set(c,best);return best}
+ function op(b,s,d){const L=R.moves(b,s);if(L.length===1)return dr(L[0].board,-s,d+1)[0];const e=o[key(b,s)];if(!e)return 0;let t=0,v=0;for(const m of L){const n=e[mk(m)]||0;if(n){t+=n;v+=n*dr(m.board,-s,d+1)[0]}}return v/(t+1)}
+ const v=me>0?dr(ST,1,0)[0]:op(ST,1,0);let b=ST,s=1,h=[];for(let p=0;p<44;p++){const L=R.moves(b,s);let m;if(s===me){const x=dr(b,s,p);if(!x[1]){h.push(x[2]?'TUZOQ +'+(x[2]/100):'-');break}m=x[1]}else if(L.length===1)m=L[0];else{const e=o[key(b,s)];if(!e)break;let t=0;for(const n in e)t+=e[n];const q=L.filter(m=>e[mk(m)]).map(m=>[m,e[mk(m)],dr(m.board,-s,p+1)[0]]).sort((x,y)=>y[1]*y[2]-x[1]*x[2])[0];if(!q)break;m=q[0];h.push('['+q[1]+'/'+t+']')}h.push(nm(m.from)+'-'+nm(m.path.at(-1)));b=m.board;s=-s}
+ console.log(bot,me>0?'Dragon oqda':'Dragon qorada','ehtimol',(v*100).toFixed(1)+'%',h.join(' '))}}
