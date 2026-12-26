@@ -33,9 +33,12 @@ function trap(b, side, opp, trace) {
   const x = L.filter(x => !(C && C.has(k + x[0]))).sort((x, y) => sc(y) - sc(x))[0]; if (!x || sc(x) < 0.008) return null;
   const m = KR.moves(b, side).find(m => idOf(m) === x[0]); if (m && trace && !trace.some(z => z[0] === k)) trace.push([k, x[0]]); return m || null;
 }
-function choose(b, side, opp, trace) {   // tartib: yutgan yo'l, tuzoq, xavfsiz takror, teng yo'llar
-  const o = SAFE.get(low(opp)), q = o && o.get(keyOf(b, side)), s = safe(b, side, opp);
-  return (q && q[1] && s) || trap(b, side, opp, trace) || s || pick(b, side, opp, trace);
+// Saboq (dragondars.js): mag'lubiyatdan keyin chuqur tahlilda topilgan to'g'ri yurish, hamma raqibga; holat → [to'g'ri, baho, xato]
+const DARS = new Map();
+function dars(b, side) { const q = DARS.get(keyOf(b, side)); return (q && KR.moves(b, side).find(m => idOf(m) === q[0])) || null; }
+function choose(b, side, opp, trace) {   // tartib: yutgan yo'l, saboq, tuzoq, xavfsiz takror, teng yo'llar
+  const k = keyOf(b, side), o = SAFE.get(low(opp)), q = o && o.get(k), s = safe(b, side, opp), x = DARS.get(k);
+  return (q && q[1] && !(x && x[2] === q[0]) && s) || dars(b, side) || trap(b, side, opp, trace) || s || pick(b, side, opp, trace);
 }
 function safe(b, side, opp) { const o = SAFE.get(low(opp)), q = o && o.get(keyOf(b, side)); return (q && KR.moves(b, side).find(m => idOf(m) === q[0])) || null; }
 function note(all, b, side, id) { all.push([keyOf(b, side), id]); }
@@ -44,8 +47,9 @@ function keep(opp, all, res) {   // all: Dragonning o'yindagi hamma tanlovi [[ho
   if (res === 'l') { for (let i = all.length - 1; i >= 0; i--) { const q = o.get(all[i][0]); if (q && q[0] === all[i][1]) { o.delete(all[i][0]); break; } } return; }
   const w = res === 'w' ? 1 : 0; for (const [k, id] of all) { const q = o.get(k); if (!q || w > q[1]) o.set(k, [id, w]); }
 }
-function traceOf(m, side, all) {   // arxiv yozuvi (har sakrash alohida: [r,c,r,c,urilganlar]) → Dragon tanlagan yurishlar
-  let b = Array.from({ length: 64 }, (_, i) => ((i >> 3) + (i & 7)) % 2 ? (i < 24 ? -1 : i >= 40 ? 1 : 0) : 0), s = 1; const out = [];
+function traceOf(m, side, all, o, f) {   // arxiv yozuvi (har sakrash alohida: [r,c,r,c,urilganlar]) → Dragon tanlagan yurishlar
+  let b = Array.from({ length: 64 }, (_, i) => ((i >> 3) + (i & 7)) % 2 ? (i < 24 ? -1 : i >= 40 ? 1 : 0) : 0), s = f === 'black' ? -1 : 1; const out = [];
+  if (o) { let j = 0; b = b.map((_, i) => ((i >> 3) + (i & 7)) % 2 ? { w: 1, b: -1, W: 2, B: -2 }[o[j++]] || 0 : 0); }
   for (let i = 0; i < m.length;) {
     const L = KR.moves(b, s).filter(x => x.from === m[i][0] * 8 + m[i][1]); let g = null;
     for (const x of L) if (x.path.every((p, j) => m[i + j] && m[i + j][2] * 8 + m[i + j][3] === p)) if (!g || x.path.length > g.path.length) g = x;
@@ -66,6 +70,6 @@ function seed(list) {   // arxivdagi Lidraughts o'yinlari (server qayta yonganda
   return n;
 }
 function init() {
-  return seeded || (seeded = (async () => { const A = require('./gamearchive'); let next = null, all = []; for (let i = 0; i < 15; i++) { const p = await A.list('bots', '1', next || undefined); all = all.concat(p.list || []); next = p.next; if (!next) break; } console.log('[dragonpath] o‘yinlar:', seed(all), 'yo‘llar:', Object.keys(T).length); })().catch(e => { seeded = null; console.log('[dragonpath]', e.message); }));
+  return seeded || (seeded = (async () => { const A = require('./gamearchive'); let next = null, all = []; for (let i = 0; i < 15; i++) { const p = await A.list('bots', '1', next || undefined); all = all.concat(p.list || []); next = p.next; if (!next) break; } try { require('./dragondars').past(all); } catch (e) {} console.log('[dragonpath] o‘yinlar:', seed(all), 'yo‘llar:', Object.keys(T).length); })().catch(e => { seeded = null; console.log('[dragonpath]', e.message); }));
 }
-module.exports = { choose, trap, pick, end, safe, note, keep, init, _t: { T, J, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
+module.exports = { choose, dars, traceOf, trap, pick, end, safe, note, keep, init, _t: { T, J, DARS, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
