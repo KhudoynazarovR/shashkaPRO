@@ -1,0 +1,45 @@
+'use strict';
+// dragonpath.js — Dragon takrorlamaydi: chuqur tekshirilgan teng kuchli yo'llar (engine/dragon2-yol.json, tuzuvchi tools/dragon-train/yol.js) orasidan
+// shu raqib bilan kam o'ynalganini tanlaydi. Yutgan yo'l qaytariladi, yutqazgani chetlab o'tiladi. Xotira arxivdagi o'yinlardan tiklanadi.
+const fs = require('fs'), path = require('path'), KR = require('./kkrules');
+let T = {}; try { T = JSON.parse(fs.readFileSync(path.join(__dirname, 'engine', 'dragon2-yol.json'), 'utf8')); } catch (e) { console.log('[dragonpath]', e.message); }
+const MEM = new Map(), low = s => String(s || '').toLowerCase(), keyOf = (b, s) => b.map(v => v + 2).join('') + (s > 0 ? 'w' : 'b'), idOf = m => m.from + '-' + m.path.join('-');
+const cost = q => q ? q[0] + 3 * q[3] - 4 * q[1] : 0;   // [o'yin, yutuq, durang, mag'lubiyat]
+function stat(opp, k) { const o = MEM.get(low(opp)); return (o && o.get(k)) || {}; }
+function pick(b, side, opp, trace) {   // trace: shu o'yinda tanlanganlar — oxirida end() ga beriladi
+  const k = keyOf(b, side), L = T[k]; if (!L) return null;
+  const st = stat(opp, k), top = Math.max(...L.map(x => x[1])), sc = x => cost(st[x[0]]) + (top - x[1]) / 20 - (x[2] ? 1 : 0);
+  const best = L.slice().sort((x, y) => sc(x) - sc(y))[0], m = KR.moves(b, side).find(m => idOf(m) === best[0]);
+  if (m && trace && !trace.some(x => x[0] === k)) trace.push([k, best[0]]);
+  return m || null;
+}
+function end(opp, trace, res) {   // res: 'w' | 'd' | 'l' (Dragon uchun)
+  const i = { w: 1, d: 2, l: 3 }[res]; if (!i || !trace || !trace.length) return;
+  let o = MEM.get(low(opp)); if (!o) MEM.set(low(opp), o = new Map());
+  for (const [k, m] of trace) { const s = o.get(k) || {}, q = s[m] || (s[m] = [0, 0, 0, 0]); q[0]++; q[i]++; o.set(k, s); }
+}
+function traceOf(m, side) {   // arxiv yozuvi (har sakrash alohida: [r,c,r,c,urilganlar]) → Dragon tanlagan yurishlar
+  let b = Array.from({ length: 64 }, (_, i) => ((i >> 3) + (i & 7)) % 2 ? (i < 24 ? -1 : i >= 40 ? 1 : 0) : 0), s = 1; const out = [];
+  for (let i = 0; i < m.length;) {
+    const L = KR.moves(b, s).filter(x => x.from === m[i][0] * 8 + m[i][1]); let g = null;
+    for (const x of L) if (x.path.every((p, j) => m[i + j] && m[i + j][2] * 8 + m[i + j][3] === p)) if (!g || x.path.length > g.path.length) g = x;
+    if (!g) break;
+    if (s === side && T[keyOf(b, s)]) out.push([keyOf(b, s), idOf(g)]);
+    i += g.path.length; b = g.board; s = -s;
+  }
+  return out;
+}
+let seeded = null;
+function seed(list) {   // arxivdagi Lidraughts o'yinlari (server qayta yonganda)
+  let n = 0;
+  for (const g of list) {
+    const w = g.w === 'DragonBOT', b = g.b === 'DragonBOT'; if (w === b || !/^ld_/.test(String(g.id)) || g.o || !Array.isArray(g.m)) continue;
+    const r = g.win === 'white' ? (w ? 'w' : 'l') : g.win === 'black' ? (w ? 'l' : 'w') : 'd';
+    end(w ? g.b : g.w, traceOf(g.m, w ? 1 : -1), r); n++;
+  }
+  return n;
+}
+function init() {
+  return seeded || (seeded = (async () => { const A = require('./gamearchive'); let next = null, all = []; for (let i = 0; i < 15; i++) { const p = await A.list('bots', '1', next || undefined); all = all.concat(p.list || []); next = p.next; if (!next) break; } console.log('[dragonpath] o‘yinlar:', seed(all), 'yo‘llar:', Object.keys(T).length); })().catch(e => { seeded = null; console.log('[dragonpath]', e.message); }));
+}
+module.exports = { pick, end, init, _t: { T, MEM, seed, traceOf, keyOf, idOf, cost } };

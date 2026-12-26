@@ -17,6 +17,7 @@ const MAX_GAMES = Number(process.env.LIDRAUGHTS_MAX || 1);
 // 🐉 endi sukut bo'yicha Dragon o'ynaydi; King Kong — LIDRAUGHTS_BOT=kingkong
 const BOT_MODE = String(process.env.LIDRAUGHTS_BOT || 'dragon').toLowerCase(), KKMODE = BOT_MODE === 'kingkong', DGMODE = BOT_MODE !== 'kingkong' && BOT_MODE !== 'monster';
 const DG = DGMODE ? require('./dragonai.js') : null;
+const DP = require('./dragonpath.js');
 const tRun = () => { try { return !!(global.__tRunning && global.__tRunning()); } catch (e) { return false; } };
 // King Kong yurishi — rooms.js dagi bilan bir xil vaqt hisobi (qisqa nazoratda qo'shimcha vaqtdan foydalanadi)
 function kkMove(G, pos, state, moves) {
@@ -49,8 +50,14 @@ function dgMove(G, pos, state, moves) {
   return new Promise(async res => {
     const w = G.color === R.WHITE, my = ((w ? state.wtime : state.btime) || 0) / 1000, inc = ((w ? state.winc : state.binc) || 0) / 1000, net = G.net || 0.35;
     let secs = Math.max(0.05, Math.min(12, my / 32 + Math.max(0, inc - net) * 0.8, Math.max(0.05, (my - net) / 6)));
+    if (!inc) secs = Math.min(secs, Math.max(0.05, (my - net * 20) / 30));   // qo'shimchasiz qisqa vaqt: yo'lga ketadigan soniyalar uchun zaxira
     if (pos.plies < 2) secs = Math.min(secs, 1);
     const cap = Math.max(500, Math.min(my * 1000 * 0.4, secs * 1000 + 1500));
+    try {   // tekshirilgan teng yo'llardan shu raqib bilan kam o'ynalgani
+      const b = to64(pos.board), x = DP.pick(b, pos.side === R.WHITE ? 1 : -1, G.opp, G.dp || (G.dp = [])), xy = a => Array.isArray(a) ? a[0] * 8 + a[1] : a, ks = a => a.map(xy).sort((p, q) => p - q).join();
+      const m = x && moves.find(m => xy(m.from) === x.from && xy(m.to) === x.path[x.path.length - 1] && ks(m.captures || []) === ks(x.caps));
+      if (m) return res(m);
+    } catch (e) { log('yo‘l', e.message); }
     let done = false; const fin = (m, why) => { if (done) return; done = true; clearTimeout(tm); if (why) log('🐉', G.id, '#' + pos.plies, why); res(m); };
     const tm = setTimeout(() => fin(null, 'javob kechikdi — xavfsiz yurish'), cap);
     for (let i = 0; i < 40 && !done; i++) {
@@ -542,6 +549,7 @@ function playGame(id) {
     ST.results.unshift({ id, opp: G.opp, res, at: Date.now(), url: 'https://lidraughts.org/' + id });
     ST.results.length = Math.min(ST.results.length, 50);
     log('o‘yin tugadi', id, 'vs', G.opp, '→', res, '| sabab:', state && state.status, '| yurishlar:', String(state && state.moves || '').split(' ').filter(Boolean).length);
+    if (DGMODE && !/aborted|noStart/i.test(String(state && state.status))) { try { DP.end(G.opp, G.dp, !w ? 'd' : w === G.color ? 'w' : 'l'); } catch (e) {} }
     try { if (HOOK.end) HOOK.end(G, !w ? 'd' : w === G.color ? 'w' : 'l', state || {}, w || null); } catch (e) { log('match hisobi', e.message); }
     if (!DGMODE && w && w !== G.color && !/noStart|aborted/i.test(String(state && state.status)) && (G.bullet || !/outoftime|timeout/i.test(String(state && state.status)))) { try { K.learn('ld_' + id); } catch (e) {} if (!/outoftime|timeout/i.test(String(state && state.status)) || G.bullet) analyzeLoss(G, state, id); }   // yutqazdi — o'yinni chuqur tahlil qilib, haqiqiy xatoni topadi va faqat o'shani tuzatadi
     if (!DGMODE && !/aborted|noStart/i.test(String(state && state.status))) opResult(G, !w ? 'd' : w === G.color ? 'w' : 'l');
@@ -551,7 +559,7 @@ function playGame(id) {
     if (o.type === 'gameFull') {
       G.color = o.white && ST.me && String(o.white.id).toLowerCase() === ST.me ? R.WHITE : R.BLACK;
       G.fen = o.initialFen || 'startpos';
-      { const ck = o.clock || {}; G.base = (Number(ck.initial) || 0) / 1000; G.tcTxt = Math.round(G.base / 60 * 10) / 10 + '+' + Math.round((ck.increment || 0) / 1000); G.bullet = Number(ck.initial) > 0 && Number(ck.initial) <= 60000; if (G.bullet) log('⚡ tez rejim', id, Math.round(ck.initial / 1000) + 's+' + Math.round((ck.increment || 0) / 1000)); }
+      { const ck = o.clock || {}; G.base = (Number(ck.initial) || 0) / 1000; G.tcTxt = Math.round(G.base / 60 * 100) / 100 + '+' + Math.round((ck.increment || 0) / 1000); G.bullet = Number(ck.initial) > 0 && Number(ck.initial) <= 60000; if (G.bullet) log('⚡ tez rejim', id, Math.round(ck.initial / 1000) + 's+' + Math.round((ck.increment || 0) / 1000)); }
       log('fen:', String(G.fen).slice(0, 120), '| variant:', o.variant && (o.variant.key || o.variant.name));
       G.opp = (G.color === R.WHITE ? o.black : o.white) || {}; G.opp = G.opp.name || G.opp.id || '?';
       log('o‘yin boshlandi', id, G.color, 'vs', G.opp);
@@ -583,7 +591,7 @@ function playGame(id) {
 async function fetchGame(id) {
   const x = await get('/api/game/' + id + '?with_moves=1'), j = x.j; if (x.s !== 200 || !j || !j.status) return null;
   const P = j.players || {}, side = k => { const p = P[k] || {}; return { id: String(p.userId || (p.user && (p.user.id || p.user.name)) || '').toLowerCase(), r: +p.rating || 0 }; }, w = side('white'), b = side('black'), ck = j.clock || {};
-  return { id, status: String(j.status), winner: j.winner || null, white: w.id, black: b.id, we: w.r, be: b.r, fen: j.initialFen || 'startpos', tc: Math.round((ck.initial || 0) / 6) / 10 + '+' + (ck.increment || 0), at: +j.lastMoveAt || +j.createdAt || 0, variant: j.variant, tokens: typeof j.moves === 'string' ? tokensOf(j.initialFen, j.moves) : null };
+  return { id, status: String(j.status), winner: j.winner || null, white: w.id, black: b.id, we: w.r, be: b.r, fen: j.initialFen || 'startpos', tc: Math.round((ck.initial || 0) / 0.6) / 100 + '+' + (ck.increment || 0), at: +j.lastMoveAt || +j.createdAt || 0, variant: j.variant, tokens: typeof j.moves === 'string' ? tokensOf(j.initialFen, j.moves) : null };
 }
 // "22-18 18x9" (raqamli) yoki "c3-d4" → oqim tokenlari; qoidaga to'g'ri kelmasa — null
 function tokensOf(fen, moves) {
@@ -696,7 +704,7 @@ async function importOld(max) {
     if (steps.length < 8) continue;
     const opp = meW ? bn : wn, kk = { uid: 'bot_kingkong', name: 'King Kong' }, op = { uid: 'ld_' + opp, name: '🌐 ' + opp };
     const tc = (g.match(/\[TimeControl "(\d+)\+(\d+)"\]/) || []);
-    try { require('./kkadm.js').record({ id: 'ldold_' + id, moves: steps, white: meW ? kk : op, black: meW ? op : kk, tc: '🌐 ' + (tc[1] ? Math.round(tc[1] / 6) / 10 + '+' + tc[2] : '') + ' (eski)' }, res); add++; } catch (e) {}
+    try { require('./kkadm.js').record({ id: 'ldold_' + id, moves: steps, white: meW ? kk : op, black: meW ? op : kk, tc: '🌐 ' + (tc[1] ? Math.round(tc[1] / 0.6) / 100 + '+' + tc[2] : '') + ' (eski)' }, res); add++; } catch (e) {}
     if (add >= (max ? Math.ceil(max / 3) : 40)) break;
   }
   const ks = Object.keys(imp); if (ks.length > 5000) ks.slice(0, 1000).forEach(k => delete imp[k]);

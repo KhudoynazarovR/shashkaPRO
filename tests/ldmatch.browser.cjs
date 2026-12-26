@@ -29,6 +29,10 @@ function initData(id) { const o = { auth_date: String(Math.floor(Date.now() / 10
     await a.locator('#ldP').scrollIntoViewIfNeeded(); await shot(a, '2-panel');
     const before = await a.evaluate(() => [localStorage.nvTc, localStorage.nvPos].join());
     await a.click('#ldP [data-la=tc]'); await a.waitForSelector('#nvTcS', { timeout: 5000 }); await wait(200); await shot(a, '3-vaqt');
+    assert.deepEqual(await a.locator('#nvTcS [data-t$="+0"]').evaluateAll(L => L.slice(0, 4).map(e => e.innerText)), ['15 s', '30 s', '45 s', '1 daq']);
+    await a.evaluate(() => { const r = document.getElementById('nvCuA'); r.value = 3; r.oninput(); const q = document.getElementById('nvCuB'); q.value = 0; q.oninput(); }); assert.match(await a.innerText('#nvTcS .cu'), /vaqt: 45 soniya/); await a.locator('#nvCuOk').scrollIntoViewIfNeeded(); await shot(a, '3b-vaqt');
+    await a.click('#nvCuOk'); assert.match(await a.innerText('#ldP [data-la=tc]'), /45 s/); await a.click('#ldP [data-la=tc]'); assert.equal(await a.innerText('#nvTcS .gr button.on[data-t]'), '45 s');
+    await a.click('#nvTcS [data-t="0.25+0"]'); assert.match(await a.innerText('#ldP [data-la=tc]'), /15 s/); await a.click('#ldP [data-la=tc]');
     await a.click('#nvTcS [data-p=idf]'); await a.click('#nvTcS [data-t="1+1"]'); assert.equal(await a.locator('#nvTcS').count(), 0); assert.equal(await a.evaluate(() => [localStorage.nvTc, localStorage.nvPos].join()), before, '«O‘ynash» vaqti o‘zgarmaydi');
     await a.click('#ldP [data-lm=s]'); await a.click('#ldP [data-la=pick]'); await a.waitForSelector('#spIp .pg button'); assert.equal(await a.locator('#spIp .pg button').count(), 26); assert.equal(await a.locator('#spIp .tb button').count(), 31);
     await a.click('#spIp [data-t="-1"]'); assert.equal(await a.locator('#spIp .pg button').count(), 9); await a.click('#spIp [data-id="VII-3"]'); await a.click('#spIp [data-id="II-7"]'); assert.match(await a.innerText('#spIp .pf'), /2 ta = 4 o‘yin/); await wait(200); await shot(a, '4-tanlash');
