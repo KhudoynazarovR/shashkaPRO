@@ -40,4 +40,5 @@ patch-*.js
 clubs-data.json
 
 engine/tb5.wld*
+engine/tb6.wld*
 engine/*.part

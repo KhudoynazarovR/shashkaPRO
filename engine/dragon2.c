@@ -158,6 +158,17 @@ static int tbprobe(const Pos*p){ /* stm: 1 yutuq,-1 mag'lubiyat,0 durang,2 noma'
   u64 i=r[0];i=i*CB[32][n[1]]+r[1];i=i*CB[28][n[2]]+r[2];i=i*CB[32][n[3]]+r[3];i=i*2+(p->s>0?0:1);
   int v=TB[TBOFF[n[0]][n[1]][n[2]][n[3]]+(i>>2)]>>((i&3)*2)&3;return v==1?1:v==2?-1:v==0?0:2;
 }
+/* ---------- 6 donali baza: 4 ta (eng ko'pi 2 oddiy) ga qarshi 2 damka; engine/tb6.c hisoblaydi. Bayt: 0 — yutuq yo'q, aks holda urish/damkaga chiqishgacha yarim yurishlar ---------- */
+static const u8*T6=NULL;static u64 T6N[3],T6O[3];
+static u64 size6(void){u64 o=0;for(int e=0;e<3;e++){T6N[e]=CB[28][e]*CB[32][4-e]*496;T6O[e]=o;o+=2*T6N[e];}return o;}
+static void inittb6(const char*fn){u64 o=size6();int fd=open(fn,O_RDONLY);if(fd<0)return;struct stat st;if(!fstat(fd,&st)&&(u64)st.st_size==o){void*m=mmap(0,o,PROT_READ,MAP_SHARED,fd,0);if(m!=MAP_FAILED)T6=m;}close(fd);}
+static inline u64 rk6(u32 x){u64 r=0;int j=0;for(;x;x&=x-1)r+=CB[LS(x)][++j];return r;}
+static int probe6(const Pos*p,int*strong){ /* -1: bu tur emas; strong — 4 donali tomon */
+  u32 w=p->w,b=p->b,k=p->k;int s=p->s;*strong=1;
+  if(PC(w)==2){w=rev32(p->b);b=rev32(p->w);k=rev32(k);s=-s;*strong=-1;}
+  if(!T6||PC(w)!=4||PC(b)!=2||(b&~k))return -1;int e=PC(w&~k);if(e>2)return -1;
+  return T6[T6O[e]+((rk6(w&~k)*CB[32][4-e]+rk6(w&k))*496+rk6(b))+(s>0?0:T6N[e])];
+}
 /* ---------- xesh ---------- */
 typedef struct{u32 k;u16 mv;i16 v;u8 d,f;u16 pad;}TE; /* f: gen<<2|bound(1 past,2 yuqori,3 aniq) */
 static TE*TT;static u64 TM;static int GEN;
@@ -176,6 +187,7 @@ static inline int tov(int v,int ply){return v>TBW-500?v+ply:v<-TBW+500?v-ply:v;}
 static inline int frv(int v,int ply){return v>TBW-500?v-ply:v<-TBW+500?v+ply:v;}
 static int qs(const Pos*p,int a,int b,int ply,int qd){
   if(tick())return 0;Mv m[128];Pos q;int n=gencap(p,m);
+  if(T6&&ply>0&&PC(p->w|p->b)==6){int st,v=probe6(p,&st);if(v>=0)return !v?0:st==p->s?TBW-200-ply:-TBW+200+ply;}
   if(TB&&ply>0&&PC(p->w|p->b)<=TBMAX&&(p->w&&p->b)){int t=tbprobe(p);if(t<2)return t==0?0:t>0?TBW-ply:-TBW+ply;}
   if(ply>=MAXP-2){int e=evalw(p);return p->s>0?e:-e;}
   int best=-INF;
@@ -196,6 +208,7 @@ static int search(const Pos*p,int a,int b,int dep,int ply,int pc){
   if(ply){
     if(p->rev>=30)return 0;
     for(int i=ply-4;i>=0&&i>=ply-p->rev;i-=2)if(HS[i]==p->h)return 0;
+    if(T6&&ply>0&&PC(p->w|p->b)==6){int st,v=probe6(p,&st);if(v>=0)return !v?0:st==p->s?TBW-200-ply:-TBW+200+ply;}
     if(TB&&PC(p->w|p->b)<=TBMAX&&p->w&&p->b){int t=tbprobe(p);if(t<2)return t==0?0:t>0?TBW-ply:-TBW+ply;}
     if(WIN-ply<=a)return a; 
   }
@@ -238,6 +251,16 @@ static int search(const Pos*p,int a,int b,int dep,int ply,int pc){
   r->k=ky;r->mv=bm;r->v=tov(best,ply);r->d=dep>250?250:dep;r->f=(GEN&63)<<2|(best>=b?1:best<=a0?2:3);
   return best;
 }
+/* 6 donali yutuq holatda ildiz: kuchli tomon eng qisqa, kuchsiz tomon eng uzun yo'l */
+static int root6(const Pos*p,Mv*out,int*ev){int st,v;if(!T6||!TB||PC(p->w|p->b)!=6||(v=probe6(p,&st))<=0)return 0;
+  Mv m[128];Pos q;int n=gen(p,m),bi=-1,bs=0,me=st==p->s;
+  for(int i=0;i<n;i++){domove(p,&m[i],&q);int d,x;
+    if(!q.w||!q.b)d=1;
+    else if(PC(q.w|q.b)<=5){int t=tbprobe(&q);d=t==(me?-1:1)?2:0;}
+    else{d=probe6(&q,&x);if(d<0)return 0;if(d&&me&&(m[i].prom))d=3;else if(d)d+=3;}
+    if(!d){if(!me)return 0;continue;}
+    if(bi<0||(me?d<bs:d>bs)){bi=i;bs=d;}}
+  if(bi<0)return 0;*out=m[bi];*ev=me?TBW-200-bs:-TBW+200+bs;return 1;}
 static Mv think(Pos*p,double secs,int maxd,int*ev,int*dp){
   clock_gettime(CLOCK_MONOTONIC,&T0);TL=secs;STOP=0;NODES=0;GEN++;memset(KL,0,sizeof KL);for(int i=0;i<2*32*32;i++)((int*)HI)[i]/=8;
   Mv m[128],best={0};int n=gen(p,m);*dp=0;*ev=0;if(!n){*ev=-WIN;return best;}
@@ -280,14 +303,14 @@ int main(int argc,char**argv){
   if(argc>1&&!strcmp(argv[1],"perft")){int s;while(scanf("%d",&s)==1){int B[32];readwire(B);Pos p=fromarr(B,s==1?1:-1);int d=argc>2?atoi(argv[2]):6;for(int i=1;i<=d;i++)printf("%llu ",(unsigned long long)perft(&p,i));printf("\n");}return 0;}
   if(argc>1&&!strcmp(argv[1],"tb")){inittb("tb5.wld");int s;while(scanf("%d",&s)==1){int B[32];readwire(B);Pos p=fromarr(B,s==1?1:-1);printf("%d\n",tbprobe(&p));}return 0;}
   const char*wf=getenv("DRAGON_W");if(!loadw(wf?wf:"dragon2.w"))defw();
-  const char*tf=getenv("DRAGON_TBF");inittb(tf?tf:"tb5.wld");
+  const char*tf=getenv("DRAGON_TBF");inittb(tf?tf:"tb5.wld");const char*t6=getenv("DRAGON_TB6F");inittb6(t6?t6:"tb6.wld");
   int bits=18;TM=(1ull<<bits)-1;TT=aligned_alloc(64,(TM+1)*4*sizeof(TE));memset(TT,0,(TM+1)*4*sizeof(TE));
   int c,md=40;double t;
   while(scanf("%d %lf",&c,&t)==2){
     if(c==7){int h=(int)t;HON=h>=0&&h<1024;HF=h/32;HT=h%32;continue;}
     if(c==8){md=t>=1&&t<=60?(int)t:40;continue;}
     if(c==9){memset(TT,0,(TM+1)*4*sizeof(TE));memset(HI,0,sizeof HI);continue;}
-    int B[32];readwire(B);Pos p=fromarr(B,c==1?1:-1);int ev,d;Mv m=think(&p,t,md,&ev,&d);
+    int B[32];readwire(B);Pos p=fromarr(B,c==1?1:-1);int ev,d=1;Mv m;if(!root6(&p,&m,&ev))m=think(&p,t,md,&ev,&d);
     int fr=m.from>>2,fc=(m.from&3)*2+(fr&1),tr=m.to>>2,tc=(m.to&3)*2+(tr&1);
     int out=ev>WIN-500?1000000-(WIN-ev):ev<-WIN+500?-1000000+(WIN+ev):ev*2;
     printf("%d %d %d %d %d %d %d %u\n",7-fc,7-fr,7-tc,7-tr,m.n,p.s>0?out:-out,d,m.cap);

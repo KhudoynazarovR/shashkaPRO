@@ -78,7 +78,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 |---|---|
 | Rus shashkasi qoidalari (`getAllMoves`) | `russian-rules.js` · brauzerda: `rules-bridge.js`, `vrules.js` |
 | IDF durang qoidalari (8.2.3–8.2.25) | `draw-rules.js` |
-| Dragon dvigateli, 2-avlod (qidiruv, naqshli baho; protokol eski `engine/dragon.c` bilan bir xil, u zaxira) | `engine/dragon2.c`, og‘irliklar `engine/dragon2.w`, botlar kitobi `engine/dragon2-kitob.json`, qidiruv bazasi `engine/tb5.wld` (serverda `engine/mktb5.js` yaratadi, git’da yo‘q) · ko‘prik: `dragonai.js` · o‘rgatish: `tools/dragon-train/` · sinov: `tests/dragon2.test.js` |
+| Dragon dvigateli, 2-avlod (qidiruv, naqshli baho; protokol eski `engine/dragon.c` bilan bir xil, u zaxira) | `engine/dragon2.c`, og‘irliklar `engine/dragon2.w`, botlar kitobi `engine/dragon2-kitob.json`, qidiruv bazasi `engine/tb5.wld` (serverda `engine/mktb5.js` yaratadi, git’da yo‘q), 4 donaga qarshi 2 damka bazasi `engine/tb6.wld` (`engine/tb6.c`, 359 MB, serverda bir marta; o‘chirish `DRAGON_TB6=0`) · ko‘prik: `dragonai.js` · o‘rgatish: `tools/dragon-train/` · sinov: `tests/dragon2.test.js` |
 | KingKong dvigateli | `kestoai.js` · Monster: `lidraughts.js` |
 
 ## Bilib qo'yish kerak
