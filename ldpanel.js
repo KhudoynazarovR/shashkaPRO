@@ -38,7 +38,7 @@ function run(p,b){if(busy)return;busy=true;err='';draw();return api(p,b).then(fu
 function load(){api('state').then(function(j){V=j;draw.soft=1;draw();draw.soft=0;}).catch(function(e){if(!V){err=e.message;draw();}});}
 function replay(k){
   fetch('/api/archive/replay?key='+k,{cache:'no-store',headers:{'x-init-data':init()}}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(g){
-    window.spBoardOpen({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:g.m.map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});
+    (window.spWsGame||window.spBoardOpen)({white:g.w,black:g.b,winner:g.win,start:g.o,first:g.f,moves:g.m.map(function(x){return {from:{r:x[0],c:x[1]},to:{r:x[2],c:x[3]},captures:(x[4]||[]).map(function(y){return {r:y[0],c:y[1]};})};})});
   }).catch(function(){err='Partiyani yuklab bo‘lmadi';draw();});
 }
 function script(ok,src,cb){if(ok())return cb();var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}

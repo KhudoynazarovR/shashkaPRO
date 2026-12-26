@@ -367,7 +367,7 @@
     if (a === "@live") { close(); liveOpen(); return; }
     if (a === "@deb") { close(); if (window.spDebut) window.spDebut(); else { var _d = document.createElement('script'); _d.src = '/debyut.js?v=3'; _d.onload = function () { window.spDebut(); }; document.head.appendChild(_d); } return; }
     if (a === "@stats") { close(); if (window.spStats) window.spStats(); else { var _s = document.createElement('script'); _s.src = '/statsview.js?v=2'; _s.onload = function () { window.spStats(); }; document.head.appendChild(_s); } return; }
-    if (a === "@dragonworkshop") { close(); if (window.spDragonWorkshopOpen) window.spDragonWorkshopOpen(); else { var ds = document.createElement("script"); ds.src = "/dragonworkshop.js?v=ld1"; ds.onload = function () { window.spDragonWorkshopOpen(); }; ds.onerror = function () { alert("Ustaxona yuklanmadi"); }; document.head.appendChild(ds); } return; }
+    if (a === "@dragonworkshop") { close(); if (window.spDragonWorkshopOpen) window.spDragonWorkshopOpen(); else { var ds = document.createElement("script"); ds.src = "/dragonworkshop.js?v=ws1"; ds.onload = function () { window.spDragonWorkshopOpen(); }; ds.onerror = function () { alert("Ustaxona yuklanmadi"); }; document.head.appendChild(ds); } return; }
     if (a === "@kkadm") { var _go = function () { window.kkPanel(); }; if (window.kkPanel) _go(); else { var _s = document.createElement("script"); _s.src = "/kkpanel.js?v=3"; _s.onload = _go; document.head.appendChild(_s); } return; }
     if (a === "@bpow") { var _bp = document.getElementById("bpBtn"); if (_bp) _bp.click(); return; }
     if (a === "@arena") { close(); if (window.avOpen) window.avOpen(); return; }
@@ -444,13 +444,17 @@
     ov.style.cssText='position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;overflow-y:auto;padding:10px;box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif';
     document.body.appendChild(ov);
     var dark=true;try{dark=localStorage.getItem('sp_archive_theme')!=='light';}catch(e){}
-    var tabs=[['all','Shashka'],['ug','Ugolki'],['mine-games','O‘yinlarim'],['beautiful-games','✦ Chiroyli o‘yinlar']];
+    var tabs=[['all','Shashka'],['ug','Ugolki'],['bots','Botlar o‘yinlari'],['mine-games','O‘yinlarim'],['beautiful-games','✦ Chiroyli o‘yinlar']];
     var scope=ugGame||initialScope==='ug'?'ug':initialScope==='mine'||window.SP_GUEST?'mine-games':'all',list=[],next=null,loading=false,error='',seq=0,admin=false,partial=false,q='',onlySaved=false;
     var bookmarks={};try{bookmarks=JSON.parse(localStorage.getItem('sp_archive_bookmarks')||'{}')||{};}catch(e){}
     function colors(){return dark?{bg:'#141720',card:'#1D2331',ink:'#FFFFFF',muted:'#CDD3E2',line:'#343C4E',soft:'#292F40',accent:'#C6A5FF',win:'#77E4A0',gold:'#FFD079'}:{bg:'#F4F5F9',card:'#FFFFFF',ink:'#171923',muted:'#454957',line:'#DCE0E8',soft:'#EDE8F6',accent:'#6129AE',win:'#126B36',gold:'#875400'};}
     function boardOf(g){
       if(g.kind==='ug'&&/^[012]{64}$/.test(g.preview||''))return g.preview.split('').map(Number);
       var b=[],k=0;for(var r=0;r<8;r++)for(var c=0;c<8;c++){var p=0;if(g.kind==='ug')p=r<3&&c<4?1:r>4&&c>3?2:0;else if((r+c)%2){p=g.o?({w:1,b:2,W:3,B:4}[String(g.o).charAt(k++)]||0):r<3?2:r>4?1:0;}b.push(p);}return b;
+    }
+    function endOf(g){   // partiyaning oxirgi holati va oxirgi yurish
+      var b=boardOf(g),L=null;if(g.kind==='ug')return {b:b,last:null};
+      (g.m||[]).forEach(function(x){var f=x[0]*8+x[1],t=x[2]*8+x[3],p=b[f];if(!p)return;b[f]=0;(x[4]||[]).forEach(function(y){b[y[0]*8+y[1]]=0;});if(p===1&&x[2]===0)p=3;if(p===2&&x[2]===7)p=4;b[t]=p;L=[f,t];});return {b:b,last:L};
     }
     function board(b,size,last){
       var h='<div style="width:'+size+';aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden;flex:none">';
@@ -481,7 +485,7 @@
         shown++;var dt=new Date(g.at),d=dt.toLocaleDateString('uz-UZ',{timeZone:'Asia/Tashkent'}),tm=dt.toLocaleTimeString('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit'}),x=g.highlight,ug=g.kind==='ug';
         if(d!==day){day=d;h+='<div style="font-size:11px;font-weight:800;color:'+C.muted+';margin:7px 1px 4px">'+esc(d)+'</div>';}
         var mark=ug&&g.ugHighlight?'✦ '+g.ugHighlight.jumps+' karra samarali sakrash':x?'✦ '+x.total+' ta urish ('+x.men+' dona, '+x.kings+' damka)':'';
-        h+='<div data-i="'+i+'" style="background:'+C.card+';border:1px solid '+C.line+';border-radius:8px;padding:7px;margin-bottom:5px;cursor:pointer">'+(mark?'<div style="color:'+C.gold+';font-size:11px;font-weight:800;margin-bottom:4px">'+esc(mark)+'</div>':'')+'<div style="display:flex;align-items:center;gap:8px">'+board(boardOf(g),'60px')+'<div style="flex:1;min-width:0;font-size:13px;font-weight:800;line-height:1.4"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">⚪ '+esc(g.w)+'</div><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">⚫ '+esc(g.b)+'</div><div style="font-size:11px;color:'+C.muted+';font-weight:700">'+(ug?'Ugolki · ':'')+esc(g.tc||'—')+' · '+g.m.length+' '+(ug?'yurish':'qadam')+' · '+esc(tm)+'</div></div><div style="text-align:right;flex:none"><b style="font-size:18px;color:'+(g.win==='draw'?C.ink:C.win)+'">'+result(g)+'</b><div><button data-save="'+i+'" aria-label="Sevimlilarga saqlash" aria-pressed="'+!!bookmarks[g.key]+'" style="border:0;background:transparent;color:'+C.accent+';font-size:15px;padding:5px">'+(bookmarks[g.key]?'★':'☆')+'</button></div></div></div></div>';
+        h+='<div data-i="'+i+'" style="background:'+C.card+';border:1px solid '+C.line+';border-radius:8px;padding:7px;margin-bottom:5px;cursor:pointer">'+(mark?'<div style="color:'+C.gold+';font-size:11px;font-weight:800;margin-bottom:4px">'+esc(mark)+'</div>':'')+'<div style="display:flex;align-items:center;gap:8px">'+(function(z){return board(z.b,'min(34vw,150px)',z.last);})(endOf(g))+'<div style="flex:1;min-width:0;font-size:13px;font-weight:800;line-height:1.4"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">⚪ '+esc(g.w)+'</div><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">⚫ '+esc(g.b)+'</div><div style="font-size:11px;color:'+C.muted+';font-weight:700">'+(ug?'Ugolki · ':'')+esc(g.tc||'—')+' · '+g.m.length+' '+(ug?'yurish':'qadam')+' · '+esc(tm)+'</div></div><div style="text-align:right;flex:none"><b style="font-size:18px;color:'+(g.win==='draw'?C.ink:C.win)+'">'+result(g)+'</b><div><button data-save="'+i+'" aria-label="Sevimlilarga saqlash" aria-pressed="'+!!bookmarks[g.key]+'" style="border:0;background:transparent;color:'+C.accent+';font-size:15px;padding:5px">'+(bookmarks[g.key]?'★':'☆')+'</button></div></div></div></div>';
       });
       if(loading)h+='<div style="padding:12px;text-align:center;font-size:13px;font-weight:700">Yuklanmoqda…</div>';
       else if(error)h+='<div style="padding:8px;text-align:center">'+esc(error)+'</div><button id="mnArMore" style="width:100%;'+button+'">Qayta urinish</button>';

@@ -10,7 +10,7 @@ function run(body) {
   const join=(u,id)=>{const c={id:u,ws:u};clients.set(u,c);api.handle(c,{type:'roomJoin',roomId:id,guestId:u,name:u});return c};
   const req=(p,b)=>new Promise(r=>M.http({method:b?'POST':'GET',headers:{'x-init-data':'a'}},null,p,{send:(x,s,j)=>r({s,j}),verifyInitData:()=>({id:'777'}),readBody:(q,n,cb)=>cb(JSON.stringify(b))}));
   const out={};try{${body}}catch(e){out.err=e.stack}console.log('NATIJA'+JSON.stringify(out));process.exit()})()`;
-  const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, timeout: 110000, maxBuffer: 1e8, env: { ...process.env, ADMIN_IDS: '777', DATABASE_URL: '', BOT_TOKEN: '', LDM_TICK: '150', LDM_WAIT: '700', LDM_BACK: '900', ARCHIVE_DIR: path.join(D, 'a'), DB_FILE: path.join(D, 'p.json') } });
+  const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, timeout: 110000, maxBuffer: 1e8, env: { ...process.env, ADMIN_IDS: '777', DATABASE_URL: '', BOT_TOKEN: '', LDM_TICK: '150', LDM_WAIT: '700', LDM_BACK: '900', LDM_IMP: '600000', LDM_GAP: '5', ARCHIVE_DIR: path.join(D, 'a'), DB_FILE: path.join(D, 'p.json') } });
   const l = r.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')); assert(l, r.stdout.toString().slice(-1500) + r.stderr); fs.rmSync(D, { recursive: true, force: true }); const o = JSON.parse(l.slice(6)); o.efir = r.stdout.toString().split('\n').filter(x => x.includes('[efir]')); assert(!o.err, o.err + r.stdout.toString().slice(-1500)); return o;
 }
 const TOK = `out.bad=await req('/api/ld/adm/token',{t:'lip_xatokalit000'});out.nokey=await req('/api/ld/adm/start',{opp:'coletteBOT',tc:'1+1',pos:'std',n:2});out.tok=await req('/api/ld/adm/token',{t:'lip_togrikalit123'});`;
@@ -42,4 +42,23 @@ test('raqib rad etsa yoki javob bermasa match to\'xtaydi va sababi yoziladi', { 
 test('780 pozitsiyaning hammasi FEN ga o\'girilib, qayta taniladi', () => {
   const o = run(`const I=require('./idf780.js'),t=M._t;out.bad=I.filter(x=>{const b=t.boardOf(t.fenOf(x));return b.s+b.side!==t.kOf(x)}).map(x=>x.id);out.n=I.length;`);
   assert.equal(o.n, 780); assert.deepEqual(o.bad, []);
+});
+
+test('Lidraughts natijani oqimda yubormasa ham hisob, rang, arxiv va xona to\'g\'ri', { timeout: 120000 }, () => {
+  const o = run(TOK + `S.silent=true;await req('/api/ld/adm/start',{opp:'Adder',tc:'1+0',pos:'std',n:3,pub:false});await until(()=>!M.view().m.on,90000);out.m=M.view().m;out.open=[...api.rooms.values()].filter(r=>!r.finished).length;
+    const A=require('./gamearchive');out.n=[];for(const g of out.m.games)out.n.push((await A.find(g.key)||{m:[]}).m.length);out.bots=(await A.list('bots','1')).list.map(g=>g.w+'-'+g.b);out.mine=(await A.list('mine','1')).list.length;`);
+  assert.equal(o.m.note, 'Match tugadi'); assert.deepEqual(o.m.games.map(g => g.c), ['w', 'b', 'w']); assert.equal(o.open, 0); assert(o.n.every(n => n > 5), 'yopiq efir ham saqlanadi ' + o.n); assert.equal(o.bots.length, 3); assert.equal(o.mine, 0);
+});
+test('bugungi match o\'yinlari arxivga tiklanadi: bir marta, begona raqib va eski o\'yinlarsiz', { timeout: 60000 }, () => {
+  const o = run(TOK + `const mk=(id,who,end,num,fen,st)=>S.games[id]={id,o:{who},me:1,num:num.split(' '),status:st||'draw',end,inc:1000,limit:60000,fen:fen||'startpos',moves:[]};const n=Date.now();await until(()=>require('./lidraughts.js').status().on,9000);
+    mk('bugun001','coletteBOT',n-1000,'22-18 10-15 25-22 7-10 23-19 9-13 27-23 6-9 30-25 9-14 18x9 13x6 21-17');mk('begona01','odamzod',n-1000,'22-18 10-15');mk('eskii001','Adder',n-3*864e5,'22-18 10-15');mk('bekor001','Adder',n-900,'22-18','','aborted');
+    out.a=await M.importToday();out.s=S.since;out.t0=M._t.today0(n);out.b=await M.importToday();const L=(await require('./gamearchive').list('bots','1')).list;out.l=L.map(g=>[g.w,g.b,g.tc,g.m.length]);`);
+  assert.equal(o.a, 1); assert.equal(o.b, 0); assert.equal(o.s >= o.t0 - 36e5, true); assert.deepEqual(o.l, [['DragonBOT', 'coletteBOT', '1+1', 13]]);
+  assert.equal(new Date(o.t0 + 18e6).toISOString().slice(11, 19), '00:00:00');
+});
+test('uzilgan efir xonasi osilib qolmaydi, dvigatel matchi arxiv ko\'rinishiga o\'tadi', { timeout: 60000 }, () => {
+  const o = run(`const st=(x)=>({tc:'1+1',white:{uid:'bot_dragon',name:'D'},black:{uid:'bot_ld_x',name:'X'},steps:[],clock:{white:1000,black:1000}});const r=api.relay('ld_osilgan1',st());api.relayStale(Date.now()+60000);out.a=!!r.finished;api.relayStale(Date.now()+200000);out.b=!!r.finished;
+    const R=require('./kkrules'),g=require('./dragonmatch').gameOf;let b=Array.from({length:64},(_,i)=>((i>>3)+(i&7))%2?i<24?-1:i>=40?1:0:0),s=1;const h=[{board:b,side:1}];for(let i=0;i<60;i++){const L=R.moves(b,s);if(!L.length)break;const m=L[i*7%L.length];b=m.board;s=-s;h.push({board:b,side:s,from:m.from,to:m.path[m.path.length-1],path:m.path,caps:m.caps})}
+    const x=g({at:5e11,white:'Dragon',black:'King Kong',result:'King Kong',history:h,tc:'1+1'}),V=require('./vrules')._t;let q={b:V.startOf({opening:null}),dead:[],forced:null,turn:'white'};out.err=0;for(const a of x.m){const n=V.step(q,q.turn,{from:{r:a[0],c:a[1]},to:{r:a[2],c:a[3]},captures:a[4].map(c=>({r:c[0],c:c[1]}))},null);if(n.error){out.err=n.error;break}q=n.st}out.win=x.win;out.caps=x.m.filter(a=>a[4].length).length;`);
+  assert.equal(o.a, false); assert.equal(o.b, true); assert.equal(o.err, 0); assert.equal(o.win, 'black'); assert(o.caps > 2);
 });
