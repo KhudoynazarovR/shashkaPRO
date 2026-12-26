@@ -8,6 +8,7 @@ const add=(M,k,m)=>{const o=M.get(k)||M.set(k,{}).get(k);o[m]=(o[m]||0)+1};let n
 function game(w,b,r,ms){walk(ms,(x,s,m,i)=>{const me=s>0?w:b;if(i<34&&TOP.includes(me))add(DB,key(x,s),mk(m));if(r*s>0&&i<34&&['coletteBOT','Adder'].includes(s>0?b:w))add(SEED,key(x,s),mk(m))});if(r&&['coletteBOT','Adder'].includes(r>0?b:w))ns++}
 for(const g of G()){if(g.time)continue;const [b,s]=start(g.fen);if(s!==1||b.join()!==STD[0].join())continue;game(g.w,g.b,g.r,g.m.map(p=>m=>m.from===p[0]&&m.path.join()===p.slice(1).join()))}
 const sq=s=>(8-s[1])*8+s.charCodeAt(0)-97;for(const [w,b,r,t] of JSON.parse(fs.readFileSync(process.env.QOSHIMCHA||'yangi.json')))game(w,b,r,t.split(' ').map(x=>{const p=x.split(/[-:]/).map(sq);return m=>m.from===p[0]&&m.path[m.path.length-1]===p[1]}));
+if(process.env.DBCH)fs.writeFileSync(process.env.DBCH,JSON.stringify(Object.fromEntries(DB)));
 console.log('standart yutuqli partiyalar',ns,'pozitsiyalar',DB.size);
 const run=(L,b)=>Promise.all([0,1].map(k=>new Promise(z=>{const p=spawn(ALT,[W,N[0]*(b?1:.4)|0,b?N[1]:0,MG]);let o='';p.stdout.on('data',d=>o+=d);p.on('close',()=>z(o.trim().split('\n')));p.stdin.end(L.filter((_,i)=>i%2===k).map(q=>q.s+' '+arr(q.b)).join('\n')+'\n')}))).then(r=>L.map((_,i)=>r[i%2][i>>1].split(' ').slice(1).map(x=>x.split(':').map(Number))));
 const T={};const pick=(q,x)=>R.moves(q.b,q.s).find(m=>i32(m.from)===x[0]&&i32(m.path.at(-1))===x[1]&&m.caps.reduce((a,c)=>(a|1<<i32(c))>>>0,0)===x[2]);

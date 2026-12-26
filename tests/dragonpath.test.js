@@ -19,3 +19,14 @@ test('arxivdagi o‘yindan xotira tiklanadi, IDF va begona o‘yinlar olinmaydi'
   assert.equal(t.seed([g, { ...g, id: 'q' }, { ...g, o: 'bbb' }, { ...g, w: 'Ali' }]), 1); assert(tr.length > 1); assert.deepEqual(t.traceOf(m, 1).filter(x => tr.some(y => y.join() === x.join())), tr);
   const q = t.MEM.get('bot1'); for (const [k, id] of tr) assert.deepEqual(q.get(k)[id], [1, 0, 1, 0]);
 });
+test('xavfsiz takror: durang va yutuq qaytariladi, mag‘lubiyatdan keyin oxirgi takror unutiladi', () => {
+  const a = t.idOf(KR.moves(ST, 1)[0]), b2 = KR.moves(KR.moves(ST, 1)[0].board, -1)[0].board, c = t.idOf(KR.moves(b2, 1)[1]), all = []; P.note(all, ST, 1, a); P.note(all, b2, 1, c);
+  assert.equal(P.safe(ST, 1, 'Z'), null); P.keep('Z', all, 'l'); assert.equal(P.safe(ST, 1, 'Z'), null); P.keep('Z', all, 'd'); assert.equal(t.idOf(P.safe(ST, 1, 'z')), a); assert.equal(t.idOf(P.safe(b2, 1, 'Z')), c);
+  P.keep('Z', all, 'l'); assert.equal(P.safe(b2, 1, 'Z'), null); assert.equal(t.idOf(P.safe(ST, 1, 'Z')), a); const o = t.idOf(KR.moves(ST, 1)[2]); P.keep('Z', [[all[0][0], o]], 'w'); assert.equal(t.idOf(P.safe(ST, 1, 'Z')), o);
+});
+test('tuzoq jadvali: yurishlar qoidaga mos; yutgan yo‘l birinchi, natijasiz urinishdan keyin xavfsiz takror', () => {
+  let n = 0; for (const bot in t.J) for (const [k, L] of Object.entries(t.J[bot])) { const b = [...k.slice(0, 64)].map(v => v - 2), M = KR.moves(b, k[64] === 'w' ? 1 : -1).map(t.idOf); n++; for (const x of L) { assert(M.includes(x[0]), k); assert(x[2] == null || x[2] >= -25, bot + x[2]); } } assert(n > 50);
+  const s = ST, tr = [], m = P.choose(s, 1, 'Adder', tr); assert(m && t.J.adder[t.keyOf(s, 1)].some(x => x[0] === t.idOf(m)));
+  for (let i = 0; i < 60; i++) P.end('Adder', tr, 'd'); const a = t.idOf(KR.moves(ST, 1)[0]); P.keep('Adder', [[t.keyOf(s, 1), a]], 'd'); assert.equal(P.trap(s, 1, 'Adder'), null); assert.equal(t.idOf(P.choose(s, 1, 'Adder', [])), a);
+  assert.equal(P.trap(s, 1, 'Begona'), null);
+});

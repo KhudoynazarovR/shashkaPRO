@@ -67,7 +67,7 @@ test('15, 30 va 45 soniyali match: chaqiruv, efir va arxiv', { timeout: 120000 }
     out.lim=S.chal.map(c=>c.limit+'+'+c.inc);out.bad=(await req('/api/ld/adm/start',{opp:'coletteBOT',tc:'0.3+0',pos:'std',n:1})).s;const L=(await require('./gamearchive').list('bots','1')).list;out.tc=L.map(g=>g.tc).sort();out.f=(await require('./lidraughts').fetchGame(Object.keys(S.games)[0])).tc;`);
   assert.ifError(o.err); assert.deepEqual(o.m, [['0.25+0', 1], ['0.5+0', 1], ['0.75+0', 1]]); assert.deepEqual(o.lim, ['15+0', '30+0', '45+0']); assert.equal(o.bad, 400); assert.deepEqual(o.tc, ['0.25+0', '0.5+0', '0.75+0']); assert.equal(o.f, '0.25+0');
 });
-test('Dragon bir raqibga ketma-ket o\'yinda boshqa yo\'l tanlaydi', { timeout: 120000 }, () => {
-  const o = run(TOK + `await req('/api/ld/adm/start',{opp:'Adder',tc:'1+0',pos:'std',n:5});await until(()=>!M.view().m.on,90000);const q=require('./dragonpath')._t.MEM.get('adder');out.n=q?q.size:0;out.first=[...q.values()].map(x=>Object.keys(x).length);out.log=S.log;out.g=M.view().m.games.length;`);
-  assert.ifError(o.err); assert.equal(o.g, 5); assert.deepEqual(o.log, []); assert(o.n >= 3); assert(Math.max(...o.first) >= 2, 'har xil yurish ' + o.first);
+test('Dragon yutqazmagan partiyasini eslab qoladi, xotira qoidaga mos', { timeout: 120000 }, () => {
+  const o = run(TOK + `await req('/api/ld/adm/start',{opp:'Adder',tc:'1+0',pos:'std',n:4});await until(()=>!M.view().m.on,90000);const P=require('./dragonpath'),K=require('./kkrules'),q=P._t.SAFE.get('adder'),w=M.view().m;out.r=[w.w,w.d,w.l];out.n=q?q.size:0;out.bad=0;for(const k of q.keys())if(!P.safe([...k.slice(0,64)].map(v=>v-2),k[64]==='w'?1:-1,'ADDER'))out.bad++;out.log=S.log;`);
+  assert.ifError(o.err); assert.equal(o.r[0] + o.r[1] + o.r[2], 4); assert.deepEqual(o.log, []); assert(o.r[0] + o.r[1] === 0 || o.n > 10, 'xotira ' + o.n); assert.equal(o.bad, 0);
 });

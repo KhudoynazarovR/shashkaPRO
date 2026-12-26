@@ -1,0 +1,9 @@
+// Yutqazgan partiyalarni qayta o'ynash: node yolqayta.js <dvigatel> <soniya> <qadam> <boshlanish> mag*.jsonl — raqib o'sha yurishlarini takrorlaydi, holat o'zgarsa dvigatel o'ynaydi
+const {R,Eng,pick}=require('./lib.js'),fs=require('fs'),P=require('../../dragonpath'),K=require('../../engine/dragon2-kitob.json'),T=require('../../tbprobe.js'),[,,X,t,st,off,...F]=process.argv;
+const E=[new Eng(X,process.env.YANGI_W?{DRAGON_W:process.env.YANGI_W}:{}),new Eng(X,{})],id=P._t.idOf,book=(b,s)=>{const e=K[P._t.keyOf(b,s)];return e&&R.moves(b,s).find(m=>id(m)===e[0])};
+const L=[...new Set(F.flatMap(f=>fs.readFileSync(f,'utf8').trim().split('\n').filter(Boolean)))].map(x=>JSON.parse(x)).filter((_,i)=>i%+st===+off);
+(async()=>{const r=[0,0,0];for(const [n,x] of L.entries()){const A={};let b=Array.from({length:64},(_,i)=>((i>>3)+(i&7))%2?(i<24?-1:i>=40?1:0):0),s=1;const b0=b;for(const m of x.h.split(' ')){const M=R.moves(b,s);if(s!==x.me)A[P._t.keyOf(b,s)]=m;b=M.find(q=>id(q)===m).board;s=-s}
+ b=b0;s=1;let res=0,quiet=0,h='',ex=-1;const seen={};E.forEach(e=>e.cmd('9 0\n'));for(let p=0;p<260;p++){const M=R.moves(b,s);if(!M.length){res=-s;break}if(b.filter(Boolean).length<=5){const v=T.value(b,s);if(v!=null&&v!==255){res=v===0?0:v<128?s:-s;break}}const ky=b.join()+s;if((seen[ky]=(seen[ky]||0)+1)>=3||quiet>=30)break;
+  let m=M[0];if(M.length>1){m=s===x.me?P.pick(b,s,'q'+n)||book(b,s):M.find(q=>id(q)===A[P._t.keyOf(b,s)])||book(b,s);if(!m&&s===x.me&&ex<0)ex=p;if(!m)m=pick(b,s,await E[s===x.me?0:1].ask(b,s,+t))}
+  h+=id(m)+' ';quiet=m.caps.length||Math.abs(b[m.from])===1?0:quiet+1;b=m.board;s=-s}
+ const z=res*x.me;r[z>0?0:z<0?2:1]++;if(z<0&&process.env.MAG)fs.appendFileSync(process.env.MAG,JSON.stringify({me:x.me,ex,h:h.trim()})+'\n');if(n%10===9||n===L.length-1)console.log(`${n+1}/${L.length}: +${r[0]} =${r[1]} -${r[2]}`)}process.exit()})();
