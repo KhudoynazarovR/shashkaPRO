@@ -438,27 +438,40 @@
       if (m && m.type === "roomLive") draw(m.list || []);
     };
   }
+  function archCss(){   // arxiv uslubi: rangli sarlavha, chetdan chetga kartalar (.arL — kunduzgi)
+    if(document.getElementById('mnArCss'))return;var s=document.createElement('style');s.id='mnArCss';
+    s.textContent='#mnArch{--c:#1C1D4A;--l:#2F3170;--i:#fff;--m:#B9B5EC;--h:#2B2E74;--g:#3FD08C}#mnArch.arL{--c:#fff;--l:#DCDFF2;--i:#17182F;--m:#565A7E;--h:#E8E7FB;--g:#12804F}#mnArch *{box-sizing:border-box}#mnArch .arW{max-width:640px;margin:0 auto}'+
+      '#mnArch .arTop{background:linear-gradient(120deg,#4A3FE0,#6D38E8 55%,#9A35DC);color:#fff;border-radius:0 0 24px 24px;padding:10px 12px 13px}#mnArch .arTop>div{display:flex;align-items:center;gap:8px}#mnArch .arTop>div+div{margin-top:10px}#mnArch .arTop>div>b{flex:1;font-size:20px}#mnArch .arTop button{width:42px;height:42px;flex:none;border:0;border-radius:13px;background:#ffffff24;color:#fff;font-size:18px;padding:0}#mnArch .arTop button.on{background:#fff;color:#5B35D5}#mnArch .arTop input{flex:1;min-width:0;height:42px;border:0;outline:0;border-radius:21px;background:#ffffff24;color:#fff;padding:0 16px;font:600 16px system-ui}#mnArch .arTop input::placeholder{color:#ffffffc4}#mnArch .arTop p{margin:0;height:42px;border-radius:21px;background:#ffffff24;padding:0 14px;display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:14px}#mnArch .arTop p b{font-size:17px}'+
+      '#mnArch .arT{display:flex;gap:6px;overflow-x:auto;padding:11px 10px 3px;scrollbar-width:none}#mnArch .arT::-webkit-scrollbar{display:none}#mnArch .arT button{flex:none;height:38px;padding:0 14px;border:0;border-radius:19px;background:var(--h);color:var(--i);font:700 14px system-ui}#mnArch .arT .on{background:linear-gradient(120deg,#6D5BE8,#8B3FF0);color:#fff}#mnArch .arD{padding:9px 14px 5px;color:var(--m);font-size:13px;font-weight:700}'+
+      '#mnArch .arC{position:relative;background:var(--c);border:solid var(--l);border-width:1px 0;margin-bottom:8px;padding:11px 12px 11px 15px;cursor:pointer;color:var(--i)}#mnArch .arC:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#5D62A8}#mnArch .arC.w:before{background:linear-gradient(#27B07A,#16A99A)}#mnArch .arX{display:flex;gap:12px}#mnArch .arF{width:46%;max-width:196px;flex:none;align-self:flex-start;padding:5px;border-radius:12px;background:linear-gradient(135deg,#5D62A8,#434885)}#mnArch .w .arF{background:linear-gradient(135deg,#27B07A,#16A99A)}'+
+      '#mnArch .arI{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}#mnArch .arH{display:flex;align-items:center;gap:7px;color:var(--m);font-size:13px}#mnArch .arH b{background:var(--h);color:var(--i);border-radius:9px;padding:2px 8px;font-size:12.5px}#mnArch .arH button{margin:-6px -6px -6px auto;border:0;background:none;color:#A98BFF;font-size:23px;line-height:1;padding:6px}#mnArch.arL .arH button{color:#6129AE}#mnArch .arP{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15px}#mnArch .arP u{width:14px;height:14px;border-radius:50%;flex:none;background:#fff;box-shadow:0 0 0 1px #9A9AC0}#mnArch .arP u.k{background:#16161A}#mnArch .arP span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mnArch .arP em{font-style:normal;font-size:17px;font-weight:800}#mnArch .arP.g em{color:var(--g)}'+
+      '#mnArch .arB{height:7px;border-radius:4px;background:#26262E;overflow:hidden;box-shadow:0 0 0 1px var(--l)}#mnArch .arB i{display:block;height:100%;background:#F1F1F4}#mnArch .arN{display:flex;justify-content:space-between;font-size:12px;color:var(--m)}#mnArch .arG{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#mnArch .arG>span{background:var(--h);border-radius:11px;padding:4px 10px;font-size:13px;font-weight:700;max-width:100%}#mnArch .arG .o{background:#1F7A55;color:#fff}#mnArch .arG .e{background:#4B4F94;color:#fff}#mnArch .arG .f{background:#6A3FD0;color:#fff}';
+    document.head.appendChild(s);
+  }
   function archOpen(initialScope, ugGame) {
     var old=document.getElementById('mnArch');if(old)old.remove();
     var ov=document.createElement('div');ov.id='mnArch';
-    ov.style.cssText='position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;overflow-y:auto;padding:10px;box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif';
-    document.body.appendChild(ov);
+    ov.style.cssText='position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;overflow-y:auto;box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif';
+    document.body.appendChild(ov);archCss();
     var dark=true;try{dark=localStorage.getItem('sp_archive_theme')!=='light';}catch(e){}
-    var tabs=[['all','Shashka'],['ug','Ugolki'],['bots','Botlar o‘yinlari'],['mine-games','O‘yinlarim'],['beautiful-games','✦ Chiroyli o‘yinlar']];
-    var scope=ugGame||initialScope==='ug'?'ug':initialScope==='mine'||window.SP_GUEST?'mine-games':'all',list=[],next=null,loading=false,error='',seq=0,admin=false,partial=false,q='',onlySaved=false;
+    var tabs=[['all','Shashka'],['bots','Botlar o‘yinlari'],['beautiful-games','✦ Chiroyli o‘yinlar'],['mine-games','O‘yinlarim'],['ug','Ugolki']];
+    var ends={},scope=ugGame||initialScope==='ug'?'ug':initialScope==='mine'||window.SP_GUEST?'mine-games':'all',list=[],next=null,loading=false,error='',seq=0,admin=false,partial=false,q='',onlySaved=false;
     var bookmarks={};try{bookmarks=JSON.parse(localStorage.getItem('sp_archive_bookmarks')||'{}')||{};}catch(e){}
-    function colors(){return dark?{bg:'#141720',card:'#1D2331',ink:'#FFFFFF',muted:'#CDD3E2',line:'#343C4E',soft:'#292F40',accent:'#C6A5FF',win:'#77E4A0',gold:'#FFD079'}:{bg:'#F4F5F9',card:'#FFFFFF',ink:'#171923',muted:'#454957',line:'#DCE0E8',soft:'#EDE8F6',accent:'#6129AE',win:'#126B36',gold:'#875400'};}
+    function colors(){return dark?{bg:'#12122B',card:'#1C1D4A',ink:'#FFFFFF',muted:'#B9B5EC',line:'#2F3170',soft:'#2B2E74',accent:'#C6A5FF',win:'#77E4A0',gold:'#FFD079'}:{bg:'#EEF0FB',card:'#FFFFFF',ink:'#17182F',muted:'#565A7E',line:'#DCDFF2',soft:'#E8E7FB',accent:'#6129AE',win:'#126B36',gold:'#875400'};}
     function boardOf(g){
       if(g.kind==='ug'&&/^[012]{64}$/.test(g.preview||''))return g.preview.split('').map(Number);
       var b=[],k=0;for(var r=0;r<8;r++)for(var c=0;c<8;c++){var p=0;if(g.kind==='ug')p=r<3&&c<4?1:r>4&&c>3?2:0;else if((r+c)%2){p=g.o?({w:1,b:2,W:3,B:4}[String(g.o).charAt(k++)]||0):r<3?2:r>4?1:0;}b.push(p);}return b;
     }
-    function endOf(g){   // partiyaning oxirgi holati va oxirgi yurish
-      var b=boardOf(g),L=null;if(g.kind==='ug')return {b:b,last:null};
-      (g.m||[]).forEach(function(x){var f=x[0]*8+x[1],t=x[2]*8+x[3],p=b[f];if(!p)return;b[f]=0;(x[4]||[]).forEach(function(y){b[y[0]*8+y[1]]=0;});if(p===1&&x[2]===0)p=3;if(p===2&&x[2]===7)p=4;b[t]=p;L=[f,t];});return {b:b,last:L};
+    function endOf(g){   // oxirgi holat, oxirgi yurish, yurishlar soni va bitta yurishda eng ko‘p urilgan dona
+      if(ends[g.key])return ends[g.key];
+      var b=boardOf(g),L=null,M=g.m||[],turns=0,side=0,cap=0,top=0;
+      if(g.kind==='ug')turns=M.length;
+      else M.forEach(function(x){var f=x[0]*8+x[1],t=x[2]*8+x[3],p=b[f],w;if(!p)return;w=p%2?1:2;if(w!==side){side=w;turns++;cap=0;}b[f]=0;(x[4]||[]).forEach(function(y){b[y[0]*8+y[1]]=0;cap++;});top=Math.max(top,cap);if(p===1&&x[2]===0)p=3;if(p===2&&x[2]===7)p=4;b[t]=p;L=[f,t];});
+      var z={b:b,last:L,moves:Math.ceil(turns/2),top:top};if(g.key)ends[g.key]=z;return z;
     }
     function board(b,size,last){
       var h='<div style="width:'+size+';aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden;flex:none">';
-      b.forEach(function(p,i){h+='<div style="display:grid;place-items:center;aspect-ratio:1;background:'+(((i>>3)+(i&7))%2?'#B58863':'#EBD7B3')+';'+(last&&last.indexOf(i)>=0?'box-shadow:inset 0 0 0 2px #FACC15;':'')+'">'+(p?'<i style="box-sizing:border-box;display:grid;place-items:center;font-style:normal;width:82%;height:82%;border-radius:50%;background:'+(p===1||p===3?'#F9F7F1':'#202126')+';border:1px solid '+(p===1||p===3?'#A8A49C':'#77777A')+';color:#B8860B;font-size:9px">'+(p>2?'♛':'')+'</i>':'')+'</div>';});return h+'</div>';
+      b.forEach(function(p,i){h+='<div style="display:grid;place-items:center;aspect-ratio:1;background:'+(((i>>3)+(i&7))%2?'#B58863':'#EBD7B3')+';'+(last&&last.indexOf(i)>=0?'box-shadow:inset 0 0 0 2px #FACC15;':'')+'">'+(p?'<i style="box-sizing:border-box;display:grid;place-items:center;font-style:normal;width:82%;height:82%;border-radius:50%;background:'+(p===1||p===3?'#F9F7F1':'#202126')+';border:1px solid '+(p===1||p===3?'#A8A49C':'#77777A')+';color:#B8860B;font-size:12px;line-height:1">'+(p>2?'♛':'')+'</i>':'')+'</div>';});return h+'</div>';
     }
     function result(g){return g.win==='white'?'1–0':g.win==='black'?'0–1':'½–½';}
     function replayUg(g){
@@ -473,25 +486,28 @@
     }
     function render(){
       if(!ov.isConnected)return;var C=colors();ov.style.background=C.bg;ov.style.color=C.ink;
-      var button='border:1px solid '+C.line+';border-radius:8px;color:'+C.ink+';background:'+C.soft+';font:800 12px system-ui;padding:8px;';
-      var h='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><button id="mnArX" style="'+button+'" aria-label="Orqaga">←</button><b style="font-size:18px;flex:1">Arxiv</b><button id="mnArSaved" aria-label="Sevimlilar" style="'+button+(onlySaved?'color:'+C.accent+';':'')+'">🔖</button><button id="mnArTheme" style="'+button+'" aria-label="Rang rejimi">'+(dark?'☀':'☾')+'</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:7px">';
-      tabs.forEach(function(t){h+='<button data-arch-scope="'+t[0]+'" style="'+button+'background:'+(scope===t[0]?'#7138C5':C.soft)+';color:'+(scope===t[0]?'white':C.ink)+'">'+t[1]+'</button>';});
-      h+='</div><input id="mnArQ" aria-label="Yuklangan o‘yinlarni qidirish" placeholder="O‘yinchini qidirish…" value="'+esc(q)+'" style="width:100%;box-sizing:border-box;border:1px solid '+C.line+';background:'+C.card+';color:'+C.ink+';padding:8px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:7px">';
-      if(onlySaved)h+='<div style="font-size:12px;font-weight:800;color:'+C.accent+';margin-bottom:5px">Saqlangan partiyalar · shu qurilmada</div>';
-      if(partial)h+='<div style="font-size:12px;color:'+C.gold+';padding:6px 0;font-weight:700">Arxivning saqlangan qismi ko‘rsatilmoqda.</div>';
+      ov.className=dark?'':'arL';var old=ov.querySelector('.arT'),sx=old?old.scrollLeft:0;
+      var button='border:0;border-radius:13px;color:'+C.ink+';background:'+C.soft+';font:700 14px system-ui;padding:13px;margin:4px 12px 14px;width:calc(100% - 24px);',h='';
+      if(onlySaved)h+='<div class="arD" style="color:'+C.accent+'">Saqlangan partiyalar · shu qurilmada</div>';
+      if(partial)h+='<div class="arD" style="color:'+C.gold+'">Arxivning saqlangan qismi ko‘rsatilmoqda.</div>';
       var day='',shown=0;
+      function row(k,name,pt){return '<div class="arP'+(pt===1?' g':'')+'"><u class="'+k+'"></u><span>'+esc(name)+'</span><em>'+(pt===.5?'½':pt)+'</em></div>';}
       list.forEach(function(g,i){
         if((q&&!(g.w+' '+g.b).toLowerCase().includes(q.toLowerCase()))||(onlySaved&&!bookmarks[g.key]))return;
-        shown++;var dt=new Date(g.at),d=dt.toLocaleDateString('uz-UZ',{timeZone:'Asia/Tashkent'}),tm=dt.toLocaleTimeString('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit'}),x=g.highlight,ug=g.kind==='ug';
-        if(d!==day){day=d;h+='<div style="font-size:11px;font-weight:800;color:'+C.muted+';margin:7px 1px 4px">'+esc(d)+'</div>';}
-        var mark=ug&&g.ugHighlight?'✦ '+g.ugHighlight.jumps+' karra samarali sakrash':x?'✦ '+x.total+' ta urish ('+x.men+' dona, '+x.kings+' damka)':'';
-        h+='<div data-i="'+i+'" style="background:'+C.card+';border:1px solid '+C.line+';border-radius:8px;padding:7px;margin-bottom:5px;cursor:pointer">'+(mark?'<div style="color:'+C.gold+';font-size:11px;font-weight:800;margin-bottom:4px">'+esc(mark)+'</div>':'')+'<div style="display:flex;align-items:center;gap:8px">'+(function(z){return board(z.b,'min(34vw,150px)',z.last);})(endOf(g))+'<div style="flex:1;min-width:0;font-size:13px;font-weight:800;line-height:1.4"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">⚪ '+esc(g.w)+'</div><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">⚫ '+esc(g.b)+'</div><div style="font-size:11px;color:'+C.muted+';font-weight:700">'+(ug?'Ugolki · ':'')+esc(g.tc||'—')+' · '+g.m.length+' '+(ug?'yurish':'qadam')+' · '+esc(tm)+'</div></div><div style="text-align:right;flex:none"><b style="font-size:18px;color:'+(g.win==='draw'?C.ink:C.win)+'">'+result(g)+'</b><div><button data-save="'+i+'" aria-label="Sevimlilarga saqlash" aria-pressed="'+!!bookmarks[g.key]+'" style="border:0;background:transparent;color:'+C.accent+';font-size:15px;padding:5px">'+(bookmarks[g.key]?'★':'☆')+'</button></div></div></div></div>';
+        shown++;var dt=new Date(g.at),d=dt.toLocaleDateString('uz-UZ',{timeZone:'Asia/Tashkent'}),tm=dt.toLocaleTimeString('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit'}),x=g.highlight,ug=g.kind==='ug',z=endOf(g);
+        if(d!==day){day=d;h+='<div class="arD">'+esc(d)+'</div>';}
+        var mark=ug&&g.ugHighlight?'✦ '+g.ugHighlight.jumps+' karra samarali sakrash':x?'✦ '+x.total+' ta urish ('+x.men+' dona, '+x.kings+' damka)':z.top>3?'✦ '+z.top+' ta urish':'';
+        var ww=g.win==='white',bw=g.win==='black',n=[0,0],v=[0,0];z.b.forEach(function(p){if(p){n[p%2?0:1]++;v[p%2?0:1]+=p>2?3:1;}});
+        h+='<div data-i="'+i+'" class="arC'+(ww||bw?' w':'')+'"><div class="arX"><div class="arF">'+board(z.b,'100%',z.last)+'</div><div class="arI"><div class="arH"><b>#'+(i+1)+'</b><span>'+esc(tm)+'</span><button data-save="'+i+'" aria-label="Sevimlilarga saqlash" aria-pressed="'+!!bookmarks[g.key]+'">'+(bookmarks[g.key]?'★':'☆')+'</button></div>'+row('',g.w,ww?1:bw?0:.5)+row('k',g.b,bw?1:ww?0:.5)+
+          (ug?'':'<div class="arB"><i style="width:'+Math.round(100*v[0]/(v[0]+v[1]||1))+'%"></i></div><div class="arN"><span><span>Oq</span> '+n[0]+' <span>dona</span></span><span><span>Qora</span> '+n[1]+' <span>dona</span></span></div>')+'</div></div>'+
+          '<div class="arG">'+(ww||bw?'<span class="o"><span>'+esc(ww?g.w:g.b)+'</span> <span>yutdi</span></span>':'<span class="e">Durang</span>')+(ug?'<span>Ugolki</span>':'')+(g.tc?'<span>'+esc(g.tc)+'</span>':'')+'<span>'+z.moves+' <span>yurish</span></span>'+(mark?'<span class="f">'+esc(mark)+'</span>':'')+'</div></div>';
       });
       if(loading)h+='<div style="padding:12px;text-align:center;font-size:13px;font-weight:700">Yuklanmoqda…</div>';
-      else if(error)h+='<div style="padding:8px;text-align:center">'+esc(error)+'</div><button id="mnArMore" style="width:100%;'+button+'">Qayta urinish</button>';
+      else if(error)h+='<div style="padding:8px;text-align:center">'+esc(error)+'</div><button id="mnArMore" style="'+button+'">Qayta urinish</button>';
       else if(!shown)h+='<div style="padding:20px;text-align:center;font-size:13px;font-weight:700">'+(q||onlySaved?'Yuklangan partiyalarda topilmadi':'Hozircha o‘yin yo‘q')+'</div>';
-      if(!loading&&!error&&(next||partial&&!list.length))h+='<button id="mnArMore" style="width:100%;'+button+'">'+(next?'Yana ko‘rsatish':'Qayta urinish')+'</button>';
-      ov.innerHTML=h;
+      if(!loading&&!error&&(next||partial&&!list.length))h+='<button id="mnArMore" style="'+button+'">'+(next?'Yana ko‘rsatish':'Qayta urinish')+'</button>';
+      ov.innerHTML='<div class="arW"><div class="arTop"><div><button id="mnArX" aria-label="Orqaga">←</button><b>Arxiv</b><button id="mnArSaved" aria-label="Sevimlilar"'+(onlySaved?' class="on"':'')+'>🔖</button><button id="mnArTheme" aria-label="Rang rejimi">'+(dark?'☀':'☾')+'</button></div><div><input id="mnArQ" aria-label="Yuklangan o‘yinlarni qidirish" placeholder="O‘yinchini qidirish…" value="'+esc(q)+'"><p><b>'+(loading&&!list.length?'…':shown+(next&&!q&&!onlySaved?'+':''))+'</b> <span>o‘yin</span></p></div></div><div class="arT">'+tabs.map(function(t){return '<button data-arch-scope="'+t[0]+'"'+(scope===t[0]?' class="on"':'')+'>'+t[1]+'</button>';}).join('')+'</div>'+h+'</div>';
+      ov.querySelector('.arT').scrollLeft=sx;
       ov.querySelector('#mnArX').onclick=function(){seq++;ov.remove();};
       ov.querySelector('#mnArTheme').onclick=function(){dark=!dark;try{localStorage.setItem('sp_archive_theme',dark?'dark':'light');}catch(e){}render();};
       ov.querySelector('#mnArSaved').onclick=function(){onlySaved=!onlySaved;render();};
