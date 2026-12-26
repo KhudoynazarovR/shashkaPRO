@@ -38,7 +38,7 @@ function initData(id) { const o = { auth_date: String(Math.floor(Date.now() / 10
     // arxiv
     await p.evaluate(() => window.mnArchOpen('all')); await p.waitForSelector('[data-arch-scope=bots]'); await wait(4000);   // birinchi kirishdagi kunlik oyna ustini yopadi
     await p.evaluate(() => { for (let k = 0; k < 5; k++) { let e = document.elementFromPoint(196, 80), t = e; if (!e || e.closest('#mnArch') || document.querySelector('[data-arch-scope=bots]').parentNode.parentNode.contains(e)) return; while (t.parentElement !== document.body) t = t.parentElement; t.remove(); } });
-    await p.click('[data-arch-scope=bots]'); await p.waitForSelector('[data-i="0"]:has([data-save])'); const w = await p.evaluate(() => { const e = document.querySelector('[data-i="0"]:has([data-save])').lastElementChild.firstElementChild; return e.getBoundingClientRect().width; }); assert(w >= 120, 'katta doska ' + w); await shot('arxiv'); assert.match(await p.innerText('[data-i="0"]:has([data-save])'), /DragonBOT/);
+    await p.click('[data-arch-scope=bots]'); await p.waitForSelector('[data-i="0"]:has([data-save])'); const w = await p.evaluate(() => { const e = document.querySelector('[data-i="0"]:has([data-save])').querySelector('.arF'); return e.getBoundingClientRect().width; }); assert(w >= 160, 'katta doska ' + w); await shot('arxiv'); assert.match(await p.innerText('[data-i="0"]:has([data-save])'), /DragonBOT/);
     // oddiy tahlil taxtasi: eski ko'rinish, variant ishlaydi
     await p.click('[data-i="0"]:has([data-save])'); await p.waitForSelector('#spBd [data-a=engp]'); assert.equal(await p.locator('#spBd .wsE').count(), 0); await shot('oddiy');
     assert.deepEqual(errors, []); console.log('OK');
