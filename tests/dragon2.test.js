@@ -45,3 +45,10 @@ let q=5;const rn=n=>(q=(q*1103515245+12345)&0x7fffffff,(q>>8)%n);let amb=0,ring=
   fs.writeFileSync(path.join(T, 'engine/dragon2.c'), 'buzuq'); fs.utimesSync(path.join(T, 'engine/dragon2.c'), new Date(Date.now() + 5000), new Date(Date.now() + 5000));
   const y = run({}); assert.equal(y.v, 1, 'eski dvigatelga qaytadi'); assert(!y.a.error);
 });
+test('6 donali baza: 4 ta donaga qarshi 2 damka yutiladi, ikkala rangda (baza yaratilgan bo\'lsa)', { skip: skip || !fs.existsSync(path.join(ROOT, 'engine/tb6.wld')) }, () => {
+  const run = (b, s) => spawnSync(BIN, [], { cwd: path.join(ROOT, 'engine'), input: '9 0\n7 -1\n8 20\n' + wire(b, s, 0.05) }).stdout.toString().trim().split(' ').map(Number), mir = b => b.map((_, i) => -b[63 - i] || 0);
+  const D = Array.from({ length: 64 }, (_, i) => i).filter(i => ((i >> 3) + (i & 7)) % 2); let win = 0;
+  for (let t = 0; t < 60; t++) { const b = Array(64).fill(0); for (let j = 0; j < 6; j++) { let q; do q = D[rn(32)]; while (b[q] || (j < 2 && q < 8)); b[q] = j < t % 3 ? 1 : j < 4 ? 2 : -2; }
+    const x = run(b, 1), y = run(mir(b), -1); assert.equal(x[5] > 39000, y[5] < -39000, 'ranglar farq qiladi'); if (x[5] > 39000) win++; }
+  assert(win > 20, 'yutuqlar ' + win);
+});

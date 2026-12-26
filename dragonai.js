@@ -14,6 +14,7 @@ let EI = 0, BIN = ENGINES[0].bin, SRC = ENGINES[0].src, fails = 0;
 const BOOK_PROTOCOL = !process.env.DRAGON_BIN || process.env.DRAGON_BOOK_PROTOCOL === "1";
 const Opening = require("./dragonbook");
 const TBF = path.join(DIR, "tb5.wld"), TBSIZE = 93555150;
+const TBF6 = path.join(DIR, "tb6.wld"), TB6SIZE = 359429376;   // 4 ta donaga qarshi 2 damka (engine/tb6.c)
 let KITOB = {}; try { KITOB = JSON.parse(fs.readFileSync(path.join(DIR, "dragon2-kitob.json"), "utf8")); } catch (e) {}   // sarmat777, coletteBOT, Adder yurishlari
 const LINE = /^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+){0,3}$/;
 
@@ -198,13 +199,30 @@ function failed(why) { console.log("[Dragon]", why, path.basename(SRC)); if (EI 
 function useEngine(i) { EI = i; BIN = ENGINES[i].bin; SRC = ENGINES[i].src; fails = 0; if (child) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} } build(); }
 // endshpil bazasining qidiruv uchun ixcham nusxasi: bir marta, past ustuvorlikda, alohida jarayonda. Bo'lmasa ham dvigatel ishlayveradi
 function makeTb() {
-  try { if (fs.statSync(TBF).size === TBSIZE) return; } catch (e) {}
+  try { if (fs.statSync(TBF).size === TBSIZE) return makeTb6(); } catch (e) {}
   const ch = execFile(process.execPath, [path.join(DIR, "mktb5.js"), TBF], { timeout: 600000 }, err => {
     if (err) return console.log("[Dragon] baza nusxasi tayyorlanmadi:", String(err.message).slice(0, 200));
     console.log("[Dragon] qidiruv bazasi tayyor (≤5 dona)");
-    if (child && !cur) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} } else reload = true;
+    remap(); makeTb6();
   });
   try { require("os").setPriority(ch.pid, 19); } catch (e) {}
+}
+function remap() { if (child && !cur) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} } else reload = true; }
+// 6 donali baza (~359 MB, 2-3 daqiqa, bir marta). DRAGON_TB6=0 — o'chirish. Bo'lmasa ham dvigatel ishlayveradi
+function makeTb6() {
+  if (process.env.DRAGON_TB6 === "0") return;
+  try { if (fs.statSync(TBF6).size === TB6SIZE) return; } catch (e) {}
+  try { const d = fs.statfsSync(DIR); if (d.bavail * d.bsize < 2e9) return console.log("[Dragon] 6 donali baza: diskda joy kam"); } catch (e) {}
+  const gen = path.join(DIR, "tb6gen.bin"), T = TBF6 + ".part", bad = err => { console.log("[Dragon] 6 donali baza tayyorlanmadi:", String(err.message).slice(0, 200)); fs.unlink(T, () => {}); };
+  execFile(process.env.CC || "gcc", ["-O3", "-w", "-o", gen, path.join(DIR, "tb6.c"), "-lm"], { cwd: DIR, timeout: 240000 }, err => {
+    if (err) return bad(err);
+    const ch = execFile(gen, [TBF, T], { cwd: DIR, timeout: 3600000 }, err => {
+      if (err) return bad(err);
+      try { fs.renameSync(T, TBF6); } catch (e) { return bad(e); }
+      console.log("[Dragon] 6 donali baza tayyor"); remap();
+    });
+    try { require("os").setPriority(ch.pid, 19); } catch (e) {}
+  });
 }
 function build() {
   if (!fs.existsSync(SRC)) return failed("manba yo'q");
