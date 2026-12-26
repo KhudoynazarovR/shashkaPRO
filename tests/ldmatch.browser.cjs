@@ -26,6 +26,9 @@ function initData(id) { const o = { auth_date: String(Math.floor(Date.now() / 10
     assert(!(await a.innerHTML('#ldP')).includes('lip_'));
     await a.click('#ldP [data-ln="2"]'); assert.match(await a.innerText('#ldInf'), /1 ta tasodifiy pozitsiya = 2 o‘yin/);
     await a.locator('#ldOwn').pressSequentially('7'); assert.match(await a.innerText('#ldInf'), /8 o‘yin/); await wait(3500); assert.equal(await a.inputValue('#ldOwn'), '7', 'yozilgan son yangilanishda yo‘qolmaydi');
+    assert.equal(await a.locator('#ldP [data-lo]').count(), 7); await a.click('#ldP [data-lo=RipeCherry]'); await a.evaluate(() => 0); await a.click('#ldP [data-la=tc]'); await a.click('#nvTcS [data-t="0.25+0"]'); assert.match(await a.innerText('#ldHint'), /RipeCherry bu vaqtni o‘ynamaydi. Mos: 30 s/); await a.click('#ldP [data-la=start]'); assert.match(await a.innerText('#ldEr'), /bu vaqtni/); await shot(a, '2b-shart');
+    await a.locator('#ldOth').pressSequentially('odam'); assert.equal(await a.locator('#ldP [data-lo].on').count(), 0); assert.equal(await a.innerText('#ldHint'), ''); await wait(3500); assert.equal(await a.inputValue('#ldOth'), 'odam'); await a.click('#ldP [data-la=start]'); await a.waitForFunction(() => /odam bot emas/.test(document.getElementById('ldEr').innerText));
+    await a.click('#ldP [data-lo=TOPGMI]'); assert.match(await a.innerText('#ldHint'), /reytingsiz/); assert.equal(await a.inputValue('#ldOth'), ''); await shot(a, '2c-yangi'); await a.click('#ldP [data-lo=coletteBOT]'); await a.click('#ldP [data-la=tc]'); await a.click('#nvTcS [data-t="1+1"]');
     await a.locator('#ldP').scrollIntoViewIfNeeded(); await shot(a, '2-panel');
     const before = await a.evaluate(() => [localStorage.nvTc, localStorage.nvPos].join());
     await a.click('#ldP [data-la=tc]'); await a.waitForSelector('#nvTcS', { timeout: 5000 }); await wait(200); await shot(a, '3-vaqt');

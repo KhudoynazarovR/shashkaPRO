@@ -726,6 +726,7 @@ async function setToken(t) {
   if (a.j.title !== 'BOT') { TOKEN = ''; return { error: '«' + a.j.username + '» bot hisobi emas' }; }
   await start(); return { ok: true, me: a.j.username };
 }
+async function user(name) { const x = await get('/api/user/' + encodeURIComponent(name)); return x.s === 200 && x.j && x.j.username && !x.j.closed && !x.j.disabled ? { name: String(x.j.username), title: String(x.j.title || '') } : x.s === 404 || x.s === 200 ? false : null; }   // false — topilmadi, null — aloqa yo'q
 async function online(name) { const x = await get('/api/users/status?ids=' + encodeURIComponent(name)); return x.s === 200 && Array.isArray(x.j) ? x.j.some(u => u.online && String(u.id || u.name).toLowerCase() === String(name).toLowerCase()) : null; }
 start();
-module.exports = { HOOK, setToken, online, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.keys(ST.games).length, status, challenge, importOld, fetchGame, idsSince, _t: { tokensOf, kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };
+module.exports = { HOOK, setToken, online, user, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.keys(ST.games).length, status, challenge, importOld, fetchGame, idsSince, _t: { tokensOf, kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };
