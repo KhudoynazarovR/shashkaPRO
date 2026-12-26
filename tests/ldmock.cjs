@@ -25,6 +25,7 @@ module.exports = function mock(o) {
     const u = new URL(q.url, 'http://x'), p = u.pathname, f = Object.fromEntries(new URLSearchParams(t)), js = (s, j) => { r.writeHead(s, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(j)); }; let m;
     if (q.headers.authorization !== 'Bearer lip_togrikalit123') return js(401, { error: 'x' });
     if (p === '/api/account') return js(200, { id: 'shashkapro_monster', username: 'ShashkaPro_MONSTER', title: 'BOT' });
+    if ((m = /^\/api\/user\/([^/]+)$/.exec(p))) return m[1] === 'yoqbot' ? js(404, { error: 'x' }) : js(200, { id: m[1].toLowerCase(), username: m[1] === 'yangi-bot' ? 'Yangi-Bot' : m[1], title: ['odam', 'begona'].includes(m[1]) ? undefined : 'BOT' });
     if (p === '/api/users/status') return js(200, u.searchParams.get('ids').split(',').map(id => ({ id: id.toLowerCase(), name: id, online: S.online })));
     if (p === '/api/account/playing') return js(200, { nowPlaying: Object.values(S.games).filter(g => g.status === 'started').map(g => ({ gameId: g.id })) });
     if (p === '/api/stream/event') { r.writeHead(200); r.write('\n'); S.ev = r; return; }

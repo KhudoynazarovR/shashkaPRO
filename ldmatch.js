@@ -2,7 +2,11 @@
 // ldmatch.js — 🌐 Dragonning Lidraughts'dagi matchi: panel (kalit, raqib, vaqt, IDF 780 pozitsiyalari), jonli efir (rooms.js relay) va o'yinlar ro'yxati.
 // Kalit kv `ldtok`, match holati kv `ldmatch`. Panel: dragonworkshop.js («Lidraughts»), bosh sahifa kartasi: ldlive.js, pozitsiya tanlash: idfpick.js
 const store = require('./store.js'), LD = require('./lidraughts.js'), IDF = require('./idf780.js');
-const OPP = ['coletteBOT', 'sarmat777', 'Adder', 'RipeCherry'], MAXN = 200, FAILS = 5;
+const OPP = ['coletteBOT', 'sarmat777', 'Adder', 'RipeCherry', 'TOPGMI', 'bot-8x8', 'sheraliyev0196'], NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/;
+// Bot o'z sahifasida yozgan shartlar: tc — qabul qiladigan vaqtlar, m/i — boshlang'ich daqiqa va qo'shimcha soniya oralig'i, casual — faqat reytingsiz
+const RULE = { ripecherry: { tc: ['0.5+0', '0.5+1', '1+0', '1+1', '3+1', '3+2', '5+1', '5+2'] }, 'bot-8x8': { m: [0, 3], i: [1, 3] }, topgmi: { casual: 1 } };
+const fits = (opp, tc) => { const r = RULE[String(opp).toLowerCase()], [a, b] = String(tc).split('+').map(Number); return !r || (r.tc ? r.tc.includes(tc) : !r.m || (a >= r.m[0] && a <= r.m[1] && b >= r.i[0] && b <= r.i[1])); };
+const MAXN = 200, FAILS = 5;
 const T = { tick: Number(process.env.LDM_TICK || 2000), wait: Number(process.env.LDM_WAIT || 25000), back: Number(process.env.LDM_BACK || 12000), imp: Number(process.env.LDM_IMP || 60000), gap: Number(process.env.LDM_GAP || 1300) };
 const BY = new Map(IDF.map(o => [o.id, o])), kOf = o => o.board.replace(/[^wbWB]/g, '.') + o.side, KEY = new Map(IDF.map(o => [kOf(o), o.id]));
 let M = null, H = [], ARC = {}, impAt = 0, impRun = false, loaded = false, rooms = null, chal = null, nextAt = 0, timer = null, saveT = null;
@@ -15,11 +19,18 @@ function fenOf(o) {   // IDF pozitsiyasi → "W:Wa3,...:Bb8,..."
   return (o.side === 'b' ? 'B' : 'W') + ':W' + w.join() + ':B' + b.join();
 }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function start(j) {
+async function start(j) {
   if (!LD.hasToken()) throw Error('Avval Lidraughts kalitini kiriting');
   if (M && M.on) throw Error('Match ketyapti');
-  const opp = OPP.find(x => x === j.opp); if (!opp) throw Error('Raqibni tanlang');
+  let opp = OPP.find(x => x.toLowerCase() === String(j.opp || '').trim().toLowerCase());
   if (!tcOk(j.tc)) throw Error('Vaqt noto‘g‘ri');
+  if (!opp) {   // boshqa bot: Lidraughts'da borligi va botligi tekshiriladi
+    const nm = String(j.opp || '').trim(); if (!NAME.test(nm)) throw Error('Raqibni tanlang');
+    const u = await LD.user(nm); if (u === null) throw Error('Lidraughts javob bermadi, qayta urinib ko‘ring'); if (!u) throw Error(nm + ' Lidraughts’da topilmadi');
+    if (u.title !== 'BOT') throw Error(u.name + ' bot emas, faqat botlarni chaqirish mumkin'); opp = u.name;
+    if (M && M.on) throw Error('Match ketyapti');
+  }
+  if (!fits(opp, String(j.tc))) throw Error(opp + ' bu vaqtni o‘ynamaydi');
   const idf = j.pos === 'idf'; let ids = [], n = Math.round(Number(j.n) || 0);
   if (idf && Array.isArray(j.ids) && j.ids.length) { ids = [...new Set(j.ids.map(String))].filter(x => BY.has(x)); if (!ids.length) throw Error('Pozitsiya tanlanmagan'); if (ids.length * 2 > MAXN) throw Error('Ko‘pi bilan ' + MAXN / 2 + ' ta pozitsiya tanlang'); n = ids.length * 2; }
   if (!(n >= 1 && n <= MAXN)) throw Error('O‘yinlar soni 1 dan ' + MAXN + ' gacha');
@@ -30,13 +41,14 @@ function start(j) {
 }
 function stop(note) { if (!M) return view(); M.on = false; M.note = note || 'To‘xtatildi'; chal = null; save(); return view(); }
 const count = id => M.games.filter(g => g.p === id).length;
+const rated = () => !(RULE[M.opp.toLowerCase()] || {}).casual;
 function nextGame() {   // nimani chaqiramiz: IDF — bitta pozitsiya ikki marta (micro-match), standart — ranglar navbat bilan
   if (M.pos === 'idf') {
     const id = M.ids.find(x => count(x) < 2); if (!id) return null;
     const had = M.games.filter(g => g.p === id)[0];
-    return { p: id, fen: fenOf(BY.get(id)), micro: !had, color: had ? (had.c === 'w' ? 'black' : 'white') : 'white', rated: !had };
+    return { p: id, fen: fenOf(BY.get(id)), micro: !had, color: had ? (had.c === 'w' ? 'black' : 'white') : 'white', rated: !had && rated() };
   }
-  return M.games.length >= M.n ? null : { p: null, color: M.games.length % 2 ? 'black' : 'white', rated: true };
+  return M.games.length >= M.n ? null : { p: null, color: M.games.length % 2 ? 'black' : 'white', rated: rated() };
 }
 async function tick() {
   if (!M || !M.on || tick.busy) return; tick.busy = true;
@@ -98,7 +110,7 @@ LD.HOOK.end = (G, res, st, w) => {
   if (!nextGame()) stop('Match tugadi'); else save();
 };
 const brief = m => m && { id: m.id, on: m.on, opp: m.opp, tc: m.tc, pos: m.pos, n: m.n, pub: m.pub, w: m.w, d: m.d, l: m.l, note: m.note, at: m.at, room: m.cur ? m.cur.room : null, games: m.games };
-function view() { const s = LD.status(); return { opps: OPP, max: MAXN, token: LD.hasToken(), on: s.on, me: s.name, m: brief(M), hist: H.map(brief) }; }
+function view() { const s = LD.status(); return { opps: OPP, rule: RULE, max: MAXN, token: LD.hasToken(), on: s.on, me: s.name, m: brief(M), hist: H.map(brief) }; }
 let LV = null, LVat = 0;
 function live() {   // bosh sahifa: faqat ochiq match ketayotganda
   if (Date.now() - LVat < 700) return LV; LVat = Date.now(); LV = { on: 0 };
@@ -122,7 +134,7 @@ async function load() {
 }
 // Arxivga tushmay qolgan match o'yinlari (server o'chgan, oqim uzilgan). Birinchi marta — bugun (Toshkent) boshidan, keyin oxirgi tekshiruvdan.
 const today0 = now => Math.floor((now + 18e6) / 864e5) * 864e5 - 18e6;
-const nameOf = id => id === String((LD.status() || {}).me || '').toLowerCase() ? { uid: 'bot_dragon', name: 'DragonBOT' } : (n => ({ uid: 'bot_ld_' + n, name: n }))(OPP.find(o => o.toLowerCase() === id) || null);
+const nameOf = id => id === String((LD.status() || {}).me || '').toLowerCase() ? { uid: 'bot_dragon', name: 'DragonBOT' } : (n => ({ uid: 'bot_ld_' + n, name: n }))(OPP.concat([M, ...H].filter(Boolean).map(m => m.opp)).find(o => o.toLowerCase() === id) || null);
 async function importToday() {
   if (impRun || !LD.status().on || LD.playing() || (store.isReady && !store.isReady())) return 0; impRun = true; let add = 0;
   try {
@@ -149,7 +161,7 @@ async function http(req, res, p, h) {   // /api/ld/live, /api/ld/games — hamma
   const t = h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN); if (!t || !adm(t.id)) return h.send(res, 403, { error: 'Faqat admin' });
   if (p === '/api/ld/adm/state') return h.send(res, 200, view());
   if (req.method !== 'POST') return h.send(res, 405, { error: 'method' });
-  h.readBody(req, 20000, async body => { try { const j = JSON.parse(body || '{}'); h.send(res, 200, p.endsWith('/token') ? await setTok(j.t) : p.endsWith('/start') ? start(j) : p.endsWith('/stop') ? stop() : { error: 'route' }); } catch (e) { h.send(res, 400, { error: e.message }); } });
+  h.readBody(req, 20000, async body => { try { const j = JSON.parse(body || '{}'); h.send(res, 200, p.endsWith('/token') ? await setTok(j.t) : p.endsWith('/start') ? await start(j) : p.endsWith('/stop') ? stop() : { error: 'route' }); } catch (e) { h.send(res, 400, { error: e.message }); } });
 }
 { const q = setTimeout(load, 3000); if (q.unref) q.unref(); }
 module.exports = { setRooms, start, stop, view, live, pubGames, http, load, importToday, _t: { today0, fenOf, boardOf, KEY, kOf, T, get M() { return M; }, reset() { M = null; H = []; chal = null; nextAt = 0; } } };

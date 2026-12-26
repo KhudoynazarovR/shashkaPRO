@@ -71,3 +71,10 @@ test('Dragon yutqazmagan partiyasini eslab qoladi, xotira qoidaga mos', { timeou
   const o = run(TOK + `await req('/api/ld/adm/start',{opp:'Adder',tc:'1+0',pos:'std',n:4});await until(()=>!M.view().m.on,90000);const P=require('./dragonpath'),K=require('./kkrules'),q=P._t.SAFE.get('adder'),w=M.view().m;out.r=[w.w,w.d,w.l];out.n=q?q.size:0;out.bad=0;for(const k of q.keys())if(!P.safe([...k.slice(0,64)].map(v=>v-2),k[64]==='w'?1:-1,'ADDER'))out.bad++;out.log=S.log;`);
   assert.ifError(o.err); assert.equal(o.r[0] + o.r[1] + o.r[2], 4); assert.deepEqual(o.log, []); assert(o.r[0] + o.r[1] === 0 || o.n > 10, 'xotira ' + o.n); assert.equal(o.bad, 0);
 });
+test('yangi botlar: shartlar, reytingsiz TOPGMI, boshqa bot nomi, odam va yo‘q nom rad etiladi', { timeout: 120000 }, () => {
+  const o = run(TOK + `out.e=[];for(const [opp,tc] of [['RipeCherry','0.25+0'],['bot-8x8','1+0'],['bot-8x8','5+3'],['odam','1+1'],['yoqbot','1+1'],['a b/c','1+1'],['','1+1']]){const x=await req('/api/ld/adm/start',{opp,tc,pos:'std',n:1});out.e.push([x.s,(x.j||{}).error]);}
+    out.m=[];for(const [opp,tc] of [['TOPGMI','1+1'],['bot-8x8','0+1'],['yangi-bot','3+2'],['RipeCherry','1+1']]){const x=await req('/api/ld/adm/start',{opp,tc,pos:'std',n:1});await until(()=>!M.view().m.on,60000);out.m.push([M.view().m.opp,M.view().m.games.length]);}
+    out.c=S.chal.map(c=>c.who+' '+c.rated);await req('/api/ld/adm/start',{opp:'TOPGMI',tc:'1+1',pos:'idf',n:2});await until(()=>!M.view().m.on,60000);out.idf=S.chal.slice(-1)[0].rated;const L=(await require('./gamearchive').list('bots','1')).list;out.names=L.map(g=>g.w==='DragonBOT'?g.b:g.w);`);
+  assert.ifError(o.err); assert(o.e.every(x => x[0] === 400), JSON.stringify(o.e)); assert.match(o.e[0][1], /bu vaqtni/); assert.match(o.e[3][1], /bot emas/); assert.match(o.e[4][1], /topilmadi/);
+  assert.deepEqual(o.m, [['TOPGMI', 1], ['bot-8x8', 1], ['Yangi-Bot', 1], ['RipeCherry', 1]]); assert.deepEqual(o.c, ['TOPGMI false', 'bot-8x8 true', 'Yangi-Bot true', 'RipeCherry true']); assert.equal(o.idf, 'false'); assert(o.names.includes('Yangi-Bot'));
+});
