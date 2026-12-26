@@ -17,6 +17,7 @@ const MAX_GAMES = Number(process.env.LIDRAUGHTS_MAX || 1);
 // 🐉 endi sukut bo'yicha Dragon o'ynaydi; King Kong — LIDRAUGHTS_BOT=kingkong
 const BOT_MODE = String(process.env.LIDRAUGHTS_BOT || 'dragon').toLowerCase(), KKMODE = BOT_MODE === 'kingkong', DGMODE = BOT_MODE !== 'kingkong' && BOT_MODE !== 'monster';
 const DG = DGMODE ? require('./dragonai.js') : null;
+const DP = require('./dragonpath.js');
 const tRun = () => { try { return !!(global.__tRunning && global.__tRunning()); } catch (e) { return false; } };
 // King Kong yurishi — rooms.js dagi bilan bir xil vaqt hisobi (qisqa nazoratda qo'shimcha vaqtdan foydalanadi)
 function kkMove(G, pos, state, moves) {
@@ -52,6 +53,11 @@ function dgMove(G, pos, state, moves) {
     if (!inc) secs = Math.min(secs, Math.max(0.05, (my - net * 20) / 30));   // qo'shimchasiz qisqa vaqt: yo'lga ketadigan soniyalar uchun zaxira
     if (pos.plies < 2) secs = Math.min(secs, 1);
     const cap = Math.max(500, Math.min(my * 1000 * 0.4, secs * 1000 + 1500));
+    try {   // tekshirilgan teng yo'llardan shu raqib bilan kam o'ynalgani
+      const b = to64(pos.board), x = DP.pick(b, pos.side === R.WHITE ? 1 : -1, G.opp, G.dp || (G.dp = [])), xy = a => Array.isArray(a) ? a[0] * 8 + a[1] : a, ks = a => a.map(xy).sort((p, q) => p - q).join();
+      const m = x && moves.find(m => xy(m.from) === x.from && xy(m.to) === x.path[x.path.length - 1] && ks(m.captures || []) === ks(x.caps));
+      if (m) return res(m);
+    } catch (e) { log('yo‘l', e.message); }
     let done = false; const fin = (m, why) => { if (done) return; done = true; clearTimeout(tm); if (why) log('🐉', G.id, '#' + pos.plies, why); res(m); };
     const tm = setTimeout(() => fin(null, 'javob kechikdi — xavfsiz yurish'), cap);
     for (let i = 0; i < 40 && !done; i++) {
@@ -543,6 +549,7 @@ function playGame(id) {
     ST.results.unshift({ id, opp: G.opp, res, at: Date.now(), url: 'https://lidraughts.org/' + id });
     ST.results.length = Math.min(ST.results.length, 50);
     log('o‘yin tugadi', id, 'vs', G.opp, '→', res, '| sabab:', state && state.status, '| yurishlar:', String(state && state.moves || '').split(' ').filter(Boolean).length);
+    if (DGMODE && !/aborted|noStart/i.test(String(state && state.status))) { try { DP.end(G.opp, G.dp, !w ? 'd' : w === G.color ? 'w' : 'l'); } catch (e) {} }
     try { if (HOOK.end) HOOK.end(G, !w ? 'd' : w === G.color ? 'w' : 'l', state || {}, w || null); } catch (e) { log('match hisobi', e.message); }
     if (!DGMODE && w && w !== G.color && !/noStart|aborted/i.test(String(state && state.status)) && (G.bullet || !/outoftime|timeout/i.test(String(state && state.status)))) { try { K.learn('ld_' + id); } catch (e) {} if (!/outoftime|timeout/i.test(String(state && state.status)) || G.bullet) analyzeLoss(G, state, id); }   // yutqazdi — o'yinni chuqur tahlil qilib, haqiqiy xatoni topadi va faqat o'shani tuzatadi
     if (!DGMODE && !/aborted|noStart/i.test(String(state && state.status))) opResult(G, !w ? 'd' : w === G.color ? 'w' : 'l');

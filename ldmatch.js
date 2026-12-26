@@ -117,6 +117,7 @@ async function load() {
   try { const v = await store.kvGet('ldmatch'); if (v && v.M !== undefined && !M) { M = v.M; H = v.H || []; ARC = v.ARC || {}; impAt = v.impAt || 0; if (M && M.cur) M.cur.seen = Date.now(); } } catch (e) {}
   try { const k = await store.kvGet('ldtok'); if (!LD.hasToken() && k && k.t) { const r = await LD.setToken(k.t); if (r.error) { console.log('[ldmatch]', r.error); if (M && M.on) stop(r.error); } } } catch (e) {}
   if (M && M.on) kick();
+  require('./dragonpath').init();
   const q = setInterval(() => importToday().catch(e => console.log('[ldmatch] arxiv:', e.message)), T.imp); if (q.unref) q.unref();
 }
 // Arxivga tushmay qolgan match o'yinlari (server o'chgan, oqim uzilgan). Birinchi marta — bugun (Toshkent) boshidan, keyin oxirgi tekshiruvdan.
