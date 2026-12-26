@@ -1,0 +1,8 @@
+// Raqib vaqtida o'ylash sinovi: node ponder.js <dvigatel> <soniya> <juftliklar> <urug'> — bir xil dvigatel, faqat bittasi raqib vaqtida ham o'ylaydi; boshlanish DBCH dan, har biri ikki rangda
+const {R,Eng,enc,pick}=require('./lib.js'),fs=require('fs'),P=require('../../dragonpath'),T=require('../../tbprobe.js'),[,,X,t,N,sd]=process.argv,DB=JSON.parse(fs.readFileSync(process.env.DBCH)),id=P._t.idOf;
+let s0=+sd;const rn=()=>(s0=(s0*1103515245+12345)&0x7fffffff,(s0>>8)%1000/1000),W={DRAGON_W:process.env.YANGI_W},E=[new Eng(X,W),new Eng(X,W)];
+(async()=>{const r=[0,0,0],dp=[0,0],dn=[0,0];for(let g=0;g<+N;g++){let b=Array.from({length:64},(_,i)=>((i>>3)+(i&7))%2?(i<24?-1:i>=40?1:0):0),s=1;for(let p=0;p<12;p++){const o=DB[P._t.keyOf(b,s)],M=R.moves(b,s);if(!M.length)break;const K=o?Object.keys(o):null,m=K?M.find(x=>id(x)===K[rn()*K.length|0])||M[0]:M[0];b=m.board;s=-s}const b0=b,s1=s;
+ for(const me of [1,-1]){b=b0;s=s1;let res=0,quiet=0;const seen={};E.forEach(e=>e.cmd('9 0\n'));for(let p=0;p<240;p++){const M=R.moves(b,s);if(!M.length){res=-s;break}if(b.filter(Boolean).length<=5){const v=T.value(b,s);if(v!=null&&v!==255){res=v===0?0:v<128?s:-s;break}}const ky=b.join()+s;if((seen[ky]=(seen[ky]||0)+1)>=3||quiet>=30)break;
+  let m=M[0];if(M.length>1){const k=s===me?0:1;if(k===1)E[0].cmd(enc(b,s,'20').replace(/^\d/,s>0?'10':'11'));const v=await E[k].ask(b,s,+t);m=pick(b,s,v);if(v[6]&&b.filter(Boolean).length>8){dp[k]+=v[6];dn[k]++}if(!m){console.log('NOTOGRI',v);process.exit(1)}}
+  quiet=m.caps.length||Math.abs(b[m.from])===1?0:quiet+1;b=m.board;s=-s}const z=res*me;r[z>0?0:z<0?2:1]++}
+ if(g%10===9)console.log(`raqib vaqtida o'ylagan: +${r[0]} =${r[1]} -${r[2]}  chuqurlik ${(dp[0]/dn[0]).toFixed(1)}/${(dp[1]/dn[1]).toFixed(1)}`)}process.exit()})();
