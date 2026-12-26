@@ -388,6 +388,8 @@
 
   window.spBoard = function (g) {
     var weekly=!!(g&&g.weekly&&Array.isArray(g.frames)&&g.frames.length), wt=null, wp=false, footer=null;
+    var WS = !!(g && g.workshop);   // 🐉 Dragon ustaxonasi: o'z ko'rinishi (ws* funksiyalari), hisob — dragonreview.js
+    var VR = null, RT = null, RW = null;   // variant { h, at } · qayta yechish { i, ok, msg, nb } · partiya tahlili { h, id, done, total, ready, ev, mk, alts, next, lost }
     // ♟ o'yin IDF (yoki boshqa) pozitsiyadan boshlangan bo'lsa — o'sha pozitsiyadan (32 belgi: qora kataklar qatorma-qator)
     var b0 = start(), t0 = 1, BAD = 0;
     if (g && g.start && String(g.start).length === 32) { b0 = empty(); var k0 = 0; for (var r0 = 0; r0 < 8; r0++) for (var c0 = 0; c0 < 8; c0++) { if ((r0 + c0) % 2 !== 1) continue; var ch0 = String(g.start).charAt(k0++); b0[r0][c0] = ch0 === 'w' ? 1 : ch0 === 'b' ? 2 : ch0 === 'W' ? 3 : ch0 === 'B' ? 4 : 0; } }
@@ -423,6 +425,7 @@
     var ov = document.createElement('div'); ov.id = 'spBd';
     // arena (#taP 2147483050) va turnir (#tvP 2147483100) sahifalari ustida ochilsin — aks holda doska ularning orqasida qolib, ko'rinmasdi
     ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483300;background:radial-gradient(circle at 30% 10%,#3a1a7a 0,#241058 50%,#140a33 100%);color:#fff;overflow-y:auto;padding:12px;box-sizing:border-box;font-family:Arial,sans-serif;text-align:center';
+    if(WS){ov.style.padding='0';ov.style.background='#12122b';ov.style.fontFamily='system-ui,Roboto,sans-serif';wsCss();}
     if(weekly){ov.className='wgReplay';ov.style.background='#19140f';ov.style.padding='10px 12px 24px';ov.style.zIndex='100300';}
     document.body.appendChild(ov);
     function wStop(){wp=false;if(wt){clearTimeout(wt);wt=null;}}
@@ -435,6 +438,8 @@
     if(g && g.workshop){var dwTimer=setInterval(function(){if(!document.body.contains(ov)){clearInterval(dwTimer);return;}ov.querySelectorAll('[data-dw-clock]').forEach(function(el){el.textContent=dwClockText(ov.dwMatch,Number(el.dataset.dwClock),Date.now());});},250);}
     if(g && g.workshop) ov.dwLive=function(match){
       if(!match || !Array.isArray(match.history)||!match.history.length)return;
+      if((VR||RT)&&ov.dwMatch&&ov.dwMatch.game===match.game)return;   // variant ko'rilayotganda jonli yurish doskani tortib olmaydi
+      VR=RT=null;GI=null;
       var key=match.game+'|'+match.history.length+'|'+match.a+'|'+match.b;
       ov.dwMatch=match;ov.dwMatchRunning=!!match.running;if(ov.dwLiveKey===key)return;ov.dwLiveKey=key;
       hist=match.history.map(function(q){
@@ -453,16 +458,18 @@
       if (!L.length) return h.t > 0 ? -9.9 : 9.9;
       return null;
     }
-    function go(i) { if (AU.run) auStop('⏸ To‘xtatildi'); cur = Math.max(0, Math.min(hist.length - 1, i)); sel = null; draw(); analyzeCur(); }
+    function go(i) { RT = null; if (AU.run) auStop('⏸ To‘xtatildi'); cur = Math.max(0, Math.min(hist.length - 1, i)); sel = null; draw(); analyzeCur(); }
     function analyzeCur() {
       if (weekly || (g && g.workshop && ov.dwMatchRunning) || !S.engine || PL || panel === 'edit' || (AU && AU.run)) return;
       var h = hist[cur], k = kf(h);
       if (EV[k] || busyK[k] || FAIL[k]) return;
       if (!legal(h.b, h.t).length) return;
       busyK[k] = 1;
+      if (WS) return wsAsk(h, k);
       ask(h, function (r) { delete busyK[k]; if (r) EV[k] = r; else FAIL[k] = 1; if (alive()) draw(); });
     }
     function runAll() {
+      if (WS) return wsReview();
       if (allRun) return; allRun = true; var i = 0;
       (function nx() {
         if (!alive()) { allRun = false; return; }
@@ -476,7 +483,7 @@
       var h = hist[cur]; if (!PL || h.t === PL.me) return;
       var ms = legal(h.b, h.t); if (!ms.length) return;
       PL.th = true; PL.err = false; draw();
-      ask(h, function (r) {
+      askX(h, function (r) {
         if (!PL || hist[cur] !== h || !alive()) return;
         PL.th = false;
         if (!r) { PL.err = true; draw(); return; }
@@ -486,6 +493,10 @@
     }
     function play(m, fromEng) {
       var h = hist[cur];
+      if (!PL && !AU.run && cur < hist.length - 1) {   // partiya ichida boshqa yurish: davomi o'chmaydi, variant ochiladi
+        var nx = hist[cur + 1].m; if (nx && JSON.stringify(nx.path) === JSON.stringify(m.path)) { cur++; sel = null; draw(); analyzeCur(); return; }
+        if (!VR) VR = { h: hist, at: cur };
+      }
       hist = hist.slice(0, cur + 1);
       hist.push({ b: applyM(h.b, m), t: -h.t, m: m, n: note(m) });
       cur++; sel = null; draw();
@@ -499,11 +510,11 @@
         E.b[r][c] = tl; E.msg = ''; draw(); return;
       }
       var h = hist[cur];
-      if (AU.run) return;
+      if (AU.run || (RT && RT.ok === 1)) return;
       if (PL && (h.t !== PL.me || PL.th)) return;
       if (sel) {
         var m = sel.moves.filter(function (x) { var e = x.path[x.path.length - 1]; return e[0] === r && e[1] === c; })[0];
-        if (m) { play(m); return; }
+        if (m) { if (RT) wsTry(m); else play(m); return; }
       }
       var p = h.b[r][c];
       if (p && own(p, h.t)) {
@@ -571,13 +582,14 @@
       return h;
     }
     function mark(i) {
+      if (WS) return RW && RW.ready && (hist === RW.h || (VR && VR.h === RW.h && i < VR.at)) ? RW.mk[i] || '' : '';
       if (BL[i] >= 1) return '??';   // 🛡 majburiy yo'l bilan dona yo'qotadi (dvigatel ko'rmasa ham)
       var a = evOf(i), b = evOf(i + 1);
       if (a == null || b == null) return '';
       var loss = (hist[i].t) * (a - b);
       return loss >= 1.5 ? '??' : loss >= 0.8 ? '?' : loss >= 0.4 ? '?!' : '';
     }
-    function newPos(b, t) { AU.run = false; AU.msg = ''; GI = null; hist = [{ b: cp(b), t: t, m: null }]; cur = 0; sel = null; PL = null; panel = null; E = null; draw(); analyzeCur(); }
+    function newPos(b, t) { VR = RT = RW = null; AU.run = false; AU.msg = ''; GI = null; hist = [{ b: cp(b), t: t, m: null }]; cur = 0; sel = null; PL = null; panel = null; E = null; draw(); analyzeCur(); }
     function cnt(b, f) { var n = 0; b.forEach(function (row) { row.forEach(function (p) { if (p && f(p)) n++; }); }); return n; }
     // 🦍 King Kong ustaxonasi (faqat admin): yurish o'rgatish, partiya kiritish, ro'yxat
     // 🤖 Kompyuter vs Kompyuter: dvigatel o'zi bilan tez o'ynaydi — yurishlar baholanadi, xatolar ?!/?/?? bilan ko'rinadi
@@ -596,7 +608,7 @@
       var k = kf(h), rep = 0; for (var i = 0; i < cur; i++) if (kf(hist[i]) === k) rep++;
       if (rep >= 2) { auDraw(); return auStop('🤝 Durang: pozitsiya 3 marta takrorlandi' + (window.__isAdmin ? ' — repertuarga yozildi' : '')); }
       AU.th = true; draw();
-      ask(h, function (r) {
+      askX(h, function (r) {
         AU.th = false;
         if (!AU.run || hist[cur] !== h || !alive()) return;
         if (!r) return auStop('⚠️ Dvigatel javob bermadi');
@@ -699,7 +711,7 @@
       kk: function () { panel = 'kk'; KK.msg = ''; KK.pend = null; },
       kkteach: function () { kkTeach(); },
       auto: function () { panel = 'auto'; PL = null; AU.msg = ''; },
-      auon: function () { if (AU.run) return; PL = null; hist = hist.slice(0, cur + 1); AU.run = true; AU.msg = ''; setTimeout(auStep, 30); },
+      auon: function () { if (AU.run) return; PL = null; VR = RT = null; hist = hist.slice(0, cur + 1); AU.run = true; AU.msg = ''; setTimeout(auStep, 30); },
       auoff: function () { auStop('⏸ To‘xtatildi — istalgan yurishga qaytib, o‘zingiz davom ettirishingiz mumkin'); return 1; },
       aunew: function () { newPos(start(), 1); panel = 'auto'; AU.run = true; setTimeout(auStep, 30); },
       kkgame: function () { kkGame(); },
@@ -728,7 +740,7 @@
         }
         if (H.length < 2) { KK.msg = '⚠️ ' + (err || 'Yurish topilmadi'); return; }
         AU.run = false; AU.msg = ''; GI = null; PL = null; E = null; sel = null;
-        hist = H; cur = H.length - 1; panel = 'kk'; KK.pend = null;
+        hist = H; cur = H.length - 1; VR = RT = RW = null; panel = 'kk'; KK.pend = null;
         KK.msg = '♟ ' + Math.ceil((H.length - 1) / 2) + ' ta yurish doskaga qo‘yildi' + (err ? ' (⚠️ ' + err + ')' : '') + '. ◀ ▶ bilan yurib chiqing: ?! ? ?? — xato yurishlar, 🦍 — King Kong boshqacha yurardi. Xato joyda to‘g‘ri yurishni qilib, «Shu yurishni o‘rgatish»ni bosing.';
         if (!S.engine) { S.engine = true; sv(); }
         setTimeout(runAll, 50);
@@ -738,8 +750,13 @@
         KK.text = txt; KK.msg = '⏳ Kiritilmoqda…';
         kkPost('/api/kkbook/pdn', { text: txt, sides: KK.sides }).then(function (r) { KK.msg = (r.added ? '✅ ' + r.added + ' ta yurish o‘rgatildi (jami ' + r.total + ')' : '') + (r.error ? ' ⚠️ ' + r.error : ''); draw(); }).catch(function () { KK.msg = '⚠️ Server bilan aloqa yo‘q'; draw(); });
       },
-      menu: function () { panel = panel && panel !== 'book' && panel !== 'engp' ? null : 'menu'; E = null; },
-      engp: function () { panel = panel === 'engp' ? null : 'engp'; E = null; },
+      wsen: function () { panel = null; E = null; }, wsmenu: function () { panel = 'menu'; E = null; }, wsbook: function () { panel = 'book'; E = null; }, wsdr: function () { panel = 'dr'; E = null; },
+      vrx: function () { if (VR) { hist = VR.h; cur = VR.at; VR = null; sel = null; draw(); analyzeCur(); } return 1; },
+      vrb: function () { if (VR) { if (hist.length - 1 <= VR.at + 1) return A.vrx(); hist = hist.slice(0, -1); cur = hist.length - 1; sel = null; draw(); analyzeCur(); } return 1; },
+      rvgo: function () { wsReview(); }, rvn: function () { wsMoment(1); return 1; }, rvp: function () { wsMoment(-1); return 1; },
+      rt: function () { RT = { i: cur - 1 }; panel = null; cur = RT.i; sel = null; }, rtx: function () { cur = RT ? RT.i + 1 : cur; RT = null; sel = null; }, rts: function () { wsShow(); },
+      menu: function () { if (WS) { panel = 'menu'; E = null; return; } panel = panel && panel !== 'book' && panel !== 'engp' ? null : 'menu'; E = null; },
+      engp: function () { if (WS) { panel = panel === 'engp' ? null : 'engp'; return; } panel = panel === 'engp' ? null : 'engp'; E = null; },
       drw: function () { DR.on = !DR.on; DR.from = null; },
       drclr: function () { delete SH[kf(hist[cur])]; DR.from = null; },
       book: function () { panel = panel === 'book' ? null : 'book'; E = null; },
@@ -763,6 +780,7 @@
       }
     };
     function act(a) {
+      if (a.indexOf('dw:') === 0) { if (g && g.workshop) g.workshop(a.slice(3)); return; }
       var p = a.split(':'), n = p[0], v = p[1], r;
       if (n.indexOf('bk') === 0) return bkAct(n, v);
       if (n === 'au') { if (+v > 1 && !window.__prem && !window.__isAdmin) { if (window.premGo) window.premGo(); return; } AU.t = +v; }
@@ -772,7 +790,7 @@
       else if (n === 'tog') { S[v] = S[v] === false ? true : !S[v]; sv(); }
       else if (n === 'drc') { DR.col = +v; DR.on = true; }
       else if (n === 'me') {
-        PL = { me: +v, th: false, err: false }; panel = null;
+        PL = { me: +v, th: false, err: false }; panel = null; VR = RT = null;
         hist = hist.slice(0, cur + 1); sel = null; draw();
         if (hist[cur].t !== PL.me) setTimeout(engMove, 60);
         return;
@@ -1084,24 +1102,138 @@
         '<div style="display:flex;gap:6px;margin-top:6px"><input id="fpIn" placeholder="FEN yoki PDN qo‘ying…" style="flex:1;min-width:0;border:0;border-radius:8px;padding:8px;background:#262b66;color:#fff;font-size:13px"><button id="fpLoad" style="border:0;border-radius:8px;padding:8px 12px;background:#2e9d6b;color:#fff">Yuklash</button></div>' +
         (FP.msg ? '<div style="margin-top:6px">' + FP.msg + '</div>' : '') + '</div>';
     }
+    // ---------- 🐉 Dragon ustaxonasi ko'rinishi: tayoqcha, lenta, to'rt bo'lim, muhim lahzalar, qayta yechish
+    var WK = { '?!': 'k1', '?': 'k2', '??': 'k3', '!': 'k4', '!!': 'k5' }, WN = { '?!': 'noaniq yurish', '?': 'xato', '??': 'qo‘pol xato', '!': 'zo‘r yurish', '!!': 'ajoyib yurish' };
+    function wsCss() {
+      if (document.getElementById('wsCss')) return; var t = document.createElement('style'); t.id = 'wsCss';
+      t.textContent = '#spBd .wsH{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 5px) 10px 3px;background:#1a1b46;text-align:left}#spBd .wsH button{width:38px;height:36px;border:0;border-radius:11px;background:#2c2f6e;color:#fff;font-size:20px;flex:none}#spBd .wsH b{flex:1;font-size:17px}#spBd .wsH span{font-size:12.5px;color:#8cf0b4}' +
+      '#spBd .wsI{display:block;padding:1px 12px 5px;background:#1a1b46;font-size:12.5px;line-height:18px;color:#cfcaff;text-align:left;white-space:nowrap;overflow-x:auto;scrollbar-width:none}#spBd .wsI b{color:#fff}#spBd .wsW{display:flex;gap:4px;padding-left:4px;max-width:560px;margin:0 auto}#spBd .wsE{width:20px;flex:none;position:relative;background:#26262c;border-radius:3px;overflow:hidden}#spBd .wsE i{position:absolute;left:0;right:0;bottom:0;background:#f4f4f4;transition:height .35s}#spBd .wsE.fl i{bottom:auto;top:0}#spBd .wsE u{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:#7c6cf0}#spBd .wsE span{position:absolute;left:0;right:0;text-align:center;font:700 10px/16px system-ui}' +
+      '#spBd .wsBg{position:absolute;right:-3px;top:-3px;z-index:5;min-width:21px;height:19px;border-radius:10px;font:800 12px/19px system-ui;text-align:center;padding:0 4px;box-sizing:border-box;box-shadow:0 1px 3px #000a;color:#fff;pointer-events:none}#spBd .k1{background:#e0a92c;color:#221}#spBd .k2{background:#ea7a28}#spBd .k3{background:#dc3d4b}#spBd .k4{background:#2f7fe0}#spBd .k5{background:#16a99a}' +
+      '#spBd .wsR{display:flex;gap:6px;padding:7px 8px 0}#spBd .wsR button{flex:1;min-width:0;height:38px;border:0;border-radius:9px;background:#343a80;color:#fff;font:600 13.5px system-ui,sans-serif;padding:0 4px}#spBd .wsR .on{background:#7c6cf0}#spBd .wsR .go{background:#6d5be8}#spBd .wsR .st{background:#b4323f}#spBd .wsR button:disabled{opacity:.55}#spBd .wsNv{gap:4px;padding:5px 6px 0}#spBd .wsNv button{height:36px;font-size:18px}' +
+      '#spBd .wsL{display:flex;gap:4px;overflow-x:auto;padding:6px 8px 0;scrollbar-width:none}#spBd .wsL button{flex:none;height:29px;border:0;border-radius:7px;background:#262a63;color:#fff;padding:0 8px;font:13.5px system-ui,sans-serif}#spBd .wsL .on{background:#7c6cf0}#spBd .wsL .k1{background:#e0a92c;color:#221}#spBd .wsL .k2{background:#ea7a28}#spBd .wsL .k3{background:#dc3d4b}#spBd .wsL .k4{background:#2f7fe0}#spBd .wsL .k5{background:#16a99a}#spBd .wsL .on[class*=k]{outline:2px solid #fff;outline-offset:-2px}' +
+      '#spBd .wsT{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:4px;padding:7px 6px 0}#spBd .wsT>div{height:42px;border-radius:12px 12px 0 0;background:#23256a;display:flex;align-items:center;justify-content:center;gap:9px;font-size:20px;cursor:pointer}#spBd .wsT>.on{background:#7c6cf0}#spBd .wsT b{font-size:18px}#spBd .wsS{width:44px;height:26px;border-radius:13px;background:#43467f;position:relative;flex:none}#spBd .wsS:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}#spBd .wsS.on{background:#5f9a2f}#spBd .wsS.on:after{left:21px}' +
+      '#spBd .wsP{background:#1c1d4a;border-top:3px solid #7c6cf0;min-height:180px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);text-align:left}#spBd .wsV{background:#232560;padding:9px 12px;font-size:14.5px;line-height:1.45}#spBd .wsV b{border-radius:7px;padding:1px 7px}#spBd .wsV .wsR{padding:8px 0 0}#spBd .wsV.gd{background:#1f5a35}#spBd .wsV.bd{background:#6a2630}#spBd .wsM{color:#b9b5ec;font-size:12.5px;padding:8px 12px}#spBd .wsV .wsM{padding:0}' +
+      '#spBd .wsQ{padding:8px 12px;margin-top:7px;font-size:14px;line-height:1.45;border-top:1px solid #2f3170}#spBd .wsQ p{margin:3px 0 0}#spBd .wsQ p b{display:inline-block;min-width:44px;font-size:15px}#spBd .wsQ .sm{float:right;display:flex;gap:6px}#spBd .wsQ .sm button{height:28px;border:0;border-radius:8px;background:#343a80;color:#fff;font:600 12.5px system-ui;padding:0 10px}#spBd .wsQ .sm .on{background:#7c6cf0}#spBd .wsG{display:block;width:100%;height:44px;background:#2a2a30;margin-top:8px}#spBd .wsA{width:100%;border-collapse:collapse;text-align:center;font-size:14px;margin:8px 0 0}#spBd .wsA td{padding:2px}#spBd .wsA td:first-child{text-align:left;padding-left:12px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#spBd .wsA span{border-radius:7px;padding:0 6px;font-weight:700}' +
+      '#spBd .wsN{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px}#spBd .wsN button{min-height:46px;border:0;border-radius:11px;background:#2b2e74;color:#fff;font:600 12.5px/1.2 system-ui,sans-serif;padding:4px;display:flex;align-items:center;gap:7px;text-align:left}#spBd .wsN i{font-style:normal;font-size:19px;flex:none}#spBd .wsN .gn{background:#2e8a5c}#spBd .wsN .rd{background:#8f2f45}#spBd .wsN.dr{grid-template-columns:1fr 1fr}#spBd .wsN.dr button{min-height:54px;font-size:14.5px;padding:4px 12px}#spBd .wsN .v{background:linear-gradient(135deg,#8b3ff0,#5a2bb8)}#spBd .wsN .u{background:linear-gradient(135deg,#3f6cf5,#2f3fae)}#spBd .wsF{display:flex;gap:6px;padding:0 8px 8px}#spBd .wsF input{flex:1;min-width:0;height:38px;border:0;border-radius:9px;padding:0 10px;font:16px system-ui;background:#fff;color:#111}#spBd .wsF button{width:84px;border:0;border-radius:9px;background:#7c6cf0;color:#fff;font:600 13.5px system-ui}';
+      document.head.appendChild(t);
+    }
+    function wsEsc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function wsPaint(t) { return t.replace(/#6aa22a/g, '#7c6cf0').replace(/#2c4a1c/g, '#2b2e74').replace(/#1d2a14/g, '#232560').replace(/#2a3b22/g, '#1c1d4a').replace(/#1d1f3a/g, '#23256a').replace(/margin:0 -8px;/g, ''); }
+    function wsFmt(x) { return x == null ? '…' : x >= 9.9 ? 'Oq yutadi' : x <= -9.9 ? 'Qora yutadi' : evFmt(x); }
+    function wsPost(p, body) { return fetch('/api/dragonworkshop/' + p, { method: 'POST', headers: hd(), body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || j.error) throw Error(j && j.error || 'Server xatosi'); return j.result; }); }
+    function wsPos(h, o, cb, tr) { wsPost('pos', { board: toEng(h.b), side: h.t, time: o.time, plies: o.plies, n: o.n || 1 }).then(cb, function () { if ((tr || 0) < 2 && alive()) setTimeout(function () { wsPos(h, o, cb, (tr || 0) + 1); }, 900); else cb(null); }); }
+    var toRC = function (i) { return [i >> 3, i & 7]; };
+    function wsRes(r) { return r && r.best ? { ev: r.ev, d: r.depth, best: { from: toRC(r.best.from), to: toRC(r.best.to), cap: r.best.caps > 0 } } : null; }
+    function askX(h, cb, tries, tm) { if (!WS) return ask(h, cb, tries, tm); wsPos(h, { time: tm || S.t, plies: 0 }, function (r) { cb(wsRes(r)); }); }
+    var wsAt = 0;
+    function wsAsk(h, k) {   // avval tez baho, keyin to'liq vaqt va variant
+      var my = ++wsAt;
+      wsPos(h, { time: 0.2, plies: 0 }, function (q) {
+        if (q && !EV[k]) EV[k] = wsRes(q); if (alive()) draw();
+        if (my !== wsAt || !alive()) { delete busyK[k]; return; }
+        wsPos(h, { time: S.t, plies: S.pl || 8, n: S.mpv || 1 }, function (r) {
+          delete busyK[k]; var z = wsRes(r); if (z) { EV[k] = z; PVC[k] = { d: r.depth || r.lines[0].pv.length, done: true, side: h.t, pv: r.lines[0].pv, sc: evFmt(r.ev), ws: r.lines, lines: r.lines }; } else if (!EV[k]) FAIL[k] = 1;
+          if (alive()) draw();
+        });
+      });
+    }
+    function wsReview() {
+      var H = VR ? VR.h : hist; if (H.length < 3 || (RW && RW.h === H && !RW.error)) return;
+      var W0 = RW = { h: H, done: 0, total: 0, mk: {} };
+      var fl = function (e) { W0.error = e.message || 'Server xatosi'; if (alive()) draw(); };
+      wsPost('review', { board: toEng(H[0].b), side: H[0].t, moves: H.slice(1).map(function (x) { return x.m.path.map(function (q) { return q[0] * 8 + q[1]; }); }) }).then(function poll(v) {
+        if (RW !== W0 || !alive()) return; if (v.gone) throw Error('Tahlil to‘xtatildi'); if (v.error) throw Error(v.error);
+        if (!v.ready) { W0.id = v.id; W0.done = v.done; W0.total = v.total; draw(); setTimeout(function () { if (RW === W0 && alive()) wsPost('review', { id: v.id }).then(poll).catch(fl); }, 900); return; }
+        Object.assign(W0, v, { ready: true }); H.forEach(function (x, i) { var q = v.ev[i]; if (q && q.ev != null && (!EV[kf(x)] || !PVC[kf(x)])) EV[kf(x)] = { ev: q.ev, d: q.d, best: q.from == null ? null : { from: toRC(q.from), to: toRC(q.to), cap: q.caps > 0 } }; }); draw();
+      }).catch(fl); draw();
+    }
+    function wsKeys() { return RW && RW.ready && (hist === RW.h || (VR && VR.h === RW.h)) ? Object.keys(RW.mk).map(Number).sort(function (a, b) { return a - b; }) : []; }
+    function wsMoment(d) {
+      if (!RW || !RW.ready || RW.h !== (VR ? VR.h : hist)) { wsReview(); return; }
+      if (VR) { cur = Math.min(cur, VR.at); hist = VR.h; VR = null; } var at = RT ? RT.i : cur - 1, L = wsKeys(), Q = d > 0 ? L.filter(function (i) { return i > at; }) : L.filter(function (i) { return i < at; }).reverse(); RT = null; sel = null; panel = null;
+      if (!L.length) { draw(); return; } go((Q.length ? Q[0] : d > 0 ? L[0] : L[L.length - 1]) + 1);
+    }
+    function mKey(m) { return m.path.map(function (q) { return q[0] * 8 + q[1]; }).join('-'); }
+    function wsBest(i) { var A = RW.alts[i], s = hist[i].t, b = null; Object.keys(A || {}).forEach(function (k) { if (A[k] != null && (b == null || s * (A[k] - A[b]) > 0)) b = k; }); return b; }
+    function wsName(i, k) { var m = legal(hist[i].b, hist[i].t).filter(function (x) { return mKey(x) === k; })[0]; return m ? note(m) : ''; }
+    function wsTry(m) {
+      var A = RW.alts[RT.i] || {}, k = mKey(m), b = wsBest(RT.i), s = hist[RT.i].t, ok = b != null && A[k] != null && s * (A[b] - A[k]) <= 0.3; sel = null;
+      RT.ok = ok ? 1 : 2; RT.nb = ok ? { b: applyM(hist[RT.i].b, m), m: m } : null; RT.msg = ok ? '<b style="padding:0">To‘g‘ri!</b> ' + note(m) + (k === b ? ', eng kuchli yurish' : ', yaxshi yurish') + '. Baho: ' + wsFmt(A[k]) + '.' : '<b style="padding:0">' + note(m) + ' emas.</b> Yana urinib ko‘ring.'; draw();
+    }
+    function wsShow() { if (!RT) return; var b = wsBest(RT.i), m = legal(hist[RT.i].b, hist[RT.i].t).filter(function (x) { return mKey(x) === b; })[0]; if (!m) return; RT.ok = 1; RT.nb = { b: applyM(hist[RT.i].b, m), m: m }; RT.msg = 'Javob: <b style="padding:0">' + note(m) + '</b>. Baho: ' + wsFmt(RW.alts[RT.i][b]) + '.'; sel = null; }
+    function wsWhy(i, mk) {
+      if (mk === '!!') return 'Dona qurbon qilinadi, lekin o‘yin yo‘qotilmaydi.'; if (mk === '!') return 'Yagona kuchli yurish. Boshqalarida baho: ' + wsFmt(RW.next[i]) + '.';
+      var b = wsBest(i), l = RW.lost[i] || 0; return (b ? 'Yaxshisi ' + wsName(i, b) + ' (' + wsFmt(RW.alts[i][b]) + ').' : '') + (l ? ' Bu yurish ' + l + ' dona yo‘qotadi.' : '');
+    }
+    function wsNo(i) { var n = i + (hist[0].t < 0 ? 1 : 0); return (n >> 1) + 1 + (hist[i].t < 0 ? '…' : '.'); }
+    function wsHead() { return '<div class="wsH"><button id="bdX" aria-label="Orqaga">←</button><b>Dragon ustaxonasi</b><span id="wsEng">' + (ov.wsEng || '') + '</span></div><div class="wsI" id="bdInfo">@@INFO@@</div>'; }
+    function wsNames() { return '<div class="wsI" style="margin-top:-4px">⚪ ' + wsEsc(GI.white) + ' — ⚫ ' + wsEsc(GI.black) + ' · ' + (GI.winner === 'white' ? 'Oq yutdi' : GI.winner === 'black' ? 'Qora yutdi' : 'Durang') + '</div>'; }
+    function wsBook(h) { var d = BK.D[kf(h) + '|sp'] || bkLoad(h, 'sp', true), q = d && d.rows && d.rows[0]; return q ? '📖 Kitob: <b>' + q.t + '</b> · ' : ''; }
+    function wsBar(x) {
+      var w = x == null ? 50 : x >= 9.9 ? 100 : x <= -9.9 ? 0 : Math.round(100 / (1 + Math.exp(-0.75 * x))), top = ((x || 0) < 0) !== flip;
+      return '<div class="wsW"><div class="wsE' + (flip ? ' fl' : '') + '"><i style="height:' + w + '%"></i><u></u>' + (x == null || Math.abs(x) >= 9.9 ? '' : '<span style="' + (top ? 'top' : 'bottom') + ':2px;color:' + (x < 0 ? '#fff' : '#222') + '">' + Math.abs(x).toFixed(1) + '</span>') + '</div>';
+    }
+    function wsNav(x, en) {
+      var o = '<div class="wsR wsNv"><button id="bd0" aria-label="Boshi">⏮</button><button id="bd1" aria-label="Oldingi">‹</button><button id="bd2" aria-label="Keyingi">›</button><button id="bd3" aria-label="Oxiri">⏭</button></div>', sub = panel && panel !== 'book' && panel !== 'dr' && panel !== 'engp';
+      if (hist.length > 1) { o += '<div class="wsL">'; for (var i = 0; i < hist.length - 1; i++) { var mk = PL ? '' : mark(i), kd = panel === 'kk' || panel === 'kkpdn' ? kkDiff(i) : ''; o += '<button data-g="' + (i + 1) + '" class="' + (mk ? WK[mk] + ' ' : '') + (cur === i + 1 && !RT ? 'on' : '') + '">' + (hist[i].t > 0 || !i ? wsNo(i) + ' ' : '') + hist[i + 1].n + (mk ? ' ' + mk : '') + (kd ? ' 🦍' + kd : '') + '</button>'; } o += '</div>'; }
+      return o + '<div class="wsT"><div data-a="wsen" class="' + (!panel || panel === 'engp' ? 'on' : '') + '"><span class="wsS' + (S.engine ? ' on' : '') + '" data-a="eng"></span><b>' + (en ? (x != null && Math.abs(x) >= 9.9 ? (x > 0 ? 'Oq +' : 'Qora +') : x == null ? '…' : evFmt(x)) : '–') + '</b></div><div data-a="wsbook" class="' + (panel === 'book' ? 'on' : '') + '">📖</div><div data-a="wsmenu" class="' + (sub ? 'on' : '') + '">☰</div><div data-a="wsdr" class="' + (panel === 'dr' ? 'on' : '') + '">🐉</div></div><div class="wsP">';
+    }
+    function wsState() {
+      if (RT) return '<div class="wsV' + (RT.ok === 1 ? ' gd' : RT.ok === 2 ? ' bd' : '') + '">' + (RT.msg || '<b style="padding:0">' + (hist[RT.i].t > 0 ? 'Oq' : 'Qora') + ' yuradi.</b> ' + wsNo(RT.i) + ' ' + hist[RT.i + 1].n + ' yaxshi emas edi. Kuchlirog‘ini toping.') + '<div class="wsR">' + (RT.ok === 1 ? '<button class="on" data-a="rvn">Keyingi lahza</button>' : '<button data-a="rts">Javobni ko‘rsat</button>') + '<button data-a="rtx">' + (RT.ok === 1 ? 'Partiyaga qaytish' : 'Chiqish') + '</button></div></div>';
+      return VR ? '<div class="wsV"><b style="padding:0">Variant:</b> ' + hist.slice(VR.at + 1).map(function (q) { return q.n; }).join(' ') + '<div class="wsR"><button data-a="vrb">Bir yurish orqaga</button><button class="on" data-a="vrx">Partiyaga qaytish</button></div></div>' : '';
+    }
+    function wsMenu() {
+      var b = function (a, i, t, c) { return '<button ' + (a.charAt(0) === '#' ? 'id="' + a.slice(1) + '"' : 'data-a="' + a + '"') + (c ? ' class="' + c + '"' : '') + '><i>' + i + '</i>' + t + '</button>'; };
+      if (panel === 'dr') return '<div class="wsN dr">' + b('dw:lid', '🐉', 'Lidraughts', 'v') + b('dw:games', '⚔️', 'Dvigatel match', 'u') + b('dw:samples', '🔬', 'Chuqur tahlil') + b('dw:book', '📖', 'Debyut') + b('dw:mem', '🧠', 'Xotira va statistika') + b('dw:settings', '⚙', 'Vaqt sozlamalari') + '</div>';
+      return '<div class="wsN">' + b('flip', '🔄', 'Taxtani aylantirish') + b('edit', '✏️', 'Taxta muharriri') + b('play', '🎯', 'Kompyuter bilan mashq') + b('cont', '♟', 'Shu yerdan davom etish') + b('auto', '🤖', 'Kompyuter vs Kompyuter') + b('learn', '📚', 'O‘rganish') + b('set', '⚙️', 'Sozlamalar') + b('#bdReel', '🎬', 'Reels yaratish') + b('#bdA', '📊', 'Hammasini baholash', 'gn') + b('#wsCF', '📋', 'FEN nusxa') + b('#wsCP', '📋', 'PDN nusxa') + b('#bdN', '🗑', 'Yangi o‘yin', 'rd') + '</div><div class="wsF"><input id="fpIn" placeholder="FEN yoki PDN qo‘ying…"><button id="fpLoad">Yuklash</button></div>';
+    }
+    function wsLine(pv, side) { var t = side, n = cur + (hist[0].t < 0 ? 1 : 0), o = ''; pv.forEach(function (m, i) { o += (t > 0 ? (n >> 1) + 1 + '. ' : i ? '' : (n >> 1) + 1 + '… ') + m.path.map(function (q) { return sq(q >> 3, q & 7); }).join(m.caps ? ':' : '-') + ' '; t = -t; n++; }); return o; }
+    function wsMain(h, k, en, over) {
+      var o = '', i = cur - 1, mk = cur && !PL ? mark(i) : '', L = wsKeys(), base = VR ? VR.h : hist, me = RW && RW.h === base ? RW : null, ps = L.indexOf(i);
+      if (mk && !VR) o += '<div class="wsV"><b class="' + WK[mk] + '">' + wsNo(i) + ' ' + h.n + ' ' + mk + '</b> <span style="font-weight:700">' + WN[mk] + '</span><div class="wsM">' + wsWhy(i, mk) + '</div>' + (mk.charAt(0) === '?' && RW.alts[i] ? '<div class="wsR"><button class="on" data-a="rt">Qayta yechish</button></div>' : '') + '</div>';
+      if (base.length > 2 && !PL && !AU.run) {
+        if (me && me.ready) o += L.length ? '<div class="wsR"><button data-a="rvp">‹ Oldingi lahza</button><button class="go" data-a="rvn">Keyingi lahza' + (ps >= 0 ? ' ' + (ps + 1) + '/' + L.length : ' · ' + L.length + ' ta') + ' ›</button></div>' : '<div class="wsM">Partiya silliq o‘tgan, muhim lahza topilmadi.</div>';
+        else o += '<div class="wsR"><button class="go" data-a="rvgo"' + (me && !me.error ? ' disabled' : '') + '>' + (me && !me.error ? 'Dragon partiyani ko‘ryapti' + (me.total ? ' · ' + Math.round(me.done * 100 / me.total) + '%' : '…') : 'Muhim lahzalarni topish') + '</button></div>' + (me && me.error ? '<div class="wsM">' + wsEsc(me.error) + '</div>' : '');
+      }
+      var P = PVC[k], e = EV[k];
+      if (en && !over) o += '<div class="wsQ"><div class="sm"><button data-a="tog:arrow" class="' + (S.arrow ? 'on' : '') + '">Strelka</button><button data-a="engp" aria-label="Dvigatel sozlamalari">⚙️</button></div><span style="color:#b9b5ec;font-size:12.5px">🐉 Dragon' + (e && e.d ? ' · chuqurlik ' + e.d : '') + '</span>' + (P && P.ws ? P.ws.map(function (q) { return '<p><b>' + (q.ev != null && Math.abs(q.ev) >= 9.9 ? 'yutuq' : evFmt(q.ev)) + '</b> ' + wsLine(q.pv, h.t) + '</p>'; }).join('') : FAIL[k] ? '<p>Baho olinmadi</p>' : '<p>Hisoblanmoqda…</p>') + '</div>';
+      if (me && me.ready) o += wsGraph(base) + wsTable(base); else if (base.length < 3 && !PL && !AU.run) o += '<div class="wsM">Doskada yuring, ☰ bo‘limida PDN qo‘ying yoki 🐉 bo‘limidan partiya oching.</div>';
+      return o;
+    }
+    function wsGraph(H) {
+      var n = H.length - 1, y = function (i) { var v = RW.ev[i] && RW.ev[i].ev; return (22 - Math.max(-5, Math.min(5, v || 0)) * 4).toFixed(1); }, p = [], hit = ''; for (var i = 0; i <= n; i++) { p.push((i / n * 360).toFixed(1) + ',' + y(i)); hit += '<rect' + (VR ? '' : ' data-g="' + i + '"') + ' x="' + ((i - .5) / n * 360).toFixed(1) + '" y="0" width="' + (360 / n).toFixed(1) + '" height="44" fill="transparent"/>'; }
+      return '<svg class="wsG" viewBox="0 0 360 44" preserveAspectRatio="none"><path d="M0,44 L' + p.join(' L') + ' L360,44Z" fill="#e8e8e8"/><path d="M0 22H360" stroke="#888" stroke-width=".6"/><path d="M' + ((VR ? VR.at : cur) / n * 360).toFixed(1) + ' 0V44" stroke="#7c6cf0" stroke-width="2"/>' + hit + '</svg>';
+    }
+    function wsTable(H) {
+      var K = ['!!', '!', '?!', '?', '??'], row = function (t, nm) {
+        var a = 0, c = 0, q = {}; for (var i = 0; i < H.length - 1; i++) { if (H[i].t !== t) continue; var A = RW.ev[i].ev, B = RW.ev[i + 1].ev, m = RW.mk[i]; if (m) q[m] = (q[m] || 0) + 1; if (A == null || B == null) continue; var l = Math.max(0, t * (wc(A) - wc(B))) * 100; a += Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * l) - 3.1669)); c++; }
+        return '<tr><td>' + (t > 0 ? '⚪ ' : '⚫ ') + wsEsc(nm) + '</td>' + K.map(function (k) { return '<td>' + (q[k] || 0) + '</td>'; }).join('') + '<td style="font-weight:700">' + (c ? Math.round(a / c) + '%' : '–') + '</td></tr>'; }, N = GI || ov.dwMatch || {};
+      return '<table class="wsA"><tr><td></td>' + K.map(function (k) { return '<td><span class="' + WK[k] + '">' + k + '</span></td>'; }).join('') + '<td style="color:#b9b5ec">aniqlik</td></tr>' + row(1, N.white || 'Oq') + row(-1, N.black || 'Qora') + '</table>';
+    }
+    function wsAfter() {
+      var q = ov.querySelector('.wsL .on'); if (q) q.parentNode.scrollLeft = q.offsetLeft - q.parentNode.clientWidth / 2 + q.offsetWidth / 2; else if (hist.length > 1 && cur) { q = ov.querySelector('.wsL'); if (q) q.scrollLeft = 1e5; }
+      var cpy = function (id, f) { var el = ov.querySelector(id); if (el) el.onclick = function () { try { navigator.clipboard.writeText(f()); } catch (e) {} el.lastChild.textContent = 'Nusxalandi'; }; }; cpy('#wsCF', function () { return fenOf(hist[cur]); }); cpy('#wsCP', pdnOf);
+    }
+    ov.wsStatus = function (t) { ov.wsEng = t; var el = ov.querySelector('#wsEng'); if (el) el.textContent = t; };
     function draw() {
       var st = ov.scrollTop, h = hist[cur], k = kf(h), e = EV[k], ed = panel === 'edit';
       var _pf = pvFirst(PVC[k]); if (_pf && e && e.best) e = Object.assign({}, e, { best: _pf }); PVREDRAW = draw;
-      var B = ed ? E.b : h.b, ms = ed ? [] : legal(h.b, h.t), over = !ed && !ms.length;
+      var nb0 = RT && RT.nb, B = ed ? E.b : nb0 ? nb0.b : h.b, ms = ed ? [] : legal(h.b, h.t), over = !ed && !ms.length;
       var en = !weekly && S.engine && !PL && !ed;
       var x = en ? evOf(cur) : null, pc = 50 + Math.max(-5, Math.min(5, x == null ? 0 : x)) * 10, s = '';
       var bst = 'border:0;border-radius:14px;padding:12px 16px;background:#6b5cf0;color:#fff;font-size:20px';
       var sm = 'border:0;border-radius:12px;padding:10px 12px;background:#262b66;color:#fff;font-size:14px;margin:3px';
-      s += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-4px 0 6px"><b style="white-space:nowrap">' + (weekly?'Haftaning eng chiroyli o‘yini':g && g.workshop ? '🐉 Dragon ustaxonasi' : '🔬 Tahlil') + '</b><span id="bdInfo" style="flex:1;font-size:13px;opacity:.9;text-align:center;line-height:1.3">@@INFO@@</span><button id="bdX" style="border:0;border-radius:10px;padding:6px 12px;background:#262b66;color:#fff;font-size:16px">⬅️</button></div>';
+      if (WS) s += wsHead(); else s += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-4px 0 6px"><b style="white-space:nowrap">' + (weekly?'Haftaning eng chiroyli o‘yini':g && g.workshop ? '🐉 Dragon ustaxonasi' : '🔬 Tahlil') + '</b><span id="bdInfo" style="flex:1;font-size:13px;opacity:.9;text-align:center;line-height:1.3">@@INFO@@</span><button id="bdX" style="border:0;border-radius:10px;padding:6px 12px;background:#262b66;color:#fff;font-size:16px">⬅️</button></div>';
       if (BAD) s += '<div style="font-size:13px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:#5a1d1d;color:#ffd0d0">⚠️ Bu o‘yin boshqa pozitsiyadan (masalan IDF 780) boshlangan, lekin u arxivga saqlanmagan (eski o‘yin). Faqat ' + (BAD - 1) + ' ta yurish ko‘rsatildi.</div>';
       if(weekly)s+=wPlayer(flip?1:-1);
       else if (GI && GI.title) s += '<div style="font-size:14px;margin-bottom:6px">' + String(GI.title).replace(/</g, '&lt;') + '</div>';
+      else if (GI && WS) s += wsNames();
       else if (GI) s += '<div style="font-size:14px;margin-bottom:6px">⚪ ' + String(GI.white || '') .replace(/</g, '&lt;') + ' — ⚫ ' + String(GI.black || '').replace(/</g, '&lt;') + '<br><span style="opacity:.8">' + (GI.live ? 'Jonli o‘yin · hozirgi pozitsiyadan' : GI.winner === 'white' ? '🏆 Oq yutdi' : GI.winner === 'black' ? '🏆 Qora yutdi' : '🤝 Durang') + '</span></div>';
       var GS = gameSkin();
       function dwPlayer(side){return '<div data-dw-side="'+side+'" style="display:flex;align-items:center;justify-content:space-between;padding:8px 4px;font-size:16px;font-weight:700"><span>'+ (side===1?'⚪ ':'⚫ ')+String(side===1?ov.dwMatch.white:ov.dwMatch.black).replace(/[<>&]/g,'')+'</span><span data-dw-clock="'+side+'" style="font-size:23px;font-variant-numeric:tabular-nums">'+dwClockText(ov.dwMatch,side,Date.now())+'</span></div>';}
       if(g&&g.workshop&&ov.dwMatch) s+=dwPlayer(flip?1:-1);
-      s += '<div style="position:relative;width:min(calc(100% + 24px),520px);margin-left:calc((100% - min(calc(100% + 24px),520px)) / 2);box-sizing:border-box"><div id="spBdB" data-th="' + GS.th + '" data-ps="' + GS.ps + '" style="--pz:' + GS.pz + '%;--km:\'' + GS.km + '\';display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border:0!important;box-shadow:none!important">';
-      var lm = (!ed && h.m && S.alm !== false) ? [h.m.path[0], h.m.path[h.m.path.length - 1]] : [], rr, cc, r, c, p, hl, dot;
+      s += (WS ? wsBar(x) + '<div style="position:relative;flex:1;min-width:0;box-sizing:border-box">' : '<div style="position:relative;width:min(calc(100% + 24px),520px);margin-left:calc((100% - min(calc(100% + 24px),520px)) / 2);box-sizing:border-box">') + '<div id="spBdB" data-th="' + GS.th + '" data-ps="' + GS.ps + '" style="--pz:' + GS.pz + '%;--km:\'' + GS.km + '\';display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border:0!important;box-shadow:none!important">';
+      var lmm = nb0 ? nb0.m : h.m, lm = (!ed && lmm && S.alm !== false) ? [lmm.path[0], lmm.path[lmm.path.length - 1]] : [], wm = WS && !ed && !RT && cur ? mark(cur - 1) : '', we = wm && h.m.path[h.m.path.length - 1], rr, cc, r, c, p, hl, dot;
       for (rr = 0; rr < 8; rr++) for (cc = 0; cc < 8; cc++) {
         r = flip ? 7 - rr : rr; c = flip ? 7 - cc : cc; p = B[r][c];
         hl = ''; dot = false;
@@ -1113,6 +1245,7 @@
         s += '<div data-r="' + r + '" data-c="' + c + '" class="sq ' + ((r + c) % 2 ? 'd' : 'l') + (isLm ? ' lm' : '') + '" style="' + (GS.rc ? 'background:' + ((r + c) % 2 ? GS.rc[1] : GS.rc[0]) + ';' : '') + hl + 'position:relative;display:flex;align-items:center;justify-content:center">';
         if (cc === 0) s += '<span style="position:absolute;top:1px;left:3px;font:700 10px Arial;pointer-events:none;color:' + ((r + c) % 2 ? '#f0d9cf' : '#9a5a4c') + ';opacity:.9;z-index:2">' + (8 - r) + '</span>';
         if (rr === 7) s += '<span style="position:absolute;bottom:0;right:3px;font:700 10px Arial;pointer-events:none;color:' + ((r + c) % 2 ? '#f0d9cf' : '#9a5a4c') + ';opacity:.9;z-index:2">' + 'abcdefgh'[c] + '</span>';
+        if (wm && we[0] === r && we[1] === c) s += '<span class="wsBg ' + WK[wm] + '" style="' + (cc === 7 ? 'right:1px;' : '') + (rr === 0 ? 'top:1px' : '') + '">' + wm + '</span>';
         if (p) s += gamePc(p);
         else if (dot) s += '<div style="width:30%;height:30%;border-radius:50%;background:#4ade80;opacity:.8"></div>';
         s += '</div>';
@@ -1120,17 +1253,18 @@
       s += '</div>';
       if (panel === 'book' && !ed && S.bka) s += bkArrows(h, flip);
       if (!weekly && window.__isAdmin && !ed && !over && !BK.D[kf(h) + '|rep']) bkLoad(h, 'rep', true);
-      var RPA = !weekly && window.__isAdmin && !ed && !over ? repArrows(h) : '';
+      var RPA = !weekly && window.__isAdmin && !ed && !over && (!WS || (panel === 'book' && !RT)) ? repArrows(h) : '';
       if (RPA) s += RPA;
-      else if (en && S.aa !== false && !over && !ed) s += altArrows(PVC[k], flip);
+      else if (en && S.aa !== false && !over && !ed && !RT) s += altArrows(PVC[k], flip);
       if (!weekly && !ed) s += shapesSvg(k, flip);
-      if (en && S.arrow && e && e.best && !over && !RPA) {
+      if (en && S.arrow && e && e.best && !over && !RPA && !RT) {
+        var AC = WS ? '#6c5ce7' : '#3fb950';
         var f = e.best.from, t2 = e.best.to;
         var x1 = (flip ? 7 - f[1] : f[1]) + .5, y1 = (flip ? 7 - f[0] : f[0]) + .5, x2 = (flip ? 7 - t2[1] : t2[1]) + .5, y2 = (flip ? 7 - t2[0] : t2[0]) + .5;
         var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy) || 1; x2 -= dx / L * .3; y2 -= dy / L * .3;
-        s += '<svg viewBox="0 0 8 8" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"><defs><marker id="bdAh" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="#3fb950"/></marker></defs><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#3fb950" stroke-width=".15" stroke-linecap="round" opacity=".8" marker-end="url(#bdAh)"/></svg>';
+        s += '<svg viewBox="0 0 8 8" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"><defs><marker id="bdAh" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="' + AC + '"/></marker></defs><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + AC + '" stroke-width=".15" stroke-linecap="round" opacity=".8" marker-end="url(#bdAh)"/></svg>';
       }
-      s += '</div>';
+      s += WS ? '</div></div>' : '</div>';
       if(weekly){
         s+=wPlayer(flip?-1:1);
         s=s.replace('@@INFO@@','');
@@ -1153,16 +1287,18 @@
         if (over) info = '🏁 O‘yin tugadi: ' + (h.t > 0 ? '⚫ Qora' : '⚪ Oq') + ' yutdi';
         else if (PL) info += PL.err ? 'Dvigatel javob bermadi <button data-a="retry" style="border:0;border-radius:10px;padding:6px 10px;background:#2e9d6b;color:#fff">Qayta</button>' : PL.th ? '⏳ Dragon o‘ylayapti...' : (h.t === PL.me ? 'Sizning yurishingiz' : '');
         else if (!S.engine) info += 'Dvigatel o‘chiq';
-        else if (e && e.best) info += (e.bk ? '📖 Kitob: <b>' + sq(e.bk.from >> 3, e.bk.from & 7) + '-' + sq(e.bk.to >> 3, e.bk.to & 7) + '</b> · ' : '') + repTop(h) + '🐉 Dragon: <b>' + sq(e.best.from[0], e.best.from[1]) + ((e.best.cap !== undefined ? e.best.cap : (ms[0] && ms[0].caps.length)) ? ':' : '-') + sq(e.best.to[0], e.best.to[1]) + '</b>';
+        else if (e && e.best) info += (WS ? wsBook(h) : e.bk ? '📖 Kitob: <b>' + sq(e.bk.from >> 3, e.bk.from & 7) + '-' + sq(e.bk.to >> 3, e.bk.to & 7) + '</b> · ' : '') + repTop(h) + '🐉 Dragon: <b>' + sq(e.best.from[0], e.best.from[1]) + ((e.best.cap !== undefined ? e.best.cap : (ms[0] && ms[0].caps.length)) ? ':' : '-') + sq(e.best.to[0], e.best.to[1]) + '</b>';
         else if (busyK[k]) info += '⏳ Dvigatel o‘ylayapti...';
         else if (FAIL[k]) info += 'Baho olinmadi <button data-a="eng" style="display:none"></button><button id="bdRt" style="border:0;border-radius:10px;padding:6px 10px;background:#2e9d6b;color:#fff">Qayta</button>';
       }
       s = s.replace('@@INFO@@', info);
       var nb = 'flex:1;border:0;border-radius:6px;padding:9px 0;background:rgba(255,255,255,.09);color:#e6e6e6;font-size:18px';
-      s += '<div style="display:flex;gap:4px;margin:4px -8px 0"><button id="bd0" style="' + nb + '">⏮</button><button id="bd1" style="' + nb + '">‹</button><button id="bd2" style="' + nb + '">›</button><button id="bd3" style="' + nb + '">⏭</button></div>';
+      if (WS) s += wsNav(x, en); else s += '<div style="display:flex;gap:4px;margin:4px -8px 0"><button id="bd0" style="' + nb + '">⏮</button><button id="bd1" style="' + nb + '">‹</button><button id="bd2" style="' + nb + '">›</button><button id="bd3" style="' + nb + '">⏭</button></div>';
       var tg = '<span data-a="eng" style="display:inline-block;width:46px;height:26px;border-radius:13px;background:' + (S.engine ? (panel === 'engp' ? '#2c4a1c' : '#6aa22a') : '#555') + ';position:relative;vertical-align:middle"><span style="position:absolute;top:3px;' + (S.engine ? 'right:3px' : 'left:3px') + ';width:20px;height:20px;border-radius:50%;background:#fff"></span></span>';
-      s += '<div style="display:flex;gap:4px;margin:6px -8px 0"><div data-a="engp" style="cursor:pointer;flex:1;background:' + (panel === 'engp' ? '#6aa22a' : '#2c4a1c') + ';border-radius:10px 10px 0 0;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">' + tg + '<span style="font-size:15px;opacity:.75">⚙️</span><b style="font-size:22px">' + (en ? evFmt(x) : '–') + '</b></div><div data-a="book" style="flex:1;background:' + (panel === 'book' ? '#6aa22a' : '#1d1f3a') + ';border-radius:10px 10px 0 0;padding:8px;font-size:20px;cursor:pointer;text-align:center">📖</div><div data-a="menu" style="flex:1;background:' + (panel && panel !== 'book' && panel !== 'engp' ? '#6aa22a' : '#1d1f3a') + ';border-radius:10px 10px 0 0;padding:8px;font-size:20px;cursor:pointer;text-align:center">☰</div></div>';
-      if (panel) {
+      if (!WS) s += '<div style="display:flex;gap:4px;margin:6px -8px 0"><div data-a="engp" style="cursor:pointer;flex:1;background:' + (panel === 'engp' ? '#6aa22a' : '#2c4a1c') + ';border-radius:10px 10px 0 0;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">' + tg + '<span style="font-size:15px;opacity:.75">⚙️</span><b style="font-size:22px">' + (en ? evFmt(x) : '–') + '</b></div><div data-a="book" style="flex:1;background:' + (panel === 'book' ? '#6aa22a' : '#1d1f3a') + ';border-radius:10px 10px 0 0;padding:8px;font-size:20px;cursor:pointer;text-align:center">📖</div><div data-a="menu" style="flex:1;background:' + (panel && panel !== 'book' && panel !== 'engp' ? '#6aa22a' : '#1d1f3a') + ';border-radius:10px 10px 0 0;padding:8px;font-size:20px;cursor:pointer;text-align:center">☰</div></div>';
+      if (WS) s += wsState();
+      if (WS && (panel === 'menu' || panel === 'dr')) s += wsMenu();
+      else if (panel) {
         s += '<div style="background:#2a3b22;border-radius:0 0 10px 10px;padding:10px;margin:0 -8px;text-align:left">';
         var mi = function (a, ic, tx) { return '<div data-a="' + a + '" style="display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer;font-size:15px"><span style="font-size:24px;width:32px;text-align:center">' + ic + '</span>' + tx + '</div>'; };
         if (panel === 'book') s += bookHtml();
@@ -1223,8 +1359,10 @@
         }
         s += '</div>';
       }
+      if (WS) { if (!panel && !RT) s += wsMain(h, k, en, over); s += (AU.run && panel !== 'auto' ? '<div class="wsR"><button data-a="auoff" class="st">To‘xtatish</button></div>' : '') + (PL ? '<div class="wsR"><button data-a="stop" class="st">Mashqni to‘xtatish</button></div>' : '') + (FP.msg ? '<div class="wsM">' + FP.msg + '</div>' : '') + '</div>'; s = wsPaint(s); }
+      else {
+      if (VR) s += '<div style="display:flex;align-items:center;gap:8px;margin:6px -8px 0;padding:7px 10px;border-radius:10px;background:#1d1f3a;font-size:14px"><span style="flex:1;text-align:left"><b>Variant</b> · partiya saqlanib turibdi</span><button data-a="vrx" style="border:0;border-radius:10px;padding:8px 12px;background:#6b5cf0;color:#fff">Partiyaga qaytish</button></div>';
       if (en && e && e.best && !over) s += '<div style="margin:0 -8px">' + pvHtml(h) + '</div>';
-      if (g && g.workshop) s += '<div id="dwSlot"></div>';
       if (!ed && !PL) s += '<button id="bdReel" type="button" style="border:1px solid #655681;border-radius:10px;background:#292343;color:#f0e2ff;font-size:14px;font-weight:700;padding:10px;margin:8px 0 0;width:100%;box-sizing:border-box">🎬 Reels yaratish</button>' + fpHtml();
       if (AU.run && panel !== 'auto') s += '<div style="margin-top:8px">🤖 ' + Math.ceil(cur / 2) + '-yurish… <button data-a="auoff" style="' + sm + ';background:#8a2b3a">⏸ To‘xtatish</button></div>';
       if (PL) s += '<div style="margin-top:8px"><button data-a="stop" style="' + sm + ';background:#8a2b3a">⏹ Mashqni to‘xtatish</button></div>';
@@ -1237,14 +1375,13 @@
         s += '<span data-g="' + (i + 1) + '" style="display:inline-block;padding:2px 8px;margin:2px;border-radius:8px;background:' + (cur === i + 1 ? '#6b5cf0' : '#262b66') + ';color:' + bad + '">' + hist[i + 1].n + mk + ((S.engine && !PL) ? ' <small style="opacity:.7;color:#fff">' + evFmt(evOf(i + 1)) + '</small>' : '') + (kd ? ' <small style="color:#ffb347">🦍' + kd + '</small>' : '') + '</span>';
       }
       s += '</div>';
-      var dragonPanel = g && g.workshop ? ov.querySelector('#dwRoot') : null;
-      var dpAct = dragonPanel && dragonPanel.contains(document.activeElement) ? document.activeElement : null;   // yozilayotgan katak qayta chizishda uzilmasin
-      if (dragonPanel) dragonPanel.remove();
+      }
+      var fi = document.getElementById('fpIn'), fv = fi ? fi.value : '', ff = fi && document.activeElement === fi;   // qayta chizishda yozilayotgan matn yo'qolmasin
       ov.innerHTML = s;
-      if (dragonPanel) (ov.querySelector('#dwSlot') || ov).appendChild(dragonPanel);
-      if (dpAct) try { dpAct.focus({ preventScroll: true }); } catch (e) {}
+      if (fv || ff) { fi = document.getElementById('fpIn'); if (fi) { fi.value = fv; if (ff) fi.focus({ preventScroll: true }); } }
+      if (WS) wsAfter();
       function on(id, f) { var el = ov.querySelector(id); if (el) el.onclick = f; }
-      on('#bdX', function () { ov.remove(); if (g && g.onClose) try { g.onClose(); } catch (e) {} });
+      on('#bdX', function () { ov.remove(); if (WS && RW && !RW.ready) wsPost('review', { cancel: 1 }).catch(function () {}); if (g && g.onClose) try { g.onClose(); } catch (e) {} });
       on('#bd0', function () { go(0); }); on('#bd1', function () { go(cur - 1); });
       on('#bd2', function () { go(cur + 1); }); on('#bd3', function () { go(hist.length - 1); });
       on('#bdA', runAll); on('#bdFull', fullAna); on('#bdReel', analysisReel);
@@ -1253,7 +1390,7 @@
       Array.prototype.forEach.call(ov.querySelectorAll('[data-a]'), function (el) { el.onclick = function (ev) { if (ev) ev.stopPropagation(); act(el.getAttribute('data-a')); }; });
       Array.prototype.forEach.call(ov.querySelectorAll('[data-rg]'), function (el) { el.oninput = function () { var o = el.nextElementSibling; if (o) o.textContent = rgTxt(el.getAttribute('data-rg'), +el.value); }; el.onchange = function () { rgSet(el.getAttribute('data-rg'), +el.value); }; });
       on('#fpCopyF', function () { cpTxt(fenOf(hist[cur]), '#fpCopyF'); }); on('#fpCopyP', function () { cpTxt(pdnOf(), '#fpCopyP'); });
-      on('#fpLoad', function () { var ta = document.getElementById('fpIn'); fpLoad(ta ? ta.value : ''); });
+      on('#fpLoad', function () { var ta = document.getElementById('fpIn'), v = ta ? ta.value : ''; if (ta) ta.value = ''; fpLoad(v); });
       Array.prototype.forEach.call(ov.querySelectorAll('[data-r]'), function (el) { el.onclick = function () { if (DR.on && panel !== 'edit') drClick(+el.getAttribute('data-r'), +el.getAttribute('data-c')); else click(+el.getAttribute('data-r'), +el.getAttribute('data-c')); }; });
       Array.prototype.forEach.call(ov.querySelectorAll('[data-g]'), function (el) { el.onclick = function () { go(+el.getAttribute('data-g')); }; });
       ov.scrollTop = st;

@@ -15,13 +15,13 @@ function initData(id) { const o = { auth_date: String(Math.floor(Date.now() / 10
     await p.addInitScript(([i]) => { try { localStorage.setItem('spLang', 'uz'); } catch (e) {} if (i) window.Telegram = { WebApp: { initData: i, initDataUnsafe: { user: { id: 777, first_name: 'Admin' } }, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, isVersionAtLeast: () => false, platform: 'android', version: '6.0', BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, MainButton: { show() {}, hide() {}, onClick() {}, offClick() {}, setText() {} } } }; }, [ini]);
     await x.route(u => u.hostname !== '127.0.0.1', r => r.abort()); await p.goto(U, { waitUntil: 'domcontentloaded' }); await p.waitForSelector('#nvDuo', { timeout: 30000 }); await wait(2500); return p;
   }
-  const lab = async p => { await p.waitForSelector('#spBd [data-a=menu]'); await p.click('#spBd [data-a=menu]'); await p.click('#spBd [data-a=dragonlab]'); await p.waitForSelector('#dwRoot [data-tab=lid]'); };
+  const lab = async p => { await p.waitForSelector('#spBd [data-a=wsdr]'); await p.click('#spBd [data-a=wsdr]'); await p.click('#spBd [data-a="dw:lid"]'); };
   const shot = (p, n) => p.screenshot({ path: OUT + '/ld-' + n + '.png' });
   try {
     const fan = await user('F'); assert.equal(await fan.locator('#ldCard').count(), 0, 'match yo‘q — karta yo‘q'); await shot(fan, '1-bosh-oldin');
     const a = await user('A', initData(777));
     await a.evaluate(() => { const s = document.createElement('script'); s.src = '/dragonworkshop.js'; s.onload = () => window.spDragonWorkshopOpen(); document.head.appendChild(s); });
-    await lab(a); await a.click('#dwRoot [data-tab=lid]'); await a.waitForSelector('#ldTok');
+    await lab(a); await a.waitForSelector('#ldTok');
     await a.fill('#ldTok', 'lip_togrikalit123'); await a.click('#ldP [data-la=tok]'); await a.waitForSelector('#ldP .ok', { timeout: 15000 });
     assert(!(await a.innerHTML('#ldP')).includes('lip_'));
     await a.click('#ldP [data-ln="2"]'); assert.match(await a.innerText('#ldInf'), /1 ta tasodifiy pozitsiya = 2 o‘yin/);
@@ -40,7 +40,7 @@ function initData(id) { const o = { auth_date: String(Math.floor(Date.now() / 10
     const n = await F.locator('#rcBoard .cell .piece').count(); assert(n > 4); const sig = () => F.locator('#rcBoard .cell').evaluateAll(L => L.map(e => e.querySelector('.piece') ? 1 : 0).join('')); const s0 = await sig(); await wait(5000); assert.notEqual(await sig(), s0, 'doska jonli yuradi');
     await a.click('#ldP [data-la=live]'); await a.frameLocator('#rcFrameOv iframe').locator('#rcBoard .cell .piece').first().waitFor({ timeout: 15000 }); await wait(1200); await shot(a, '8-admin-xona');
     const st = await (await fetch(U + 'api/ld/adm/state')).status; assert.equal(st, 403);
-    const b = await user('A2', initData(777)); await b.evaluate(() => { const s = document.createElement('script'); s.src = '/dragonworkshop.js'; s.onload = () => window.spDragonWorkshopOpen(); document.head.appendChild(s); }); await lab(b); await b.click('#dwRoot [data-tab=lid]');
+    const b = await user('A2', initData(777)); await b.evaluate(() => { const s = document.createElement('script'); s.src = '/dragonworkshop.js'; s.onload = () => window.spDragonWorkshopOpen(); document.head.appendChild(s); }); await lab(b); 
     await b.waitForSelector('#ldP .ar[data-lg]:not([data-lg=""])', { timeout: 90000 }); await b.locator('#ldP .ar[data-lg]').first().scrollIntoViewIfNeeded(); await shot(b, '9-royxat'); await b.locator('#ldP .ar[data-lg]').first().click(); await wait(2500); await shot(b, '10-arxiv');
     await b.evaluate(() => { const x = document.getElementById('bdX'); if (x) x.click(); });
     assert.deepEqual(S.log, []); assert.deepEqual(errors, []); console.log('OK');

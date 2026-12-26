@@ -565,7 +565,42 @@ function playGame(id) {
       try { if (HOOK.state) HOOK.state(G, o); } catch (e) { log('efir', e.message); }
       if (o.status && o.status !== 'started' && o.status !== 'created') onEnd(o); else think(o);
     }
-  }, () => { delete ST.games[id]; });
+  }, async code => {
+    // Lidraughts vaqt, taslim va durangda yakuniy holatni yubormaydi — oqimni shunchaki yopadi. Natijani o'zimiz so'raymiz.
+    if (!G.done && TOKEN) {
+      for (let i = 0; i < 8 && !G.done; i++) {
+        await sleep(i ? 2500 : 400);
+        const g = await fetchGame(id); if (!g) continue;
+        if (/^(started|created)$/.test(g.status)) { if (i < 1) continue; break; }   // o'yin davom etyapti: oqim uzilgan, qaytadan ulanamiz
+        onEnd({ status: g.status, winner: g.winner, moves: g.tokens != null ? g.tokens : (G.last && G.last.moves) || '' });
+      }
+    }
+    delete ST.games[id];
+    if (!G.done && TOKEN && code !== 404) setTimeout(resume, 1500);
+  });
+}
+// bitta o'yin: { id, status, winner, white, black, we, be, fen, tc, at, tokens } — tokens: bot oqimidagi ko'rinish ("2218 1015 ...")
+async function fetchGame(id) {
+  const x = await get('/api/game/' + id + '?with_moves=1'), j = x.j; if (x.s !== 200 || !j || !j.status) return null;
+  const P = j.players || {}, side = k => { const p = P[k] || {}; return { id: String(p.userId || (p.user && (p.user.id || p.user.name)) || '').toLowerCase(), r: +p.rating || 0 }; }, w = side('white'), b = side('black'), ck = j.clock || {};
+  return { id, status: String(j.status), winner: j.winner || null, white: w.id, black: b.id, we: w.r, be: b.r, fen: j.initialFen || 'startpos', tc: Math.round((ck.initial || 0) / 6) / 10 + '+' + (ck.increment || 0), at: +j.lastMoveAt || +j.createdAt || 0, variant: j.variant, tokens: typeof j.moves === 'string' ? tokensOf(j.initialFen, j.moves) : null };
+}
+// "22-18 18x9" (raqamli) yoki "c3-d4" → oqim tokenlari; qoidaga to'g'ri kelmasa — null
+function tokensOf(fen, moves) {
+  const { board, side } = parseFen(fen), out = []; let b = board, s = side;
+  for (const t of String(moves || '').trim().split(/\s+/).filter(Boolean)) {
+    const p = t.split(/[-x:]/).map(q => /^\d+$/.test(q) ? locToRC(+q) : /^[a-h][1-8]$/.test(q) ? sqA(q) : null); if (p.length < 2 || p.some(q => !q)) return null;
+    const f = p[0], e = p[p.length - 1], m = R.getAllMoves(b, s).find(q => q.from[0] === f[0] && q.from[1] === f[1] && q.to[0] === e[0] && q.to[1] === e[1]); if (!m) return null;
+    const pts = [m.from].concat(m.path && m.path.length ? m.path : [m.to]);
+    for (let i = 1; i < pts.length; i++) out.push(two(rcToLoc(pts[i - 1][0], pts[i - 1][1])) + two(rcToLoc(pts[i][0], pts[i][1])));
+    b = R.applyMove(b, m); s = s === R.WHITE ? R.BLACK : R.WHITE;
+  }
+  return out.join(' ');
+}
+// berilgan vaqtdan keyingi o'yinlarimiz id lari
+async function idsSince(since) {
+  const t = await fetchText('/api/games/user/' + encodeURIComponent(ST.name || ST.me) + '?since=' + since + '&max=200', 90000); if (!t) return null;
+  return [...new Set([...String(t).matchAll(/"id":"(\w{8})"|\[Site "[^"]*\/(\w{8})[^"]*"\]/g)].map(m => m[1] || m[2]))];
 }
 
 // ---------- hodisalar va chaqiruvlar
@@ -684,4 +719,4 @@ async function setToken(t) {
 }
 async function online(name) { const x = await get('/api/users/status?ids=' + encodeURIComponent(name)); return x.s === 200 && Array.isArray(x.j) ? x.j.some(u => u.online && String(u.id || u.name).toLowerCase() === String(name).toLowerCase()) : null; }
 start();
-module.exports = { HOOK, setToken, online, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.keys(ST.games).length, status, challenge, importOld, _t: { kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };
+module.exports = { HOOK, setToken, online, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.keys(ST.games).length, status, challenge, importOld, fetchGame, idsSince, _t: { tokensOf, kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };

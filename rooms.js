@@ -455,7 +455,7 @@ function createRooms({ send, clients, onFinish }) {
       if (room.moves.length && room.reason !== 'abort') try {
         const A = require('./gamearchive'), g = { id: room.id, at: Date.now(), w: room.white.name, b: room.black.name, wu: room.white.uid, bu: room.black.uid, we: room.relay.we, be: room.relay.be, win: winner || null, why: room.reason || '', tc: room.tc,
           o: room.opening && room.opening.board ? String(room.opening.board) : undefined, f: room.opening && room.opening.side === 'b' ? 'black' : undefined, m: room.moves.map(m => [m.from.r, m.from.c, m.to.r, m.to.c, (m.captures || []).map(x => [x.r, x.c])]) };
-        if (!room.relay.priv && A.record(g)) room.archiveKey = A.entryOf(g).key;
+        if (A.record(g)) room.archiveKey = A.entryOf(g).key;
       } catch (e) { console.log('[efir] arxiv:', e.message); }
       broadcast(room, { type: "roomFinished", roomId: room.id, winner, reason: room.reason, clock: room.clock, text: room.drawText || undefined });
       return;
@@ -1534,6 +1534,10 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     if (clk && !room.finished) { for (const c2 of ['white', 'black']) room.clock[c2] = Math.max(1, clk[c2]); room.turnStartedAt = Date.now(); }
     return room;
   }
+  function relayStale(now) {   // Lidraughts oqimi uzilib qolgan efir: ikkala soat ham tugab bo'lgan bo'lsa, xona ro'yxatda osilib turmaydi
+    for (const r of rooms.values()) if (r.relay && !r.finished && now - (r.lastActive || 0) > Math.max(r.clock.white || 0, r.clock.black || 0) + 120000) { console.log('[efir] eskirgan xona yopildi', r.id); finish(r, null, 'abort'); }
+  }
+  { const q = setInterval(() => { try { relayStale(Date.now()); } catch (e) { console.log('[efir]', e.message); } }, 30000); if (q.unref) q.unref(); }
   const relayEnd = (id, winner, reason) => { const room = rooms.get(id); if (!room || !room.relay || room.finished) return room || null; finish(room, winner, reason); return room; };
   function relayView(id) {   // bosh sahifa kartasi
     const r = rooms.get(id); if (!r || !r.relay) return null;
@@ -1562,7 +1566,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     const lm=room.moves&&room.moves[room.moves.length-1];
     return {bd:_bd64(room),clock:room.finished?{...room.clock}:currentClock(room),turn:room.turn,clockRunning:clockRunning(room),lastMove:lm&&lm.from&&lm.to?[lm.from.r*8+lm.from.c,lm.to.r*8+lm.to.c]:null,steps:room.moves?room.moves.length:0};
   }
-  return { relay, relayEnd, relayView, handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView, masterRoomSnapshots, restoreMasterRooms, pauseMaster };
+  return { relay, relayStale, relayEnd, relayView, handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView, masterRoomSnapshots, restoreMasterRooms, pauseMaster };
 }
 
 module.exports = { createRooms, verifyInitData };

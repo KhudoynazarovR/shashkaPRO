@@ -36,6 +36,7 @@ async function run(s,min,inc){
  let exact=candidates.filter(m=>!Number.isInteger(r.jumps)||m.caps.length===r.jumps);
  if(Array.isArray(r.path)&&r.path.length)exact=exact.filter(m=>same(m.path,r.path)||same([m.from,...m.path],r.path));
  if(Array.isArray(r.caps))exact=exact.filter(m=>same(m.caps,r.caps));
+ if(!exact.length&&r.book)exact=candidates.slice(0,1);   // kitob javobida urilgan donalar soni yozilmagan (0)
  const m=exact.length===1?exact[0]:null;
  if(!m){
  const d={at:Date.now(),game:g+1,ply,engine:name,side,board:b.slice(),reply:r,candidates:moves,clock:{...clock},a:s.a,b:s.b,done:s.done};
@@ -47,8 +48,22 @@ async function run(s,min,inc){
  }
  if(s.stop)break;
  s.turnAt=null;s.clock={...clock};s.done++;if(result==='draw')s.draws++;else if(result===s.a)s.wins++;else s.losses++;
- L.game({at:Date.now(),white,black,result,ply:s.ply,history:s.history,tc:s.tc});
+ const gm={at:Date.now(),white,black,result,ply:s.ply,history:s.history,tc:s.tc};L.game(gm);archive(gm);
  }
  s.running=false;s.turnAt=null;
 }
-module.exports={start,state:()=>state,stop:()=>{state.stop=true;return state;}};
+// Umumiy arxiv, «Botlar o‘yinlari»: har partiya yurishlari bilan
+const WHO={Dragon:['bot_dragon','DragonBOT'],'King Kong':['bot_kingkong','King Kong BOT'],KestoG:['bot_kestog','KestoG'],'Dragon (kitobsiz)':['bot_dragon','DragonBOT (kitobsiz)']};
+function gameOf(g){
+ const h=g.history||[],w=WHO[g.white],b=WHO[g.black];if(h.length<3||!w||!b||!h[0]||!Array.isArray(h[0].board))return null;
+ const start='bbbbbbbbbbbb........wwwwwwwwwwww',o=h[0].board.filter((p,i)=>((i>>3)+(i&7))%2).map(p=>({1:'w',2:'W','-1':'b','-2':'B'}[p]||'.')).join(''),rc=i=>[i>>3,i&7],m=[];
+ for(const x of h.slice(1)){let f=x.from;const P=x.path&&x.path.length?x.path:[x.to];for(let i=0;i<P.length;i++){m.push([...rc(f),...rc(P[i]),x.caps&&x.caps.length?[rc(x.caps[i])]:[]]);f=P[i];}}
+ return {id:'dgm_'+g.at,at:g.at,w:w[1],b:b[1],wu:w[0],bu:b[0],win:g.result==='draw'?'draw':g.result===g.white?'white':'black',why:g.result==='draw'?'draw':'finish',tc:g.tc,o:o===start?undefined:o,f:h[0].side===-1?'black':undefined,m};
+}
+function archive(g){try{const x=gameOf(g);if(x)require('./gamearchive').record(x);return !!x;}catch(e){console.log('[dvigatel match] arxiv:',e.message);return false;}}
+function backfill(){   // bugungi (Toshkent) saqlangan partiyalar; qayta yozilsa takrorlanmaydi
+ const st=require('./store');if(st.isReady&&!st.isReady())return setTimeout(backfill,3000).unref();
+ const t0=Math.floor((Date.now()+18e6)/864e5)*864e5-18e6;(L.db().games||[]).filter(g=>g.at>=t0).forEach(archive);
+}
+setTimeout(backfill,8000).unref();
+module.exports={gameOf,start,state:()=>state,stop:()=>{state.stop=true;return state;}};
