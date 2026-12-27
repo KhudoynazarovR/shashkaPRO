@@ -30,3 +30,7 @@ test('tuzoq jadvali: yurishlar qoidaga mos; yutgan yo‘l birinchi, natijasiz ur
   for (let i = 0; i < 60; i++) P.end('Adder', tr, 'd'); const a = t.idOf(KR.moves(ST, 1)[0]); P.keep('Adder', [[t.keyOf(s, 1), a]], 'd'); assert.equal(P.trap(s, 1, 'Adder'), null); assert.equal(t.idOf(P.choose(s, 1, 'Adder', [])), a);
   assert.equal(P.trap(s, 1, 'Begona'), null);
 });
+test('sarmat777 tuzog‘i: 1.c3-b4 f6-e5 2.g3-h4 e5-f4 3.e3:g5 h6:f4 4.b4-a5 b6-c5', () => {
+  const sq = x => (8 - +x[1]) * 8 + x.charCodeAt(0) - 97; let b = ST, s = 1;
+  for (const x of 'c3b4 f6e5 g3h4 e5f4 e3g5 h6f4 b4a5 b6c5 b2c3 c5b4 a3c5 d6b4 f2g3 e7d6 g3e5 d6f4 c3d4 b4a3 g1f2 f8e7 f2g3 e7d6 g3e5 d6f4 e1f2 d8e7 a1b2 g7f6'.split(' ')) { const M = KR.moves(b, s), m = M.find(m => m.from === sq(x) && m.to === sq(x.slice(2))); if (s < 0 && M.length > 1) assert.equal(t.idOf(P.choose(b, s, 'sarmat777', [])), t.idOf(m), x); b = m.board; s = -s; }
+});

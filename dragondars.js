@@ -2,11 +2,11 @@
 // dragondars.js — Dragon mag'lubiyatdan o'rganadi: yutqazilgan Lidraughts o'yinidagi o'z yurishlarini chuqur tahlil qilib, o'yinni boy bergan yurishni topadi
 // va to'g'risini eslab qoladi (dragonpath.js DARS, hamma raqibga). Match yoki turnir ketayotganda kutadi. Xotira kv `dgdars`.
 const KR = require('./kkrules'), DP = require('./dragonpath');
-const T = { quick: Number(process.env.DARS_QUICK || 3), deep: Number(process.env.DARS_DEEP || 20), tick: Number(process.env.DARS_TICK || 15000) };   // soniya, soniya, ms
+const T = { quick: Number(process.env.DARS_QUICK || 3), deep: Number(process.env.DARS_DEEP || 20), tick: Number(process.env.DARS_TICK || 15000), idle: 3e5 };   // soniya, soniya, ms
 const HOLD = -90, LOSS = 50, BACK = 8, MAXP = 40;   // baho Dragon tomonidan, 200 = dona: ushlab turiladigan holat, xato farqi, orqaga qadam, eski o'yinlar
 let Q = [], DONE = new Set(), loaded = false, busy = false, saveT = null, timer = null, now = null;
 const store = () => require('./store.js'), off = () => process.env.DRAGON_DARS === '0';
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { store().kvSet('dgdars', { L: [...DP._t.DARS], Q, D: [...DONE].slice(-1500) }).catch(() => {}); }, 300); if (saveT.unref) saveT.unref(); }
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { store().kvSet('dgdars', { L: [...DP._t.DARS].filter(x => !DP._t.MASHQ.has(x[0])), Q, D: [...DONE].slice(-1500) }).catch(() => {}); }, 300); if (saveT.unref) saveT.unref(); }
 async function load() {
   if (loaded) return true; const S = store(); if (S.isReady && !S.isReady()) return false;
   let v; try { v = await S.kvGet('dgdars'); } catch (e) { return false; }   // o'qilmasa — bo'sh xotira ustiga yozilmaydi
@@ -27,7 +27,7 @@ async function past(list) {   // arxivdagi eski mag'lubiyatlar, yangisidan boshl
     if (n >= MAXP) break; if (add(g.id, DP.traceOf(g.m, w ? 1 : -1, true, g.o, g.f), true)) n++;
   }
 }
-const free = () => { try { if (require('./ldmatch.js').view().m?.on || require('./lidraughts.js').playing()) return false; } catch (e) {} try { if (global.__tRunning && global.__tRunning()) return false; } catch (e) {} return require('./dragonai').isReady(); };
+const free = () => { try { const m = require('./ldmatch.js').view().m, g = m && m.games || []; if (require('./lidraughts.js').playing() || (m && m.on && Date.now() - Math.max(m.at || 0, g.length ? g[g.length - 1].at : 0) < T.idle)) return false; } catch (e) {} try { if (global.__tRunning && global.__tRunning()) return false; } catch (e) {} return require('./dragonai').isReady(); };
 async function ask(b, s, secs) {   // → { id, v }: eng yaxshi yurish va Dragon (s) tomonidan baho
   for (let i = 0; i < 400; i++) {
     while (!free()) await new Promise(r => { const t = setTimeout(r, T.tick); if (t.unref) t.unref(); });
@@ -52,12 +52,12 @@ async function tick() {
   if (busy || off() || !(await load()) || busy || !Q.length || !free()) return; busy = true;
   const x = Q[0]; now = x.id;
   try {
-    const r = await review(x.all); if (r) DP._t.DARS.set(r.k, [r.good, r.v, r.bad, r.was, x.id]);
+    const r = await review(x.all); if (r && !DP._t.MASHQ.has(r.k)) DP._t.DARS.set(r.k, [r.good, r.v, r.bad, r.was, x.id]);
     console.log('[dragondars]', x.id, r ? r.bad + ' (' + r.was + ') → ' + r.good + ' (' + r.v + ')' : 'xato topilmadi');
   } catch (e) { console.log('[dragondars]', x.id, e.message); }
   DONE.add(x.id); Q = Q.filter(y => y.id !== x.id); now = null; busy = false; save();
 }
 function kick() { if (timer) return; timer = setInterval(tick, T.tick); if (timer.unref) timer.unref(); }
-const stat = () => ({ saboq: DP._t.DARS.size, navbat: Q.length, tekshirildi: DONE.size });
+const stat = () => ({ saboq: DP._t.DARS.size - DP._t.MASHQ.size, mashq: DP._t.MASHQ.size, navbat: Q.length, tekshirildi: DONE.size });
 if (!off()) { const t = setTimeout(() => { load().then(() => { if (Q.length) kick(); }); }, 20000); if (t.unref) t.unref(); }
 module.exports = { add, past, review, stat, load, _t: { T, tick, get Q() { return Q; }, DONE } };

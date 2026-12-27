@@ -34,7 +34,8 @@ function trap(b, side, opp, trace) {
   const m = KR.moves(b, side).find(m => idOf(m) === x[0]); if (m && trace && !trace.some(z => z[0] === k)) trace.push([k, x[0]]); return m || null;
 }
 // Saboq (dragondars.js): mag'lubiyatdan keyin chuqur tahlilda topilgan to'g'ri yurish, hamma raqibga; holat → [to'g'ri, baho, xato]
-const DARS = new Map();
+const DARS = new Map(), MASHQ = new Set();   // MASHQ: engine/dragon2-mashq.json — o'yinda sinalgan yo'llar, saboq ularni almashtirmaydi
+try { for (const [k, id] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'engine', 'dragon2-mashq.json'), 'utf8')))) { DARS.set(k, [id, 0, '', 0, 'mashq']); MASHQ.add(k); } } catch (e) { console.log('[dragonpath]', e.message); }
 function dars(b, side) { const q = DARS.get(keyOf(b, side)); return (q && KR.moves(b, side).find(m => idOf(m) === q[0])) || null; }
 function choose(b, side, opp, trace) {   // tartib: yutgan yo'l, saboq, tuzoq, xavfsiz takror, teng yo'llar
   const k = keyOf(b, side), o = SAFE.get(low(opp)), q = o && o.get(k), s = safe(b, side, opp), x = DARS.get(k);
@@ -72,4 +73,4 @@ function seed(list) {   // arxivdagi Lidraughts o'yinlari (server qayta yonganda
 function init() {
   return seeded || (seeded = (async () => { const A = require('./gamearchive'); let next = null, all = []; for (let i = 0; i < 15; i++) { const p = await A.list('bots', '1', next || undefined); all = all.concat(p.list || []); next = p.next; if (!next) break; } try { require('./dragondars').past(all); } catch (e) {} console.log('[dragonpath] o‘yinlar:', seed(all), 'yo‘llar:', Object.keys(T).length); })().catch(e => { seeded = null; console.log('[dragonpath]', e.message); }));
 }
-module.exports = { choose, dars, traceOf, trap, pick, end, safe, note, keep, init, _t: { T, J, DARS, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
+module.exports = { choose, dars, traceOf, trap, pick, end, safe, note, keep, init, _t: { T, J, DARS, MASHQ, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
