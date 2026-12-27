@@ -10,7 +10,7 @@ function run(body) {
   const join=(u,id)=>{const c={id:u,ws:u};clients.set(u,c);api.handle(c,{type:'roomJoin',roomId:id,guestId:u,name:u});return c};
   const req=(p,b)=>new Promise(r=>M.http({method:b?'POST':'GET',headers:{'x-init-data':'a'}},null,p,{send:(x,s,j)=>r({s,j}),verifyInitData:()=>({id:'777'}),readBody:(q,n,cb)=>cb(JSON.stringify(b))}));
   const out={};try{${body}}catch(e){out.err=e.stack}console.log('NATIJA'+JSON.stringify(out));process.exit()})()`;
-  const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, timeout: 110000, maxBuffer: 1e8, env: { ...process.env, ADMIN_IDS: '777', DATABASE_URL: '', BOT_TOKEN: '', LDM_TICK: '150', LDM_WAIT: '700', LDM_BACK: '900', LDM_IMP: '600000', LDM_GAP: '5', ARCHIVE_DIR: path.join(D, 'a'), DB_FILE: path.join(D, 'p.json') } });
+  const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, timeout: 110000, maxBuffer: 1e8, env: { ...process.env, ADMIN_IDS: '777', DATABASE_URL: '', BOT_TOKEN: '', LDM_TICK: '150', LDM_WAIT: '700', LDM_BACK: '900', LDM_IMP: '600000', LDM_GAP: '5', LD_IDLE: '2500', ARCHIVE_DIR: path.join(D, 'a'), DB_FILE: path.join(D, 'p.json') } });
   const l = r.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')); assert(l, r.stdout.toString().slice(-1500) + r.stderr); fs.rmSync(D, { recursive: true, force: true }); const o = JSON.parse(l.slice(6)); o.efir = r.stdout.toString().split('\n').filter(x => x.includes('[efir]')); assert(!o.err, o.err + r.stdout.toString().slice(-1500)); return o;
 }
 const TOK = `out.bad=await req('/api/ld/adm/token',{t:'lip_xatokalit000'});out.nokey=await req('/api/ld/adm/start',{opp:'coletteBOT',tc:'1+1',pos:'std',n:2});out.tok=await req('/api/ld/adm/token',{t:'lip_togrikalit123'});`;
@@ -77,4 +77,9 @@ test('yangi botlar: shartlar, reytingsiz TOPGMI, boshqa bot nomi, odam va yo‘q
     out.c=S.chal.map(c=>c.who+' '+c.rated);await req('/api/ld/adm/start',{opp:'TOPGMI',tc:'1+1',pos:'idf',n:2});await until(()=>!M.view().m.on,60000);out.idf=S.chal.slice(-1)[0].rated;const L=(await require('./gamearchive').list('bots','1')).list;out.names=L.map(g=>g.w==='DragonBOT'?g.b:g.w);`);
   assert.ifError(o.err); assert(o.e.every(x => x[0] === 400), JSON.stringify(o.e)); assert.match(o.e[0][1], /bu vaqtni/); assert.match(o.e[3][1], /bot emas/); assert.match(o.e[4][1], /topilmadi/);
   assert.deepEqual(o.m, [['TOPGMI', 1], ['bot-8x8', 1], ['Yangi-Bot', 1], ['RipeCherry', 1]]); assert.deepEqual(o.c, ['TOPGMI false', 'bot-8x8 true', 'Yangi-Bot true', 'RipeCherry true']); assert.equal(o.idf, 'false'); assert(o.names.includes('Yangi-Bot'));
+});
+test('raqib birinchi yurishini qilmasa o‘yin bekor qilinadi va match davom etadi', { timeout: 120000 }, () => {
+  const o = run(TOK + `S.mute=true;await req('/api/ld/adm/start',{opp:'Adder',tc:'1+0',pos:'std',n:2});await until(()=>S.aborts,20000);await until(()=>!M.view().m.on,60000);out.m=M.view().m;out.a=S.aborts;
+    S.noAbort=true;S.mute=true;const n=S.chal.length;await req('/api/ld/adm/start',{opp:'Adder',tc:'1+0',pos:'std',n:2});await until(()=>S.chal.length>n+1,30000);out.free=S.chal.length-n;`);
+  assert.equal(o.m.games.length, 2); assert.equal(o.a, 1); assert(o.free >= 2, 'bekor qilib bo‘lmasa ham yangi o‘yin chaqiriladi');
 });

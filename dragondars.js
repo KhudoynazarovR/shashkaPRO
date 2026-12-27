@@ -60,4 +60,4 @@ async function tick() {
 function kick() { if (timer) return; timer = setInterval(tick, T.tick); if (timer.unref) timer.unref(); }
 const stat = () => ({ saboq: DP._t.DARS.size - DP._t.MASHQ.size, mashq: DP._t.MASHQ.size, navbat: Q.length, tekshirildi: DONE.size });
 if (!off()) { const t = setTimeout(() => { load().then(() => { if (Q.length) kick(); }); }, 20000); if (t.unref) t.unref(); }
-module.exports = { add, past, review, stat, load, _t: { T, tick, get Q() { return Q; }, DONE } };
+module.exports = { add, past, review, stat, load, _t: { T, free, tick, get Q() { return Q; }, DONE } };
