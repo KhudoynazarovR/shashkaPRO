@@ -1,0 +1,28 @@
+name: Dragon mashqi (780 pozitsiya)
+on:
+  push:
+    branches: [dragon-mashq]
+permissions:
+  contents: write
+concurrency:
+  group: dragon-mashq
+  cancel-in-progress: true
+jobs:
+  d1:
+    uses: ./.github/workflows/dragon-davra.yml
+    with: { davra: '1' }
+  d2:
+    needs: d1
+    if: always()
+    uses: ./.github/workflows/dragon-davra.yml
+    with: { davra: '2' }
+  d3:
+    needs: d2
+    if: always()
+    uses: ./.github/workflows/dragon-davra.yml
+    with: { davra: '3' }
+  d4:
+    needs: d3
+    if: always()
+    uses: ./.github/workflows/dragon-davra.yml
+    with: { davra: '4' }

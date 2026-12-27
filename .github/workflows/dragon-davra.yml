@@ -1,0 +1,53 @@
+name: Dragon mashqi — bitta davra
+on:
+  workflow_call:
+    inputs:
+      davra: { type: string, required: true }
+permissions:
+  contents: write
+jobs:
+  mashq:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        b: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
+      - run: |
+          mkdir -p natija-oldin natija
+          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json; do git show FETCH_HEAD:$f > natija-oldin/$f; done || true
+          gcc -O3 -march=native -w -pthread -o engine/dragon2.bin engine/dragon2.c -lm
+          node engine/mktb5.js
+          for p in 0 1 2; do K=$(( ${{ matrix.b }} * 3 + p )); DRAGON_TB6=0 MINUTES=60 timeout 75m node tools/dragon-train/davra.js $K 51 natija/$K.jsonl ${{ inputs.davra }} > /dev/null 2>&1 & done
+          wait || true
+          cat natija/*.jsonl | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d${{ inputs.davra }}-${{ matrix.b }}
+          path: natija
+  yigish:
+    needs: mashq
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: qism
+          pattern: d${{ inputs.davra }}-*
+          merge-multiple: true
+      - run: |
+          mkdir -p natija-oldin
+          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json yutuq.json hisob.jsonl; do git show FETCH_HEAD:$f > natija-oldin/$f || rm -f natija-oldin/$f; done || true
+          node tools/dragon-train/davra-yig.js ${{ inputs.davra }}
+          mkdir /tmp/x && cp natija/* /tmp/x/ && cd /tmp/x && git init -q && git add -A
+          git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "Dragon mashqi: ${{ inputs.davra }}-davra"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:mashq-davra
