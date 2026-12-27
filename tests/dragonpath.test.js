@@ -34,3 +34,10 @@ test('sarmat777 tuzog‘i: 1.c3-b4 f6-e5 2.g3-h4 e5-f4 3.e3:g5 h6:f4 4.b4-a5 b6-
   const sq = x => (8 - +x[1]) * 8 + x.charCodeAt(0) - 97; let b = ST, s = 1;
   for (const x of 'c3b4 f6e5 g3h4 e5f4 e3g5 h6f4 b4a5 b6c5 b2c3 c5b4 a3c5 d6b4 f2g3 e7d6 g3e5 d6f4 c3d4 b4a3 g1f2 f8e7 f2g3 e7d6 g3e5 d6f4 e1f2 d8e7 a1b2 g7f6'.split(' ')) { const M = KR.moves(b, s), m = M.find(m => m.from === sq(x) && m.to === sq(x.slice(2))); if (s < 0 && M.length > 1) assert.equal(t.idOf(P.choose(b, s, 'sarmat777', [])), t.idOf(m), x); b = m.board; s = -s; }
 });
+test('litayushi kitobi: hamma yurish qoidaga mos, saboq va xavfsiz takror undan ustun', () => {
+  const K = Object.keys(t.LET), bo = k => [...k.slice(0, 64)].map(v => v - 2); assert(K.length > 3500);
+  for (const k of K) assert(KR.moves(bo(k), k[64] === 'w' ? 1 : -1).some(m => t.idOf(m) === t.LET[k]), k);
+  const k = K.find(k => !t.DARS.has(k) && !t.T[k] && KR.moves(bo(k), k[64] === 'w' ? 1 : -1).length > 2), b = bo(k), s = k[64] === 'w' ? 1 : -1, x = t.idOf(KR.moves(b, s).find(m => t.idOf(m) !== t.LET[k]));
+  assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), t.LET[k]); P.keep('Yangi', [[k, x]], 'd'); assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), x);
+  t.DARS.set(k, [t.LET[k], 0, '', 0, 'x']); assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), t.LET[k]); t.DARS.delete(k);
+});
