@@ -6,10 +6,11 @@ on:
       usta: { type: string, default: '0' }
 permissions:
   contents: write
+  actions: read
 jobs:
   mashq:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 95
     strategy:
       fail-fast: false
       max-parallel: 17
@@ -25,12 +26,14 @@ jobs:
         with:
           name: raqib
           path: raqib
+          run-id: 52163803138
+          github-token: ${{ github.token }}
       - run: |
           mkdir -p natija-oldin natija
-          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json yutuq.json; do git show FETCH_HEAD:$f > natija-oldin/$f; done || true
+          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json yutuq.json variant.json; do git show FETCH_HEAD:$f > natija-oldin/$f; done || true
           gcc -O3 -march=native -w -pthread -o engine/dragon2.bin engine/dragon2.c -lm
           node engine/mktb5.js
-          for p in 0 1 2; do K=$(( ${{ matrix.b }} * 3 + p )); USTA=${{ inputs.usta }} DRAGON_TB6=0 MINUTES=60 timeout 75m node tools/dragon-train/davra.js $K 51 natija/$K.jsonl ${{ inputs.davra }} > /dev/null 2>&1 & done
+          for p in 0 1 2; do K=$(( ${{ matrix.b }} * 3 + p )); USTA=${{ inputs.usta }} DRAGON_TB6=0 MINUTES=65 timeout 82m node tools/dragon-train/variant.js $K 51 natija/$K.jsonl ${{ inputs.davra }} > /dev/null 2>&1 & done
           wait || true
           cat natija/*.jsonl | wc -l
       - uses: actions/upload-artifact@v4
@@ -51,8 +54,8 @@ jobs:
           merge-multiple: true
       - run: |
           mkdir -p natija-oldin
-          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json yutuq.json hisob.jsonl; do git show FETCH_HEAD:$f > natija-oldin/$f || rm -f natija-oldin/$f; done || true
-          node tools/dragon-train/davra-yig.js ${{ inputs.davra }}
+          git fetch -q origin mashq-davra && for f in $(git ls-tree --name-only FETCH_HEAD | grep -v '^davra'); do git show FETCH_HEAD:$f > natija-oldin/$f; done
+          node tools/dragon-train/variant-yig.js ${{ inputs.davra }}
           mkdir /tmp/x && cp natija/* /tmp/x/ && cd /tmp/x && git init -q && git add -A
           git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "Dragon mashqi: ${{ inputs.davra }}-davra"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:mashq-davra
