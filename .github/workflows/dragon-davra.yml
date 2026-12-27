@@ -3,6 +3,7 @@ on:
   workflow_call:
     inputs:
       davra: { type: string, required: true }
+      usta: { type: string, default: '0' }
 permissions:
   contents: write
 jobs:
@@ -20,12 +21,16 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: raqib
+          path: raqib
       - run: |
           mkdir -p natija-oldin natija
-          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json; do git show FETCH_HEAD:$f > natija-oldin/$f; done || true
+          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json yutuq.json; do git show FETCH_HEAD:$f > natija-oldin/$f; done || true
           gcc -O3 -march=native -w -pthread -o engine/dragon2.bin engine/dragon2.c -lm
           node engine/mktb5.js
-          for p in 0 1 2; do K=$(( ${{ matrix.b }} * 3 + p )); DRAGON_TB6=0 MINUTES=60 timeout 75m node tools/dragon-train/davra.js $K 51 natija/$K.jsonl ${{ inputs.davra }} > /dev/null 2>&1 & done
+          for p in 0 1 2; do K=$(( ${{ matrix.b }} * 3 + p )); USTA=${{ inputs.usta }} DRAGON_TB6=0 MINUTES=60 timeout 75m node tools/dragon-train/davra.js $K 51 natija/$K.jsonl ${{ inputs.davra }} > /dev/null 2>&1 & done
           wait || true
           cat natija/*.jsonl | wc -l
       - uses: actions/upload-artifact@v4

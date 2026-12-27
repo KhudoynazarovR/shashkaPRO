@@ -8,21 +8,37 @@ concurrency:
   group: dragon-mashq
   cancel-in-progress: true
 jobs:
-  d1:
-    uses: ./.github/workflows/dragon-davra.yml
-    with: { davra: '1' }
+  raqib:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for b in sarmat777 coletteBOT Adder; do curl -fsS --max-time 900 -H 'Accept: application/x-chess-pgn' -H 'User-Agent: ShashkaPRO' "https://lidraughts.org/api/games/user/$b?max=2500&perfType=russian" -o /tmp/$b.pdn; ls -la /tmp/$b.pdn; sleep 20; done
+          node tools/dragon-train/raqib.js raqib sarmat777=/tmp/sarmat777.pdn colettebot=/tmp/coletteBOT.pdn adder=/tmp/Adder.pdn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raqib
+          path: raqib
   d2:
-    needs: d1
-    if: always()
+    needs: raqib
+    if: ${{ !cancelled() && needs.raqib.result == 'success' }}
     uses: ./.github/workflows/dragon-davra.yml
-    with: { davra: '2' }
+    with: { davra: '2', usta: '1' }
   d3:
-    needs: d2
-    if: always()
+    needs: [raqib, d2]
+    if: ${{ !cancelled() && needs.raqib.result == 'success' }}
     uses: ./.github/workflows/dragon-davra.yml
-    with: { davra: '3' }
+    with: { davra: '3', usta: '0' }
   d4:
-    needs: d3
-    if: always()
+    needs: [raqib, d3]
+    if: ${{ !cancelled() && needs.raqib.result == 'success' }}
     uses: ./.github/workflows/dragon-davra.yml
-    with: { davra: '4' }
+    with: { davra: '4', usta: '0' }
+  d5:
+    needs: [raqib, d4]
+    if: ${{ !cancelled() && needs.raqib.result == 'success' }}
+    uses: ./.github/workflows/dragon-davra.yml
+    with: { davra: '5', usta: '0' }

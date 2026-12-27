@@ -39,10 +39,13 @@ try { for (const [k, id] of Object.entries(JSON.parse(fs.readFileSync(path.join(
 // Litayushi kitobi (Naumik, Parchuk: 184 ta IDF pozitsiyasining asosiy variantlari): dvigatel tekshirgan yurishlar, hamma raqibga; saboq, mashq va xavfsiz takror undan ustun
 let LET = {}; try { LET = JSON.parse(fs.readFileSync(path.join(__dirname, 'engine', 'dragon2-letayushi.json'), 'utf8')); } catch (e) { console.log('[dragonpath]', e.message); }
 function kitob(b, side) { const id = LET[keyOf(b, side)]; return (id && KR.moves(b, side).find(m => idOf(m) === id)) || null; }
+// Partiyalardan olingan yurishlar (tools/dragon-train/davra.js, dvigatel tekshirgan): bot → holat → o'sha botni yutgan yurish; '*' — kuchli botlarning (sarmat777, coletteBOT, Adder) IDF'dagi yutqazmagan yurishlari, hamma raqibga
+let USTA = {}; try { USTA = JSON.parse(fs.readFileSync(path.join(__dirname, 'engine', 'dragon2-usta.json'), 'utf8')); } catch (e) {}
+function usta(b, side, opp) { const id = (USTA[opp === '*' ? opp : low(opp)] || {})[keyOf(b, side)]; return (id && KR.moves(b, side).find(m => idOf(m) === id)) || null; }
 function dars(b, side) { const q = DARS.get(keyOf(b, side)); return (q && KR.moves(b, side).find(m => idOf(m) === q[0])) || null; }
 function choose(b, side, opp, trace) {   // tartib: yutgan yo'l, saboq, tuzoq, xavfsiz takror, litayushi kitobi, teng yo'llar
   const k = keyOf(b, side), o = SAFE.get(low(opp)), q = o && o.get(k), s = safe(b, side, opp), x = DARS.get(k);
-  return (q && q[1] && !(x && x[2] === q[0]) && s) || dars(b, side) || trap(b, side, opp, trace) || s || kitob(b, side) || pick(b, side, opp, trace);
+  return (q && q[1] && !(x && x[2] === q[0]) && s) || dars(b, side) || trap(b, side, opp, trace) || usta(b, side, opp) || s || kitob(b, side) || usta(b, side, '*') || pick(b, side, opp, trace);
 }
 function safe(b, side, opp) { const o = SAFE.get(low(opp)), q = o && o.get(keyOf(b, side)); return (q && KR.moves(b, side).find(m => idOf(m) === q[0])) || null; }
 function note(all, b, side, id) { all.push([keyOf(b, side), id]); }
@@ -76,4 +79,4 @@ function seed(list) {   // arxivdagi Lidraughts o'yinlari (server qayta yonganda
 function init() {
   return seeded || (seeded = (async () => { const A = require('./gamearchive'); let next = null, all = []; for (let i = 0; i < 15; i++) { const p = await A.list('bots', '1', next || undefined); all = all.concat(p.list || []); next = p.next; if (!next) break; } try { require('./dragondars').past(all); } catch (e) {} console.log('[dragonpath] o‘yinlar:', seed(all), 'yo‘llar:', Object.keys(T).length); })().catch(e => { seeded = null; console.log('[dragonpath]', e.message); }));
 }
-module.exports = { choose, dars, traceOf, trap, pick, end, safe, note, keep, init, _t: { T, J, LET, DARS, MASHQ, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
+module.exports = { choose, dars, traceOf, trap, pick, end, safe, note, keep, init, _t: { T, J, LET, USTA, DARS, MASHQ, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
