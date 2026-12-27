@@ -1,6 +1,6 @@
 'use strict';
 // dragondars.js — Dragon mag'lubiyatdan o'rganadi: yutqazilgan Lidraughts o'yinidagi o'z yurishlarini chuqur tahlil qilib, o'yinni boy bergan yurishni topadi
-// va to'g'risini eslab qoladi (dragonpath.js DARS, hamma raqibga). Match yoki turnir ketayotganda kutadi. Xotira kv `dgdars`.
+// va to'g'risini eslab qoladi (dragonpath.js DARS, hamma raqibga). Match, turnir yoki odamlar o'yini ketayotganda kutadi. Xotira kv `dgdars`.
 const KR = require('./kkrules'), DP = require('./dragonpath');
 const T = { quick: Number(process.env.DARS_QUICK || 3), deep: Number(process.env.DARS_DEEP || 20), tick: Number(process.env.DARS_TICK || 15000), idle: 3e5 };   // soniya, soniya, ms
 const HOLD = -90, LOSS = 50, BACK = 8, MAXP = 40;   // baho Dragon tomonidan, 200 = dona: ushlab turiladigan holat, xato farqi, orqaga qadam, eski o'yinlar
@@ -27,7 +27,7 @@ async function past(list) {   // arxivdagi eski mag'lubiyatlar, yangisidan boshl
     if (n >= MAXP) break; if (add(g.id, DP.traceOf(g.m, w ? 1 : -1, true, g.o, g.f), true)) n++;
   }
 }
-const free = () => { try { const m = require('./ldmatch.js').view().m, g = m && m.games || []; if (require('./lidraughts.js').playing() || (m && m.on && Date.now() - Math.max(m.at || 0, g.length ? g[g.length - 1].at : 0) < T.idle)) return false; } catch (e) {} try { if (global.__tRunning && global.__tRunning()) return false; } catch (e) {} return require('./dragonai').isReady(); };
+const free = () => { try { const m = require('./ldmatch.js').view().m, g = m && m.games || []; if (require('./lidraughts.js').playing() || (m && m.on && Date.now() - Math.max(m.at || 0, g.length ? g[g.length - 1].at : 0) < T.idle)) return false; } catch (e) {} try { if ((global.__tRunning && global.__tRunning()) || (global.__liveGames && global.__liveGames())) return false; } catch (e) {} return require('./dragonai').isReady(); };
 async function ask(b, s, secs) {   // → { id, v }: eng yaxshi yurish va Dragon (s) tomonidan baho
   for (let i = 0; i < 400; i++) {
     while (!free()) await new Promise(r => { const t = setTimeout(r, T.tick); if (t.unref) t.unref(); });

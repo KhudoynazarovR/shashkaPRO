@@ -1462,6 +1462,9 @@
       return null;
     }
     function clearPending(){clearTimeout(st.moveTimer);st.moveTimer=null;st.pendingMove=null;st.pending=false;st.optim=false;st.optN=0;st.optMove=null;}
+    // Javobsiz qolgan yurish: qayta ulanganda navbat va yurishlar soni o'sha bo'lsa bir marta qayta yuboriladi (server expectedPly bilan takrorni qaytaradi)
+    function keepMove(){var p=st.pendingMove;if(!p)return;if(st.resend&&st.resend.seq===p.seq&&st.resend.n>=3){st.resend=null;return;}st.resend={room:roomId,seq:p.seq,move:p.move,at:st.resend&&st.resend.seq===p.seq?st.resend.at:Date.now(),n:st.resend&&st.resend.seq===p.seq?st.resend.n+1:1};}
+    function resendMove(){var r=st.resend;if(!r)return;if(r.room!==roomId||st.finished||st.moves.length!==r.seq||st.turn!==st.color||Date.now()-r.at>30000){st.resend=null;return;}if(st.pending)return;if(!sendMove(r.move))st.resend=null;}
     function requireRoomSync(){st.syncAt=Date.now();clearPending();st.voiceQueue=null;st.needRebuild=true;st.pending=true;st.anim=null;st.selected=null;st.cand=null;send({type:'roomSync',roomId:roomId});}
     function rebuild(position) {
       var authoritative=confirmedBoard(position);if(authoritative){st.board=authoritative;st.forced=position.forced||null;st.selected=null;return;}
@@ -2059,7 +2062,15 @@
         st.board=nb; st.forced=keep?computeForced(mv):null;
         st.optMove={seq:seq,from:mv.from,to:mv.to};   // server javobida ikkinchi marta animatsiya qilinmasin
       }catch(e){}
-      st.moveTimer=setTimeout(function(){if(st===owner&&st.pendingMove&&st.pendingMove.seq===seq){requireRoomSync();render();}},2500);
+      // 📶 Javob kelmadi: server gapirayotgan bo'lsa — doskani qayta olamiz, jim bo'lsa — ulanish o'lgan, darhol qayta ulanamiz.
+      // Ikkala holda ham yurish eslab qolinadi va holat o'zgarmagan bo'lsa o'zi qayta yuboriladi (o'yinchi ikkinchi marta yurmaydi).
+      var sentAt=performance.now(),mine=function(){return st===owner&&st.pendingMove&&st.pendingMove.seq===seq;},check=function(last){
+        if(!mine())return;var alive=ws&&ws._in>sentAt;
+        if(alive){keepMove();requireRoomSync();render();return;}
+        if(!last){st.moveTimer=setTimeout(function(){check(true);},1500);return;}
+        if(ws&&ws._drop)ws._drop(true);
+      };
+      st.moveTimer=setTimeout(function(){check(false);},2500);
       try{render();}catch(e){}
       try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred('light');}catch(e){}
       return true;
@@ -2552,7 +2563,7 @@
         return;
       }
       if (m && m.type === "roomElo" && m.roomId === roomId) { st.eloD = m.eloD || null; try { rmPanel(); } catch (e) {} try { render(); } catch (e) {} }   // kartalarda yangi reyting
-      if(m.type==='error'&&(st.pendingMove||m.resync)){requireRoomSync();if(m.resync){botGen++;botBusy=false;}render();}
+      if(m.type==='error'&&(st.pendingMove||m.resync)){st.resend=null;requireRoomSync();if(m.resync){botGen++;botBusy=false;}render();}
       if (m.type === "roomState" && m.roomId === roomId && !m.finished) { try { window.__coinClear(); } catch (e) {} }
       if (m.type === "roomState" && m.roomId === roomId) {
         clearTimeout(joinTimer);joinRetry=0;joinFrom="";joinError=false;
@@ -2602,6 +2613,7 @@
         render();
         hideJoinStatus();
         botKick();
+        resendMove();
         if (!same || !st.dg) spDgReq();
       } else if (m.type === "roomNote" && m.roomId === roomId) { st.note = m.note || null; st.noteHide = false; st.peek = null; render();
       } else if (m.type === "roomSecrets" && m.roomId === roomId) {   // o'yin (match) tugadi — sharh va tomoshabinlar chati o'yinchiga ochildi
@@ -2729,13 +2741,15 @@
       // Shunda raqib yurishi kelmay, soat noto'g'ri tomonda yuraverardi. Har 4 s da serverdan javob so'raymiz;
       // 12 s jim bo'lsa — ulanish uzilgan deb qayta ulanamiz.
       var lastIn=performance.now(),hbT=null,dead=false;
-      function drop(){
+      function drop(now){
         if(dead)return;dead=true;clearTimeout(timeout);clearInterval(hbT);if(ws!==socket)return;
         ws=null;clearTimeout(joinTimer);
-        st.connected=false;st.joined=false;clearPending();st.voiceQueue=null;if(drag.on)dragEnd(false);elBerserk.disabled=false;render();
+        keepMove();st.connected=false;st.joined=false;clearPending();st.voiceQueue=null;if(drag.on)dragEnd(false);elBerserk.disabled=false;render();
         showJoinStatus("Aloqa uzildi. Qayta ulanmoqda…",true);
-        setTimeout(function(){if(!ws)connect();},650);
+        setTimeout(function(){if(!ws)connect();},now===true?0:650);
+        if(now===true)try{socket.close();}catch(e){}
       }
+      socket._drop=drop;socket._in=0;
       socket.onopen=function(){
         if(ws!==socket)return;clearTimeout(timeout);st.connected=true;joinError=false;joinRetry=0;lastIn=performance.now();
         hbT=setInterval(function(){
@@ -2747,7 +2761,7 @@
         // New socket has no old room membership; normal authenticated join.
         joinFrom="";requestJoin();render();
       };
-      socket.onmessage=function(ev){if(ws!==socket)return;lastIn=performance.now();var m;try{m=JSON.parse(ev.data);}catch(e){return;}onMessage(m);};
+      socket.onmessage=function(ev){if(ws!==socket)return;lastIn=socket._in=performance.now();var m;try{m=JSON.parse(ev.data);}catch(e){return;}onMessage(m);};
       socket.onclose=drop;
       socket.onerror=function(){try{socket.close();}catch(e){}};
     }
