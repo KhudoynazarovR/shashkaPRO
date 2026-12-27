@@ -124,12 +124,24 @@ static int feats(const Pos*p,int*x){ /* oq - qora ayirmasi (simmetrik) */
   }
   return 0;
 }
+/* ---------- neyron tarmoq: naqshli bahoga tuzatma. Kirish — yuradigan tomon nuqtai nazaridan 32x4 (o'z donasi, o'z damkasi, raqib donasi, raqib damkasi) → NH → 16 → 1, donalar soniga qarab 4 bosqich. Fayl dragon2.nn bo'lmasa ishlatilmaydi */
+#define NH 128
+typedef float v8 __attribute__((vector_size(32),aligned(32),may_alias));
+typedef struct{v8 e[128][NH/8],b[NH/8];float w2[4][16][NH] __attribute__((aligned(32)));float b2[4][16],w3[4][16],b3[4];}Net;
+static Net*NN=NULL;
+static int loadnn(const char*fn){FILE*f=fopen(fn,"rb");if(!f)return 0;Net*n=aligned_alloc(64,(sizeof(Net)+63)/64*64);char mg[4];int ok=fread(mg,1,4,f)==4&&!memcmp(mg,"DNN1",4)&&fread(n,sizeof(Net),1,f)==1;fclose(f);if(ok)NN=n;return ok;}
+static float nnraw(const Pos*p){u32 a=p->s>0?p->w:p->b,o=p->s>0?p->b:p->w,k=p->k;v8 h[NH/8];memcpy(h,NN->b,sizeof h);int f=p->s>0?0:31;
+  for(u32 x=a;x;x&=x-1){int i=LS(x);const v8*e=NN->e[(k>>i&1)*32+(i^f)];for(int j=0;j<NH/8;j++)h[j]+=e[j];}
+  for(u32 x=o;x;x&=x-1){int i=LS(x);const v8*e=NN->e[64+(k>>i&1)*32+(i^f)];for(int j=0;j<NH/8;j++)h[j]+=e[j];}
+  const v8 z={0};{float*g=(float*)h;for(int j=0;j<NH;j++){float t=g[j]>0.f?g[j]:0.f;g[j]=t<1.f?t:1.f;}}
+  int q=(PC(a|o)-1)/6;if(q>3)q=3;float s=NN->b3[q];for(int i=0;i<16;i++){const v8*w=(const v8*)NN->w2[q][i];v8 t=z;for(int j=0;j<NH/8;j++)t+=h[j]*w[j];float y=NN->b2[q][i];for(int j=0;j<8;j++)y+=t[j];y=y<0?0:y>1?1:y;s+=y*NN->w3[q][i];}return s;}
 static int evalw(const Pos*p){ /* oq nuqtai nazaridan, 100 = dona */
   u32 w=p->w&~p->k,b=p->b&~p->k;int mg=0,eg=0,n=PC(p->w|p->b);
   for(int i=0;i<NP;i++){const i16*q=WI[i][pidx(w,b,i)];mg+=q[0];eg+=q[1];}
   int x[NX];feats(p,x);for(int i=0;i<11;i++){mg+=XI[i][0]*x[i];eg+=XI[i][1]*x[i];}
   int v=(mg*n+eg*(24-n))/24;                    /* 1/16 */
   v/=16;
+  if(NN){float d=nnraw(p)*130;v+=(int)(p->s>0?d:-d);}
   int wk=PC(p->w&p->k),bk=PC(p->b&p->k),wn=PC(p->w),bn=PC(p->b);
   if(v>0&&bk&&wn<=3&&(p->b&p->k&road))v/=4;      /* katta yo'ldagi damkaga qarshi 3 ta — durang */
   if(v<0&&wk&&bn<=3&&(p->w&p->k&road))v/=4;
@@ -325,7 +337,7 @@ int main(int argc,char**argv){
   if(argc>1&&!strcmp(argv[1],"perft")){int s;while(scanf("%d",&s)==1){int B[32];readwire(B);Pos p=fromarr(B,s==1?1:-1);int d=argc>2?atoi(argv[2]):6;for(int i=1;i<=d;i++)printf("%llu ",(unsigned long long)perft(&p,i));printf("\n");}return 0;}
   if(argc>1&&!strcmp(argv[1],"tb")){inittb("tb5.wld");int s;while(scanf("%d",&s)==1){int B[32];readwire(B);Pos p=fromarr(B,s==1?1:-1);printf("%d\n",tbprobe(&p));}return 0;}
   const char*wf=getenv("DRAGON_W");if(!loadw(wf?wf:"dragon2.w"))defw();
-  const char*tf=getenv("DRAGON_TBF");inittb(tf?tf:"tb5.wld");const char*t6=getenv("DRAGON_TB6F");inittb6(t6?t6:"tb6.wld");
+  const char*tf=getenv("DRAGON_TBF");inittb(tf?tf:"tb5.wld");const char*t6=getenv("DRAGON_TB6F");inittb6(t6?t6:"tb6.wld");const char*nf=getenv("DRAGON_NN");loadnn(nf?nf:"dragon2.nn");
   int bits=18;{const char*hb=getenv("DRAGON_HASH");if(hb&&atoi(hb)>=16&&atoi(hb)<=22)bits=atoi(hb);}TM=(1ull<<bits)-1;TT=aligned_alloc(64,(TM+1)*4*sizeof(TE));memset(TT,0,(TM+1)*4*sizeof(TE));
   int c,md=40;double t;
   while(scanf("%d %lf",&c,&t)==2){

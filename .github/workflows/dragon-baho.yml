@@ -4,6 +4,7 @@ on:
     branches: [dragon-baho]
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: dragon-baho
   cancel-in-progress: true

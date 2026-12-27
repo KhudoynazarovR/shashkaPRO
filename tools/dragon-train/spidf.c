@@ -1,8 +1,8 @@
-/* spidf.c <baho.w> <urug'> <soniya> <tugun> <idf.txt> — 780 IDF holatidan (0-6 ta aralash yurishdan keyin) Dragon — Dragon o'yinlari; chiqish: natija navbat 32-katak n  dan:ga:urilgan:baho... (baho oq nuqtai nazaridan, 9999 — hisoblanmagan); train2.c o'qiydi */
+/* spidf.c <baho.w[+tarmoq.nn]> <urug'> <soniya> <tugun> <idf.txt> — 780 IDF holatidan (0-6 ta aralash yurishdan keyin) Dragon — Dragon o'yinlari; chiqish: natija navbat 32-katak n  dan:ga:urilgan:baho... (baho oq nuqtai nazaridan, 9999 — hisoblanmagan); train2.c o'qiydi */
 #define NOMAIN
 #include "../../engine/dragon2.c"
 static int SB[1000][32],SS[1000],NS;
-int main(int c,char**v){init();inittri();for(int r=0;r<8;r++)road|=1u<<(r*4+(r>>1));if(!loadw(v[1]))return 1;inittb("tb5.wld");unsigned sd=strtoul(v[2],0,10);double lim=atof(v[3]);NLIM=atoi(v[4]);
+int main(int c,char**v){init();inittri();for(int r=0;r<8;r++)road|=1u<<(r*4+(r>>1));char nm[500],*pl=strchr(strcpy(nm,v[1]),'+');if(pl)*pl++=0;if(!loadw(nm))return 1;if(pl&&!loadnn(pl))return 2;inittb("tb5.wld");unsigned sd=strtoul(v[2],0,10);double lim=atof(v[3]);NLIM=atoi(v[4]);
  FILE*f=fopen(v[5],"r");char bd[40];while(NS<1000&&fscanf(f,"%d %39s",&SS[NS],bd)==2){for(int i=0;i<32;i++)SB[NS][i]=bd[i]-'0';NS++;}fclose(f);
  for(unsigned i=0;i<sd*997+7;i++)rnd();TM=(1<<16)-1;TT=aligned_alloc(64,(TM+1)*4*sizeof(TE));memset(TT,0,(TM+1)*4*sizeof(TE));u64 N0=NLIM;
  struct timespec A,B;clock_gettime(CLOCK_MONOTONIC,&A);int ng=0,w=0,l=0;
