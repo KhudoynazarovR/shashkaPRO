@@ -61,7 +61,7 @@ function dgMove(G, pos, state, moves) {
     let done = false; const fin = (m, why) => { if (done) return; done = true; clearTimeout(tm); if (why) log('🐉', G.id, '#' + pos.plies, why); res(m); };
     const tm = setTimeout(() => fin(null, 'javob kechikdi — xavfsiz yurish'), cap);
     for (let i = 0; i < 40 && !done; i++) {
-      const r = await new Promise(rs => DG.move({ board: to64(pos.board), side: pos.side === R.WHITE ? 1 : -1, time: secs, maxTime: secs, workshop: true, openingBook: true }, rs));
+      const r = await new Promise(rs => DG.ldMove({ board: to64(pos.board), side: pos.side === R.WHITE ? 1 : -1, time: secs, maxTime: secs, workshop: true, openingBook: true }, rs));
       if (done) return;
       if (r && !r.error) {
         const fr = r.from >> 3, fc = r.from & 7, tr = r.to >> 3, tc = r.to & 7, c = moves.filter(m => m.from[0] === fr && m.from[1] === fc && m.to[0] === tr && m.to[1] === tc && (m.captures || []).length === r.jumps);
@@ -534,6 +534,7 @@ function playGame(id) {
         if (x.s !== 200) { log('yurish rad etildi', id, part, x.s, (x.t || '').slice(0, 120), '| fen:', String(G.fen).slice(0, 90), '| moves:', String(state.moves || '').slice(-80)); G.lastPlies = -1; break; }
       }
       // ⚡ tez o'yinda raqib o'ylayotganda biz ham o'ylaymiz: uning javobini taxmin qilib, o'z javobimizni oldindan hisoblab qo'yamiz
+      if (DGMODE && G.lastPlies !== -1 && !G.done) { try { DG.ldPonder(to64(R.applyMove(pos.board, mv)), pos.side === R.WHITE ? -1 : 1, 20); } catch (e) {} }   // raqib o'ylayotganda Dragon ham hisoblaydi
       if (!DGMODE && G.bullet && G.lastPlies !== -1 && ((G.color === R.WHITE ? state.wtime : state.btime) || 0) > 12000) { try { const nb = R.applyMove(pos.board, mv); K.ponder(to64(nb), pos.side === R.WHITE ? -1 : 1, 0.15, 'ld_' + id, 0.1); } catch (e) {} }   // ponder qisqa: dvigatel bitta — uzun ponder bizning navbatdagi yurishimizni kechiktiradi
     } catch (e) { log('xato', e.message); }
     G.busy = false;
@@ -542,7 +543,7 @@ function playGame(id) {
     else if (G.lastPlies !== -1) G.rej = 0;   // rad etildi — holatni qayta tekshirib, yana urinamiz
   };
   const onEnd = (state) => {
-    if (G.done) return; G.done = true; clearTimeout(G.idle);
+    if (G.done) return; G.done = true; clearTimeout(G.idle); if (DGMODE) DG.ldStop();
     // lidraughts ba'zan g'olibni (winner) yubormaydi — yurish qolmagan bo'lsa, navbatdagi tomon yutqazgan
     let w = state && state.winner;
     if (!w && state && /mate|nomoves|stalemate/i.test(String(state.status))) { try { const p = position(G.fen, state.moves); if (!R.getAllMoves(p.board, p.side).length) w = p.side === R.WHITE ? R.BLACK : R.WHITE; } catch (e) {} }

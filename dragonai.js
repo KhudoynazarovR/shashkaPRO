@@ -8,7 +8,7 @@ const { spawn, execFile } = require("child_process");
 const fs = require("fs"), path = require("path");
 const DIR = path.join(__dirname, "engine");
 const ENGINES = process.env.DRAGON_BIN ? [{ bin: process.env.DRAGON_BIN, src: path.join(DIR, "dragon.c") }] : [
-  { v: 2, bin: path.join(DIR, "dragon2.bin"), src: path.join(DIR, "dragon2.c"), flags: ["-march=native"] },
+  { v: 2, bin: path.join(DIR, "dragon2.bin"), src: path.join(DIR, "dragon2.c"), flags: ["-march=native"], link: ["-pthread"] },
   { v: 1, bin: path.join(DIR, "dragon-book-v2.bin"), src: path.join(DIR, "dragon.c") }];
 let EI = 0, BIN = ENGINES[0].bin, SRC = ENGINES[0].src, fails = 0;
 const BOOK_PROTOCOL = !process.env.DRAGON_BIN || process.env.DRAGON_BOOK_PROTOCOL === "1";
@@ -106,6 +106,40 @@ function runDeep(input,secs,cb){
   ch.stdin.write(input);
 }
 
+/* Lidraughts matchi uchun alohida dvigatel jarayoni: saytdagi bot o'yinlari navbatida kutmaydi, raqib o'ylayotganda ham hisoblaydi (ldPonder),
+   protsessorlar bo'sh bo'lsa bir necha oqimda ishlaydi. Saytda odamlar o'ynayotgan bo'lsa — bitta oqim. O'chirish: DRAGON_PONDER=0, DRAGON_OQIM=1. */
+const OSM = require("os"), LD_TOKEN = Symbol("Lidraughts match"), LDS = { n: 0, ponder: 0, stop: 0, th: 1, err: 0 };
+let ldCh = null, ldCur = null, ldIdle = null;
+function ldKill() { const o = ldCh; ldCh = null; clearTimeout(ldIdle); if (o) try { o.kill("SIGKILL"); } catch (e) {} }
+function ldFin(err, val) { const c = ldCur; if (!c) return; ldCur = null; clearTimeout(c.tm); if (err) { LDS.err++; ldKill(); } c.cb(err, val); }
+function ldEngine() {
+  clearTimeout(ldIdle); ldIdle = setTimeout(() => { if (!ldCur) ldKill(); }, 300000); if (ldIdle.unref) ldIdle.unref();
+  if (ldCh) return ldCh;
+  const ch = spawn(BIN, [], { cwd: DIR, stdio: ["pipe", "pipe", "ignore"] }); let out = ""; ldCh = ch;
+  try { OSM.setPriority(ch.pid, 15); } catch (e) {}
+  const end = e => { if (ldCh === ch) { ldCh = null; ldFin(e); } };
+  ch.on("error", () => end("spawn")); ch.on("close", () => end("noout")); ch.stdin.on("error", () => {});
+  ch.stdout.on("data", d => { if (ldCh !== ch) return; out += d; let i; while ((i = out.indexOf("\n")) >= 0) { const l = out.slice(0, i).trim(); out = out.slice(i + 1); if (ldCur && LINE.test(l)) ldFin(null, l.split(" ").map(Number)); } });
+  return ch;
+}
+function ldThreads(cpus = OSM.cpus().length, load = OSM.loadavg()[0], live = global.__liveGames ? global.__liveGames() : 0) {
+  if (process.env.DRAGON_OQIM) return Math.max(1, Math.min(8, Number(process.env.DRAGON_OQIM) || 1));
+  return live > 0 ? 1 : Math.max(1, Math.min(4, Math.floor(cpus - load - 1)));   // bitta protsessor doim saytga qoladi
+}
+function runLd(input, secs, cb) {
+  if (ldCur) return run(input, secs, cb);
+  let n = 1; try { n = ldThreads(); } catch (e) {}
+  LDS.n++; LDS.th = n;
+  try { const ch = ldEngine(); ldCur = { cb, tm: setTimeout(() => ldFin("timeout"), secs * 1000 + 1200) }; ch.stdin.write("6 " + n + "\n" + input); }
+  catch (e) { if (ldCur) { clearTimeout(ldCur.tm); ldCur = null; } ldKill(); run(input, secs, cb); }
+}
+// b — bizning yurishimizdan keyingi doska, side — raqib tomoni. Javob yo'q: keyingi buyruq kelishi bilan o'zi to'xtaydi
+function ldPonder(b, side, secs) {
+  if (!ready || ldCur || ENGINES[EI].v !== 2 || process.env.DRAGON_PONDER === "0" || OSM.loadavg()[0] > OSM.cpus().length) return false;
+  try { ldEngine().stdin.write("6 1\n" + encode(b, side, Math.max(0.1, Math.min(20, secs || 20))).replace(/^\d/, side > 0 ? "10" : "11")); LDS.ponder++; return true; } catch (e) { return false; }
+}
+function ldStop() { if (ldCh && !ldCur) try { ldCh.stdin.write("6 1\n"); LDS.stop++; } catch (e) {} }
+
 /* doska → dvigatel: kestoai bilan bir xil tartib (y qatorlar, x kamayib) */
 function encode(board, side, secs) {
   const rows = [];
@@ -133,7 +167,7 @@ function move(j, cb) {
   if (!ready) return cb({ error: "notready", code: 503 });
   const b = j && j.board, side = (j && j.side > 0) ? 1 : -1;
   if (!Array.isArray(b) || b.length !== 64 || !b.every(v => Number.isInteger(v) && v >= -2 && v <= 2)) return cb({ error: "bad", code: 400 });
-  const training=j.bookTrain===TRAIN_TOKEN, deep=j.deepRun===DEEP_TOKEN;
+  const training=j.bookTrain===TRAIN_TOKEN, deep=j.deepRun===DEEP_TOKEN, ld=j.ldRun===LD_TOKEN&&ENGINES[EI].v===2;
   if(!training&&!deep&&trainingChild)trainingChild.cancel();
   let profile=null;
   if (!j.workshop && j.eng === 'dragon' && typeof j.dragonMode === 'string') {
@@ -169,7 +203,7 @@ function move(j, cb) {
   if(ENGINES[EI].v===2&&Opening.options(j)){const e=KITOB[b.map(v=>v+2).join("")+(side>0?"w":"b")];if(e){const q=e[0].split("-").map(Number),m=require("./kkrules.js").moves(b,side).find(m=>m.from===q[0]&&m.path.join()===q.slice(1).join());if(m)return cb({from:m.from,to:m.to,jumps:m.caps.length,ev:null,ms:0,book:1,bookSource:"bots",path:m.path,caps:m.caps});}}
   let hint=null;
   if(Opening.options(j)){try{const hit=Opening.pick(b,side,j);if(hit)return cb(hit);hint=Opening.hint(b,side);}catch(e){console.log('[Dragon opening]',e.message);}}
-  if (queue.length >= 12 && !deep) return cb({ error: "busy", code: 429 });
+  if (queue.length >= 12 && !deep && !ld) return cb({ error: "busy", code: 429 });
   let secs = Math.min(30, Math.max(0.05, Number(j.time) || 1));
   if(profile && Number.isFinite(j.dragonRemaining) && j.dragonRemaining>0){
     const available=Math.max(0.05,j.dragonRemaining-profile.reserve/1000);
@@ -180,7 +214,7 @@ function move(j, cb) {
   const t0=Date.now();
   const depth = Number.isInteger(j.maxDepth) ? Math.max(1, Math.min(60, j.maxDepth)) : profile ? Math.max(1,Math.min(60,Number(profile.depth)||60)) : 60;
   const hintCmd=BOOK_PROTOCOL ? "7 "+(hint?hintIndex(hint.from)*32+hintIndex(hint.to):-1)+"\n" : "";
-  (deep?runDeep:training?runTraining:run)(((newGame(b)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + (ENGINES[EI].v === 2 ? depth : Math.min(40, depth)) + "\n" + encode(b, side, secs), secs, (err, v) => {
+  (deep?runDeep:training?runTraining:ld?runLd:run)(((newGame(b)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + (ENGINES[EI].v === 2 ? depth : Math.min(40, depth)) + "\n" + encode(b, side, secs), secs, (err, v) => {
     if (err) return cb({ error: err, code: 500 });
     const from = v[1] * 8 + (7 - v[0]), to = v[3] * 8 + (7 - v[2]);
     if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || (from === to && !(v[4] > 0))) return cb({ error: "nomove", code: 500 });
@@ -220,7 +254,7 @@ function makeTb() {
   });
   try { require("os").setPriority(ch.pid, 19); } catch (e) {}
 }
-function remap() { if (child && !cur) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} } else reload = true; }
+function remap() { if (!ldCur) ldKill(); if (child && !cur) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} } else reload = true; }
 // 6 donali baza (~359 MB, 2-3 daqiqa, bir marta). DRAGON_TB6=0 — o'chirish. Bo'lmasa ham dvigatel ishlayveradi
 function makeTb6() {
   if (process.env.DRAGON_TB6 === "0") return;
@@ -245,7 +279,7 @@ function build() {
   const CCS = []; for (const cc of [process.env.CC, "gcc", "clang", "cc"].filter(Boolean)) { if (FL.length) CCS.push([cc, FL]); CCS.push([cc, []]); }
   (function tryCc(i) {
     if (i >= CCS.length) return failed("kompilyatsiya bo'lmadi (gcc/clang)");
-    execFile(CCS[i][0], ["-O3", ...CCS[i][1], "-w", "-o", T, SRC, "-lm"], { cwd: DIR, timeout: 240000 }, err => {
+    execFile(CCS[i][0], ["-O3", ...CCS[i][1], "-w", ...(ENGINES[EI].link || []), "-o", T, SRC, "-lm"], { cwd: DIR, timeout: 240000 }, err => {
       if (err) { if (err.code !== "ENOENT") console.log("[Dragon] kompilyatsiya:", String(err.message).slice(0, 200)); return tryCc(i + 1); }
       try { fs.renameSync(T, BIN); } catch (e) { return failed(e.message); }
       selfTest();
@@ -258,6 +292,7 @@ module.exports = {
   move,
   trainMove:(j,cb)=>BOOK_PROTOCOL?move({...j,bookTrain:TRAIN_TOKEN},cb):cb({error:'training protocol unavailable'}),
   deepMove:(j,cb)=>ENGINES[EI].v===2?move({...j,workshop:true,freshSearch:true,deepRun:DEEP_TOKEN},cb):cb({error:'old engine'}),
+  ldMove:(j,cb)=>move({...j,ldRun:LD_TOKEN},cb), ldPonder, ldStop, ldStat:()=>({...LDS,on:!!ldCh}), _ld:{ldThreads,kill:ldKill,pid:()=>ldCh&&ldCh.pid},
   bin: () => ready && ENGINES[EI].v === 2 ? BIN : null,
   isReady: () => ready,
   version: () => ENGINES[EI].v || 0,
