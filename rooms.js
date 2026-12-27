@@ -1566,7 +1566,14 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     const lm=room.moves&&room.moves[room.moves.length-1];
     return {bd:_bd64(room),clock:room.finished?{...room.clock}:currentClock(room),turn:room.turn,clockRunning:clockRunning(room),lastMove:lm&&lm.from&&lm.to?[lm.from.r*8+lm.from.c,lm.to.r*8+lm.to.c]:null,steps:room.moves?room.moves.length:0};
   }
-  return { relay, relayStale, relayEnd, relayView, handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView, masterRoomSnapshots, restoreMasterRooms, pauseMaster };
+  // Hozir ketayotgan odamlar o'yini: ikki tomon ham odam, kamida bittasi ulangan, oxirgi yurish 2 daqiqadan yaqin. Deploy va Dragon mashqi shuni kutadi
+  function liveGames() {
+    const now = Date.now(); let n = 0;
+    for (const r of rooms.values()) if (r.white && r.black && !r.finished && !r.relay && !r.vsBot && !r.masterTest && (r.plies || 0) > 0 && now - (r.turnStartedAt || 0) < 120000 && (isOnline(r.white) || isOnline(r.black))) n++;
+    return n;
+  }
+  global.__liveGames = liveGames;
+  return { liveGames, relay, relayStale, relayEnd, relayView, handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView, masterRoomSnapshots, restoreMasterRooms, pauseMaster };
 }
 
 module.exports = { createRooms, verifyInitData };

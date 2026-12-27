@@ -59,6 +59,8 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Vazifa | Fayl |
 |---|---|
 | HTTP + WebSocket, statik fayllar | `server.js` |
+| Telegram skriptining o‘z nusxasi (`/tg-web-app.js`, sahifa telegram.org ni kutmaydi; har 12 soatda yangilanadi, `data/tg-web-app.js`; o‘chirish `TGJS=0`) | `tgjs.js` |
+| Deploy va Dragon mashqi kutadigan jonli o‘yinlar: `/health` → `live` (`rooms.js` `liveGames`, `global.__liveGames`); aloqa uzilganda yurishni qayta yuborish: `roomclient.js` `keepMove`/`resendMove`, sinov `tests/moveresend.browser.cjs` | `rooms.js`, `roomclient.js` |
 | Baza: `kv(k, v)` jadvali, `store.db`, `store.save()`, `kvGet/kvSet`, `archiveQuery` | `store.js` |
 | **Avatar/rasm API** (`/api/av/<uid>`, `?botav=2` — botnikidir), do'kon, tangalar | `economy.js` |
 | Zal, Shveytsar va Arena turnirlari | `lobby.js` |

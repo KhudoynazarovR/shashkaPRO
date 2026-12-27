@@ -185,7 +185,7 @@ function leaveClient(c) {
 }
 
 const BLOCKED = new Set([
-  "seo.js", "ldmatch.js", "dragonpath.js", "dragondars.js", "dragonmashq.js", "dragonreview.js", "roommatch.js", "roommatch.test.js", "ratingx.js", "levels.js", "mastersend.js", "mastershare.js", "intlroom.js", "intlads.js", "intlcard.js", "intlcard.test.js", "intlads.test.js", "intlratings.js", "scan100.js", "intl100.test.js", "intlroom.test.js", "pairrules.js", "pairswiss.js", "pairtour.js", "pairtour.test.js", "pairrules.test.js", "pairswiss.test.js", "igsync.js", "igpost.js", "pchat.js", "pchat.test.js", "support.js", "support.test.js", "quests.js", "leagues.js", "weblogin.js", "webaccounts.js", "guests.js", "guest-session.test.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js", "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "dbserialize.js", "dbserialize.test.js", "dbserialize-bench.js", "db-real-compare.js", "read-save.test.js", "transport-regression.test.js", "perfcontrol.test.js", "home-startup.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json", "campaign-preview.js", "campaign-preview.test.js", "campaign-ui.test.js", "campaign-settlement.js", "campaign-settlement-cli.js", "campaign-settlement.test.js", "campaign-postgres.test.js", "campaign-live.js", "campaign-live.test.js"
+  "seo.js", "tgjs.js", "ldmatch.js", "dragonpath.js", "dragondars.js", "dragonmashq.js", "dragonreview.js", "roommatch.js", "roommatch.test.js", "ratingx.js", "levels.js", "mastersend.js", "mastershare.js", "intlroom.js", "intlads.js", "intlcard.js", "intlcard.test.js", "intlads.test.js", "intlratings.js", "scan100.js", "intl100.test.js", "intlroom.test.js", "pairrules.js", "pairswiss.js", "pairtour.js", "pairtour.test.js", "pairrules.test.js", "pairswiss.test.js", "igsync.js", "igpost.js", "pchat.js", "pchat.test.js", "support.js", "support.test.js", "quests.js", "leagues.js", "weblogin.js", "webaccounts.js", "guests.js", "guest-session.test.js", "social.js", "elon.js", "eco.js", "vrules.js", "kanal.js", "tgcoin.js", "reelgen.js", "memguard.js", "chatrate.js", "mgplay.js", "server.js", "rooms.js", "mod.js", "ref.js", "premium.js", "gift.js", "region.js", "ach.js", "season.js", "cheat.js", "endgame.js", "corr.js", "gif.js", "alert.js", "notify.js", "kkbook.js", "dragonadm.js", "dragonfix.js", "dragonlearn.js", "dragonbook.js", "dragonmatch.js", "dragonai.js", "kkadm.js", "cpustat.js", "perfcontrol.js", "dbserialize.js", "dbserialize.test.js", "dbserialize-bench.js", "db-real-compare.js", "read-save.test.js", "transport-regression.test.js", "perfcontrol.test.js", "home-startup.test.js", "kkfix.js", "kkrep.js", "posdb.js", "gamearchive.js", "weeklycore.js", "weeklysrv.js", "dragonsrv.js", "daraxtsrv.js", "sarguzashtsrv.js", "pzext.js", "pzchk.js", "pzbooks.js", "pzcheck.js", "wager.js", "economy.js", "store.js", "payments.js", "etudes.js", "pzrush.js", "pzbattle.js", "pztour.js", "draw-rules.js", "lobby.js", "users.json", "package.json", "package-lock.json", "campaign-preview.js", "campaign-preview.test.js", "campaign-ui.test.js", "campaign-settlement.js", "campaign-settlement-cli.js", "campaign-settlement.test.js", "campaign-postgres.test.js", "campaign-live.js", "campaign-live.test.js"
 ]);
 
 const VER = String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8);
@@ -376,6 +376,7 @@ function serveFile(req, res) {
     if (/[?&]emb=1/.test(req.url || "")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script>try{if(window.parent!==window&&window.parent.Telegram&&window.parent.Telegram.WebApp){window.Telegram=window.parent.Telegram;window.__spEmb=1}}catch(e){}</script>');
     // 📱 telefonda «Desktop versiya»: eng birinchi skript bo'lishi shart (qolganlari yuklanmasidan oldin sahifani almashtiradi)
     if (!html.includes("__spWrap = 1")) { try { const _dp = fs.readFileSync(path.join(__dirname, "deskphone.js"), "utf8"); html = html.replace("<head>", () => "<head><script>" + _dp + "</script>"); } catch (e) {} }
+    html = require("./tgjs.js").swap(html);   // ⚡ Telegram skripti o'z serverimizdan
     const page = { buf: Buffer.from(html), tag: "h-" + _cr.createHash("md5").update(html).digest("hex"), until: now + 5000 };
     if (_htmlCache.size >= 8 && !_htmlCache.has(cacheKey)) _htmlCache.delete(_htmlCache.keys().next().value);
     _htmlCache.set(cacheKey, page);
@@ -488,6 +489,8 @@ function handleReq(req, res) {
 
   if (url.pathname === "/robots.txt" || url.pathname === "/sitemap.xml") { if (require("./seo.js").handle(req, res, url)) return; }   // 🔎 Google uchun
 
+  if (require("./tgjs.js").serve(req, res, url, sendSmart)) return;
+
   if (url.pathname === "/health") {
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8"
@@ -499,6 +502,7 @@ function handleReq(req, res) {
       try { for (const r of require(m).rooms.values()) if (r.status === "play") live++; } catch (e) {}
     }
     for(const r of require("./intlroom.js").rooms.values())if(!r.result)live++;
+    try { live += roomsApi.liveGames(); } catch (e) {}   // zal, turnir va do'stlar o'yinlari: deploy ularni ham kutadi
     return res.end(JSON.stringify({
       ok: true,
       live,
@@ -849,6 +853,7 @@ wss.on("connection", (ws, req) => {
 // 🐉 Dragon dvigateli server yonganda oldindan yig'iladi — birinchi o'yinchi kutmasin. /health: 2 — yangi, 1 — zaxira, 0 — tayyor emas
 function dragonVer() { const m = require.cache[path.join(__dirname, "dragonai.js")]; try { return m && m.exports.isReady() ? m.exports.version() : 0; } catch (e) { return 0; } }
 if (process.env.DRAGON_WARM !== "0") setTimeout(() => { try { require("./dragonai.js"); } catch (e) { console.log("[Dragon]", e.message); } }, 8000).unref();
+if (process.env.TGJS !== "0") require("./tgjs.js").start();   // ⚡ Telegram skriptining o'z nusxasi
 server.listen(PORT, HOST, () => {
   console.log("");
   console.log("================================");
