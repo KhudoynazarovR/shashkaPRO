@@ -17,7 +17,7 @@ const MAX_GAMES = Number(process.env.LIDRAUGHTS_MAX || 1);
 // 🐉 endi sukut bo'yicha Dragon o'ynaydi; King Kong — LIDRAUGHTS_BOT=kingkong
 const BOT_MODE = String(process.env.LIDRAUGHTS_BOT || 'dragon').toLowerCase(), KKMODE = BOT_MODE === 'kingkong', DGMODE = BOT_MODE !== 'kingkong' && BOT_MODE !== 'monster';
 const DG = DGMODE ? require('./dragonai.js') : null;
-const DP = require('./dragonpath.js');
+const DP = require('./dragonpath.js'), IDLE = Number(process.env.LD_IDLE || 90000);
 const tRun = () => { try { return !!(global.__tRunning && global.__tRunning()); } catch (e) { return false; } };
 // King Kong yurishi — rooms.js dagi bilan bir xil vaqt hisobi (qisqa nazoratda qo'shimcha vaqtdan foydalanadi)
 function kkMove(G, pos, state, moves) {
@@ -542,7 +542,7 @@ function playGame(id) {
     else if (G.lastPlies !== -1) G.rej = 0;   // rad etildi — holatni qayta tekshirib, yana urinamiz
   };
   const onEnd = (state) => {
-    if (G.done) return; G.done = true;
+    if (G.done) return; G.done = true; clearTimeout(G.idle);
     // lidraughts ba'zan g'olibni (winner) yubormaydi — yurish qolmagan bo'lsa, navbatdagi tomon yutqazgan
     let w = state && state.winner;
     if (!w && state && /mate|nomoves|stalemate/i.test(String(state.status))) { try { const p = position(G.fen, state.moves); if (!R.getAllMoves(p.board, p.side).length) w = p.side === R.WHITE ? R.BLACK : R.WHITE; } catch (e) {} }
@@ -556,7 +556,13 @@ function playGame(id) {
     if (!DGMODE && !/aborted|noStart/i.test(String(state && state.status))) opResult(G, !w ? 'd' : w === G.color ? 'w' : 'l');
     if (KKMODE && !/aborted|noStart/i.test(String(state && state.status))) kkRecord(G, state, !w ? 'd' : w === G.color ? 'w' : 'l');
   };
+  // Raqib birinchi yurishini qilmasa soat yurmaydi va o'yin soatlab osilib qoladi: bekor qilamiz, bo'lmasa — band deb hisoblamaymiz
+  const watch = st => {
+    clearTimeout(G.idle); G.stuck = false; if (G.done || !st || String(st.moves || '').trim().split(/\s+/).filter(Boolean).length > 1) return;
+    G.idle = setTimeout(async () => { if (G.done || ST.games[id] !== G) return; const x = await post('/api/bot/game/' + id + '/abort').catch(() => null); G.stuck = true; log('raqib boshlamadi, o‘yin bekor qilinmoqda', id, x && x.s); }, IDLE); if (G.idle.unref) G.idle.unref();
+  };
   stream('/api/bot/game/stream/' + id, async o => {
+    if (o.type === 'gameFull') watch(o.state || {}); else if (o.type === 'gameState') watch(o);
     if (o.type === 'gameFull') {
       G.color = o.white && ST.me && String(o.white.id).toLowerCase() === ST.me ? R.WHITE : R.BLACK;
       G.fen = o.initialFen || 'startpos';
@@ -729,4 +735,4 @@ async function setToken(t) {
 async function user(name) { const x = await get('/api/user/' + encodeURIComponent(name)); return x.s === 200 && x.j && x.j.username && !x.j.closed && !x.j.disabled ? { name: String(x.j.username), title: String(x.j.title || '') } : x.s === 404 || x.s === 200 ? false : null; }   // false — topilmadi, null — aloqa yo'q
 async function online(name) { const x = await get('/api/users/status?ids=' + encodeURIComponent(name)); return x.s === 200 && Array.isArray(x.j) ? x.j.some(u => u.online && String(u.id || u.name).toLowerCase() === String(name).toLowerCase()) : null; }
 start();
-module.exports = { HOOK, setToken, online, user, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.keys(ST.games).length, status, challenge, importOld, fetchGame, idsSince, _t: { tokensOf, kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };
+module.exports = { HOOK, setToken, online, user, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.values(ST.games).filter(g => !g.stuck).length, status, challenge, importOld, fetchGame, idsSince, _t: { tokensOf, kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };

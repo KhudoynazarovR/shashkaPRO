@@ -11,7 +11,7 @@ module.exports = function mock(o) {
   function end(g, status, winner) { g.status = status; g.winner = winner; g.end = Date.now(); if (!S.silent) push(g); if (g.st) g.st.end(); if (g.micro) setTimeout(() => open({ ...g.o, micro: false, color: g.me > 0 ? 'black' : 'white' }), 300); }
   function check(g) { if (!R.moves(g.b, g.s).length) return end(g, 'mate', g.s > 0 ? 'black' : 'white'), true; if (++g.plies >= S.maxPlies) return end(g, 'draw'), true; return false; }
   function foe(g) {
-    if (g.status !== 'started' || g.s === g.me) return; const L = R.moves(g.b, g.s), m = L[Math.floor(Math.random() * L.length)], P = [m.from, ...m.path];
+    if (g.status !== 'started' || g.s === g.me || S.mute) return; const L = R.moves(g.b, g.s), m = L[Math.floor(Math.random() * L.length)], P = [m.from, ...m.path];
     g.num.push(loc(P[0]) + (m.caps.length ? 'x' : '-') + loc(P[P.length - 1]));
     if (m.caps.length > 1) { g.moves.push(P.map(x => two(loc(x))).join('')); for (let i = 1; i < P.length - 1; i++) g.moves.push(P.slice(i).map(x => two(loc(x))).join('')); } else g.moves.push(two(loc(P[0])) + two(loc(P[1])));
     g.b = m.board; g.s = -g.s; if (!check(g)) push(g);
@@ -32,6 +32,7 @@ module.exports = function mock(o) {
     if ((m = /^\/api\/challenge\/([^/]+)$/.exec(p))) { const c = { who: m[1], fen: f.fen, micro: f.microMatch === 'true', color: f.color, rated: f.rated, limit: +f['clock.limit'], inc: +f['clock.increment'], variant: f.variant }; S.chal.push(c); js(200, { challenge: { id: 'ch' + S.chal.length } }); if (S.decline) setTimeout(() => emit({ type: 'challengeDeclined', challenge: {} }), 50); else if (!S.ignore) setTimeout(() => open(c), 100); return; }
     if ((m = /^\/api\/game\/(\w+)$/.exec(p))) { const g = S.games[m[1]]; if (!g) return js(404, {}); const pl = x => ({ userId: x ? 'shashkapro_monster' : g.o.who.toLowerCase(), rating: x ? 1948 : 2032 }); return js(200, { id: g.id, initialFen: g.fen === 'startpos' ? undefined : g.fen + ':H0:F1', variant: 'russian', createdAt: g.end - 5000, lastMoveAt: g.end, status: g.status, winner: g.winner, clock: { initial: g.limit / 1000, increment: g.inc / 1000 }, players: { white: pl(g.me > 0), black: pl(g.me < 0) }, moves: g.num.join(' ') }); }
     if (/^\/api\/games\/user\//.test(p)) { S.since = +u.searchParams.get('since'); r.writeHead(200); return r.end(Object.values(S.games).filter(g => g.end >= S.since).map(g => JSON.stringify({ id: g.id })).join('\n')); }
+    if ((m = /^\/api\/bot\/game\/(\w+)\/abort$/.exec(p))) { S.aborts = (S.aborts || 0) + 1; if (S.noAbort) return js(400, { error: 'x' }); js(200, { ok: true }); S.mute = false; end(S.games[m[1]], 'aborted'); return; }
     if (/cancel$/.test(p) || /chat$/.test(p)) return js(200, { ok: true });
     if ((m = /^\/api\/bot\/game\/stream\/(\w+)$/.exec(p))) { const g = S.games[m[1]]; r.writeHead(200); g.st = r; const me = { id: 'shashkapro_monster', name: 'ShashkaPro_MONSTER', title: 'BOT', rating: 1948 }, op = { id: g.o.who.toLowerCase(), name: g.o.who, title: 'BOT', rating: 2032 };
       r.write(JSON.stringify({ type: 'gameFull', id: g.id, white: g.me > 0 ? me : op, black: g.me > 0 ? op : me, initialFen: g.fen, clock: { initial: g.limit, increment: g.inc }, variant: { key: 'russian' }, state: state(g) }) + '\n'); setTimeout(() => foe(g), 60); return; }

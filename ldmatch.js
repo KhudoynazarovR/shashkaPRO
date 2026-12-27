@@ -157,7 +157,7 @@ function archive(g) { const A = require('./gamearchive.js'), e = A.entryOf(g); i
 const whyOf = (st, w) => /outoftime|timeout/i.test(String(st)) ? 'timeout' : /resign/i.test(String(st)) ? 'resign' : /draw/i.test(String(st)) || !w ? 'draw' : 'finish';
 async function http(req, res, p, h) {   // /api/ld/live, /api/ld/games — hammaga; /api/ld/adm/* — admin
   if (p === '/api/ld/live') return h.send(res, 200, live());
-  if (p === '/api/ld/games') return h.send(res, 200, { list: pubGames(), dars: require('./dragondars.js').stat() });
+  if (p === '/api/ld/games') return h.send(res, 200, { list: pubGames(), dars: require('./dragondars.js').stat(), mashq: require('./dragonmashq.js').stat() });
   const t = h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN); if (!t || !adm(t.id)) return h.send(res, 403, { error: 'Faqat admin' });
   if (p === '/api/ld/adm/state') return h.send(res, 200, view());
   if (req.method !== 'POST') return h.send(res, 405, { error: 'method' });

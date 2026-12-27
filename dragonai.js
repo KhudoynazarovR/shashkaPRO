@@ -258,6 +258,7 @@ module.exports = {
   move,
   trainMove:(j,cb)=>BOOK_PROTOCOL?move({...j,bookTrain:TRAIN_TOKEN},cb):cb({error:'training protocol unavailable'}),
   deepMove:(j,cb)=>ENGINES[EI].v===2?move({...j,workshop:true,freshSearch:true,deepRun:DEEP_TOKEN},cb):cb({error:'old engine'}),
+  bin: () => ready && ENGINES[EI].v === 2 ? BIN : null,
   isReady: () => ready,
   version: () => ENGINES[EI].v || 0,
   load: () => (cur ? 1 : 0) + queue.length,
