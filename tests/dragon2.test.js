@@ -3,7 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), { spawnSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const ROOT = path.resolve(__dirname, '..'), R = require('../kkrules.js'), D = fs.mkdtempSync(path.join(os.tmpdir(), 'dg2-')), BIN = path.join(D, 'd2');
 test.after(() => fs.rmSync(D, { recursive: true, force: true }));
-const cc = spawnSync('gcc', ['-O2', '-w', '-o', BIN, path.join(ROOT, 'engine/dragon2.c'), '-lm']), skip = cc.error ? 'gcc yo\'q' : false;
+const cc = spawnSync('gcc', ['-O2', '-w', '-o', BIN, path.join(ROOT, 'engine/dragon2.c'), '-pthread', '-lm']), skip = cc.error ? 'gcc yo\'q' : false;
 const wire = (b, s, t) => { let o = (s > 0 ? 1 : 2) + (t == null ? '' : ' ' + t) + '\n'; for (let y = 0; y < 8; y++) { for (let x = y % 2 ? 6 : 7; x >= 0; x -= 2) { const p = b[y * 8 + x]; o += (p === 0 ? 0 : p > 0 ? (p === 1 ? 5 : 9) : p === -1 ? 6 : 10) + ' '; } o += '\n'; } return o; };
 const init = () => Array.from({ length: 64 }, (_, i) => ((i >> 3) + (i & 7)) % 2 ? (i < 24 ? -1 : i >= 40 ? 1 : 0) : 0);
 let sd = 7; const rn = n => (sd = (sd * 1103515245 + 12345) & 0x7fffffff, (sd >> 8) % n);
