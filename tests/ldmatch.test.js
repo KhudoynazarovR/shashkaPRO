@@ -83,3 +83,7 @@ test('raqib birinchi yurishini qilmasa o‘yin bekor qilinadi va match davom eta
     S.noAbort=true;S.mute=true;const n=S.chal.length;await req('/api/ld/adm/start',{opp:'Adder',tc:'1+0',pos:'std',n:2});await until(()=>S.chal.length>n+1,30000);out.free=S.chal.length-n;`);
   assert.equal(o.m.games.length, 2); assert.equal(o.a, 1); assert(o.free >= 2, 'bekor qilib bo‘lmasa ham yangi o‘yin chaqiriladi');
 });
+test('saytda turnir ketayotganda ham match boshlanadi va tugaydi', { timeout: 120000 }, () => {
+  const o = run(TOK + `global.__tRunning=()=>true;await req('/api/ld/adm/start',{opp:'sarmat777',tc:'1+1',pos:'std',n:2});await until(()=>!M.view().m.on,90000);out.m=M.view().m;`);
+  assert.equal(o.m.games.length, 2); assert.equal(o.m.note, 'Match tugadi');
+});

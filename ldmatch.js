@@ -61,7 +61,6 @@ async function tick() {
       LD.post('/api/challenge/' + chal.id + '/cancel').catch(() => {}); chal = null; failed(M.opp + ' chaqiruvga javob bermadi');
       return;
     }
-    if (global.__tRunning && (() => { try { return global.__tRunning(); } catch (e) { return false; } })()) { note('Saytda turnir ketyapti, tugashi kutilmoqda'); nextAt = Date.now() + 30000; return; }
     const g = nextGame(); if (!g) { stop('Match tugadi'); return; }
     if ((await LD.online(M.opp)) === false) { note(M.opp + ' hozir tarmoqda emas, kutilmoqda'); nextAt = Date.now() + 30000; return; }
     const [a, b] = M.tc.split('+').map(Number), body = { rated: String(g.rated), 'clock.limit': String(a * 60), 'clock.increment': String(b), variant: 'russian', color: g.color };
