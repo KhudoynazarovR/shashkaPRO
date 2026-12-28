@@ -41,3 +41,11 @@ test('litayushi kitobi: hamma yurish qoidaga mos, saboq va xavfsiz takror undan 
   assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), t.LET[k]); P.keep('Yangi', [[k, x]], 'd'); assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), x);
   t.DARS.set(k, [t.LET[k], 0, '', 0, 'x']); assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), t.LET[k]); t.DARS.delete(k);
 });
+test('kitob: 1.c3-d4 a7-b6 2.b2-c3 d6-c5 dan keyin yagona to‘g‘ri yurish 3.c3-b4', () => {
+  const b = [...'2121212122121212212222211212222222232321323232322223232332323222'].map(v => v - 2);
+  assert.equal(t.idOf(P.choose(b, 1, 'Adder', [])), '42-33');
+});
+test('kitob: sarmat777 yutgan yo‘l takrorlanmaydi (b6-a5 dan keyin g7-f6, keyin c7-b6 va d8-e7)', () => {
+  for (const [k, id] of [['212121212212121222212221121222222222232322222232232323233232323', '14-21'], ['212121212212121222212221122222222222232312323232222322233232323', '10-17'], ['212121222222222222212123121222222222222212322222222323223232323', '3-12']])
+    assert.equal(t.idOf(P.choose([...k + '2'].map(v => v - 2), -1, 'sarmat777', [])), id);
+});
