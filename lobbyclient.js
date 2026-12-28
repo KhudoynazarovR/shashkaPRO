@@ -3706,7 +3706,7 @@ document.head.appendChild(_as); }
       };
     });
   }
-  window.spBgPicker = picker;
+  window.spBgPicker = picker; window.spBgOff = function () { if (ls("spBg")) { ls("spBg", null); apply(); } };   // yangi fon tanlansa eski fon o‘chadi
   function boot() {
     if (!document.body) return setTimeout(boot, 50);
     var old = document.getElementById("spBgBtn"); if (old) old.remove();

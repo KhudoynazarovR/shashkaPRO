@@ -12,7 +12,23 @@
     ['Qizil', '#F1D5CC', '#B5685D', 1], ['Binafsha', '#E3DAEE', '#8B72B5', 1],
     ['Feruza', '#D5F0EC', '#4A9A93', 1], ['Tungi', '#9AA5B8', '#3E4A5E', 1],
         ['Oltin', '#F7E7B4', 'linear-gradient(135deg,#C9A227,#8A6508)', 1, '#F7E7B4', '#A07A10'], ['Marmar', 'linear-gradient(135deg,#FAFAFA,#E3E3E0 55%,#F5F5F3)', 'linear-gradient(135deg,#4B5563,#1F2937)', 1, '#EEEEEC', '#374151'],
-        ['Malaxit', '#D9F2E3', 'linear-gradient(135deg,#0F766E,#064E3B)', 1, '#D9F2E3', '#0B5F55'], ['Neon', '#1E1B4B', 'linear-gradient(135deg,#7C3AED,#DB2777)', 1, '#1E1B4B', '#A633B5']
+        ['Malaxit', '#D9F2E3', 'linear-gradient(135deg,#0F766E,#064E3B)', 1, '#D9F2E3', '#0B5F55'], ['Neon', '#1E1B4B', 'linear-gradient(135deg,#7C3AED,#DB2777)', 1, '#1E1B4B', '#A633B5'],
+    // teksturali doskalar — rcui.js dagi ro'yxat bilan bir xil tartibda
+    ["Yong‘oq och", "url(/fon/d0l.webp) center/cover", "url(/fon/d0d.webp) center/cover", 0, "#d5b278", "#7a4e2b"],
+    ["Eman", "url(/fon/d1l.webp) center/cover", "url(/fon/d1d.webp) center/cover", 0, "#e5cfa1", "#b08251"],
+    ["Yong‘oq", "url(/fon/d2l.webp) center/cover", "url(/fon/d2d.webp) center/cover", 0, "#ba9c76", "#603f2b"],
+    ["Zarang", "url(/fon/d3l.webp) center/cover", "url(/fon/d3d.webp) center/cover", 0, "#f4cc9c", "#c46a37"],
+    ["Qizil daraxt", "url(/fon/d4l.webp) center/cover", "url(/fon/d4d.webp) center/cover", 0, "#d7ab66", "#6c2f23"],
+    ["Yashil", "url(/fon/d5l.webp) center/cover", "url(/fon/d5d.webp) center/cover", 0, "#ececd0", "#729551"],
+    ["Oq marmar", "url(/fon/d6l.webp) center/cover", "url(/fon/d6d.webp) center/cover", 0, "#e8e2d5", "#89857c"],
+    ["Ko‘k marmar", "url(/fon/d7l.webp) center/cover", "url(/fon/d7d.webp) center/cover", 0, "#dfe9f1", "#6994b1"],
+    ["Tosh", "url(/fon/d8l.webp) center/cover", "url(/fon/d8d.webp) center/cover", 0, "#b0ada6", "#4c4e54"],
+    ["Shisha", "url(/fon/d9l.webp) center/cover", "url(/fon/d9d.webp) center/cover", 0, "#75839c", "#27314a"],
+    ["Metall", "url(/fon/d10l.webp) center/cover", "url(/fon/d10d.webp) center/cover", 0, "#c4c7cd", "#686d73"],
+    ["Yashil charm", "url(/fon/d11l.webp) center/cover", "url(/fon/d11d.webp) center/cover", 0, "#eae6da", "#1f543c"],
+    ["Feruza", "url(/fon/d12l.webp) center/cover", "url(/fon/d12d.webp) center/cover", 0, "#e6f5f2", "#43a09a"],
+    ["Binafsha", "url(/fon/d13l.webp) center/cover", "url(/fon/d13d.webp) center/cover", 0, "#ece9f4", "#8772b5"],
+    ["Tungi", "url(/fon/d14l.webp) center/cover", "url(/fon/d14d.webp) center/cover", 0, "#8e9ab4", "#3d4866"]
   ];
   // masalalar bo'limidagi doskalar
   var SEL = ['#rsB', '#ptB', '#btB', '#spDeb .bd', '#spTrap .bd', '#bzBoard', '.hzLvB'];
@@ -127,6 +143,6 @@
     build();
   }
 
-  window.spSkin = { open: open, refresh: function () { css(); pieces(); }, board: board, boards: BOARDS };
+  window.spSkin = { set: function (i) { wr('board', i); css(); pieces(); }, open: open, refresh: function () { css(); pieces(); }, board: board, boards: BOARDS };
   css(); if (eq()) chk(eq());
 })();

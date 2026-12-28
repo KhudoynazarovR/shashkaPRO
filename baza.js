@@ -45,7 +45,7 @@
     if (!/^(classic|green|blue|gray|walnut|purple|sand|ocean|rose|olive|photo|edeon)$/.test(th)) th = 'edeon';
     return ' data-th="' + th + '" data-ps="' + esc(ps) + '" style="--km:\'' + esc(km) + '\';--pz:' + (+pz || 80) + '%"';
   }
-  function skinLoad(cb) { if (window.spSkin) return cb && cb(); var sc = document.createElement('script'); sc.src = '/skin.js?v=1'; sc.onload = function () { if (cb) cb(); }; document.head.appendChild(sc); }
+  function skinLoad(cb) { if (window.spSkin) return cb && cb(); var sc = document.createElement('script'); sc.src = '/skin.js?v=2'; sc.onload = function () { if (cb) cb(); }; document.head.appendChild(sc); }
   function skinOpen(after) { skinLoad(function () { window.spSkin.open(after); }); }
   function close() { stopAuto(); if (ov) ov.remove(); ov = null; }
   function shell() { if (!ov) { ov = document.createElement('div'); ov.id = 'spBaza'; document.body.appendChild(ov); } return ov; }
