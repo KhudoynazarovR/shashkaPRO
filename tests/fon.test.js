@@ -41,3 +41,14 @@ test('doska ro‘yxatlari skin.js va rcui.js da bir xil tartibda, teksturalar bo
   for (const b of A.slice(12)) for (const u of [b[1], b[2]]) assert(fs.existsSync(path.join(root, 'public', u.match(/url\((.*?)\)/)[1])));
   const V = src('fonview.js'), S = eval(V.match(/var SETS = (\[\[[\s\S]*?\]\]);/)[1]); for (const s of S) assert(A.slice(12).some(b => b[0] === s[1]), s[1]);
 });
+test('o‘yin oynasida «O‘z rasmim» foni bepul: tanga yechilmaydi, boshqa fonlar narxi o‘zgarmagan', async () => {
+  const crypto = require('crypto'), old = process.env.BOT_TOKEN; process.env.BOT_TOKEN = '1:sinov'; const EC = require('../economy.js');
+  const q = { auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: 5003, first_name: 'A' }) }, key = crypto.createHmac('sha256', 'WebAppData').update('1:sinov').digest();
+  const init = new URLSearchParams({ ...q, hash: crypto.createHmac('sha256', key).update(Object.keys(q).sort().map(k => k + '=' + q[k]).join('\n')).digest('hex') }).toString();
+  store.users()['5003'] = { id: '5003', name: 'A', diamonds: 400 };
+  const ask = (method, p, body) => new Promise(ok => { const { Readable } = require('stream'), rq = Readable.from(body ? [JSON.stringify(body)] : []); rq.method = method; rq.url = p; rq.headers = { 'x-init-data': init }; const rs = { headersSent: false, setHeader() {}, writeHead(c) { this.c = c; }, end(b) { ok([this.c, JSON.parse(String(b))]); } }; rq._spRes = rs; EC.handle(rq, rs, new URL('http://x' + p)); });
+  try {
+    assert.equal((await ask('GET', '/api/bg'))[1].self, true); assert.equal((await ask('POST', '/api/bg/buy', { k: 'self' }))[1].ok, true); assert.equal(store.users()['5003'].diamonds, 400);
+    assert.equal((await ask('POST', '/api/bg/buy', { k: 'n' }))[1].coins, 250); assert(!/500/.test(src('rcui.js').match(/data-bg="self"[\s\S]{0,700}/)[0].split('</div></div>')[0]));
+  } finally { if (old === undefined) delete process.env.BOT_TOKEN; else process.env.BOT_TOKEN = old; }
+});

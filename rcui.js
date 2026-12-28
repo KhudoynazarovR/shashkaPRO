@@ -204,7 +204,7 @@
       function rcBgDef(k) { for (var i = 0; i < RC_BGS.length; i++) if (RC_BGS[i].k === k) return RC_BGS[i]; return null; }
       function rcBgCur() { var k = "c"; try { k = localStorage.getItem("rcBg") || "c"; } catch (e) {} return k; }
       function rcBgImg() { try { return localStorage.getItem("rcBgImg") || ""; } catch (e) { return ""; } }
-      function rcBgHas(k) { if (rcBg.admin) return true; if (k === "self") return rcBg.self; var d = rcBgDef(k); return !!d && (!d.p || (rcBg.own || []).indexOf(k) >= 0); }
+      function rcBgHas(k) { if (rcBg.admin) return true; if (k === "self") return true; var d = rcBgDef(k); return !!d && (!d.p || (rcBg.own || []).indexOf(k) >= 0); }
       function rcBgApply() {
         var k = rcBgCur(), d = rcBgDef(k), img = k === "self" ? rcBgImg() : "";
         if (k === "self" ? (!img || (rcBg.own && !rcBgHas("self"))) : (!d || (rcBg.own && !rcBgHas(k)))) { k = "c"; d = rcBgDef("c"); }
@@ -248,7 +248,7 @@
         inp.click();
       }
       function rcBgPick(k) {
-        if (k === "self") { if (rcBgHas("self")) rcBgFile(); else rcBgBuy("self", 500, "O‘z rasmingizni fon qilish", rcBgFile); return; }
+        if (k === "self") { rcBgFile(); return; }
         var d = rcBgDef(k); if (!d) return;
         if (rcBgHas(k)) rcBgSet(k); else rcBgBuy(k, d.p, "«" + d.n + "» foni", function () { rcBgSet(k); });
       }
@@ -306,7 +306,7 @@
         RC_BGS.forEach(function (b) {
           h += '<div data-bg="' + b.k + '" title="' + b.n + '" style="aspect-ratio:1;border-radius:10px;position:relative;background:' + b.bg + ';border:3px solid ' + (b.k === _bgc ? "#81b64c" : "rgba(255,255,255,.12)") + '">' + (rcBgHas(b.k) ? "" : _bgL(b.p)) + '</div>';
         });
-        h += '<div data-bg="self" style="aspect-ratio:1;border-radius:10px;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;font-weight:700;line-height:1.2;color:#e2d9cc;background:' + (_bgi ? 'url(' + _bgi + ') center/cover' : 'rgba(255,255,255,.08)') + ';border:3px solid ' + (_bgc === "self" && _bgi ? "#81b64c" : "rgba(255,255,255,.12)") + '">' + (_bgi ? "" : "O‘z<br>rasmim") + (rcBgHas("self") ? "" : _bgL(500)) + '</div></div>';
+        h += '<div data-bg="self" style="aspect-ratio:1;border-radius:10px;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;font-weight:700;line-height:1.2;color:#e2d9cc;background:' + (_bgi ? 'url(' + _bgi + ') center/cover' : 'rgba(255,255,255,.08)') + ';border:3px solid ' + (_bgc === "self" && _bgi ? "#81b64c" : "rgba(255,255,255,.12)") + '">' + (_bgi ? "" : "O‘z<br>rasmim") + '</div></div>';
         h += '<div style="margin:6px 0 0;font-size:12px;opacity:.6">' + (_bgc === "self" && _bgi ? "O‘z rasmingiz (faqat shu telefonda)" : (rcBgDef(_bgc) || RC_BGS[0]).n) + '</div>';
         h += '<div style="margin:18px 0 8px">♟ Toshlar</div><div id="rcmShop" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"><div style="grid-column:1/-1;opacity:.6;font-size:13px">Yuklanmoqda…</div></div>';
         if (ctx.extra) h += ctx.extra();
