@@ -358,6 +358,7 @@ async function start() {
   try { require("./kanal.js").start(); } catch (e) { console.log("[kanal] start:", e.message); }
   try { require("./quiz.js").start(); } catch (e) { console.log("[quiz] start:", e.message); }
   try { require("./reelgen.js").start(); } catch (e) { console.log("[reel] start:", e.message); }
+  try { require("./guruh.js").start(); } catch (e) { console.log("[guruh] start:", e.message); }
   try { require("./igsync.js").start(); } catch (e) { console.log("[ig] start:", e.message); }   // 📸 har 5 daqiqada Reels izohlari
 
   function onMyChat(m) {
@@ -435,7 +436,7 @@ async function start() {
       const r = await api("getUpdates", {
         offset: offset,
         timeout: 30,
-        allowed_updates: ["message", "inline_query", "chosen_inline_result", "pre_checkout_query", "callback_query", "my_chat_member", "poll_answer", "poll"]
+        allowed_updates: ["message", "inline_query", "chosen_inline_result", "pre_checkout_query", "callback_query", "my_chat_member", "chat_member", "poll_answer", "poll"]
       });
       if (!r.ok) { const e = new Error(r.description || "getUpdates xato"); e.code = r.error_code; e.retry = r.parameters && r.parameters.retry_after; throw e; }
       LP.consecutive = 0; LP.last = Date.now(); if (r.result.length > LP.batchMax) LP.batchMax = r.result.length;
@@ -453,6 +454,7 @@ async function start() {
           // ⚡ tugma bosish kutilmaydi: halqa darhol keyingi yangilanishga o'tadi
           else if (u.callback_query) { const received = Date.now(); Promise.resolve().then(() => onCallback(u.callback_query)).catch(e => console.log("[bot] cb xato:", e.message)).finally(() => { const elapsed = Date.now() - received; LP.callbackN++; LP.callbackSum += elapsed; LP.callbackMax = Math.max(LP.callbackMax, elapsed); }); }
           else if (u.my_chat_member) onMyChat(u.my_chat_member);
+          else if (u.chat_member) require("./guruh.js").onMember(u.chat_member);   // guruhga qo‘shilgan / chiqqan
           else if (u.poll) require('./kanal.js').onPoll(u.poll);
           else if (u.poll_answer) { if(!require('./kanal.js').onPollAnswer(u.poll_answer)) require('./quiz.js').onAnswer(u.poll_answer); }   // 🧠 viktorina javobi
         } catch (e) {
