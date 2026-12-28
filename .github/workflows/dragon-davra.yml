@@ -30,7 +30,7 @@ jobs:
           github-token: ${{ github.token }}
       - run: |
           mkdir -p natija-oldin natija
-          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json yutuq.json variant.json; do git show FETCH_HEAD:$f > natija-oldin/$f; done || true
+          git fetch -q origin mashq-davra && for f in qoshimcha.json holat.json yutuq.json variant3.json; do git show FETCH_HEAD:$f > natija-oldin/$f; done || true
           gcc -O3 -march=native -w -pthread -o engine/dragon2.bin engine/dragon2.c -lm
           node engine/mktb5.js
           for p in 0 1 2; do K=$(( ${{ matrix.b }} * 3 + p )); USTA=${{ inputs.usta }} DRAGON_TB6=0 MINUTES=65 timeout 82m node tools/dragon-train/variant.js $K 51 natija/$K.jsonl ${{ inputs.davra }} > /dev/null 2>&1 & done

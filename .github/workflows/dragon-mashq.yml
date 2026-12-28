@@ -9,21 +9,16 @@ concurrency:
   group: dragon-mashq
   cancel-in-progress: true
 jobs:
-  d4:
+  d8:
     uses: ./.github/workflows/dragon-davra.yml
-    with: { davra: '4' }
-  d5:
-    needs: d4
+    with: { davra: '8' }
+  d9:
+    needs: d8
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/dragon-davra.yml
-    with: { davra: '5' }
-  d6:
-    needs: d5
+    with: { davra: '9' }
+  d10:
+    needs: d9
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/dragon-davra.yml
-    with: { davra: '6' }
-  d7:
-    needs: d6
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/dragon-davra.yml
-    with: { davra: '7' }
+    with: { davra: '10' }
