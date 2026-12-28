@@ -48,7 +48,10 @@ function kkMove(G, pos, state, moves) {
 // Dragon yurishi: soat, qo'shimcha vaqt va internet kechikishi hisobga olinadi; javob kechiksa — xavfsiz yurish
 // Dragon bir yurishga qancha o'ylaydi (soniya). Bo'luvchi donalar soniga qarab: debyut va o'rta o'yinda ko'proq, oxirida kam (u yerda baza bor).
 // 1+1 simulyatsiyasi (tools/dragon-train/mtidf.c, c1500:25): eski my/32 ga qarshi 10 046 o'yin +1310 =7944 -792
-function dgSecs(my, inc, net, pcs, plies) {
+// base — boshlang'ich vaqt (soniya). 0+2, 0+1 da soat 3 soniyadan boshlanadi, lekin har yurishda vaqt qaytadi: qo'shimcha to'liq ishlatiladi, 1 soniya zaxira qoladi.
+// 0+2 simulyatsiyasi: eski bo'linishga qarshi 1338 o'yin +202 =1024 -112, vaqtdan yutqazish 0
+function dgSecs(my, inc, net, pcs, plies, base) {
+  if (inc >= 1 && base != null && base < 10) { const s = Math.max(0.05, Math.min(12, (inc - net) * 1.3 + (my - inc * 1.25) / 3, my - net - 1)); return plies < 2 ? Math.min(s, 1) : s; }
   let secs = Math.max(0.05, Math.min(12, my / (pcs >= 16 ? 12 : pcs >= 10 ? 18 : 30) + Math.max(0, inc - net) * 0.8, Math.max(0.05, (my - net) / 6)));
   if (!inc) secs = Math.min(secs, Math.max(0.05, (my - net * 20) / 30));   // qo'shimchasiz qisqa vaqt: yo'lga ketadigan soniyalar uchun zaxira
   return plies < 2 ? Math.min(secs, 1) : secs;
@@ -58,8 +61,8 @@ function dgMove(G, pos, state, moves) {
     const w = G.color === R.WHITE, my0 = ((w ? state.wtime : state.btime) || 0) / 1000, inc = ((w ? state.winc : state.binc) || 0) / 1000, net = G.net || 0.35, w0 = Date.now();
     while (!DG.isReady() && Date.now() - w0 < Math.min(15000, my0 * 400)) await sleep(100);   // server endi yongan: dvigatel tayyor bo'lguncha kutamiz, aks holda o'ylanmagan zaxira yurish ketadi
     const my = Math.max(0.1, my0 - (Date.now() - w0) / 1000);
-    const secs = dgSecs(my, inc, net, to64(pos.board).filter(Boolean).length, pos.plies);
-    const cap = Math.max(500, Math.min(my * 1000 * 0.4, secs * 1000 + 1500));
+    const secs = dgSecs(my, inc, net, to64(pos.board).filter(Boolean).length, pos.plies, G.base);
+    const cap = Math.max(500, Math.min(inc >= 1 && G.base < 10 ? (my - net - 0.4) * 1000 : my * 1000 * 0.4, secs * 1000 + 1500));
     try {   // tekshirilgan teng yo'llardan shu raqib bilan kam o'ynalgani
       const b = to64(pos.board), sd = pos.side === R.WHITE ? 1 : -1, x = DP.choose(b, sd, G.opp, G.dp || (G.dp = [])), xy = a => Array.isArray(a) ? a[0] * 8 + a[1] : a, ks = a => a.map(xy).sort((p, q) => p - q).join();
       const m = x && moves.find(m => xy(m.from) === x.from && xy(m.to) === x.path[x.path.length - 1] && ks(m.captures || []) === ks(x.caps));
