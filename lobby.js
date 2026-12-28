@@ -47,7 +47,7 @@ const BOTS = [
 ];
 // 🐉 DragonBOT hammaga ochilganmi (admin /api/dragon/open dan o'zgartiradi)
 const dragOpen = () => { try { const d = require('./store').db.dragon; return !!(d && d.open); } catch (e) { return false; } };
-const botSeen = (b, who) => !b.soon && (!b.adm || dragOpen() || economy.isAdmin(who));   // adm bot: ochilmagan bo'lsa faqat adminga
+const botSeen = (b, who) => !b.soon && (!b.adm || dragOpen() || economy.isAdmin(who) || require('./aksiya.js').dragon(who));   // adm bot: ochilmagan bo'lsa faqat adminga
 const PREM_BOTS = new Set(['bot_champ', 'bot_monster', 'bot_terminator', 'bot_kingkong']);   // 👑 faqat Premium bilan
 function botPow(b) {   // admin belgilagan foiz (1-100) → o'ylash vaqti va tasodifiy yurish ehtimoli
   try {
@@ -3308,7 +3308,7 @@ function createLobby({ send, clients, roomsApi }) {
         const inv = String(m.ref || '').replace(/[^0-9]/g, '');
         if (!inv || inv === String(me.uid)) break;
         const rj = require('./ref.js').join(me.uid, inv);
-        if (rj) { toast(rj.inviter, '👋 Do‘stingiz ' + rj.name + ' qo‘shildi! 3 ta o‘yin o‘ynasa +100 🪙'); push(); break; }
+        if (rj) { toast(rj.inviter, '👋 Do‘stingiz ' + rj.name + ' qo‘shildi! ' + (rj.ak ? 'Sizga 100 tanga berildi' : '3 ta o‘yin o‘ynasa +100 🪙')); push(); break; }
         const st0 = require('./store.js');
         if (!st0.users()[inv]) break;
         const db0 = st0.db, TR = db0.tRef = db0.tRef || { seen: {}, day: '', c: {} };
@@ -3327,7 +3327,7 @@ function createLobby({ send, clients, roomsApi }) {
       case 'lbRef': {
         if (!c.lb || !c.lb.tg) break;
         const r = require('./ref.js').join(me.uid, m.ref);   // 👥 bonus endi o'yinlar soniga qarab (ref.js)
-        if (r) { toast(r.inviter, '👋 Do‘stingiz ' + r.name + ' qo‘shildi! 3 ta o‘yin o‘ynasa +100 🪙'); push(); }
+        if (r) { toast(r.inviter, '👋 Do‘stingiz ' + r.name + ' qo‘shildi! ' + (r.ak ? 'Sizga 100 tanga berildi' : '3 ta o‘yin o‘ynasa +100 🪙')); push(); }
         break;
       }
       case 'lbFriendNew': {

@@ -575,7 +575,10 @@
           if (!S.hasPass) h2 += row('pfPw', '🔒', 'linear-gradient(135deg,#f59e0b,#fbbf24)', 'Parol o‘rnating', 'Telegram ishlamasa ham saytdan login + parol bilan kirasiz');
           h2 += row('pfIg', '📸', 'linear-gradient(135deg,#f58529,#dd2a7b,#8134af)', 'Instagram’da ulash', 'Har tasdiqlangan post +' + S.ig.bonus + ' 🪙, har yangi do‘st +100 🪙 gacha');
           if (S.hasPass) h2 += row('pfPw', '🔐', 'linear-gradient(135deg,#334155,#64748b)', 'Login: ' + esc(S.login), 'Parolni almashtirish');
+          var ak = window.spAks && window.spAks.rank();   // «Do‘st olib keling» aksiyasidagi unvon
+          if (ak) h2 = '<div id="pfAk" class="pf-box" style="display:flex;align-items:center;gap:12px;cursor:pointer;padding:12px 14px">' + window.spAks.badge(ak.r, 42) + '<div style="flex:1;min-width:0"><b style="display:block;font-size:16px">' + esc(ak.name) + '</b><span class="pf-l" style="font-size:13px">' + ak.n + ' ta odam olib kelgan</span></div></div>' + h2;
           box.innerHTML = h2;
+          if (ak) $('pfAk').onclick = function () { window.spAks.open(2); };
           $('pfRk').onclick = function () { if (window.refGo) window.refGo(); };
           $('pfIg').onclick = function () { go('ig'); };
           $('pfPw').onclick = function () { go('pass'); };
