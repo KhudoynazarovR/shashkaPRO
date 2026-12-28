@@ -962,8 +962,12 @@ function createLobby({ send, clients, roomsApi }) {
   }
 
   // ⭐ bot bilan o'yin reytingli (lidraughts kabi): ikkala tomon kamida bir yurish qilgan bo'lsa. Etyud mashqlari — reytingsiz
-  function botRated(room) {
+  function botRated(room, checked) {
     try {
+      if (!checked && require('./botproof.js').need(room, room.winner)) {   // bot nomidan shubhali yurish — reyting ham tekshiruvdan keyin
+        const snap = Object.assign({}, room); room.rated = true;
+        snap.rated = false; require('./botproof.js').verify(snap, room.winner, ok => { if (ok) botRated(snap, true); }); return;
+      }
       if (room.rated || room.unrated || !room.white || !room.black || (room.plies || 0) < 2 || room.reason === 'noshow') return;
       if (room.opening && /^et/.test(String(room.opening.id || ''))) return;
       room.rated = true;
@@ -1021,7 +1025,7 @@ function createLobby({ send, clients, roomsApi }) {
     const k = g % 2 === 0 ? s.p[1] : s.p[0];             // matchning 2-o'yinida ranglar almashadi
     const roomId = 'L' + hex(5);
     openRoom(roomId, s.tc, w, k, false, s.opening, false, s.voice);
-    if (s.stake) { const _r = roomsApi.get(roomId); if (_r) _r.stake = s.stake; }
+    { const _r = roomsApi.get(roomId); if (_r) { if (s.stake) _r.stake = s.stake; _r.ser = { s: Object.assign({}, s, { groupAds: [], pts: Object.assign({}, s.pts) }), w: w.uid, k: k.uid }; } }   // server qayta yonsa ham hisob va tikilgan tanga yo'qolmaydi
     const quickRoom = roomsApi.get(roomId);
     if (quickRoom && s.unrated) quickRoom.unrated = true;
     if (quickRoom && s.reason === 'quick' && s.total === 1 && !s.stake && !s.voice) {
@@ -1390,7 +1394,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (room.vsBot && !room.masterTest && !room.arena && !roomToBoard.has(room.id)) botRated(room);
     const sim = roomToSimul.get(room.id);
     if (sim) { roomToSimul.delete(room.id); return simulGameDone(sim, room); }
-    const sr = roomToSeries.get(room.id);
+    const sr = roomToSeries.get(room.id) || (/^L/.test(String(room.id)) && room.ser) || null; delete room.ser;
     if (sr) { roomToSeries.delete(room.id); return seriesGameDone(sr, room); }
     const ref = roomToBoard.get(room.id);
     if (!ref) return;
@@ -1985,6 +1989,7 @@ function createLobby({ send, clients, roomsApi }) {
     if (t.refunded) return; t.refunded = true;
     if (t.prizePaid && t.creatorUid !== 'sys') economy.refund(t.creatorUid, t.prizePaid, 'refund_create');
     for (const p of (t.paid || [])) { const f = t.fee && t.fee[p] != null ? t.fee[p] : economy.CFG.JOIN_FEE; if (f) economy.refund(p, f, 'refund_join'); }
+    for (const x of (t.sponsors || [])) if (x.sum > 0) economy.refund(x.uid, x.sum, 'refund_sponsor');
   }
   function dropTour(t, text) {
     console.log('[turnir] yopildi:', t.id, t.name); tournaments.delete(t.id); refundTour(t);
@@ -3376,7 +3381,7 @@ function createLobby({ send, clients, roomsApi }) {
         }
         // mukofot o'zgarishi — avval to'lovni tekshiramiz, keyin hammasini qo'llaymiz
         if (m.prize != null && t.status === 'reg' && t.creatorUid !== 'sys') {
-          const np = Math.max(0, Math.floor(Number(m.prize) || 0)), old = t.prize || 0, diff = np - old;
+          const np = Math.max((t.sponsors || []).reduce((a, x) => a + (x.sum || 0), 0), Math.floor(Number(m.prize) || 0)), old = t.prize || 0, diff = np - old;
           if (diff > 0) {
             if (!economy.spend(me.uid, diff, 'tournament_prize_add')) { err(c, 'Tanga yetmadi: yana ' + diff + ' kerak'); push(); break; }
             t.prizePaid = (t.prizePaid || 0) + diff;

@@ -23,6 +23,8 @@ const CFG = {
   HOST_TIERS: [[100, 1500], [70, 1000], [30, 500]],
 };
 
+const PZ_PAID_DAY = 100;   // bir kunda shuncha masala uchun tanga beriladi (yechish cheklanmaydi)
+const _pzDay = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
 const today = () => new Date().toISOString().slice(0, 10);
 const user = (id) => store.users()[String(id)] || null;
 
@@ -189,7 +191,12 @@ function pzRenumAll(arr, folders) {
 function readBody(req, max, cb) {
   let d = '', big = false;
   req.on('data', c => { d += c; if (d.length > max) { big = true; req.destroy(); } });
-  req.on('end', () => { if (!big) cb(d); });
+  req.on('end', () => {
+    if (big) return;
+    if (/^\s*(null|true|false|-?\d|")/.test(d)) d = '{}';   // JSON obyekt bo'lmasa — bo'sh so'rov
+    const fail = e => { try { require('./alert.js').report(e, 'POST ' + String(req.url || '').split('?')[0].slice(0, 60)); } catch (x) {} const r = req._spRes; if (r && !r.headersSent && !r.writableEnded) send(r, 500, { error: 'server' }); };
+    try { const x = cb(d); if (x && typeof x.catch === 'function') x.catch(fail); } catch (e) { fail(e); }   // xato bo'lsa ham javob qaytadi, so'rov osilib qolmaydi
+  });
 }
 
 // ⚡ JSON javoblar gzip bilan beriladi (telefonga 5-8 barobar kam ma'lumot ketadi).
@@ -227,7 +234,7 @@ function pzHeavy(store, etL) {
   return _pzCache;
 }
 function handle(req, res, url) {
-  const p = url.pathname;
+  const p = url.pathname; req._spRes = res;
   if (p.startsWith('/api/weekly')) return require('./weeklysrv').handle(req,res,url,{verifyInitData,send,readBody,isAdmin});
   if (p.startsWith('/api/quiz')) { try { if (require('./quiz.js').handle(req, res, url)) return true; } catch (e) { console.log('[quiz] api:', e.message); } }   // 🧠 viktorina (admin)
   try {
@@ -247,7 +254,7 @@ function handle(req, res, url) {
       const nm = String(j.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 28);
       if (nm.length < 2) return send(res, 400, { error: 'Ism juda qisqa' });
       if (!store.isPremium(u) && !isAdmin(String(_tg.id))) return send(res, 400, { error: 'Ism o‘zgartirish faqat Premium uchun', prem: true });
-      u.name = nm; store.save();
+      u.name = nm; u.cn = 1; store.save();
       send(res, 200, { ok: true, name: nm });
     });
     return true;
@@ -441,7 +448,7 @@ function handle(req, res, url) {
       if (text.length < 5) return send(res, 400, { error: 'Xabar juda qisqa' });
       const who = tg ? ((tg.first_name || tg.name || '') + ' #' + tg.id) : 'mehmon';
       global.__fbAt = global.__fbAt || {};
-      const k = tg ? String(tg.id) : (req.socket.remoteAddress || 'x');
+      const k = tg ? String(tg.id) : (require('./webaccounts').clientIp(req) || 'x');
       const now = Date.now(), arr = (global.__fbAt[k] || []).filter(t => now - t < 3600000);
       if (arr.length >= 5) return send(res, 429, { error: 'Juda ko‘p xabar. Keyinroq urinib ko‘ring' });
       arr.push(now); global.__fbAt[k] = arr;
@@ -480,6 +487,7 @@ function handle(req, res, url) {
     }
   }
   if (p === '/api/leaderboard' && req.method === 'GET') {
+    if (!guests.verify(req.headers['x-init-data']) && !verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN)) { send(res, 401, { error: 'auth' }); return true; }
     const all = Object.entries(store.users()).filter(([id, u]) => !isHidden(id, u)).map(([id, u]) => {
       const g = u.games || 0, w = u.wins || 0;
       return {
@@ -760,7 +768,7 @@ function handle(req, res, url) {
       const dragon=_eng==='./dragonai.js';
       let E;try{E=require(_eng);}catch(e){return send(res,503,{error:'notready',engine:dragon?'dragon':'kestog'});}
       if(dragon&&!(E.isReady&&E.isReady()))return send(res,503,{error:'notready',engine:'dragon'});
-      E.move(j,r=>send(res,r.code||200,{...r,engine:dragon?'dragon':'kestog'}));
+      E.move(j,r=>{try{if(r&&!r.error)require('./botproof.js').note(_tk.id,j.board,j.side>0?1:-1,r);}catch(e){}send(res,r.code||200,{...r,engine:dragon?'dragon':'kestog'});});
     });
     return true;
   }
@@ -912,10 +920,10 @@ function handle(req, res, url) {
         if (!_clean) { u.pzFail = u.pzFail || {}; u.pzFail[pz.id] = 1; }
         if (u.solved.includes(pz.id)) { try { if (require('./quests.js').isDay(pz)) require('./quests.js').bump(_tg.id, 'petrova', 1, pz.id); } catch (e) {} }
         const _ord = ((process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).includes(String(_tg.id)) || pz.id === dayPzId()) ? { ok: true } : bookOrder(u, pz.id);   // kunlik masala — tartibdan ozod
-        if (!u.solved.includes(pz.id)) { const _fast = Date.now() - (u.lastSolve || 0) < 3000; u.lastSolve = Date.now();
+        if (!u.solved.includes(pz.id)) { const _ln = Math.max(0, ...(Array.isArray(pz.sols) && pz.sols.length ? pz.sols : [pz.sol]).map(l => Array.isArray(l) ? l.length : 0)), _dp = u.pzPaid && u.pzPaid.d === _pzDay() ? u.pzPaid : (u.pzPaid = { d: _pzDay(), n: 0 }), _fast = Date.now() - (u.lastSolve || 0) < Math.max(3000, Math.min(10000, _ln * 500)) || _dp.n >= PZ_PAID_DAY; u.lastSolve = Date.now();
           try { const _rf = String(j.ref || ''); if (/^\d{3,15}$/.test(_rf) && _rf !== String(_tg.id) && !u.pzRef && !(u.solved || []).length && Date.now() <= Date.parse(process.env.PZ_PROMO_END || '2026-10-25T23:59:59+05:00')) { const _iv = store.users()[_rf]; if (_iv) { const _day = new Date().toISOString().slice(0, 10); _iv.pzInv = _iv.pzInv || { d: '', n: 0, total: 0 }; if (_iv.pzInv.d !== _day) { _iv.pzInv.d = _day; _iv.pzInv.n = 0; } if (_iv.pzInv.n < 30) { u.pzRef = _rf; _iv.pzInv.n++; _iv.pzInv.total++; _iv.diamonds = (_iv.diamonds || 0) + 100; try { require('./pzranks.js').onInvite(_iv, _rf); } catch (e) {} if (process.env.BOT_TOKEN) fetch('https://api.telegram.org/bot' + process.env.BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: _rf, text: '🎉 ' + (u.name || 'Yangi o‘yinchi') + ' havolangiz orqali masala yechdi! +100 🪙' }) }).catch(() => {}); } } } } catch (e) {}
           u.solved.push(pz.id); try { const _sd = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10), _yd = new Date(Date.now() + 5 * 3600e3 - 864e5).toISOString().slice(0, 10); if (u.pzLastDay !== _sd) { u.pzStreak = u.pzLastDay === _yd ? (u.pzStreak || 0) + 1 : 1; u.pzLastDay = _sd; } } catch (e) {}   // 🔥 masala seriyasi (ketma-ket kunlar)
-          try { const _q = require('./quests.js'); _q.bump(_tg.id, 'puzzle'); if (require('./quests.js').isDay(pz)) _q.bump(_tg.id, 'petrova', 1, pz.id); } catch (e) {} gain = (_fast || !_clean || !_ord.ok) ? 0 : 5; j.__base = gain; if (_clean) { try { gain += require('./pzranks.js').folderBonus(store, u, pz, _tg.id); } catch (e) {} } u.diamonds = (u.diamonds || 0) + gain; pz.sv = (pz.sv || []).concat([u.name || 'Foydalanuvchi']).slice(-200); try { const _dk = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); if (!store.db.pzDay || store.db.pzDay.d !== _dk) store.db.pzDay = { d: _dk, c: {} }; const _us = store.users(), _uk = Object.keys(_us).find(k => _us[k] === u); if (_uk) store.db.pzDay.c[_uk] = (store.db.pzDay.c[_uk] || 0) + 1; } catch (e) {} store.save(); try { require('./grpupd.js')(pz, () => Object.values(store.users()).filter(v => (v.solved || []).includes(pz.id)).length); } catch (e) {} }
+          try { const _q = require('./quests.js'); _q.bump(_tg.id, 'puzzle'); if (require('./quests.js').isDay(pz)) _q.bump(_tg.id, 'petrova', 1, pz.id); } catch (e) {} gain = (_fast || !_clean || !_ord.ok) ? 0 : 5; if (gain) _dp.n++; j.__base = gain; if (_clean && !_fast) { try { gain += require('./pzranks.js').folderBonus(store, u, pz, _tg.id); } catch (e) {} } u.diamonds = (u.diamonds || 0) + gain; pz.sv = (pz.sv || []).concat([u.name || 'Foydalanuvchi']).slice(-200); try { const _dk = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); if (!store.db.pzDay || store.db.pzDay.d !== _dk) store.db.pzDay = { d: _dk, c: {} }; const _us = store.users(), _uk = Object.keys(_us).find(k => _us[k] === u); if (_uk) store.db.pzDay.c[_uk] = (store.db.pzDay.c[_uk] || 0) + 1; } catch (e) {} store.save(); try { require('./grpupd.js')(pz, () => Object.values(store.users()).filter(v => (v.solved || []).includes(pz.id)).length); } catch (e) {} }
         let _adv = null; try { _adv = require('./sarguzashtsrv.js').onSolve(String(_tg.id), u, pz, j, gain); if (_adv && _adv.extra > 0) { gain += _adv.extra; u.diamonds = (u.diamonds || 0) + _adv.extra; } } catch (e) {}   // 🗺 qal'a sinovi, kunlik mehmon
         try { gain += require('./kanal.js').onSolve(_tg.id, u, pz, j); } catch (e) {}   // 📣 kanal masalasi: bonus, reyting, taklif mukofoti
         const _tm = Math.round(Number(j.time)); if (_tm > 0 && _tm < 36000) { u.pzBest = u.pzBest || {}; if (!u.pzBest[pz.id] || _tm < u.pzBest[pz.id]) { u.pzBest[pz.id] = _tm; store.save(); } } store.save(); return send(res, 200, { ok: true, gain, stars: _st, best3: u.pzStars[pz.id], noCoin: !_clean || !_ord.ok, order: _ord.ok, best: (u.pzBest || {})[pz.id] || 0, adv: _adv && _adv.out });
@@ -1174,7 +1182,7 @@ function handle(req, res, url) {
         if ((u.diamonds || 0) < it.price) return send(res, 400, { error: 'Tanga yetarli emas' });
         u.diamonds = (u.diamonds || 0) - it.price;
         u.owned.push(it.id);
-        if (it.by && it.by !== String(_tg.id) && it.price > 0) {   // o'yinchi toshi: narxning 50% muallifga
+        if (it.by && it.by !== String(_tg.id) && it.price > 0 && !require('./gift.js').young(u)) {   // o'yinchi toshi: narxning 50% muallifga
           const part = Math.floor(it.price / 2);
           if (part > 0 && add(it.by, part, 'tosh sotildi: ' + it.name)) shopTg(it.by, (u.name || 'O‘yinchi') + ' «' + it.name + '» toshingizni sotib oldi · +' + part + ' tanga');
         }

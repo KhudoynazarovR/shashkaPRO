@@ -92,6 +92,7 @@
         api('/api/social/setpass', { login: l, password: p1 }).then(function (r) {
           g.disabled = false;
           if (r.error) { m.style.color = '#ff8a8a'; m.textContent = '⚠️ ' + r.error; return; }
+          if (r.refresh) try { var sa = JSON.parse(localStorage.getItem('spAuth') || 'null'); if (sa && sa.refresh) { sa.refresh = r.refresh; localStorage.setItem('spAuth', JSON.stringify(sa)); } } catch (e) {}
           m.style.color = '#7ee08a'; m.innerHTML = '✅ Saqlandi! Endi saytda <b>' + esc(r.login) + '</b> va parolingiz bilan kira olasiz.';
           bd.querySelector('#scPw').value = bd.querySelector('#scPw2').value = '';
         }).catch(function () { g.disabled = false; m.textContent = 'Server bilan aloqa yo‘q'; });

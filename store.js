@@ -450,7 +450,7 @@ function getOrCreate(tg, saveUnchanged = true) {
   const id = String(tg.id);
   const name = String(tg.first_name || tg.username || 'Player').slice(0, 20);
   let u = db.users[id];
-  const changed = !u || u.name !== name;
+  const changed = !u || (!u.cn && u.name !== name);   // cn — ismni o'zi tanlagan (Premium): Telegramdagi ism ustiga yozilmaydi
   if (!u) {
     u = db.users[id] = {
       id, name, elo: 1500, diamonds: 500, premiumUntil: 0,
@@ -459,7 +459,7 @@ function getOrCreate(tg, saveUnchanged = true) {
     if(tg._campaignStart) { try { if(process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1') require('./campaign-preview').capture(u,tg._campaignStart); } catch(e) { if(typeof console!=='undefined') console.log('[campaign-preview]',e.message); } }
     try { require('./premium.js').giveTrial(u); } catch (e) {}
     try { require('./quiz.js').claim(u); } catch (e) {}   // 🧠 viktorinada yutgan tangasi   // 🎁 yangi o'yinchiga 7 kunlik Premium
-  } else {
+  } else if (!u.cn) {
     u.name = name;
   }
   if (changed || saveUnchanged) save();
