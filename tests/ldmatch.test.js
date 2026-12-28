@@ -110,3 +110,10 @@ test('0+2 va 0+1: qaytadigan vaqt to\'liq ishlatiladi, zaxira 1 soniyadan kam qo
   const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, env: { ...process.env, DATABASE_URL: '', BOT_TOKEN: '', DRAGON_MASHQ: '0', DRAGON_DARS: '0' }, timeout: 60000 }), o = JSON.parse(r.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')).slice(6));
   assert(o[0] < 0.5 && o[1] > 1.4, o.join()); assert.equal(o[2], true); assert(o[3] <= 1); assert(o[4] >= 0.99 && o[5] >= 0.7, o.join());
 });
+
+test('30+0: vaqt to\'liq ishlatiladi, 50 yurishda ham soat tugamaydi', () => {
+  const js = `const f=require('./lidraughts.js')._t.dgSecs,o=[];for(const n of [31,50]){let t=30,old=30;for(let i=0;i<n;i++){const p=Math.max(4,24-i*.6|0);t-=f(t,0,.2,p,i*2+2,30)+.2;old-=f(old,0,.2,p,i*2+2)+.2}o.push([t,old])}console.log('NATIJA'+JSON.stringify(o));process.exit()`;
+  const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, env: { ...process.env, DATABASE_URL: '', BOT_TOKEN: '', DRAGON_MASHQ: '0', DRAGON_DARS: '0' }, timeout: 60000 }), o = JSON.parse(r.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')).slice(6));
+  console.log('31 yurishdan keyin qolgan soniya: yangi', o[0][0].toFixed(1), 'eski', o[0][1].toFixed(1), '| 50 yurish: yangi', o[1][0].toFixed(1));
+  assert(o[0][0] < 9 && o[0][0] < o[0][1] - 2, o.join()); assert(o[1][0] > 0.5, o.join());
+});

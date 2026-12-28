@@ -53,6 +53,8 @@ function kkMove(G, pos, state, moves) {
 function dgSecs(my, inc, net, pcs, plies, base) {
   if (inc >= 1 && base != null && base < 10) { const s = Math.max(0.05, Math.min(12, (inc - net) * 1.3 + (my - inc * 1.25) / 3, my - net - 1)); return plies < 2 ? Math.min(s, 1) : s; }
   let secs = Math.max(0.05, Math.min(12, my / (pcs >= 16 ? 12 : pcs >= 10 ? 18 : 30) + Math.max(0, inc - net) * 0.8, Math.max(0.05, (my - net) / 6)));
+  // 30 soniya, 1 daqiqa (qo'shimchasiz): ilgari soatning yarmi ishlatilmay qolardi. 6,5 soniya zaxira — uzun o'yin va aloqa uzilishiga
+  if (!inc && base != null && base >= 15 && base <= 60) { const q = my - Math.max(6.5, net * 25), s = Math.max(0.05, Math.min(q / (pcs >= 16 ? 12 : pcs >= 10 ? 10 : 14), q / 7)); return plies < 2 ? Math.min(s, 1) : s; }
   if (!inc) secs = Math.min(secs, Math.max(0.05, (my - net * 20) / 30));   // qo'shimchasiz qisqa vaqt: yo'lga ketadigan soniyalar uchun zaxira
   return plies < 2 ? Math.min(secs, 1) : secs;
 }
