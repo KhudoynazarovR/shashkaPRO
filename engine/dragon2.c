@@ -206,7 +206,7 @@ static inline int tick(void){if(!(++NODES&1023)){if(HLP){if(QUIT)STOP=1;}else if
 TLS u64 HS[MAXP+8];TLS u16 KL[MAXP+8][2];TLS int HI[2][32][32];
 static inline u16 chk(const TE*e){return e->mv^(u16)(e->v*31)^(u16)(e->d<<8|e->f);}   /* boshqa oqim yarim yozgan katak ishlatilmaydi */
 static u16 HF,HT;static int HON;
-static int LMRB=1,PCM=45,PCD=4;
+static int LMRB=1,PCM=45,PCD=4,PCR=3;
 static inline u16 mid(const Mv*m){return m->from|m->to<<5|(u16)((m->cap*2654435761u)>>26)<<10;}
 static inline int tov(int v,int ply){return v>TBW-500?v+ply:v<-TBW+500?v-ply:v;}
 static inline int frv(int v,int ply){return v>TBW-500?v-ply:v<-TBW+500?v+ply:v;}
@@ -246,7 +246,7 @@ static int search(const Pos*p,int a,int b,int dep,int ply,int pc){
   Mv m[128];int n=gen(p,m);if(!n)return -WIN+ply;
   int iscap=m[0].n>0;
   if(!pv&&!iscap&&pc&&dep>=PCD&&b<TBW-500&&b>-TBW+500&&n>1){
-    int bb=b+PCM,rd=dep-3-dep/4;int v=search(p,bb-1,bb,rd,ply,0);if(STOP)return 0;if(v>=bb)return v-PCM;HS[ply]=p->h;
+    int bb=b+PCM,rd=dep-PCR-dep/4;int v=search(p,bb-1,bb,rd,ply,0);if(STOP)return 0;if(v>=bb)return v-PCM;HS[ply]=p->h;
   }
   if(dep>=6&&!tm&&pv){search(p,a,b,dep-3,ply,0);if(STOP)return 0;for(int i=0;i<4;i++)if(e[i].k==ky&&e[i].f)tm=e[i].mv;HS[ply]=p->h;}
   int sc[128],si=p->s>0?0:1;

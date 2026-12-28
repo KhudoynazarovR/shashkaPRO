@@ -11,4 +11,4 @@ concurrency:
 jobs:
   a1:
     uses: ./.github/workflows/dragon-ozi-bir.yml
-    with: { n: '6' }
+    with: { n: '7' }
