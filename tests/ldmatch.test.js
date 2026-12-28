@@ -95,3 +95,8 @@ test('yangilanish kutilayotganda yangi o\'yin boshlanmaydi, dvigatel tayyor bo\'
   const q = spawnSync(process.execPath, ['-e', js2], { cwd: ROOT, env: { ...process.env, DATABASE_URL: '', BOT_TOKEN: '', DRAGON_MASHQ: '0', DRAGON_DARS: '0' }, timeout: 60000 }), z = JSON.parse((q.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')) || assert.fail(q.stdout + '' + q.stderr)).slice(6));
   assert.equal(z[0], true); assert.equal(z[1], 0); assert(z[2] >= 1400 && z[2] < 6000, String(z[2]));
 });
+test('Dragon vaqti: debyutda ko\'proq o\'ylaydi, soat hech qachon tugamaydi', () => {
+  const js = `const f=require('./lidraughts.js')._t.dgSecs,o=[f(60,1,.35,24,9),f(60,1,.35,24,1),f(60,0,.35,24,9)];for(const [base,inc] of [[60,1],[0,1],[180,2],[300,3]]){let t=base||1,min=t;for(let i=0;i<120;i++){t-=f(t,inc,.35,Math.max(4,24-i*.5|0),i)+.35;min=Math.min(min,t);t+=inc}o.push(min)}console.log('NATIJA'+JSON.stringify(o));process.exit()`;
+  const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, env: { ...process.env, DATABASE_URL: '', BOT_TOKEN: '', DRAGON_MASHQ: '0', DRAGON_DARS: '0' }, timeout: 60000 }), o = JSON.parse(r.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')).slice(6));
+  assert(o[0] > 4 && o[0] < 6.5, String(o[0])); assert(o[1] <= 1); assert(o[2] < 2); for (const m of o.slice(3)) assert(m > 0, String(m));   // qo'shimchasiz vaqt (o[2]) eskicha
+});

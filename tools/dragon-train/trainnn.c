@@ -3,7 +3,7 @@
 #define ENG "../../engine/dragon2.c"
 #endif
 #include ENG
-typedef struct{u32 w,b,k;signed char s;u8 pc;u16 r;}S;static S*D;static size_t N,CAP=60000000;
+typedef struct{u32 w,b,k;signed char s;u8 pc;u16 r;}S;static S*D;static size_t N,CAP=110000000;
 static void add(const Pos*p,int r,int wt){if(N>=CAP||cancap(p,p->s))return;D[N++]=(S){p->w,p->b,p->k,p->s,PC(p->w|p->b),r};}
 static float LAM=0.7f,SC=130; /* LAM — chuqur qidiruv bahosining ulushi, qolgani o'yin natijasi */
 static void loads(const char*fn){char cm[600];if(strstr(fn,"barg")){sprintf(cm,strstr(fn,".gz")?"gzip -dc '%s'":"cat '%s'",fn);FILE*f=popen(cm,"r");size_t k;while(N+4096<CAP&&(k=fread(D+N,16,4096,f))>0)N+=k;pclose(f);printf("%s: jami %zu\n",fn,N);return;}sprintf(cm,strstr(fn,".gz")?"gzip -dc '%s'":"cat '%s'",fn);FILE*f=popen(cm,"r");if(!f)return;static char L[9000];size_t ok=0;while(fgets(L,sizeof L,f)){int r,s,n,o=0;char bd[40];if(sscanf(L,"%d %d %39s %d%n",&r,&s,bd,&n,&o)<4)continue;int B[32];for(int i=0;i<32;i++)B[i]=bd[i]-'0';Pos p=fromarr(B,s),q;char*c=L+o;for(int i=0;i<n;i++){char*e;while(*c==' ')c++;int a=strtol(c,&e,10);if(*e!=':')break;int b=strtol(e+1,&e,10);u32 cp=strtoul(e+1,&e,10);int sv=9999;if(*e==':')sv=strtol(e+1,&e,10);c=e;
