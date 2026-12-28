@@ -41,3 +41,7 @@ test('litayushi kitobi: hamma yurish qoidaga mos, saboq va xavfsiz takror undan 
   assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), t.LET[k]); P.keep('Yangi', [[k, x]], 'd'); assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), x);
   t.DARS.set(k, [t.LET[k], 0, '', 0, 'x']); assert.equal(t.idOf(P.choose(b, s, 'Yangi', [])), t.LET[k]); t.DARS.delete(k);
 });
+test('kitob: 1.c3-d4 a7-b6 2.b2-c3 d6-c5 dan keyin yagona to‘g‘ri yurish 3.c3-b4', () => {
+  const b = [...'2121212122121212212222211212222222232321323232322223232332323222'].map(v => v - 2);
+  assert.equal(t.idOf(P.choose(b, 1, 'Adder', [])), '42-33');
+});

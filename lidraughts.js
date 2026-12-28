@@ -98,18 +98,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 function log(...a) { const s = a.join(' '); console.log('[lidraughts]', s); ST.log.unshift(new Date().toISOString().slice(11, 19) + ' ' + s); ST.log.length = Math.min(ST.log.length, 60); }
 
 // ---------- HTTP
-function req(method, path, body, cb) {
+// tez — kutish chegarasi (ms): shu vaqtda javob kelmasa so'rov uziladi. Har so'rov yangi ulanishda: uzilib qolgan eski ulanish yurishni ushlab turmaydi
+function req(method, path, body, cb, tez) {
   const data = body ? new URLSearchParams(body).toString() : null;
-  const r = WEB.request({ host: HOST, port: PORT_, path, method, headers: Object.assign({ Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0' }, data ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(data) } : {}) }, res => {
-    let t = ''; res.on('data', d => t += d); res.on('end', () => { let j = null; try { j = JSON.parse(t); } catch (e) {} cb && cb(res.statusCode, j, t); });
+  let hard = null; const done = (...a) => { clearTimeout(hard); const f = cb; cb = null; if (f) f(...a); };
+  const r = WEB.request({ host: HOST, port: PORT_, path, method, ...(tez ? { agent: false } : {}), headers: Object.assign({ Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0' }, data ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(data) } : {}) }, res => {
+    let t = ''; res.on('data', d => t += d); res.on('end', () => { let j = null; try { j = JSON.parse(t); } catch (e) {} done(res.statusCode, j, t); });
+    res.on('error', e => done(0, null, String(e.message)));
   });
-  r.on('error', e => cb && cb(0, null, String(e.message)));
-  r.setTimeout(15000, () => r.destroy(new Error('timeout')));
+  r.on('error', e => done(0, null, String(e.message)));
+  r.setTimeout(tez || 15000, () => r.destroy(new Error('timeout')));
+  if (tez) hard = setTimeout(() => { r.destroy(new Error('timeout')); done(0, null, 'timeout'); }, tez);
   if (data) r.write(data);
   r.end();
 }
-const post = (p, b) => new Promise(res => req('POST', p, b, (s, j, t) => res({ s, j, t })));
-const get = p => new Promise(res => req('GET', p, null, (s, j, t) => res({ s, j, t })));
+const post = (p, b, tez) => new Promise(res => req('POST', p, b, (s, j, t) => res({ s, j, t }), tez));
+const get = (p, tez) => new Promise(res => req('GET', p, null, (s, j, t) => res({ s, j, t }), tez));
 // ndjson oqimi: har bir qator — alohida JSON; uzilsa qayta ulanadi
 function stream(path, onObj, onEnd) {
   const r = WEB.get({ host: HOST, port: PORT_, path, headers: { Authorization: 'Bearer ' + TOKEN, 'User-Agent': 'ShashkaPRO-Monster/1.0' } }, res => {
@@ -476,6 +480,10 @@ async function avoidCheck(board, side, moves, mv, id, fast) {
 }
 
 // ---------- o'yin
+// Qisqa o'yin (0+2, 0+1, 15 soniya…): aloqa qotsa 15 soniya kutib bo'lmaydi — yurish SEND_MS dan keyin yangi ulanishda qayta yuboriladi,
+// raqib yurishi oqimda kelmay qolsa o'yin holati WATCH_MS da bir so'raladi
+const SEND_MS = Number(process.env.LD_SEND) || 1800, WATCH_MS = Number(process.env.LD_WATCH) || 4000;
+const shortGame = G => G.base != null && G.base <= 60, tokCount = st => String((st && st.moves) || '').trim().split(/\s+/).filter(Boolean).length;
 function playGame(id) {
   if (ST.games[id]) return;
   const G = ST.games[id] = { id, color: null, fen: null, busy: false, lastPlies: -1, opp: '?', started: Date.now() };
@@ -535,9 +543,9 @@ function playGame(id) {
       const pts = [mv.from].concat(mv.path && mv.path.length ? mv.path : [mv.to]); hops = pts.length - 1;
       for (let i = 1; i < pts.length; i++) {
         const part = two(rcToLoc(pts[i - 1][0], pts[i - 1][1])) + two(rcToLoc(pts[i][0], pts[i][1]));
-        const tp = Date.now(); let x = await post('/api/bot/game/' + id + '/move/' + part);
+        const tp = Date.now(), tez = shortGame(G) ? Math.max(900, Math.min(SEND_MS, (G.net || 0.35) * 4000)) : 0, url = '/api/bot/game/' + id + '/move/' + part, bor = () => tokCount(G.last) >= tokCount(state) + i; let x = await post(url, null, tez);
         if (x.s === 200) G.net = Math.min(1, (G.net || 0.35) * 0.7 + (Date.now() - tp) / 1000 * 1.3 * 0.3);   // yo'lga ketgan vaqt
-        for (let t = 0; t < 4 && (x.s === 0 || x.s >= 500 || x.s === 429); t++) { await sleep((G.bullet ? 250 : 1500) * (t + 1)); x = await post('/api/bot/game/' + id + '/move/' + part); }   // tarmoq uzilsa — qayta yuboramiz
+        for (let t = 0; t < 4 && (x.s === 0 || x.s >= 500 || x.s === 429); t++) { if (bor()) { x = { s: 200 }; break; } if (x.s === 0) log('yurish yetib bormadi, qayta yuborilmoqda', id, part, x.t || ''); await sleep(tez && x.s === 0 ? 50 : (G.bullet || tez ? 250 : 1500) * (t + 1)); if (bor()) { x = { s: 200 }; break; } x = await post(url, null, tez); if (x.s === 400 && tez) { await sleep(150); if (bor()) x = { s: 200 }; } }   // tarmoq uzilsa — qayta yuboramiz; javobi yo'qolib, yurish oqimda ko'ringan bo'lsa — qabul qilingan
         if (x.s !== 200) { log('yurish rad etildi', id, part, x.s, (x.t || '').slice(0, 120), '| fen:', String(G.fen).slice(0, 90), '| moves:', String(state.moves || '').slice(-80)); G.lastPlies = -1; break; }
       }
       // ⚡ tez o'yinda raqib o'ylayotganda biz ham o'ylaymiz: uning javobini taxmin qilib, o'z javobimizni oldindan hisoblab qo'yamiz
@@ -545,7 +553,7 @@ function playGame(id) {
       if (!DGMODE && G.bullet && G.lastPlies !== -1 && ((G.color === R.WHITE ? state.wtime : state.btime) || 0) > 12000) { try { const nb = R.applyMove(pos.board, mv); K.ponder(to64(nb), pos.side === R.WHITE ? -1 : 1, 0.15, 'ld_' + id, 0.1); } catch (e) {} }   // ponder qisqa: dvigatel bitta — uzun ponder bizning navbatdagi yurishimizni kechiktiradi
     } catch (e) { log('xato', e.message); }
     G.busy = false;
-    if (G.lastPlies === -1 && !G.done && G.last && (G.rej = (G.rej || 0) + 1) <= 5) setTimeout(() => think(G.last), 2000);
+    if (G.lastPlies === -1 && !G.done && G.last && (G.rej = (G.rej || 0) + 1) <= 5) setTimeout(() => think(G.last), shortGame(G) ? 300 : 2000);
     else if (G.lastPlies !== -1 && !G.done && G.last !== state && position(G.fen, G.last.moves).plies > pos.plies + hops) { G.rej = 0; setImmediate(() => think(G.last)); }   // raqib bizning so'rov javobidan oldin yurib ulgurgan bo'lsa — o'sha holatni o'tkazib yubormaymiz
     else if (G.lastPlies !== -1) G.rej = 0;   // rad etildi — holatni qayta tekshirib, yana urinamiz
   };
@@ -569,7 +577,17 @@ function playGame(id) {
     clearTimeout(G.idle); G.stuck = false; if (G.done || !st || String(st.moves || '').trim().split(/\s+/).filter(Boolean).length > 1) return;
     G.idle = setTimeout(async () => { if (G.done || ST.games[id] !== G) return; const x = await post('/api/bot/game/' + id + '/abort').catch(() => null); G.stuck = true; log('raqib boshlamadi, o‘yin bekor qilinmoqda', id, x && x.s); }, IDLE); if (G.idle.unref) G.idle.unref();
   };
+  const nazorat = setInterval(async () => {
+    if (G.done || ST.games[id] !== G) return clearInterval(nazorat);
+    if (!shortGame(G) || G.busy || G.stuck || !G.last || G.asking || tokCount(G.last) < 2 || Date.now() - (G.seen || 0) < WATCH_MS) return;
+    G.asking = true; const at = Date.now(), old = G.last, g = await fetchGame(id, SEND_MS).catch(() => null); G.asking = false;
+    if (!g || G.done || G.last !== old || G.busy || g.status !== 'started' || !g.tokens) { if (g) G.seen = Date.now(); return; }
+    if (tokCount({ moves: g.tokens }) <= tokCount(old)) { G.seen = Date.now(); return; }
+    const me = G.color === R.WHITE ? 'wtime' : 'btime', st = Object.assign({}, old, { moves: g.tokens }); st[me] = Math.max(1500, Math.min(old[me] || 3000, 60000) - Math.max(0, at - (g.at || at)) - 500);
+    log('oqim jim — raqib yurishi so‘rab olindi', id); G.seen = Date.now(); try { if (HOOK.state) HOOK.state(G, Object.assign({ type: 'gameState' }, st)); } catch (e) { log('efir', e.message); } think(st);
+  }, 500); if (nazorat.unref) nazorat.unref();
   stream('/api/bot/game/stream/' + id, async o => {
+    G.seen = Date.now();
     if (o.type === 'gameFull') watch(o.state || {}); else if (o.type === 'gameState') watch(o);
     if (o.type === 'gameFull') {
       G.color = o.white && ST.me && String(o.white.id).toLowerCase() === ST.me ? R.WHITE : R.BLACK;
@@ -603,8 +621,8 @@ function playGame(id) {
   });
 }
 // bitta o'yin: { id, status, winner, white, black, we, be, fen, tc, at, tokens } — tokens: bot oqimidagi ko'rinish ("2218 1015 ...")
-async function fetchGame(id) {
-  const x = await get('/api/game/' + id + '?with_moves=1'), j = x.j; if (x.s !== 200 || !j || !j.status) return null;
+async function fetchGame(id, tez) {
+  const x = await get('/api/game/' + id + '?with_moves=1', tez), j = x.j; if (x.s !== 200 || !j || !j.status) return null;
   const P = j.players || {}, side = k => { const p = P[k] || {}; return { id: String(p.userId || (p.user && (p.user.id || p.user.name)) || '').toLowerCase(), r: +p.rating || 0 }; }, w = side('white'), b = side('black'), ck = j.clock || {};
   return { id, status: String(j.status), winner: j.winner || null, white: w.id, black: b.id, we: w.r, be: b.r, fen: j.initialFen || 'startpos', tc: Math.round((ck.initial || 0) / 0.6) / 100 + '+' + (ck.increment || 0), at: +j.lastMoveAt || +j.createdAt || 0, variant: j.variant, tokens: typeof j.moves === 'string' ? tokensOf(j.initialFen, j.moves) : null };
 }
