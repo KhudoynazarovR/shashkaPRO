@@ -87,3 +87,11 @@ test('saytda turnir ketayotganda ham match boshlanadi va tugaydi', { timeout: 12
   const o = run(TOK + `global.__tRunning=()=>true;await req('/api/ld/adm/start',{opp:'sarmat777',tc:'1+1',pos:'std',n:2});await until(()=>!M.view().m.on,90000);out.m=M.view().m;`);
   assert.equal(o.m.games.length, 2); assert.equal(o.m.note, 'Match tugadi');
 });
+test('yangilanish kutilayotganda yangi o\'yin boshlanmaydi, dvigatel tayyor bo\'lmasa kutiladi', () => {
+  const f = path.join(os.tmpdir(), 'pend-' + process.pid), js = `const fs=require('fs'),d=require('./ldmatch.js')._t.deploySoon,w=s=>fs.writeFileSync(${JSON.stringify(f)},'abc\\n'+Math.floor(Date.now()/1000-s)+'\\n');const o=[d(0)];w(60);o.push(d(0),d(2));w(1100);o.push(d(2));w(4000);o.push(d(0));fs.unlinkSync(${JSON.stringify(f)});o.push(d(0));console.log('NATIJA'+JSON.stringify(o));process.exit()`;
+  const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, env: { ...process.env, DEPLOY_PENDING: f, DATABASE_URL: '', BOT_TOKEN: '' }, timeout: 60000 }), l = r.stdout.toString().split('\n').find(x => x.startsWith('NATIJA'));
+  assert.deepEqual(JSON.parse(l.slice(6)), [false, true, false, true, false, false]);
+  const js2 = `const DG=require('./dragonai.js'),R=require('./russian-rules.js'),L=require('./lidraughts.js');const rd=DG.isReady,mv=DG.ldMove;let ok=false,early=0;DG.isReady=()=>ok;DG.ldMove=(j,cb)=>{if(!ok)early++;return cb({from:42,to:33,jumps:0})};setTimeout(()=>{ok=true},1500);const b=R.startPosition(),t=Date.now();L._t.dgMove({id:'x',color:R.WHITE,opp:'a'},{board:b,side:R.WHITE,plies:9},{wtime:30000,btime:30000,winc:1000,binc:1000},R.getAllMoves(b,R.WHITE)).then(m=>{console.log('NATIJA'+JSON.stringify([!!m,early,Date.now()-t]));process.exit()})`;
+  const q = spawnSync(process.execPath, ['-e', js2], { cwd: ROOT, env: { ...process.env, DATABASE_URL: '', BOT_TOKEN: '', DRAGON_MASHQ: '0', DRAGON_DARS: '0' }, timeout: 60000 }), z = JSON.parse((q.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')) || assert.fail(q.stdout + '' + q.stderr)).slice(6));
+  assert.equal(z[0], true); assert.equal(z[1], 0); assert(z[2] >= 1400 && z[2] < 6000, String(z[2]));
+});

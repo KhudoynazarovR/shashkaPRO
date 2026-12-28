@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert'), { spawnSync } = require('node:child_process');
 const skip = spawnSync('gcc', ['--version']).error ? 'gcc yo\'q' : false;
 process.env.DRAGON_MASHQ = '0'; process.env.DRAGON_DARS = '0'; process.env.DRAGON_TB6 = '0';
+require('node:os').loadavg = () => [0, 0, 0];   // band kompyuterda raqib vaqtida o'ylash o'zi o'chadi, sinov bunga bog'liq bo'lmasin
 const A = skip ? null : require('../dragonai.js'), K = require('../kkrules.js'), fs = require('node:fs');
 test.after(() => setTimeout(() => process.exit(), 200));   // dvigatel jarayoni ochiq qoladi
 const sleep = ms => new Promise(r => setTimeout(r, ms)), b0 = Array.from({ length: 64 }, (_, i) => ((i >> 3) + (i & 7)) % 2 ? (i < 24 ? -1 : i >= 40 ? 1 : 0) : 0);

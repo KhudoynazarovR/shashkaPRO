@@ -503,6 +503,7 @@ function handleReq(req, res) {
     }
     for(const r of require("./intlroom.js").rooms.values())if(!r.result)live++;
     try { live += roomsApi.liveGames(); } catch (e) {}   // zal, turnir va do'stlar o'yinlari: deploy ularni ham kutadi
+    try { live += require("./lidraughts.js").playing(); } catch (e) {}   // Dragonning Lidraughts o'yini: server o'rtasida qayta yonsa soat ketadi (keyingi o'yinni ldmatch.js ushlab turadi)
     return res.end(JSON.stringify({
       ok: true,
       live,
