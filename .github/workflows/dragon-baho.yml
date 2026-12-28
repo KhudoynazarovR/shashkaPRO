@@ -11,39 +11,4 @@ concurrency:
 jobs:
   a1:
     uses: ./.github/workflows/dragon-ozi-bir.yml
-    with: { n: '1' }
-  a2:
-    needs: a1
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/dragon-ozi-bir.yml
-    with: { n: '2' }
-  a3:
-    needs: a2
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/dragon-ozi-bir.yml
     with: { n: '3' }
-  a4:
-    needs: a3
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/dragon-ozi-bir.yml
-    with: { n: '4' }
-  a5:
-    needs: a4
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/dragon-ozi-bir.yml
-    with: { n: '5' }
-  a6:
-    needs: a5
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/dragon-ozi-bir.yml
-    with: { n: '6' }
-  a7:
-    needs: a6
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/dragon-ozi-bir.yml
-    with: { n: '7' }
-  a8:
-    needs: a7
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/dragon-ozi-bir.yml
-    with: { n: '8' }

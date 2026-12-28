@@ -125,7 +125,9 @@ static int feats(const Pos*p,int*x){ /* oq - qora ayirmasi (simmetrik) */
   return 0;
 }
 /* ---------- neyron tarmoq: naqshli bahoga tuzatma. Kirish — yuradigan tomon nuqtai nazaridan 32x4 (o'z donasi, o'z damkasi, raqib donasi, raqib damkasi) → NH → 16 → 1, donalar soniga qarab 4 bosqich. Fayl dragon2.nn bo'lmasa ishlatilmaydi */
+#ifndef NH
 #define NH 128
+#endif
 typedef float v8 __attribute__((vector_size(32),aligned(32),may_alias));
 typedef struct{v8 e[128][NH/8],b[NH/8];float w2[4][16][NH] __attribute__((aligned(32)));float b2[4][16],w3[4][16],b3[4];}Net;
 static Net*NN=NULL;
