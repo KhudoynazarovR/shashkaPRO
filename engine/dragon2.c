@@ -137,18 +137,21 @@ static float nnraw(const Pos*p){u32 a=p->s>0?p->w:p->b,o=p->s>0?p->b:p->w,k=p->k
   for(u32 x=o;x;x&=x-1){int i=LS(x);const v8*e=NN->e[64+(k>>i&1)*32+(i^f)];for(int j=0;j<NH/8;j++)h[j]+=e[j];}
   const v8 z={0};{float*g=(float*)h;for(int j=0;j<NH;j++){float t=g[j]>0.f?g[j]:0.f;g[j]=t<1.f?t:1.f;}}
   int q=(PC(a|o)-1)/6;if(q>3)q=3;float s=NN->b3[q];for(int i=0;i<16;i++){const v8*w=(const v8*)NN->w2[q][i];v8 t=z;for(int j=0;j<NH/8;j++)t+=h[j]*w[j];float y=NN->b2[q][i];for(int j=0;j<8;j++)y+=t[j];y=y<0?0:y>1?1:y;s+=y*NN->w3[q][i];}return s;}
-static int evalw(const Pos*p){ /* oq nuqtai nazaridan, 100 = dona */
+/* a..b (oq nuqtai nazaridan) — qidiruv oynasi: naqshli baho undan LZM dan ortiq uzoq bo'lsa tarmoq hisoblanmaydi */
+static int LZM=90;
+static int evalz(const Pos*p,int lo,int hi){ /* oq nuqtai nazaridan, 100 = dona */
   u32 w=p->w&~p->k,b=p->b&~p->k;int mg=0,eg=0,n=PC(p->w|p->b);
   for(int i=0;i<NP;i++){const i16*q=WI[i][pidx(w,b,i)];mg+=q[0];eg+=q[1];}
   int x[NX];feats(p,x);for(int i=0;i<11;i++){mg+=XI[i][0]*x[i];eg+=XI[i][1]*x[i];}
   int v=(mg*n+eg*(24-n))/24;                    /* 1/16 */
   v/=16;
-  if(NN){float d=nnraw(p)*130;v+=(int)(p->s>0?d:-d);}
+  if(NN&&v>lo-LZM&&v<hi+LZM){float d=nnraw(p)*130;v+=(int)(p->s>0?d:-d);}
   int wk=PC(p->w&p->k),bk=PC(p->b&p->k),wn=PC(p->w),bn=PC(p->b);
   if(v>0&&bk&&wn<=3&&(p->b&p->k&road))v/=4;      /* katta yo'ldagi damkaga qarshi 3 ta — durang */
   if(v<0&&wk&&bn<=3&&(p->w&p->k&road))v/=4;
   return v;
 }
+static int evalw(const Pos*p){return evalz(p,-1000000,1000000);}
 static void quantize(void){
   /* oq va qora uchun bitta jadval: V_p[i] = W_p[i] - W_p'[aylantirilgan i] */
   static int rot[NT];for(int i=0;i<NT;i++){int d[8],x=i,v=0;for(int j=0;j<8;j++){d[j]=x%3;x/=3;}for(int j=7;j>=0;j--){int t=d[7-j];v=v*3+(t==1?2:t==2?1:0);}rot[i]=v;}
@@ -217,7 +220,7 @@ static int qs(const Pos*p,int a,int b,int ply,int qd){
     if(qd<3&&cancap(p,-p->s)){n=genquiet(p,m);if(!n)return -WIN+ply;qd++;}
     else{ /* yurishi bormi */
       u32 me=p->s>0?p->w:p->b,mn=me&~p->k,e=~(p->w|p->b);u32 mb=(p->s>0?(UR(mn)|UL(mn)):(DR(mn)|DL(mn)))&e;u32 kk=me&p->k;mb|=(UR(kk)|UL(kk)|DR(kk)|DL(kk))&e;
-      if(!mb)return -WIN+ply;int v=evalw(p);return p->s>0?v:-v;}
+      if(!mb)return -WIN+ply;int v=p->s>0?evalz(p,a,b):evalz(p,-b,-a);return p->s>0?v:-v;}
   }
   for(int i=1;i<n;i++){Mv x=m[i];int j=i;while(j&&m[j-1].n<x.n){m[j]=m[j-1];j--;}m[j]=x;}
   for(int i=0;i<n;i++){domove(p,&m[i],&q);__builtin_prefetch(&TT[(q.h&TM)*4]);int v=-qs(&q,-b,-(a>best?a:best),ply+1,qd);if(STOP)return 0;if(v>best){best=v;if(v>=b)return v;}}

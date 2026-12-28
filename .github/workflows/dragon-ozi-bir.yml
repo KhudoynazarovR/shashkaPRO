@@ -7,51 +7,22 @@ permissions:
   contents: write
   actions: read
 jobs:
-  oyin:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: 17
-      matrix:
-        b: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - run: |
-          npm install --ignore-scripts --package-lock=false --no-audit --no-fund
-          node engine/mktb5.js
-          B=dragon2.w; git fetch -q origin baho-holat && git show FETCH_HEAD:best.nn > engine/best.nn && B=dragon2.w+best.nn || true; echo $B
-          (cd tools/dragon-train && gcc -O3 -march=native -w -pthread -o ../../engine/barg barg.c -lm)
-          mkdir -p o; cd engine
-          for p in 1 2 3 4; do (./barg $B $(( ${{ inputs.n }} * 100000 + ${{ matrix.b }} * 100 + p )) 840 8000 ../tools/dragon-train/idf.txt | gzip -1 > ../o/barg${{ inputs.n }}_${{ matrix.b }}_$p.gz) & done
-          wait
-      - uses: actions/upload-artifact@v4
-        with:
-          name: o${{ inputs.n }}-${{ matrix.b }}
-          path: o
-          compression-level: 0
   orgat:
-    needs: oyin
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      matrix:
-        k: [A, B]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: o, pattern: 'o*', merge-multiple: true }
+        with: { path: o, pattern: 'o*', merge-multiple: true, run-id: 52194984310, github-token: '${{ github.token }}' }
       - run: |
-          cd tools/dragon-train && gcc -O3 -march=native -ffast-math -w -pthread -DNH=${{ matrix.k == 'A' && '128' || '64' }} -o ../../trainnn trainnn.c -lm && cd ../..
-          mkdir -p yangi; ls o | wc -l; du -sh o
-          ./trainnn engine/dragon2.w yangi/${{ matrix.k }}.nn 12 o/*.gz | tee yangi/${{ matrix.k }}.log | tail -20
-          test -s yangi/${{ matrix.k }}.nn
+          cd tools/dragon-train && gcc -O3 -march=native -ffast-math -w -pthread -DNH=64 -o ../../trainnn trainnn.c -lm && gcc -O3 -march=native -ffast-math -w -pthread -o ../../train2 train2.c -lm && cd ../..
+          mkdir -p yangi; ls o | wc -l
+          BASEW=engine/dragon2.w ./train2 yangi/A.w 10 o/*.gz | grep -v jami | tee yangi/A.log
+          ./trainnn yangi/A.w yangi/B.nn 12 o/*.gz | grep -v jami | tee yangi/B.log
+          cp tools/dragon-train/C.nn yangi/C.nn; test -s yangi/A.w && test -s yangi/B.nn
       - uses: actions/upload-artifact@v4
         with:
-          name: yangi${{ inputs.n }}-${{ matrix.k }}
+          name: yangi${{ inputs.n }}
           path: yangi
   match:
     needs: orgat
@@ -68,14 +39,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
-        with: { pattern: 'yangi${{ inputs.n }}-*', path: engine, merge-multiple: true }
+        with: { name: 'yangi${{ inputs.n }}', path: engine }
       - run: |
           npm install --ignore-scripts --package-lock=false --no-audit --no-fund
           node engine/mktb5.js
           B=dragon2.w; git fetch -q origin baho-holat && git show FETCH_HEAD:best.nn > engine/best.nn && B=dragon2.w+best.nn || true; echo $B
-          cd tools/dragon-train; gcc -O3 -march=native -w -pthread -o ../../engine/mtA mtidf.c -lm; gcc -O3 -march=native -w -pthread -DNH=64 -o ../../engine/mtB mtidf.c -lm; cd ../..
-          mkdir -p mt; cd engine
-          for p in 1 2; do for w in A B; do ./mt$w dragon2.w+$w.nn dragon2.w $(( ${{ inputs.n }} * 100000 + ${{ matrix.b }} * 100 + p )) 300 t12 ../tools/dragon-train/idf.txt > ../mt/${w}_${{ matrix.b }}_$p.txt & done; done
+          cd tools/dragon-train; gcc -O3 -march=native -w -pthread -DNH=64 -o ../../engine/mt mtidf.c -lm; cd ../..
+          mkdir -p mt; cd engine; b=${{ matrix.b }}; go() { ./mt $2 dragon2.w $(( ${{ inputs.n }} * 100000 + b * 100 + $4 )) 480 $3 ../tools/dragon-train/idf.txt > ../mt/$1_$b.txt; }
+          go A A.w t12 1 & go B A.w+B.nn t12 2 & go C dragon2.w+C.nn t12 3 &
+          if [ $(( b % 2 )) = 0 ]; then go A60 A.w t60 4 & else go B60 A.w+B.nn t60 4 & fi
           wait; cat ../mt/*
       - uses: actions/upload-artifact@v4
         with:
@@ -90,7 +62,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: mt, pattern: 'mt${{ inputs.n }}-*', merge-multiple: true }
       - uses: actions/download-artifact@v4
-        with: { pattern: 'yangi${{ inputs.n }}-*', path: yangi, merge-multiple: true }
+        with: { name: 'yangi${{ inputs.n }}', path: yangi }
       - run: |
           mkdir -p holat
           git fetch -q origin baho-holat && for f in best.nn hisob.jsonl; do git show FETCH_HEAD:$f > holat/$f || true; done || true
