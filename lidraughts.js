@@ -48,7 +48,9 @@ function kkMove(G, pos, state, moves) {
 // Dragon yurishi: soat, qo'shimcha vaqt va internet kechikishi hisobga olinadi; javob kechiksa — xavfsiz yurish
 function dgMove(G, pos, state, moves) {
   return new Promise(async res => {
-    const w = G.color === R.WHITE, my = ((w ? state.wtime : state.btime) || 0) / 1000, inc = ((w ? state.winc : state.binc) || 0) / 1000, net = G.net || 0.35;
+    const w = G.color === R.WHITE, my0 = ((w ? state.wtime : state.btime) || 0) / 1000, inc = ((w ? state.winc : state.binc) || 0) / 1000, net = G.net || 0.35, w0 = Date.now();
+    while (!DG.isReady() && Date.now() - w0 < Math.min(15000, my0 * 400)) await sleep(100);   // server endi yongan: dvigatel tayyor bo'lguncha kutamiz, aks holda o'ylanmagan zaxira yurish ketadi
+    const my = Math.max(0.1, my0 - (Date.now() - w0) / 1000);
     let secs = Math.max(0.05, Math.min(12, my / 32 + Math.max(0, inc - net) * 0.8, Math.max(0.05, (my - net) / 6)));
     if (!inc) secs = Math.min(secs, Math.max(0.05, (my - net * 20) / 30));   // qo'shimchasiz qisqa vaqt: yo'lga ketadigan soniyalar uchun zaxira
     if (pos.plies < 2) secs = Math.min(secs, 1);
@@ -736,4 +738,4 @@ async function setToken(t) {
 async function user(name) { const x = await get('/api/user/' + encodeURIComponent(name)); return x.s === 200 && x.j && x.j.username && !x.j.closed && !x.j.disabled ? { name: String(x.j.username), title: String(x.j.title || '') } : x.s === 404 || x.s === 200 ? false : null; }   // false — topilmadi, null — aloqa yo'q
 async function online(name) { const x = await get('/api/users/status?ids=' + encodeURIComponent(name)); return x.s === 200 && Array.isArray(x.j) ? x.j.some(u => u.online && String(u.id || u.name).toLowerCase() === String(name).toLowerCase()) : null; }
 start();
-module.exports = { HOOK, setToken, online, user, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.values(ST.games).filter(g => !g.stuck).length, status, challenge, importOld, fetchGame, idsSince, _t: { tokensOf, kkRecord, kkMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };
+module.exports = { HOOK, setToken, online, user, post, stepsOf, hasToken: () => !!TOKEN, playing: () => Object.values(ST.games).filter(g => !g.stuck).length, status, challenge, importOld, fetchGame, idsSince, _t: { tokensOf, kkRecord, kkMove, dgMove, pickOpening, opResult, analyzeLoss, fixMove, FIXES, OPEN: () => OPEN, treeMove, CT: () => CTREE, locToRC, rcToLoc, parseFen, position, antiRepeat, histKeys, buildAnti, LONG, noTrade, replayKeys, learnLoss, avoidCheck, AV: () => AVOID } };

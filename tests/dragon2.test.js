@@ -52,3 +52,7 @@ test('6 donali baza: 4 ta donaga qarshi 2 damka yutiladi, ikkala rangda (baza ya
     const x = run(b, 1), y = run(mir(b), -1); assert.equal(x[5] > 39000, y[5] < -39000, 'ranglar farq qiladi'); if (x[5] > 39000) win++; }
   assert(win > 20, 'yutuqlar ' + win);
 });
+test('neyron tarmoq o\'qiladi, bahoga ta\'sir qiladi va fayl bo\'lmasa dvigatel eskicha ishlaydi', { skip }, () => {
+  const inp = '8 9\n1 5\n' + Array.from({ length: 8 }, (_, y) => Array(4).fill(y < 3 ? 6 : y > 4 ? 5 : 0).join(' ')).join('\n') + '\n', go = nn => { const r = spawnSync(BIN, [], { cwd: path.join(ROOT, 'engine'), input: inp, env: { ...process.env, DRAGON_NN: nn } }); return [r.stdout.toString().trim(), +(/n(\d+)/.exec(r.stderr.toString()) || [])[1]]; };
+  const a = go('yoq.nn'), b = go('dragon2.nn'); for (const x of [a, b]) assert.match(x[0], /^\d \d \d \d 0 -?\d+ 9 0$/); assert.notEqual(a[1], b[1], 'tarmoq ishlamayapti');
+});

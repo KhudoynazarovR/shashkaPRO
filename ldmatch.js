@@ -50,12 +50,16 @@ function nextGame() {   // nimani chaqiramiz: IDF — bitta pozitsiya ikki marta
   }
   return M.games.length >= M.n ? null : { p: null, color: M.games.length % 2 ? 'black' : 'white', rated: rated() };
 }
+// Yangilanish kutilyaptimi (ops/contabo-deploy.sh yozadi: 1-qator — reliz, 2-qator — boshlangan soniya). Odamlar o'ynamayotgan bo'lsa yoki kutish tugay deb qolsa (20 daqiqa), keyingi o'yin yangilanishdan keyin boshlanadi
+const PEND = process.env.DEPLOY_PENDING || '/var/lib/shashkapro-auto-deploy/pending-release';
+function deploySoon(humans = global.__liveGames ? global.__liveGames() : 0) { try { const w = Date.now() / 1000 - Number(require('fs').readFileSync(PEND, 'utf8').split('\n')[1]); return w >= 0 && w < 1800 && (humans === 0 || w > 1050); } catch (e) { return false; } }
 async function tick() {
   if (!M || !M.on || tick.busy) return; tick.busy = true;
   try {
     if (LD.playing()) { nextAt = Date.now() + T.back; return; }   // micro-matchda ikkinchi o'yinni Lidraughts o'zi boshlaydi — biroz kutamiz
     if (M.cur && Date.now() - (M.cur.seen || 0) > 90000) { M.cur = null; save(); }   // server o'chib turganda tugagan o'yin — hisobga olinmaydi
     if (Date.now() < nextAt) return;
+    if (!chal && deploySoon()) { note('Sayt yangilanishi kutilmoqda'); nextAt = Date.now() + 5000; return; }
     if (chal) {
       if (Date.now() - chal.at < T.wait) return;
       LD.post('/api/challenge/' + chal.id + '/cancel').catch(() => {}); chal = null; failed(M.opp + ' chaqiruvga javob bermadi');
@@ -163,4 +167,4 @@ async function http(req, res, p, h) {   // /api/ld/live, /api/ld/games — hamma
   h.readBody(req, 20000, async body => { try { const j = JSON.parse(body || '{}'); h.send(res, 200, p.endsWith('/token') ? await setTok(j.t) : p.endsWith('/start') ? await start(j) : p.endsWith('/stop') ? stop() : { error: 'route' }); } catch (e) { h.send(res, 400, { error: e.message }); } });
 }
 { const q = setTimeout(load, 3000); if (q.unref) q.unref(); }
-module.exports = { setRooms, start, stop, view, live, pubGames, http, load, importToday, _t: { today0, fenOf, boardOf, KEY, kOf, T, get M() { return M; }, reset() { M = null; H = []; chal = null; nextAt = 0; } } };
+module.exports = { setRooms, start, stop, view, live, pubGames, http, load, importToday, _t: { deploySoon, today0, fenOf, boardOf, KEY, kOf, T, get M() { return M; }, reset() { M = null; H = []; chal = null; nextAt = 0; } } };
