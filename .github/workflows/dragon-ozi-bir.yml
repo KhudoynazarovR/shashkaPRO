@@ -7,33 +7,7 @@ permissions:
   contents: write
   actions: read
 jobs:
-  oyin:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      max-parallel: 17
-      matrix:
-        b: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - run: |
-          npm install --ignore-scripts --package-lock=false --no-audit --no-fund
-          node engine/mktb5.js
-          (cd tools/dragon-train && gcc -O3 -march=native -w -pthread -o ../../engine/barg barg.c -lm)
-          mkdir -p o; cd engine
-          for p in 1 2 3 4; do (./barg dragon2.w+dragon2.nn $(( ${{ inputs.n }} * 100000 + ${{ matrix.b }} * 100 + p )) 1500 12000 ../tools/dragon-train/idf.txt | gzip -1 > ../o/barg${{ inputs.n }}_${{ matrix.b }}_$p.gz) & done
-          wait
-      - uses: actions/upload-artifact@v4
-        with:
-          name: o${{ inputs.n }}-${{ matrix.b }}
-          path: o
-          compression-level: 0
   orgat:
-    needs: oyin
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 80
     steps:
@@ -41,13 +15,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: eski, pattern: 'o*', merge-multiple: true, run-id: 52194984310, github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v4
-        with: { path: o, pattern: 'o*', merge-multiple: true }
+        with: { path: o, pattern: 'o*', merge-multiple: true, run-id: 52204414743, github-token: '${{ github.token }}' }
       - run: |
           cd tools/dragon-train; for h in 64 128; do gcc -O3 -march=native -ffast-math -w -pthread -DNH=$h -o ../../trainnn$h trainnn.c -lm; done; cd ../..
           mkdir -p yangi; ls o eski | wc -l
-          (NTR=2 ./trainnn64 engine/dragon2.w yangi/A.nn 16 o/*.gz | grep -v jami > yangi/A.log) &
-          (NTR=2 ./trainnn64 engine/dragon2.w yangi/B.nn 9 o/*.gz eski/*.gz | grep -v jami > yangi/B.log) &
-          wait; tail -2 yangi/*.log; test -s yangi/A.nn && test -s yangi/B.nn
+          set -o pipefail
+          ./trainnn64 engine/dragon2.w yangi/A.nn 24 o/*.gz | grep -v jami | tee yangi/A.log
+          ./trainnn64 engine/dragon2.w yangi/B.nn 16 o/*.gz eski/*.gz | grep -v jami | tee yangi/B.log
+          test -s yangi/A.nn; test -s yangi/B.nn
       - uses: actions/upload-artifact@v4
         with:
           name: yangi${{ inputs.n }}
