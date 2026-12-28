@@ -288,7 +288,7 @@ function serveFile(req, res) {
     if (old && old.until > now) return sendSmart(req, res, headers, old.tag, () => old.buf);
     let html = fs.readFileSync(file, "utf8");
     // Telegramdan tashqarida kirish (sayt / Play Market ilovasi) — boshqa skriptlardan oldin
-    if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?h=' + fileHash("/webauth.js") + '"></script><script src="/i18n.js?v=24"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
+    if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?h=' + fileHash("/webauth.js") + '"></script><script src="/i18n.js?v=25"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
     if (!html.includes("aiview.js")) {
       html = html.replace("</body>", '<script src="/aiview.js?v=' + VER + '" defer></script>\n</body>');
     }
@@ -341,6 +341,7 @@ function serveFile(req, res) {
     if (process.env.PAIR_TOURNAMENTS!=="0" && !html.includes("/pairview.js")) html = html.replace("</body>", '<script src="/pairview.js?v=pair-admin-create" defer></script>\n</body>');
     if (!html.includes("/homex.js")) html = html.replace("</body>", '<script src="/homex.js" defer></script>\n</body>');
     if (!html.includes("/ldlive.js")) html = html.replace("</body>", '<script src="/ldlive.js" defer></script>\n</body>');   // 🌐 Lidraughts matchi: bosh sahifadagi jonli karta
+    if (!html.includes("/guruhview.js")) html = html.replace("</body>", '<script src="/guruhview.js" defer></script>\n</body>');   // Telegram guruhi qatori (bosh sahifa)
     if (!html.includes("/igreels.js")) html = html.replace("</body>", '<script src="/igreels.js" defer></script>\n</body>');   // 🎬 Instagram videolari (bosh sahifa)
     if (typeof req !== "undefined" && /[?&]pad=1/.test(req.url || "")) html = html.replace(/<script src="\/(navbar|menu|lobbyclient|rcui|roomclient|profile|ratings|dailyq|sharecard|voice|arenaview|homex|pairview)\.js[^"]*"><\/script>\n?/g, "");
     html = html.replace(/(lobbyclient|roomclient|sound)\.js(\?v=[0-9a-zA-Z]+)?/g, "$1.js?v=" + VER);
