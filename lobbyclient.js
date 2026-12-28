@@ -1104,7 +1104,7 @@
         var hd = panel.querySelector("h2"); var row = hd && hd.parentNode;
         if (row && row.nextSibling) row.parentNode.insertBefore(td, row.nextSibling); else panel.insertBefore(td, panel.firstChild);
       }
-      var all = ((fromCache ? plCache.p : S.players) || []).filter(function (p) { return !p.adm || (S.me && S.me.adm); });   // 🐉 ochilmagan bot — faqat adminga
+      var all = ((fromCache ? plCache.p : S.players) || []).filter(function (p) { return !p.adm || (S.me && S.me.adm) || window.SP_DGN; });   // 🐉 ochilmagan bot — faqat adminga
     function avh(uid, has, name, pr) { return '<div class="lbav' + (pr ? ' lbpr' : '') + '" style="overflow:hidden;cursor:pointer" onclick="window.spUser&&spUser(\'' + String(uid).replace(/[^0-9A-Za-z_-]/g, '') + '\')">' + (has ? '<img src="/api/av/' + encodeURIComponent(uid) + (/^bot/.test(String(uid)) ? '?botav=2' : '') + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : '👤') + '</div>'; }
       var list = (fromCache ? all.slice() : displayPresence(all, Date.now())).sort(function (a, b) { return (b.uid === me ? 1 : 0) - (a.uid === me ? 1 : 0) || String(a.uid).localeCompare(String(b.uid)); });
     var fl = S.friends || [], fin = S.freqIn || [], fset = {}, showF = !!window.__lbF;

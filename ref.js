@@ -8,7 +8,7 @@ const G1 = 3, G2 = 10, P1 = 100, P2 = 200, P2F = 200, MAX_REF = 50;
 const JOIN_INV = 100, JOIN_NEW = 500;   // taklif qilganga va yangi qo‘shilganga darhol tanga
 const TIERS = [{ n: 5, name: '🏅 Elchi' }, { n: 10, name: '👑 7 kun Premium', days: 7 }, { n: 25, name: '👑 30 kun Premium', days: 30 }];
 const PRIZES = [1000, 500, 250];
-const GRP_MAX = 1000;
+const GRP_MAX = 2000;
 const users = () => store.users();
 const nm = u => String((u && u.name) || 'O‘yinchi').slice(0, 20);
 function tg(method, params) { try { return require('./gcard.js').tg(method, params); } catch (e) { return Promise.resolve(null); } }
@@ -46,10 +46,16 @@ function join(uid, ref) {
   const u = us[String(uid)], inv = us[rid];
   if (!u || !inv || rid === String(uid) || u.refBy) return null;
   if (Date.now() - (u.created || 0) > 3600000) return null;   // faqat yangi o'yinchi
-  if ((inv.refCount || 0) >= MAX_REF) return null;
+  const ak = require('./aksiya.js');   // «Do‘st olib keling» aksiyasi: 50 talik chegara yo'q, har odamga 100 tanga, bosqichlar yo'q
+  if (!ak.on() && (inv.refCount || 0) - ak.count(rid) >= MAX_REF) return null;
   u.refBy = rid; u.refG = 0; u.refSt = 0; inv.refCount = (inv.refCount || 0) + 1; store.save();
   add(rid, JOIN_INV, 'ref-join');   // darhol: taklif qilganga
   add(uid, JOIN_NEW, 'ref-join-new');   // darhol: yangi qo‘shilganga
+  if (ak.joined(rid, uid)) {
+    dm(rid, 'Do‘stingiz ' + nm(u) + ' qo‘shildi. Sizga ' + JOIN_INV + ' tanga berildi. Jami olib kelgan odamlaringiz: ' + ak.count(rid));
+    dm(uid, 'Siz do‘stingiz ' + nm(inv) + ' taklifi bilan keldingiz. Sizga ' + JOIN_NEW + ' tanga sovg‘a berildi.');
+    return { inviter: rid, name: nm(u), ak: 1 };
+  }
   dm(rid, '👋 Do‘stingiz ' + nm(u) + ' qo‘shildi! Sizga darhol +' + JOIN_INV + ' 🪙 berildi.\nU odamlar bilan ' + G1 + ' ta o‘yin o‘ynasa yana +' + P1 + ' 🪙, ' + G2 + ' ta o‘ynasa +' + P2 + ' 🪙 olasiz.');
   dm(uid, '🎁 Siz do‘stingiz ' + nm(inv) + ' taklifi bilan keldingiz. Sizga darhol +' + JOIN_NEW + ' 🪙 berildi. Odamlar bilan ' + G2 + ' ta o‘yin o‘ynasangiz yana +' + P2F + ' 🪙 sovg‘a!');
   return { inviter: rid, name: nm(u) };
@@ -62,22 +68,22 @@ function onGame(a, b) {
     const inv = users()[u.refBy]; if (!inv) continue;
     u.refG = (u.refG || 0) + 1;
     if (u.refG >= G1 && !(u.refSt >= 1)) {
-      u.refSt = 1; add(u.refBy, P1, 'ref-3');
-      dm(u.refBy, '🎉 Do‘stingiz ' + nm(u) + ' ' + G1 + ' ta o‘yin o‘ynadi: +' + P1 + ' 🪙');
+      u.refSt = 1; if (!u.refAk) { add(u.refBy, P1, 'ref-3');
+      dm(u.refBy, '🎉 Do‘stingiz ' + nm(u) + ' ' + G1 + ' ta o‘yin o‘ynadi: +' + P1 + ' 🪙'); }
     }
     if (u.refG >= G2 && u.refSt < 2) {
-      u.refSt = 2; add(u.refBy, P2, 'ref-10'); add(x, P2F, 'ref-friend');
+      u.refSt = 2; if (!u.refAk) { add(u.refBy, P2, 'ref-10'); add(x, P2F, 'ref-friend'); }
       inv.refAct = (inv.refAct || 0) + 1;
       const M = mon(); M.c[u.refBy] = (M.c[u.refBy] || 0) + 1;
-      dm(u.refBy, '🎉 Do‘stingiz ' + nm(u) + ' ' + G2 + ' ta o‘yin o‘ynadi: +' + P2 + ' 🪙\nFaol do‘stlaringiz: ' + inv.refAct);
-      dm(x, '🎁 ' + G2 + ' ta o‘yin o‘ynadingiz — taklif sovg‘asi: +' + P2F + ' 🪙');
+      if (!u.refAk) dm(u.refBy, '🎉 Do‘stingiz ' + nm(u) + ' ' + G2 + ' ta o‘yin o‘ynadi: +' + P2 + ' 🪙\nFaol do‘stlaringiz: ' + inv.refAct);
+      if (!u.refAk) dm(x, '🎁 ' + G2 + ' ta o‘yin o‘ynadingiz — taklif sovg‘asi: +' + P2F + ' 🪙');
       tiers(inv, u.refBy);
     }
   }
   store.save();
 }
 
-// ---------- 🤖 botni guruhga admin qilish: har a'zo uchun 1 🪙 (1000 gacha), har guruh uchun bir marta
+// ---------- 🤖 botni guruhga admin qilish: har a'zo uchun 1 🪙 (2000 gacha), har guruh uchun bir marta
 async function onGroupAdmin(m) {
   const ch = m.chat || {}, from = m.from || {}, uid = String(from.id || '');
   if (ch.type !== 'group' && ch.type !== 'supergroup' && ch.type !== 'channel') return;

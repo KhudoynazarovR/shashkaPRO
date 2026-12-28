@@ -313,6 +313,7 @@ function handle(req, res, url) {
   if (p === '/api/quick-ad-groups') return require('./quickadgroups').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/pchat/last' || p === '/api/pchat/img' || p === '/api/pchat/tgav') return require('./pchat').http(req,res,url,{send,verifyInitData});   // 💬 umumiy chat: o'qilmaganlar
   if (p === '/api/fon' || p === '/api/fon/img') return require('./fon').http(req,res,url,{send,readBody,verifyInitData});   // tanlangan fon, doska va o'z rasmi
+  if (p === '/api/aksiya' || p === '/api/aksiya/dragon') return require('./aksiya.js').http(req, res, url, { send, verifyInitData });   // «Do‘st olib keling» aksiyasi
   if (p === '/api/guruh') return require('./guruh').http(req,res,url,{send,verifyInitData});   // guruhga qo'shilish va 100 tanga
   if (p.startsWith('/api/ig/')) return require('./igsync').http(req,res,url,{send,verifyInitData});   // 🎬 Instagram videolari + izoh uchun tanga
   if (p.startsWith('/api/sup/')) return require('./support').handle(req,res,url,{verifyInitData,send,readBody,isAdmin});   // 💬 yordam yozishmasi
@@ -521,7 +522,7 @@ function handle(req, res, url) {
       wins: _u.wins || 0, losses: _u.losses || 0, draws: _u.draws || 0, games: _u.games || 0,
       bestStreak: _u.bestStreak || 0, tournWins: _u.tournWins || 0,
       rt: (function () { try { return require('./glicko.js').view(_u); } catch (e) { return null; } })(),
-      bio: (typeof _u.about === 'string' ? _u.about : (typeof _u.bio === 'string' ? _u.bio : '')), vip: isAdmin(String(_id)), hasAv: !!store.avOf(_u), premium: !!store.isPremium(_u), lastSeen: _u.lastSeen || 0, elchi: require('./ref.js').elchi(_u), region: _u.region || '', titles: (_u.titles || []).slice(-3).reverse().map(x => x.t), bhunt: (_u.bhunt || []).slice(-20).reverse(), ach: (require('./ach.js').sync(_id, { quiet: true }), require('./ach.js').list(_id, false)),
+      bio: (typeof _u.about === 'string' ? _u.about : (typeof _u.bio === 'string' ? _u.bio : '')), vip: isAdmin(String(_id)), hasAv: !!store.avOf(_u), premium: !!store.isPremium(_u), lastSeen: _u.lastSeen || 0, elchi: require('./ref.js').elchi(_u), aks: require('./aksiya.js').rank(_id), region: _u.region || '', titles: (_u.titles || []).slice(-3).reverse().map(x => x.t), bhunt: (_u.bhunt || []).slice(-20).reverse(), ach: (require('./ach.js').sync(_id, { quiet: true }), require('./ach.js').list(_id, false)),
       stones: (() => { const S = store.db.shop || [], eq = _u.equipped === '-' ? '' : (_u.equipped || ((S.find(x => x.def) || {}).id) || ''); return S.filter(x => x.def || (_u.owned || []).includes(x.id)).slice(0, 24).map(x => ({ id: x.id, name: x.name, eq: x.id === eq })); })(),
       myDiamonds: ((store.users()[String(_tg.id)] || {}).diamonds) || 0, giftFee: [require('./gift.js').FEE_PCT, require('./gift.js').FEE_MIN],
       ...(isAdmin(_tg.id) ? { adm: true, sanc: require('./mod.js').info(_id), cheat: require('./cheat.js').stats(_id), dgw: require('./dgwatch.js').allowed(_id), dgwAdm: require('./dgwatch.js').isAdmin(_id) } : {})

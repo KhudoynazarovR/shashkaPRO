@@ -275,6 +275,16 @@ function announce(key, text, url, now = Date.now()) {
   return true;
 }
 
+// Bot xabari darhol (aksiya: kim kimni olib keldi) — tezlikni chaqiruvchi o'zi cheklaydi
+function say(text) {
+  const x = String(text || '').slice(0, 900); if (!x) return;
+  ensure().then(() => {
+    const msg = { id: nextId(), t: Date.now(), bot: 1, n: 'ShashkaPRO', x, r: {} };
+    msgs.push(msg); if (msgs.length > MEM) msgs = msgs.slice(-MEM); persist(msg);
+    bc({ type: 'pcMsg', m: pub(msg) }); nudge(msg);
+  }).catch(() => {});
+}
+
 // ↩ xabaringizga javob yozilsa — bot orqali bildirishnoma (chat ochiq bo'lmasa, 10 daqiqada bir marta)
 function replyNote(m) {
   if (!m.rp || !m.rp.id) return;
@@ -651,4 +661,4 @@ function http(req, res, url, h) {
   return true;
 }
 
-module.exports = { announce, saveImg, imgPath, handle, http, check, unreadSince, fileTail, DIR, members, pub, root, badWords, lastId, _test: { set(l) { msgs = l; loaded = true; }, get: () => msgs } };
+module.exports = { announce, say, saveImg, imgPath, handle, http, check, unreadSince, fileTail, DIR, members, pub, root, badWords, lastId, _test: { set(l) { msgs = l; loaded = true; }, get: () => msgs } };
