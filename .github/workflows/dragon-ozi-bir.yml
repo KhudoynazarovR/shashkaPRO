@@ -25,8 +25,8 @@ jobs:
           B=dragon2.w; git fetch -q origin baho-holat && git show FETCH_HEAD:best.nn > engine/best.nn && B=dragon2.w+best.nn || true; echo $B
           cd tools/dragon-train; gcc -O3 -march=native -w -pthread -DNH=64 -o ../../engine/mt mtidf.c -lm; cd ../..
           mkdir -p mt; cd engine; b=${{ matrix.b }}; go() { ./mt $2 dragon2.w+dragon2.nn $(( ${{ inputs.n }} * 100000 + b * 100 + $4 )) 1300 $3 ../tools/dragon-train/idf.txt > ../mt/$1_$b.txt; }
-          D=dragon2.w+dragon2.nn; K=(LZM60 LZM140 PCM30 PCM70 PCD3 PCD6 LMRB2 PCR4); P=(LZM=60 LZM=140 PCM=30 PCM=70 PCD=3 PCD=6 LMRB=2 PCR=4)
-          for q in 0 1 2 3; do i=$(( (b * 4 + q) % 8 )); go ${K[$i]} "$D@${P[$i]}" t15 $q & done
+          D=dragon2.w+dragon2.nn; K=(M70D6 R2 M70R2 M90 M70D6Z60 M70D6R2 M90D6 M90D8Z60); P=(PCM=70,PCD=6 PCR=2 PCM=70,PCR=2 PCM=90 PCM=70,PCD=6,LZM=60 PCM=70,PCD=6,PCR=2 PCM=90,PCD=6 PCM=90,PCD=8,LZM=60)
+          for q in 0 1 2 3; do i=$(( (b * 4 + q) % 8 )); go ${K[$i]} "$D@${P[$i]}" t20 $q & done
           wait; cat ../mt/*
       - uses: actions/upload-artifact@v4
         with:
