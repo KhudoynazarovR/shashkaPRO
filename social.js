@@ -107,15 +107,17 @@ function setPass(me, login, pw) {
   const bad = checkCreds(me, login, pw); if (bad) return { error: bad };
   const L = store.db.logins = store.db.logins || {};
   if (u.login && u.login !== login) delete L[u.login];
-  L[login] = me; u.login = login; u.pw = hashPw(pw); store.save();
+  const again = !!u.pw;
+  L[login] = me; u.login = login; u.pw = hashPw(pw); if (again) u.pwAt = Date.now(); store.save();   // parol almashdi — boshqa qurilmalardagi eski kirishlar bekor
   return { ok: true, login };
 }
 const FAIL = new Map();   // kalit (ip|login) -> [vaqtlar]
-function tooMany(k) { const now = Date.now(), a = (FAIL.get(k) || []).filter(t => now - t < 10 * 60e3); FAIL.set(k, a); if (FAIL.size > 5000) FAIL.delete(FAIL.keys().next().value); return a.length >= 6; }
+function tooMany(k, max) { const now = Date.now(), a = (FAIL.get(k) || []).filter(t => now - t < 10 * 60e3); FAIL.set(k, a); if (FAIL.size > 5000) FAIL.delete(FAIL.keys().next().value); return a.length >= (max || 6); }
 function fail(k) { const a = FAIL.get(k) || []; a.push(Date.now()); FAIL.set(k, a); }
 function passLogin(ip, login, pw) {
   login = String(login || '').trim().toLowerCase();
-  if (tooMany('i' + ip) || tooMany('l' + login)) return { error: 'Juda ko‘p urinish. 10 daqiqadan keyin qayta urinib ko‘ring' };
+  // bitta manzildan 6 ta xato; hisobning o'zi faqat ko'p manzildan hujum bo'lsa (40 ta) vaqtincha yopiladi — birov egasini qulflab qo'ya olmaydi
+  if (tooMany('i' + ip) || tooMany('l' + login, 40)) return { error: 'Juda ko‘p urinish. 10 daqiqadan keyin qayta urinib ko‘ring' };
   const uid = (store.db.logins || {})[login], u = uid && users()[uid];
   if (!u || !u.pw || !checkPw(pw, u.pw)) { fail('i' + ip); fail('l' + login); return { error: 'Login yoki parol noto‘g‘ri' }; }
   return { user: { id: Number(uid), first_name: String(u.name || login).slice(0, 40) } };
@@ -222,7 +224,7 @@ function handle(req, res, p, h) {
     if (p === '/api/social/bioclear') return h.send(res, 200, bioClear(me, j.uid));
     if (p === '/api/social/like') return h.send(res, 200, like(me, j.uid));
     if (p === '/api/social/ig') return h.send(res, 200, igSubmit(me, j.url));
-    if (p === '/api/social/setpass') return h.send(res, 200, setPass(me, j.login, j.password));
+    if (p === '/api/social/setpass') { const r = setPass(me, j.login, j.password); if (r.ok && Number(me) >= 900000000001) { const s = require('./webaccounts').session(me); if (s) r.refresh = require('./weblogin')._t.mintRefresh(s); } return h.send(res, 200, r); }
     h.send(res, 404, { error: 'none' });
   });
   return true;

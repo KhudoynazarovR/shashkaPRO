@@ -893,7 +893,7 @@
     ov.innerHTML = head('🧩 Masalalar') + '<div style="padding:30px;opacity:.7">Yuklanmoqda…</div>';
     on('#pzBack', close);
     api('/api/puzzles').then(function (d) {
-      if (d.error) { ov.innerHTML = head('🧩 Masalalar') + '<div style="padding:30px">Telegram orqali kiring</div>'; on('#pzBack', close); return; }
+      if (d.error) { ov.innerHTML = head('🧩 Masalalar') + (window.spOpenLogin ? '<div style="margin:40px auto;max-width:300px"><b style="display:block;font-size:19px;margin-bottom:8px">Masalalar hisob bilan ochiladi</b><div style="opacity:.8;line-height:1.45;margin-bottom:18px">Yechganlaringiz va tangalaringiz saqlanadi. Kirish bepul.</div><button id="pzLogin" style="width:100%;min-height:50px;border:0;border-radius:14px;background:#5f9a2f;color:#fff;font:700 17px system-ui,sans-serif">Kirish</button></div>' : '<div style="padding:30px">Telegram orqali kiring</div>'); on('#pzBack', close); on('#pzLogin', function () { close(); window.spOpenLogin(); }); return; }
       delete d.etl;   // ♔ etyudlar bo'limi olib tashlandi
       S = d; var _pid = pending; pending = null; var _pz = _pid && S.list.filter(function (x) { return x.id === _pid; })[0]; if (_pz) play(_pz); else list();
     }).catch(function () { ov.innerHTML = head('🧩 Masalalar') + '<div style="padding:30px">Server bilan aloqa yo‘q</div>'; on('#pzBack', close); });

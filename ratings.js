@@ -74,7 +74,7 @@
   }
   function body() {
     var el = document.getElementById("rkBody"), me = document.getElementById("rkMe"); if (!el) return;
-    if (!D) { el.innerHTML = "<div class='rkE'>" + (loading ? "Yuklanmoqda…" : "Ma‘lumot olinmadi. Qayta urinib ko‘ring.") + "</div>"; if (me) me.style.display = "none"; return; }
+    if (!D) { el.innerHTML = "<div class='rkE'" + (window.SP_GUEST ? " style='opacity:1'" : "") + ">" + (loading ? "Yuklanmoqda…" : window.SP_GUEST && window.spOpenLogin ? "<b style='display:block;font-size:18px;margin-bottom:8px'>Reyting hisob bilan ochiladi</b>Kirsangiz, o‘z o‘rningizni ham ko‘rasiz.<br><button onclick='spOpenLogin()' style='margin-top:16px;min-width:220px;min-height:50px;border:0;border-radius:14px;background:#5f9a2f;color:#fff;font:700 17px system-ui,sans-serif'>Kirish</button>" : "Ma‘lumot olinmadi. Qayta urinib ko‘ring.") + "</div>"; if (me) me.style.display = "none"; return; }
     var full = D.list || [], arr = full, qq = q.trim().toLowerCase();
     if (qq) arr = arr.filter(function (p) { return String(p.name || "").toLowerCase().indexOf(qq) >= 0; });
     var h = "";

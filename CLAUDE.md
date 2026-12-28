@@ -65,6 +65,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | **Avatar/rasm API** (`/api/av/<uid>`, `?botav=2` — botnikidir), do'kon, tangalar | `economy.js` |
 | Zal, Shveytsar va Arena turnirlari | `lobby.js` |
 | Xonalar (guruh o'yinlari) | `rooms.js` |
+| Bot bilan o‘yinda botning yurishini tekshirish (ilova dvigatel aytmagan yurish yuborsa, tanga berishdan oldin dvigatelda ko‘riladi) | `botproof.js` (sinov: `tests/xatolar.test.js`) |
 | Admin sharhi: o'yin doskasiga o'q/doira/izoh, faqat tomoshabinlarga (`roomNote`, `roomNoteSave` «Saqlash» lahzalari, `roomNoteAnn` chatga «E‘lon»; sudrab o‘q, variantda dona surish, yurishlar lentasi; mijoz: `roomclient.js` `spNote*`) | `roomnote.js` |
 | Sharhlash oynasidagi Dragon bahosi: chapdagi ustun `#spEB`, siyohrang strelka `#spVA`, qator `#spNE` («Hammaga»/«Faqat menga», «Strelka», yurish belgisi), «Burish»; xabarlar `roomDg`, `roomDgSet`, holat `room.dg`, kesh `room._evC`; o‘yinchiga o‘yin tugagunicha yuborilmaydi (`dgFor`); mijoz: `spDgv*` | `rooms.js` (`evAt`) + `roomclient.js` |
 | Match 1–10 (bitta IDF pozitsiyasi oq va qorada; `room.gamesTotal` = match × 2): hisob, muddatidan oldin tugash, kelmagan o'yinchi, tanaffus (`roomMatchPause`), admin sharhlovchi bo'lib joy bo'shatishi (`roomWatch`), tomoshabinlar chati va sharhni o'yinchilardan yashirish (`maySee`, `roomSecrets`); mijoz: `roomclient.js` `mtBar`, `spMini` (kichik jonli doska), `chHead`; sinov: `tests/roommatch.test.js`, `tests/roommatch.browser.cjs` | `roommatch.js` + `rooms.js` |

@@ -46,7 +46,12 @@ function readRefresh(r) {
   if (!body || !sig) return null;
   const calc = crypto.createHmac('sha256', rkey()).update(body).digest('hex');
   if (calc.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(sig))) return null;
-  try { const j = JSON.parse(unb64u(body)); return j && j.u && j.exp > Date.now() ? j : null; } catch (e) { return null; }
+  try {
+    const j = JSON.parse(unb64u(body)); if (!j || !j.u || !(j.exp > Date.now())) return null;
+    const db = require('./store'), at = j.exp - REFRESH_DAYS * 864e5;
+    if ([j.u.id, accounts.resolve(j.u.id)].some(id => { const u = db.users()[String(id)]; return u && u.pwAt && at < u.pwAt; })) return null;   // parol keyin almashtirilgan
+    return j;
+  } catch (e) { return null; }
 }
 function session(u) { return { initData: mintInitData(u), user: pickUser(u), refresh: mintRefresh(u) }; }
 
@@ -218,7 +223,7 @@ function handle(req, res, p, ctx) {
   if (p === '/api/auth/pass' && req.method === 'POST') {   // 🔐 login + parol
     readBody(req, 500, body => {
       let j = {}; try { j = JSON.parse(body); } catch (e) {}
-      const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '').split(',')[0].trim();
+      const ip = accounts.clientIp(req);
       const r = require('./social.js').passLogin(ip, j.login, j.password);
       if (r.error) return send(res, 200, { error: r.error });
       guests.link(guestId(), r.user);

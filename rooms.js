@@ -43,7 +43,8 @@ function verifyInitData(initData) {
     if (!u || !u.id) return null;
     const name =
       [u.first_name, u.last_name].filter(Boolean).join(" ") || u.username || "Player";
-    return { id: String(u.id), name: name.slice(0, 20), ...((process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1')?{_campaignStart:params.get("start_param")||''}:{}) };
+    const own = (() => { try { const x = require('./store').users()[String(u.id)]; return x && x.cn && x.name; } catch (e) { return ''; } })();
+    return { id: String(u.id), name: String(own || name).slice(0, own ? 28 : 20), ...((process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1')?{_campaignStart:params.get("start_param")||''}:{}) };
   } catch {
     return null;
   }
@@ -363,7 +364,7 @@ function createRooms({ send, clients, onFinish }) {
         if (o && o.board) room.opening = { id: String(o.id), board: String(o.board), side: o.side === "b" ? "b" : "w" };
       }
     }
-    room.moves = [];
+    room.moves = []; room.botOdd = null; room._bp = null;
     room.finished = false; room.winner = null; room.reason = null; room.plies = 0; room.waitSince = 0;
     room.clock = { white: room.timeMs, black: room.timeMs };
     room.berserk = { white: false, black: false }; room.firstMoved = {white:false,black:false};
@@ -398,8 +399,13 @@ function createRooms({ send, clients, onFinish }) {
 
   const BOT_COINS = { bot_easy: 1, bot_mid: 2, bot: 3, bot_pro: 5, bot_gm: 8, bot_champ: 12, bot_monster: 25, bot_terminator: 40, bot_kingkong: 65, bot_dragon: 80 };
   const BOT_DAILY = 20, BOT_MIN_PLIES = 8;
-  function botReward(room, winner) {
+  function botReward(room, winner, checked) {
     if (!room.vsBot || !winner || (room.moves || []).length < BOT_MIN_PLIES) return;
+    if (!checked && require('./botproof.js').need(room, winner)) {
+      const snap = Object.assign({}, room);   // tekshiruv paytida revansh boshlanib, ranglar almashishi mumkin
+      require('./botproof.js').verify(snap, winner, ok => { if (ok) botReward(snap, winner, true); else console.log('[bot] tanga berilmadi, bot yurishi shubhali:', room.id); });
+      return;
+    }
     const wu = room.white && room.white.uid, bu = room.black && room.black.uid;
     const botUid = isBotUid(wu) ? wu : isBotUid(bu) ? bu : null;
     const human = isBotUid(wu) ? bu : wu;
@@ -445,6 +451,7 @@ function createRooms({ send, clients, onFinish }) {
   function finish(room, winner, reason) {
     console.log('[finish]', room.id, winner, reason, 'yurish:', room.moves && room.moves.length, 'text:', room.drawText);
     if (room.finished) return;
+    if (room.vsBot) room._srvBot = srvBotOn(room);
     room.clock = currentClock(room); // soatni to'xtatamiz
     room.finished = true;
     room.drawOffer = null;
@@ -822,8 +829,8 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         drawInfo: dres ? (dres.info || null) : undefined,
         canDraw: DRAW.canOfferDraw(room.dr && room.dr.st)
       });
-      const guestWinner = !m.keepTurn && isGuestGame(room) && rules.winnerOf(_vr.st);
-      if (guestWinner) finish(room, guestWinner, "finish");
+      const endWinner = !m.keepTurn && !room.relay && _vr.ok && rules.winnerOf(_vr.st);   // yurish qolmadi — natijani server o'zi aniqlaydi
+      if (endWinner) finish(room, endWinner, "finish");
       else if (dres && dres.draw && !room.relay) {
         room.drawText = dres.reason;
         finish(room, "draw", "rule");
@@ -1111,7 +1118,11 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       const bc = botColorOf(room);
       if (!bc || col === bc) return true;   // faqat odam bot nomidan yubora oladi
       if (m.src) try { require("./memguard.js").botSrc(m.src, room.botCfg && room.botCfg.id); } catch (e) {}
-      return applyMove(c, room, roomId, bc, m);
+      const BP = require("./botproof.js"), V = require("./vrules.js"), side = bc === "white" ? 1 : -1;
+      try { const s0 = V.stateOf(room); if (s0 && !s0.forced && s0.turn === bc) { const b0 = BP.flat(s0.b); room._bp = BP.proven((c.roomUser || {}).id, b0, side, m.move) ? null : b0; } } catch (e) { room._bp = null; }
+      const r0 = applyMove(c, room, roomId, bc, m);
+      try { if (room._bp && room.turn !== bc) { const s1 = V.stateOf(room); if (s1) { (room.botOdd = room.botOdd || []).push([room._bp, BP.flat(s1.b), side, room.tc !== '∞' && room.clock[bc] < 4000]); if (room.botOdd.length > 40) room.botOdd.shift(); } room._bp = null; } } catch (e) { room._bp = null; }
+      return r0;
     }
 
     if (m.type === "roomBotStart") {
@@ -1151,8 +1162,13 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     if (m.type === "roomFinish" || m.type === "roomResign") {
       if (!col) return err(c, "Siz tomoshabinsiz"), true;
       if (m.type === "roomFinish" && isGuestGame(room)) return true;
-      let winner = m.type === "roomFinish" ? m.winner : null;
-      if (winner !== "white" && winner !== "black" && winner !== "draw") winner = other(col);
+      let winner = other(col);
+      if (m.type === "roomFinish") {   // ilova «o'yin tugadi» desa — natija doskadan tekshiriladi, o'ziga g'alaba yoza olmaydi
+        if (room.finished) return true;
+        const V = require("./vrules.js"), w = V.winnerOf(V.stateOf(room));
+        if (w) winner = w;
+        else if (m.winner !== winner) { send(c.ws, { type: "error", roomId, message: "O‘yin hali tugamagan", resync: 1 }); return true; }
+      }
       finish(room, winner, m.type === "roomResign" ? "resign" : "finish");
       return true;
     }

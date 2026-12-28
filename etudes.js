@@ -124,7 +124,7 @@ function handle(req, res, p, ctx) {
     if (!tg) { ctx.send(res, 401, { error: 'auth' }); return true; }
     let body = ''; req.on('data', d => { body += d; if (body.length > 5000) req.destroy(); });
     req.on('end', () => {
-      let j = {}; try { j = JSON.parse(body); } catch (er) {}
+      let j = {}; try { j = JSON.parse(body); } catch (er) {} if (!j || typeof j !== 'object') j = {};
       const e = get(String(j.id || '').replace(/^et/, ''));
       const b = j.b, path = j.path;
       if (!e || !Array.isArray(b) || b.length !== 64 || !b.every(v => Number.isInteger(v) && v >= -2 && v <= 2) || !Array.isArray(path) || path.length < 2 || !path.every(v => Number.isInteger(v) && v >= 0 && v < 64)) return ctx.send(res, 400, { error: 'bad' });

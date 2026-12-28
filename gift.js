@@ -24,14 +24,19 @@ function check(me, to) {
 }
 function state(a) { const d = dayKey(); if (!a.gift || a.gift.d !== d) a.gift = { d, sum: 0, to: {} }; return a.gift; }
 
+// yangi (soxta) hisoblardan tanga yig'ishning oldini oladi: sovg'a, Premium sovg'a va tosh savdosi ulushi uchun bir xil shart
+function young(a) {
+  if (Date.now() - (a.created || 0) < MIN_AGE) return 'Sovg‘a qilish ro‘yxatdan o‘tgach 3 kundan keyin ochiladi';
+  if ((a.games || 0) < MIN_GAMES) return 'Sovg‘a qilish uchun kamida ' + MIN_GAMES + ' ta o‘yin o‘ynagan bo‘lish kerak (sizda ' + (a.games || 0) + ')';
+  return '';
+}
 function coins(me, to, amount) {
   me = String(me); to = String(to);
   const c = check(me, to); if (c.error) return c;
   const n = Math.floor(Number(amount));
   if (!(n >= 1 && n <= 100000)) return { error: 'Miqdorni kiriting' };
   const { a, b } = c;
-  if (Date.now() - (a.created || 0) < MIN_AGE) return { error: 'Tanga sovg‘a qilish ro‘yxatdan o‘tgach 3 kundan keyin ochiladi' };
-  if ((a.games || 0) < MIN_GAMES) return { error: 'Tanga sovg‘a qilish uchun kamida ' + MIN_GAMES + ' ta o‘yin o‘ynagan bo‘lish kerak (sizda ' + (a.games || 0) + ')' };
+  { const e = young(a); if (e) return { error: e }; }
   const g = state(a);
   if (g.to[to]) return { error: 'Bu o‘yinchiga bugun sovg‘a yuborgansiz' };
   if (g.sum + n > DAY_MAX) return { error: 'Kuniga ' + DAY_MAX + ' 🪙 gacha yuborish mumkin (bugun qoldi: ' + Math.max(0, DAY_MAX - g.sum) + ')' };
@@ -50,6 +55,7 @@ function premium(me, to, plan) {
   const P = require('./premium.js'), p = P.PLANS[plan];
   if (!p || plan === 'y') return { error: 'Tarifni tanlang' };
   const { a, b } = c;
+  { const e = young(a); if (e) return { error: e }; }
   if ((a.diamonds || 0) < p.coins) return { error: 'Tanga yetmaydi: ' + p.coins + ' 🪙 kerak' };
   if (!require('./economy.js').spend(me, p.coins, 'gift_prem_' + to)) return { error: 'Tanga yetmaydi' };
   const until = P.grant(b, p.days, 'gift_' + me);
@@ -71,4 +77,4 @@ function handle(req, res, p, h) {
   });
   return true;
 }
-module.exports = { handle, coins, premium, fee, FEE_PCT, FEE_MIN, DAY_MAX };
+module.exports = { young, handle, coins, premium, fee, FEE_PCT, FEE_MIN, DAY_MAX };
