@@ -100,3 +100,8 @@ test('Dragon vaqti: debyutda ko\'proq o\'ylaydi, soat hech qachon tugamaydi', ()
   const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, env: { ...process.env, DATABASE_URL: '', BOT_TOKEN: '', DRAGON_MASHQ: '0', DRAGON_DARS: '0' }, timeout: 60000 }), o = JSON.parse(r.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')).slice(6));
   assert(o[0] > 4 && o[0] < 6.5, String(o[0])); assert(o[1] <= 1); assert(o[2] < 2); for (const m of o.slice(3)) assert(m > 0, String(m));   // qo'shimchasiz vaqt (o[2]) eskicha
 });
+test('0+2 va 0+1: qaytadigan vaqt to\'liq ishlatiladi, zaxira 1 soniyadan kam qolmaydi, 1+1 o\'zgarmagan', () => {
+  const js = `const f=require('./lidraughts.js')._t.dgSecs,o=[f(3,2,.35,24,9),f(3,2,.35,24,9,0),f(60,1,.35,24,9)===f(60,1,.35,24,9,60),f(3,2,.35,24,1,0)];for(const inc of [2,1]){let t=3,min=9;for(let i=0;i<150;i++){t-=f(t,inc,.35,Math.max(4,24-i*.5|0),i+2,0)+.35;min=Math.min(min,t);t+=inc}o.push(min)}console.log('NATIJA'+JSON.stringify(o));process.exit()`;
+  const r = spawnSync(process.execPath, ['-e', js], { cwd: ROOT, env: { ...process.env, DATABASE_URL: '', BOT_TOKEN: '', DRAGON_MASHQ: '0', DRAGON_DARS: '0' }, timeout: 60000 }), o = JSON.parse(r.stdout.toString().split('\n').find(x => x.startsWith('NATIJA')).slice(6));
+  assert(o[0] < 0.5 && o[1] > 1.4, o.join()); assert.equal(o[2], true); assert(o[3] <= 1); assert(o[4] >= 0.99 && o[5] >= 0.7, o.join());
+});
