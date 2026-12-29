@@ -772,6 +772,7 @@ function handle(req, res, url) {
       const dragon=_eng==='./dragonai.js';
       let E;try{E=require(_eng);}catch(e){return send(res,503,{error:'notready',engine:dragon?'dragon':'kestog'});}
       if(dragon&&!(E.isReady&&E.isReady()))return send(res,503,{error:'notready',engine:'dragon'});
+      if(!dragon){delete j.miya;try{if(j.room&&global.__botRoom&&global.__botRoom(j.room))j.miya=1;}catch(e){}}   // hamma botlar Dragon miyasida (kestoai.js)
       E.move(j,r=>{try{if(r&&!r.error)require('./botproof.js').note(_tk.id,j.board,j.side>0?1:-1,r);}catch(e){}send(res,r.code||200,{...r,engine:dragon?'dragon':'kestog'});});
     });
     return true;

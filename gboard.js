@@ -428,7 +428,7 @@ function botMove(g) {
   let done = false; const et0 = Date.now();
   const tm = setTimeout(() => { if (!done) { done = true; fail(); } }, 5000);
   try {
-    require('./kestoai.js').move({ board: flat, side, time: 1, maxTime: 1, kk: true, book: true, tbAlways: true }, r => {
+    require('./kestoai.js').move({ board: flat, side, time: 1, maxTime: 1, miya: 1, kk: true, book: true, tbAlways: true }, r => {
       if (done) return; done = true; clearTimeout(tm); ST.en = (ST.en || 0) + 1; ST.enms = (ST.enms || 0) + (Date.now() - et0);
       let m = null;
       if (r && typeof r.from === 'number') m = L.find(x => x.from[0] * 8 + x.from[1] === r.from && x.to[0] * 8 + x.to[1] === r.to);

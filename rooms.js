@@ -686,7 +686,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       const fb = () => play(L[Math.floor(Math.random() * L.length)], "fallback");
       tm = setTimeout(fb, Math.max(600, Math.min(secs * 1000 + 2500, rem * 1000 * 0.3)));
 
-      if (room.botCfg.id === "bot_admiral") {
+      if (room.botCfg.id === "bot_admiral" && !require("./kestoai.js").miya().on) {   // 🐉 Dragon tayyor bo‘lmasa — o‘z dvigateli
         require("./admiralai.js").move({
           board: b,
           side,
@@ -712,9 +712,9 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         return;
       }
 
-      const ask = (k) => require("./kestoai.js").move({ board: b, side, time: secs, maxTime: secs, kk: !room.masterTest||room.botCfg.id==="bot_kingkong", book: true, tbAlways: true, room: room.masterTest?undefined:room.id, rem: Math.max(0.1, rem), opp: (room[bc === "white" ? "black" : "white"] || {}).name || "", oppElo: (() => { try { const u = require("./store").users()[String((room[bc === "white" ? "black" : "white"] || {}).uid)]; return (u && u.elo) || 0; } catch (e) { return 0; } })(), tcs: base + 40 * inc, tour: /^T.+R\d+B\d+|^A.+G\d+/.test(String(room.id)) || !!room.arena }, r => {
+      const ask = (k) => require("./kestoai.js").move({ board: b, side, time: secs, maxTime: secs, miya: 1, wait: secs + 1, kk: room.botCfg.id==="bot_kingkong", book: true, tbAlways: true, room: room.masterTest?undefined:room.id, rem: Math.max(0.1, rem), opp: (room[bc === "white" ? "black" : "white"] || {}).name || "", oppElo: (() => { try { const u = require("./store").users()[String((room[bc === "white" ? "black" : "white"] || {}).uid)]; return (u && u.elo) || 0; } catch (e) { return 0; } })(), tcs: base + 40 * inc, tour: /^T.+R\d+B\d+|^A.+G\d+/.test(String(room.id)) || !!room.arena }, r => {
         if (done) return;
-        if (r && typeof r.from === "number") return play(L.find(x => x.from === r.from && x.to === r.to) || L[0], "engine");
+        if (r && typeof r.from === "number") { const M = L.filter(x => x.from === r.from && x.to === r.to); return play(M.find(x => r.path && x.path.join() === r.path.join()) || M[0] || L[0], "engine"); }
         if (r && (r.code === 429 || r.code === 503) && k < 6) return setTimeout(() => ask(k + 1), 120);
         fb();
       });
@@ -1589,6 +1589,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
     return n;
   }
   global.__liveGames = liveGames;
+  global.__botRoom = id => { const r = rooms.get(String(id || "")); return !!(r && r.vsBot && !r.finished && r.botCfg); };   // /api/ai/move: so'rov bot o'yinidanmi (botlar miyasi — Dragon)
   return { liveGames, relay, relayStale, relayEnd, relayView, handle, onClose, rooms, results, create, forfeit, restore, get: id => rooms.get(id), startClock, notice, tieBreak, simulView, masterRoomSnapshots, restoreMasterRooms, pauseMaster };
 }
 
