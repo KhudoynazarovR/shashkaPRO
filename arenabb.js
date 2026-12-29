@@ -14,7 +14,7 @@ function to64(b) { const o = []; for (let r = 0; r < 8; r++) for (let c = 0; c <
 function ask(board, side, secs) {
   return new Promise(res => {
     if (!K) return res(null);
-    try { K.move({ board: to64(board), side: side === WHITE ? 1 : -1, time: secs, arena: true, tbAlways: secs >= 0.3 }, x => res(x || null)); } catch (e) { res(null); }
+    try { K.move({ board: to64(board), side: side === WHITE ? 1 : -1, time: secs, arena: true, miya: 1, tbAlways: secs >= 0.3 }, x => res(x || null)); } catch (e) { res(null); }
   });
 }
 function match(moves, r) {

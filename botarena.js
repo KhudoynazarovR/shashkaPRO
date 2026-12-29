@@ -91,7 +91,7 @@ async function askEngine(board, side, secs, bot, damkaPlies) {
   for (let i = 0; i < 15; i++) {
     while (!FAST && (!enabled() || !backgroundAllowed() || (K.load && K.load() > 0))) await sleep(1000);
     const r = await new Promise(res => {
-      try { E.move({ board: to64(board), side: side === WHITE ? 1 : -1, time: secs, arena: true, damkaPlies }, x => res(x || { error: 'x' })); }
+      try { E.move({ board: to64(board), side: side === WHITE ? 1 : -1, time: secs, arena: true, miya: 1, damkaPlies }, x => res(x || { error: 'x' })); }
       catch (e) { res({ error: 'throw' }); }
     });
     if (r && !r.error) return r;

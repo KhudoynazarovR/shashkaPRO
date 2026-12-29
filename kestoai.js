@@ -11,6 +11,30 @@ function fresh() {
   try { const b = fs.statSync(BIN).mtimeMs; return SRC.every(f => fs.statSync(f).mtimeMs <= b); } catch (e) { return false; }
 }
 
+// 🐉 Botlar miyasi: so'rovda miya:1 bo'lsa (botlar o'yini) hisobni Dragon qiladi — kitob, saboq, xotira va navbat tartibi shu yerdagicha qoladi.
+// Dragon tayyor bo'lmasa yoki xato bersa — o'sha yurishni KestoG hisoblaydi. O'chirish: BOT_MIYA=0
+let dch = null, dbuf = "", dOff = 0;
+const MIYA = { n: 0, err: 0 };
+function miyaBin() {
+  if (process.env.BOT_MIYA === "0" || Date.now() < dOff) return null;
+  const m = require.cache[path.join(__dirname, "dragonai.js")];   // server yonganda o'zi yuklaydi (server.js)
+  try { return m ? m.exports.bin() : null; } catch (e) { return null; }
+}
+function spawnMiya(bin) {
+  dbuf = "";
+  const ch = dch = spawn(bin, [], { cwd: DIR, stdio: ["pipe", "pipe", "ignore"] });
+  try { require("os").setPriority(ch.pid, 15); } catch (e) {}
+  const end = e => { if (dch === ch) { dch = null; if (cur && cur.dg) finish(e); } };
+  ch.on("error", () => end("spawn")); ch.on("close", () => end("noout")); ch.stdin.on("error", () => {});
+  ch.stdout.on("data", d => {
+    if (ch !== dch) return;
+    dbuf += d; let i;
+    while ((i = dbuf.indexOf("\n")) >= 0) {
+      const line = dbuf.slice(0, i).trim(); dbuf = dbuf.slice(i + 1);
+      if (cur && cur.dg && /^-?\d+( -?\d+){5,7}$/.test(line)) finish(null, line.split(" ").map(Number));
+    }
+  });
+}
 let child = null, buf = "", cur = null, queue = [];
 function spawnEngine() {
   buf = "";
@@ -18,15 +42,15 @@ function spawnEngine() {
   child = ch; if (process.env.KKLOG) console.log("[KK] ENGINE SPAWN");
   // ⚙️ dvigatel past ustuvorlikda: server (ulanishlar, yurishlar, turnir) protsessorni birinchi oladi
   try { require("os").setPriority(ch.pid, 15); } catch (e) {}
-  ch.on("error", () => { if (child === ch) { child = null; finish("spawn"); } });
-  ch.on("close", () => { if (child === ch) { child = null; finish("noout"); } });
+  ch.on("error", () => { if (child === ch) { child = null; if (!cur || !cur.dg) finish("spawn"); } });
+  ch.on("close", () => { if (child === ch) { child = null; if (!cur || !cur.dg) finish("noout"); } });
   ch.stdin.on("error", () => {});
   ch.stdout.on("data", d => {
     if (ch !== child) return;
     buf += d; let i;
     while ((i = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (cur && /^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+)?$/.test(line)) finish(null, line.split(" ").map(Number));
+      if (cur && !cur.dg && /^-?\d+ -?\d+ -?\d+ -?\d+ -?\d+( -?\d+)?$/.test(line)) finish(null, line.split(" ").map(Number));
     }
   });
 }
@@ -34,6 +58,19 @@ function finish(err, val) {
   if (!cur) return;
   const c = cur; cur = null; clearTimeout(c.tm);
   if (c.t0) { const d = Date.now() - c.t0; ENG.ms += d; ENG.n++; if (c.ponder) ENG.pon += d; else if (c.low) ENG.low += d; }
+  if (c.dg) {
+    if (!err) { MIYA.n++; MIYA.row = 0; }
+    else {
+      if (dch) { const o = dch; dch = null; try { o.kill("SIGKILL"); } catch (e) {} }
+      if (err !== "preempt") {
+        MIYA.err++; MIYA.row = (MIYA.row || 0) + 1; if (MIYA.row >= 3) { dOff = Date.now() + 60000; MIYA.row = 0; }
+        console.log("[Bot miyasi] Dragon xato berdi, KestoG davom etadi:", err);
+        if (!c.ponder) { c.dg = 0; c.secs = Math.min(c.secs, 1); c.pri = 0; queue.unshift(c); return next(); }
+      }
+    }
+    c.cb(err, val);
+    return next();
+  }
   if (err && child && process.env.KKLOG) console.log("[KK] ENGINE KILL sabab:", err);
   if (err && child) { const o = child; child = null; try { o.kill("SIGKILL"); } catch (e) {} }
   c.cb(err, val);
@@ -51,9 +88,11 @@ function next() {
     if (f < 1 && s > 0.3) { s = Math.max(0.3, s * f); ENG.cut++; }
     cur.secs = s; cur.input = cur.mk(s);
   }
-  if (!child) spawnEngine();
+  const db = cur.dg && miyaBin(); if (!db) cur.dg = 0;
   cur.t0 = Date.now();
-  cur.tm = setTimeout(() => finish("timeout"), (cur.secs + 8) * 1000);
+  cur.tm = setTimeout(() => finish("timeout"), (cur.secs + (cur.dg ? 2 : 8)) * 1000);
+  if (cur.dg) { if (!dch) spawnMiya(db); dch.stdin.write("7 -1\n8 60\n" + cur.input); return; }
+  if (!child) spawnEngine();
   child.stdin.write(cur.input);
 }
 const { backgroundAllowed } = require('./perfcontrol');
@@ -70,7 +109,7 @@ function loadFactor() {
 // oddiy so'rovlar; vaqtsiz King Kong; fon ishlari (arena, ponder) — eng oxirida
 function run(input, secs, cb, opt) {
   const pon = !!(opt && opt.ponder), now = Date.now(), low = !!(opt && opt.low) || pon;
-  const it = { input: input, secs: secs, cb: cb, low, ponder: pon, mk: opt && opt.mk, due: opt && opt.due, slow: !!(opt && opt.slow) };
+  const it = { input: input, secs: secs, cb: cb, low, ponder: pon, mk: opt && opt.mk, dg: opt && opt.dg ? 1 : 0, due: opt && opt.due, slow: !!(opt && opt.slow) };
   it.pri = it.due ? it.due : low ? now + 1e12 : it.slow ? now + 60e3 : now + 3e3;
   const i = queue.findIndex(q => q.pri > it.pri); if (i < 0) queue.push(it); else queue.splice(i, 0, it);
   // haqiqiy so'rov kelsa — oldindan o'ylash (ponder) darhol to'xtatiladi
@@ -147,7 +186,7 @@ function move(j, cb) {
   if (!Array.isArray(b) || b.length !== 64 || !b.every(v => Number.isInteger(v) && v >= -2 && v <= 2)) return cb({ error: "bad", code: 400 });
   if (!j.arena && (j.kk || j.safe || (j.room && Number(j.time) >= 1)) && !(Number(j.rem) > 0 && Number(j.rem) < 5)) {   // faqat botlar o'yini (tahlil so'rovlariga tegmaydi)   // 🛡 qo'pol xato qo'riqchisi (kkadm.js) + King Kong yurishlari manbasi
     const _cb = cb, gb = b.slice(), gs = side;
-    cb = r => { let out = r; try { const K = require('./kkadm.js'); out = K.guard(gb, gs, r); if (j.kk && j.room) K.note(j.room, gb, gs, out); } catch (e) {} _cb(out); };
+    cb = r => { let out = r; try { const K = require('./kkadm.js'); if (!r || !r.dg) out = K.guard(gb, gs, r); if (j.kk && j.room) K.note(j.room, gb, gs, out); } catch (e) {} _cb(out); };
   }
   let secs = Math.min(30, Math.max(0.05, Number(j.time) || 1));
   // ♟ endshpil bazasi: kam dona qolganda kuchli botlar mukammal o'ynaydi (hisoblamasdan)
@@ -161,7 +200,7 @@ function move(j, cb) {
   const cm = j.book && !(j.kk && process.env.KK_NOBOOK === "1") && (secs >= 2 || j.tbAlways) && b.filter(v => v).length >= 18 && COLETTE[b.join("") + side];   // faqat ochilish/erta o'rta o'yin (18+ dona) — keyin dvigatel o'zi hisoblaydi   // coletteBOT (2300) o'yin uslubi — saboq (DEEP) uni chetga surmaydi
   if (cm) return cb({ from: cm[0], to: cm[1], jumps: 0, ev: null, ms: 0, book: 1, colette: 1 });
   if (bk && j.book && !(j.kk && process.env.KK_NOBOOK === "1")) return cb({ from: bk.from, to: bk.to, jumps: 0, ev: null, ms: 0, book: 1 });
-  const key = b.join(",") + "|" + side;
+  const dg = !!(j.miya && miyaBin()), key = b.join(",") + "|" + side + (dg ? "|d" : "");   // Dragon va KestoG hisoblari xotirada aralashmaydi
   if (j.room && secs >= 1) track(j.room, key);
   const deep = secs >= 1 && DEEP.has(key);
   const dcap = secs >= 12 ? 30 : 18;   // King Kong saboq joylarida 30 s gacha o'ylaydi
@@ -178,15 +217,16 @@ function move(j, cb) {
   // dvigatel xesh-jadvali saqlangani uchun keyingi bo'lak oldingisidan davom etadi
   const CH = lowNow ? 0.4 : 1.0;   // fon ishlari (arena bot-bot) 0.4 s lik bo'laklarda — odamning o'yini 0.4 s dan ko'p kutmaydi
   const go = (left, cb2) => {
-    if (due || left <= CH + 0.3) return run(mk(left), left, cb2, { mk: s => { used = s; capped = s < left - 0.01; return mk(s); }, due, slow: !!(j.kk && !due), low: lowNow });
-    run(mk(CH), CH, (err, v) => { if (err) return cb2(err, v); go(left - CH, (e2, v2) => cb2(null, e2 ? v : v2)); }, { slow: true, low: lowNow });
+    if (due || left <= CH + 0.3) return run(mk(left), left, cb2, { mk: s => { used = s; capped = s < left - 0.01; return mk(s); }, due, slow: !!(j.kk && !due), low: lowNow, dg });
+    run(mk(CH), CH, (err, v) => { if (err) return cb2(err, v); go(left - CH, (e2, v2) => cb2(null, e2 ? v : v2)); }, { slow: true, low: lowNow, dg });
   };
   go(secs, (err, v) => {
     busy--;
     if (err) { console.log('[KestoG] xato:', err, '| kirish:', JSON.stringify(encode(b, side, secs))); return cb({ error: err, code: 500 }); }
     const from = v[1] * 8 + (7 - v[0]), to = v[3] * 8 + (7 - v[2]);
-    if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || from === to) return cb({ error: "nomove", code: 500 });
+    if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || (from === to && !(v.length > 6 && v[4] > 0))) return cb({ error: "nomove", code: 500 });
     if (process.env.KDEBUG) console.log('[KestoG] vaqt', secs, 'sek soralgan,', Date.now() - t0, 'ms'); const res = { bk: bk ? { from: bk.from, to: bk.to } : null, from: from, to: to, jumps: v[4], ev: (v.length > 5 ? v[5] : null) };
+    if (v.length > 6) { res.dg = 1; const m = RULES && miyaPath(b, side, res, v[7]); if (m) { res.path = m.path; res.caps = m.caps; } }
     if (!ng && (capped ? used : secs) >= 1) remember(key, capped ? used : secs, res);
     const tot = Date.now() - t0; if (!lowNow) qNote(Math.max(0, tot - Math.round((capped ? used : secs) * 1000)));
     cb(Object.assign({ ms: tot, deep: deep ? 1 : 0 }, res));
@@ -201,6 +241,11 @@ let RULES = null; try { RULES = require("./kkrules.js"); } catch (e) {}
 let TBP = null; try { TBP = require("./tbprobe.js"); } catch (e) { console.log("[TB] yuklanmadi:", e.message); }
 let ponderTok = 0;
 const PONDER = { n: 0, hit: 0 };
+// Dragon bir joydan bir joyga har xil yo'l bilan urishda aynan qaysi donalarni urganini aytadi (32 bit)
+function miyaPath(b, side, r, mask) {
+  const L = RULES.moves(b, side).filter(m => m.from === r.from && m.to === r.to && m.caps.length === r.jumps);
+  return L.length < 2 ? L[0] : L.find(m => m.caps.reduce((x, c) => (x | 1 << ((7 - (c >> 3)) * 4 + ((c & 7) >> 1))) >>> 0, 0) === mask) || L[0];
+}
 function engMove(v) { return { from: v[1] * 8 + (7 - v[0]), to: v[3] * 8 + (7 - v[2]), jumps: v[4], ev: v.length > 5 ? v[5] : null }; }
 function ponder(b, humanSide, kkSecs, room, predict) {
   if (!ready || !RULES || !Array.isArray(b) || b.length !== 64 || !backgroundAllowed() || busy > 0 || queue.some(q => !q.low)) return;
@@ -210,16 +255,16 @@ function ponder(b, humanSide, kkSecs, room, predict) {
   const legal = RULES.moves(b, humanSide); if (!legal.length) return;
   const go2 = mv => {
     if (tok !== ponderTok || !mv || !backgroundAllowed() || busy > 0 || queue.some(q => !q.low)) return;
-    const b2 = mv.board, side2 = -humanSide, key2 = b2.join(",") + "|" + side2, secs2 = Math.min(30, kkSecs * 1.6);
+    const b2 = mv.board, side2 = -humanSide, dg = !!miyaBin(), key2 = b2.join(",") + "|" + side2 + (dg ? "|d" : ""), secs2 = Math.min(30, kkSecs * 1.6);
     if (BOOK[b2.join("") + side2] || COLETTE[b2.join("") + side2]) return;
     const h = CACHE.get(key2); if (h && h.secs >= secs2 * 0.9) return;
     const deep = DEEP.has(key2), s2 = deep ? 30 : secs2;
     run(encode(b2, side2, s2), s2, (err, v) => {
       if (err || tok !== ponderTok) return;
       const r = engMove(v); if (!(r.from >= 0 && r.to >= 0 && r.from !== r.to)) return;
-      remember(key2, s2, { bk: null, from: r.from, to: r.to, jumps: r.jumps, ev: r.ev }); PONDER.n++;
+      remember(key2, s2, { bk: null, from: r.from, to: r.to, jumps: r.jumps, ev: r.ev, ...(v.length > 6 ? { dg: 1, path: (miyaPath(b2, side2, r, v[7]) || {}).path } : {}) }); PONDER.n++;
       if (room) track(room, key2);
-    }, { ponder: true });
+    }, { ponder: true, dg });
   };
   if (legal.length === 1) return go2(legal[0]);   // majburiy javob — taxmin shart emas
   const ps = predict > 0 ? predict : 0.5;   // raqib javobini taxmin qilish vaqti (tez o'yinda qisqaroq)
@@ -227,7 +272,7 @@ function ponder(b, humanSide, kkSecs, room, predict) {
     if (err || tok !== ponderTok) return;
     const r = engMove(v);
     go2(legal.find(m => m.from === r.from && m.to === r.to) || legal.find(m => m.to === r.to) || null);
-  }, { ponder: true });
+  }, { ponder: true, dg: !!miyaBin() });
 }
 
 // ---------- tezkor tahlil: butun partiya ~10 soniyada (har pozitsiya qisqa hisob), so'rovlar orasida botlar navbati kutmaydi
@@ -350,4 +395,4 @@ function pv(b, side, secs, plies, cb, rest) {
     });
   })();
 }
-module.exports = { engStat: () => { const o = Object.assign({}, ENG, { q: queue.length, pid: child ? child.pid : 0 }); ENG.ms = ENG.n = ENG.pon = ENG.low = ENG.cut = ENG.qmax = 0; return o; }, setLag: v => { LAG = v; }, qstat: () => ({ n: QS.n, avg: QS.n ? Math.round(QS.sum / QS.n) : 0, max: QS.max, slow: QS.slow, queue: queue.length }), pv, peek, clearDeep, move, learn, ponder, review, ponderStat: () => PONDER, load: () => busy, mem: () => ({ cache: CACHE.size, deep: DEEP.size }) };
+module.exports = { engStat: () => { const o = Object.assign({}, ENG, { q: queue.length, pid: child ? child.pid : 0 }); ENG.ms = ENG.n = ENG.pon = ENG.low = ENG.cut = ENG.qmax = 0; return o; }, setLag: v => { LAG = v; }, qstat: () => ({ n: QS.n, avg: QS.n ? Math.round(QS.sum / QS.n) : 0, max: QS.max, slow: QS.slow, queue: queue.length }), pv, peek, clearDeep, move, learn, ponder, review, ponderStat: () => PONDER, miya: () => Object.assign({ on: !!miyaBin() }, MIYA), load: () => busy, mem: () => ({ cache: CACHE.size, deep: DEEP.size }) };
