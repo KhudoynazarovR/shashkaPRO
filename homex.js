@@ -493,6 +493,7 @@
     if (window.spMiniHomeRow) window.spMiniHomeRow();
     // 🏅 reyting lentasi
     var items = LD && window.hxTick !== false ? LDK.filter(function (k) { return LD[k[0]] && LD[k[0]].v > 0; }) : [];
+    window.__hxLd = items.map(function (k) { return [k[1], k[3], LD[k[0]].name, num(LD[k[0]].v)]; });   // homepro.js: «Yetakchilar» qatori
     var tk = $('hxTick');
     var gs = $('hxGst');
     if (window.SP_GUEST && window.spOpenLogin) {   // mehmonga: lenta o'rnida «Kirish» qatori
@@ -545,6 +546,7 @@
       var day = D ? D.day || 0 : 0, pzs = D ? D.pzs || 0 : 0, pl0 = lvOf(D ? D.solved || 0 : 0);
       var ph = '<span class="hxIc">🧩<span class="hxLv">' + pl0.lv + '</span></span><div><b>Kunlik masala</b><small>' + (day ? 'Bugun ' + day + ' ta' : 'Bugungi masala') + (pzs > 1 ? ' · 🔥' + pzs : '') + '</small>' +
         '<div class="hxBar"><i style="width:' + pl0.pct + '%"></i></div></div>';
+      pt.__d = { ok: !!D, lv: pl0.lv, pct: pl0.pct, day: day, pzs: pzs };
       if (pt.__h !== ph) { pt.innerHTML = ph; pt.__h = ph; }
       if (pt.parentNode !== duo) duo.insertBefore(pt, bt && bt.parentNode === duo ? bt : null);
       if (mem && mem.dataset.mini && !mem.__hx) {
@@ -618,8 +620,8 @@
     // 👥 do‘stlar qatori
     if (sn) {
       var FL = sn.friends.slice().sort(function (a, b) { return (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.ls || 0) - (a.ls || 0); }).slice(0, 15);
-      var fh = '<div class="hxH">Do‘stlar' + (FL.length ? ' <a data-f="all">Hammasi ›</a>' : '') + '</div><div class="rw"><div class="f add" data-f="add"><span class="hxAvW"><span class="hxAv">+</span></span><span>Qo‘shish</span></div>' +
-        (FL.length ? FL.map(function (f) { return '<div class="f" data-f="u" data-u="' + esc(f.uid) + '">' + avh(f.uid, f.name, f.hasAv, f.online) + '<span>' + esc(String(f.name || '?').split(' ')[0]) + '</span></div>'; }).join('')
+      var fh = '<div class="hxH"><span>Do‘stlar</span>' + (FL.length ? ' <i class="n">' + sn.friends.length + '</i> <a data-f="all">Hammasi</a>' : '') + '</div><div class="rw"><div class="f add" data-f="add"><span class="hxAvW"><span class="hxAv">+</span></span><span>Qo‘shish</span></div>' +
+        (FL.length ? FL.map(function (f) { return '<div class="f" data-f="u" data-u="' + esc(f.uid) + '">' + avh(f.uid, f.name, f.hasAv, f.online) + '<span>' + esc(String(f.name || '?').split(' ')[0]) + '</span>' + (f.elo ? '<small>' + esc(f.elo) + '</small>' : '') + '</div>'; }).join('')
           : '<div class="nf">Do‘stlaringizni taklif qiling — birga o‘ynash qiziqroq</div>') + '</div>';
       var frs = el('hxFrs', fh);
       if (!frs.__oc) {
@@ -644,6 +646,7 @@
         if (t && t !== rt) nav(/Reyting|Рейтинг|Rating/);
       };
     }
+    if (window.spHomePro) window.spHomePro();   // yangi ko‘rinish: homepro.js
     // online ro‘yxat ostida: faqat «hamma o‘yinda» xabari (o‘yinlarim — Menyu → Arxiv)
     var gm = $('hxGm'); if (gm) gm.remove();
     if ($('pfCard') && $('hxFrB') && $('hxPzT') && $('nvDuo') && $('hxRec') && $('hxRt')) { window.__spHomeLayoutReady = true; if (window.spNativeReady) window.spNativeReady(); }
