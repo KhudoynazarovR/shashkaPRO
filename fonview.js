@@ -5,6 +5,8 @@
   var F = function () { return window.spFon; }, K = function () { return window.spSkin; };
   // tayyor juftliklar: [fon, doska nomi]
   var SETS = [['f0', 'Yong‘oq'], ['f19', 'Eman'], ['f14', 'Oq marmar'], ['f21', 'Feruza'], ['f3', 'Yashil'], ['f20', 'Binafsha'], ['f13', 'Yong‘oq'], ['f5', 'Yong‘oq och'], ['f16', 'Ko‘k marmar'], ['f15', 'Tungi'], ['f11', 'Tosh'], ['f7', 'Qizil daraxt'], ['f26', 'Binafsha'], ['f28', 'Shisha'], ['f12', 'Metall'], ['f23', 'Yong‘oq och'], ['f9', 'Zarang']];
+  // bosh sahifa kartasi: fonlar va doskalar alohida qatorda
+  var HF = ['f18', 'f0', 'f19', 'f14', 'f21', 'f3', 'f20', 'f13'], HB = ['Yog‘och', 'Yong‘oq', 'Eman', 'Yashil', 'Ko‘k marmar', 'Oq marmar', 'Feruza', 'Binafsha'];
   var MEN = { b: [1, 3, 7, 10, 12, 14, 17, 21, 30], w: [33, 42, 44, 49, 51, 53, 56, 60, 62] }, shop = null, O = null;
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -51,15 +53,16 @@
     var c = $('fvC'); if (!c) { c = document.createElement('div'); c.id = 'fvC'; c.setAttribute('data-nott', '1'); c.onclick = tap; }
     var k = F().cur(), b = curB(), key = k + '|' + b + '|' + (window.spEqId || ''); if (force || c.__k !== key) {
       c.__k = key; var B = board(b);
-      c.innerHTML = '<div class="h"><span>Fon va doska</span><a data-a="all">Hammasi</a><u data-a="x" role="button" aria-label="Yopish">✕</u></div><div class="m"><div class="l">' + brd(b) + '</div><div class="r"><small>Tanlangan</small><strong>' + esc(F().T[k].name) + '</strong><span>' + esc(B[0]) + '</span><button data-a="own">O‘z rasmim</button></div></div><div class="s">' +
-        SETS.slice(0, 8).map(function (s, i) { var t = F().T[s[0]], q = board(bi(s[1])); return '<i data-s="' + i + '" class="' + (s[0] === k && bi(s[1]) === b ? 'on' : '') + '" style="background-image:url(' + t.th + ')"><u style="background:conic-gradient(' + q[5] + ' 25%,' + q[4] + ' 0 50%,' + q[5] + ' 0 75%,' + q[4] + ' 0) 0 0/50% 50%"></u></i>'; }).join('') + '</div>';
+      c.innerHTML = '<div class="h"><span>Fon va doska</span><a data-a="all">Hammasi</a><u data-a="x" role="button" aria-label="Yopish">✕</u></div><div class="fvR"><div class="fvL"><small>Fon</small><div class="s"><i data-a="own" class="ow' + (k === 'own' ? ' on' : '') + '" role="button" aria-label="O‘z rasmim">' + PIC + '</i>' +
+        HF.map(function (n) { var t = F().T[n]; return '<i data-f="' + n + '" role="button" aria-label="' + esc(t.name) + '" class="' + (n === k ? 'on' : '') + '" style="background-image:url(' + t.th + ')"></i>'; }).join('') + '</div></div><div class="fvL"><small>Doska</small><div class="s">' +
+        HB.map(function (n) { var j = n === 'Yog‘och' ? 0 : bi(n), q = board(j), l = q[4] || q[1], d = q[5] || q[2]; return '<i data-b="' + j + '" role="button" aria-label="' + esc(n) + '" class="' + (j === b ? 'on' : '') + '" style="background:conic-gradient(' + d + ' 25%,' + l + ' 0 50%,' + d + ' 0 75%,' + l + ' 0) 0 0/50% 50%"></i>'; }).join('') + '</div></div></div>';
     }
     var g = $('gvR'); if (c.parentNode !== h) h.appendChild(c); if (g && g.compareDocumentPosition(c) & 2) h.appendChild(c);   // guruh qatoridan keyin
   }
   function tap(e) {
-    e.stopPropagation(); var t = e.target.closest('[data-a],[data-s]'); if (!t) return open();
+    e.stopPropagation(); var t = e.target.closest('[data-a],[data-f],[data-b]'); if (!t) return open();
     var a = t.getAttribute('data-a'); if (a === 'x') { put('spFvX', Date.now()); hide = true; return drop(); }
-    if (a === 'own') return pick(); if (a === 'all') return open(); var s = SETS[+t.getAttribute('data-s')]; use(s[0], bi(s[1]));
+    if (a === 'own') return pick(); if (a === 'all') return open(); if (t.hasAttribute('data-f')) use(t.getAttribute('data-f')); else use(null, +t.getAttribute('data-b'));
   }
 
   // ---- tanlash oynasi

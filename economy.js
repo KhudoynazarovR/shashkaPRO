@@ -7,6 +7,7 @@ const { verifyInitData } = require('./auth');
 const guests = require('./guests');
 const builtinPieces = require('./builtin-pieces');
 require('./shopseed').init(store);
+require('./fonseed').init(store);
 setTimeout(() => { try { require('./pztour.js').init(store); } catch (e) { console.log('[pzt init]', e.message); } }, 3000);
 setTimeout(() => { try { require('./quests.js').init(store); } catch (e) { console.log('[quests init]', e.message); } }, 4000);
 setTimeout(() => { try { require('./leagues.js').init(store); } catch (e) { console.log('[leagues init]', e.message); } }, 4500);
@@ -331,7 +332,7 @@ function handle(req, res, url) {
   if (p === '/api/botpower' && req.method === 'GET') { send(res, 200, { power: (store.db && store.db.botPower) || {} }); return true; }
   // 🎨 Platforma foni — admin hamma uchun standart mavzuni belgilaydi.
   // O'zi mavzu tanlagan foydalanuvchi o'zinikida qoladi (theme.js dagi spThUser bayrog'i).
-  const _THK = ['w', 'e', 'a', 'b', 'c', 'd'];
+  const _THK = ['w', 'e', 'a', 'b', 'c', 'd', 'f18'];
   if (p === '/api/platformtheme' && req.method === 'GET') {
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     send(res, 200, { theme: (store.db && store.db.platformTheme) || '', admin: _ADM(tg) }); return true;

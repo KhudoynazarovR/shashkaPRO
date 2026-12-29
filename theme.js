@@ -32,11 +32,14 @@
     return { name: name, icon: '', pat: 'img', src: src, th: th || src, avg: a, lt: p.lt, p: p, hdr: R('bar'), bg1: R('bar'), bg2: R('bar'), nav: R('bar'), acc: '#81b64c', h: null, line: A('acc', .22),
       v: { card: A('card', .9), cline: A('acc', .28), mute: R('mute'), mute2: R('mute'), on: 'rgba(93,138,47,.35)', onl: 'rgba(129,182,76,.7)', pill: '#5d8a2f', fade: R('bar'), btn: R('sub'), btnSh: R('bar') } };
   }
-  FN.forEach(function (f, i) { T['f' + i] = mkFon(f[0], '/fon/f' + i + '.webp', f.slice(1), '/fon/t' + i + '.webp'); });
+  // sh — bosh sahifada kartalar shaffof: yorqin rasmga tushadigan parda (homepro.js), oq yozuv o'qilishi uchun
+  var SH = { 3: .15, 6: .35, 10: .32, 16: .42, 17: .42, 18: .06, 19: .25, 20: .32, 22: .06, 24: .42, 26: .38, 28: .32 };
+  FN.forEach(function (f, i) { T['f' + i] = mkFon(f[0], '/fon/f' + i + '.webp', f.slice(1), '/fon/t' + i + '.webp'); T['f' + i].p.sh = Math.max(SH[i] || 0, SH[i] ? T['f' + i].p.dim : 0); });
   var OWN_IMG = '', OWN_AVG = '';
   function loadOwn() {
     var a = null; try { OWN_IMG = localStorage.getItem('spFonImg') || OWN_IMG; a = JSON.parse(localStorage.getItem('spFonAvg') || OWN_AVG || 'null'); } catch (e) { try { a = JSON.parse(OWN_AVG || 'null'); } catch (e2) {} }
     if (/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+\/=]+$/.test(OWN_IMG) && a && a.length === 3) T.own = mkFon('O‘z rasmim', OWN_IMG, a.map(function (v) { return Math.max(0, Math.min(255, Number(v) || 0)); })); else delete T.own;
+    if (T.own && !T.own.lt) T.own.p.sh = Math.max(.3, T.own.p.dim);
   }
   loadOwn();
   // 🌗 Avto: Telegram'ning mavzusi bo'yicha (kunduzgi → D, tungi → A)
@@ -168,7 +171,7 @@
   function settle(el) { var o = el.__spO, v = el.__spV || {}; if (!o) return; for (var p in o) { if (el.style.getPropertyPriority(p) === 'important' && el.style.getPropertyValue(p) === v[p]) { if (o[p][0]) el.style.setProperty(p, o[p][0], o[p][1]); else el.style.removeProperty(p); } } el.__spO = null; el.__spV = null; }
   function restore(el) { var o = el.__spO; if (!o) return; for (var p in o) { if (o[p][0]) el.style.setProperty(p, o[p][0], o[p][1]); else el.style.removeProperty(p); } el.__spO = null; el.__spV = null; }
   var SKIP = /^(CANVAS|IMG|SVG|PATH|VIDEO|SCRIPT|STYLE|IFRAME|svg|path)$/;
-  var NOTT = '.board,#board,#pzB,.cell,.sq,.pc,.taFt,[data-r][data-c],[data-nott],#spThSheet,#spBgSheet,#nvPlayBtn,.gvG';   // doskalar (o'yin, masala, arena) va donalar
+  var NOTT = '.board,#board,#pzB,.cell,.sq,.pc,.taFt,[data-r][data-c],[data-nott],#spThSheet,#spBgSheet,#nvPlayBtn,.gvG,#hzHero,#nvTcChip,#nvMore';   // doskalar (o'yin, masala, arena) va donalar
   function paint(el, t) {
     if (!el || el.nodeType !== 1 || SKIP.test(el.tagName) || el.hasAttribute('data-spth')) return;
     if (el.closest && el.closest(NOTT)) return;   // doska kataklari, donalar va mavzu oynasi tegilmaydi
@@ -290,7 +293,7 @@
       '<span id="spPlX" style="margin-left:auto;font-size:24px;padding:4px 8px;cursor:pointer">✕</span></div>' +
       '<div style="font-size:13px;opacity:.75;margin-bottom:12px">Hamma uchun standart mavzu. O‘zi mavzu tanlagan o‘yinchi o‘zinikida qoladi.</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px">';
-    Object.keys(T).filter(function (k) { return !T[k].p; }).forEach(function (k) {
+    Object.keys(T).filter(function (k) { return !T[k].p || k === 'f18'; }).forEach(function (k) {
       var t = T[k], on = k === now;
       h += '<div data-k="' + k + '" style="cursor:pointer;border-radius:13px;padding:9px;text-align:center;' +
         'border:2px solid ' + (on ? '#8ac24a' : 'rgba(255,255,255,.14)') + ';background:linear-gradient(160deg,' + t.bg1 + ',' + t.bg2 + ')">' +

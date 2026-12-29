@@ -22,9 +22,16 @@
   document.head.appendChild(css);
   var bar = document.createElement('div');
   bar.id = 'nvBar';
-  var items = [['pl', '🏠', 'Bosh'], ['puz', '🧩', 'Masalalar'], ['t', '🏆', 'Turnir'], ['rk', '📊', 'Reyting'], ['mn', '☰', 'Menyu']];
+  // [kalit, bir rangli belgi (SVG yo‘li, 24x24), nomi]
+  var items = [
+    ['pl', 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z', 'Bosh'],
+    ['puz', 'M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z', 'Masalalar'],
+    ['t', 'M19 5h-2V3H7v2H5a2 2 0 0 0-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5 5 0 0 0 11 15.9V19H7v2h10v-2h-4v-3.1a5 5 0 0 0 3.61-2.96C19.08 12.63 21 10.55 21 8V7a2 2 0 0 0-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2z', 'Turnir'],
+    ['rk', 'M3 13h4.5v8H4a1 1 0 0 1-1-1zM9.75 4a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v17h-4.5zM16.5 9H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-3.5z', 'Reyting'],
+    ['mn', 'M4.3 5h15.4a1.3 1.3 0 0 1 0 2.6H4.3a1.3 1.3 0 0 1 0-2.6zm0 5.7h15.4a1.3 1.3 0 0 1 0 2.6H4.3a1.3 1.3 0 0 1 0-2.6zm0 5.7h15.4a1.3 1.3 0 0 1 0 2.6H4.3a1.3 1.3 0 0 1 0-2.6z', 'Menyu']
+  ];
   bar.innerHTML = items.map(function (i) {
-    return '<button data-k="' + i[0] + '"><span class="nvI">' + i[1] + '</span>' + i[2] + '</button>';
+    return '<button data-k="' + i[0] + '"><span class="nvI"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' + i[1] + '"/></svg></span>' + i[2] + '</button>';
   }).join('') + '<button data-k="pf" style="display:none"><span>👤</span>Profil</button>';
   document.body.appendChild(bar);
   var pg = document.createElement('div');
@@ -145,7 +152,7 @@
     '#nvPlay .it.g{background:linear-gradient(#7fb847,#5f9a2f);box-shadow:0 4px 0 #3f6f1c}';
   document.head.appendChild(css2);
   var pb = document.createElement('button');
-  pb.id = 'nvPlayBtn'; pb.textContent = '▶ O‘ynash';
+  pb.id = 'nvPlayBtn'; pb.textContent = 'O‘ynash';
   document.body.appendChild(pb);
   var chip = document.createElement('button');
   chip.id = 'nvTcChip'; chip.setAttribute('aria-label','Vaqt nazoratini tanlash');
@@ -209,7 +216,7 @@
   window.nvPickGame = selectGame;
   chip.onclick = function () { if(game==='sh') tcSheet(); else miniSheet(); };
   function chipDraw() {
-    try { window.__nvTc = TC; window.__nvPos = POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = POS; } catch (e) {} var t = '<span class="nvClockIcon" aria-hidden="true">⏱</span><span class="nvClockText">' + (game==='sh' ? tcLabel(TC) : miniTime(game)==='30' ? '30 s' : tcLabel(miniTime(game))) + ' <i aria-hidden="true">⌄</i></span>' + (game==='sh' && POS === 'idf' ? '<small>IDF 780</small>' : ''); if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }
+    try { window.__nvTc = TC; window.__nvPos = POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = POS; } catch (e) {} var _v = game==='sh' ? TC : miniTime(game), _m = parseInt(_v, 10); var t = '<span class="nvClockText">' + (game!=='sh' && _v==='30' ? '30 s' : tcLabel(_v)) + '</span><small>' + (game==='sh' && POS === 'idf' ? 'IDF 780' : game==='sh' || game==='intl' ? (_m < 3 ? 'Bullet' : _m < 10 ? 'Blits' : 'Rapid') : 'Vaqt') + ' <i aria-hidden="true">⌄</i></small>'; if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }
     var cs = getComputedStyle(pb); chip.style.zIndex = cs.zIndex;
     chip.style.display = (cs.display === 'none' || cs.visibility === 'hidden') ? 'none' : 'flex';
   }
@@ -397,13 +404,11 @@
   }
   function pbDraw() {
     var s = st() || {}, mq=game==='intl'?window.sp100QuickState&&window.sp100QuickState():window.spMgQuickState&&window.spMgQuickState(), q=game==='sh'?!!s.inQueue:!!(mq&&mq.g===game);
-    var t = q ? '⏳ Bekor qilish' : '▶ O‘ynash';
+    var t = q ? 'Bekor qilish' : 'O‘ynash';
     var label=dockGameIcon(game)+'<span class="nvGameName">'+gameOpts[game][0]+' ⌄</span>'; if(mb._label!==label){mb._label=label;mb.innerHTML=label;}
     if (pb.textContent !== t) pb.textContent = t;
-    pb.style.background = q ? 'linear-gradient(#f5a524,#e07b00)' : '';
-    pb.style.boxShadow = q ? '0 5px 0 #9a5300' : '';
-    pb.style.fontSize = q ? '15px' : '';
-    chip.classList.toggle('nvSearching',q);
+    pb.style.fontSize = q ? '16px' : '';
+    pb.classList.toggle('nvSearching',q); chip.classList.toggle('nvSearching',q); mb.classList.toggle('nvSearching',q);   // ranglari: homepro.js
     var cs = getComputedStyle(pb);
     mb.style.zIndex = cs.zIndex;
     mb.style.display = (cs.display === 'none' || cs.visibility === 'hidden') ? 'none' : 'flex';
