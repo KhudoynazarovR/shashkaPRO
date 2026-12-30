@@ -70,7 +70,7 @@ function create(deps) {
       let q; try { q = join(u) || {}; } catch (e) { console.log('[kalendar] yozish xato:', u, e.message); continue; }
       if (q.ok) ok++; else if (!q.need) continue;
       done.add(u); if (!deps.allowed(u)) continue;
-      const text = t.name + '\n' + (t.pair ? 'Ro‘yxat ochildi, ' + hm + ' da boshlanadi. Siz sherik kutayotganlar qatoridasiz. Sherigingizni hoziroq tanlang.' : q.ok ? 'Siz turnirga yozildingiz, ' + hm + ' da boshlanadi.' + (q.fee ? '\n' + q.fee + ' tanga olindi. Kela olmasangiz, boshlanguncha turnirdan chiqing — tanga qaytadi.' : '')
+      const text = t.name + '\n' + (t.pair ? 'Ro‘yxat ochildi, ' + d.getUTCDate() + '-' + OY[d.getUTCMonth()] + ' ' + hm + ' da boshlanadi. Siz sherik kutayotganlar qatoridasiz. Sherigingizni hoziroq tanlang.' : q.ok ? 'Siz turnirga yozildingiz, ' + hm + ' da boshlanadi.' + (q.fee ? '\n' + q.fee + ' tanga olindi. Kela olmasangiz, boshlanguncha turnirdan chiqing — tanga qaytadi.' : '')
         : 'Tangangiz yetmagani uchun yozilmadingiz: ' + q.need + ' tanga kerak. ' + hm + ' gacha o‘zingiz qo‘shilishingiz mumkin.');
       const m = { chat_id: Number(u), text }; if (link) m.reply_markup = { inline_keyboard: [[{ text: t.pair ? 'Sherik tanlash' : q.ok ? 'Turnirni ochish' : 'Qatnashaman', url: link }]] };
       wait(() => { Promise.resolve(tg('sendMessage', m)).catch(() => {}); }, 60 * i++);
@@ -100,7 +100,7 @@ function create(deps) {
   function notify(t, kind, not) {
     const o = t.rec && rem()[t.rec]; if (!o) return 0;
     const link = url(t.pair ? 'pt_' : 'lbt_', t.id), left = Math.max(1, Math.round((t.startAt - Date.now()) / 60000)), d = new Date(t.startAt + UZ), hm = f2(d.getUTCHours()) + ':' + f2(d.getUTCMinutes());
-    const text = 'Eslatma: ' + t.name + '\n' + (kind === 'o' ? 'Ro‘yxat ochildi, ' + hm + ' da boshlanadi.' : left + ' daqiqadan keyin boshlanadi!') + '\n' + t.tc + (t.prize ? ' · ' + num(t.prize) + ' tanga' : '');
+    const text = 'Eslatma: ' + t.name + '\n' + (kind === 'o' ? 'Ro‘yxat ochildi, ' + (t.pair ? d.getUTCDate() + '-' + OY[d.getUTCMonth()] + ' ' : '') + hm + ' da boshlanadi.' : left + ' daqiqadan keyin boshlanadi!') + '\n' + t.tc + (t.prize ? ' · ' + num(t.prize) + ' tanga' : '');
     const L = Object.keys(o).filter(u => o[u] === kind && !t.players.has(u) && !(t.watch || {})[u] && !(not && not.has(u)) && deps.allowed(u));
     L.forEach((u, i) => wait(() => {
       const m = { chat_id: Number(u), text }; if (link) m.reply_markup = { inline_keyboard: [[{ text: 'Qatnashaman', url: link }]] };

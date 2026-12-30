@@ -584,4 +584,4 @@ async function sponsorSend(t, sp, top) {
   } catch (e) { console.log('[tposter] homiy', e.message); return null; }
 }
 
-module.exports = { pairCap, joinKb, _podium: podiumPng, _formOf: formOf, _posterName: posterName, sponsorSvg, sponsorSend, announceTo, hvbResPng, hvbResult, cancelAnn, hvbPng, isHvb, announce, result, annSvg, resSvg, png, dayStr, hm };
+module.exports = { tournamentGroups, pairCap, joinKb, _podium: podiumPng, _formOf: formOf, _posterName: posterName, sponsorSvg, sponsorSend, announceTo, hvbResPng, hvbResult, cancelAnn, hvbPng, isHvb, announce, result, annSvg, resSvg, png, dayStr, hm };

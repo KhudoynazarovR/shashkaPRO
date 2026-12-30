@@ -69,4 +69,9 @@ test('kalendar: juftlik belgisi, havola va oldindan yozilganga xabar',()=>{
  assert.match(sent[0].text,/sherik kutayotganlar/);assert.equal(sent[0].reply_markup.inline_keyboard[0][0].url,'https://t.me/x/play?startapp=pt_tour1');
  assert.match(require('../tposter.js').joinKb({pair:true,cal:'ab12',id:'cal:x'}).inline_keyboard[0][0].url,/startapp=cal_ab12/);
 });
+test('e‘lon 1 soat oldin bir marta; bekor qilinsa yozilganlarga xabar boradi',()=>{
+ const f=make(),h=[],n=[],s=createService({...f.deps,hour:t=>h.push(t.id),notify:(u,x)=>n.push([u,x])}),x={kind:'swiss',game:'sh',tc:'5+3',rounds:3},id=s.create({...x,name:'A',startAt:f.T.t+864e5},'r1');
+ const run=ms=>{f.T.t+=ms;s.tick();};s.seat(id,'105');run(1000);assert.deepEqual(h,[]);run(82800000);assert.deepEqual(h,[id]);run(60000);assert.equal(h.length,1);
+ s.action('101',true,{type:'lbPairCancelEvent',tid:id});assert.ok(n.some(([u,t])=>u==='105'&&/bekor/.test(t)));
+});
 test.after(()=>{for(const x of U.rooms.values()){clearTimeout(x.tmr);clearTimeout(x.nsT);}setTimeout(()=>process.exit(process.exitCode||0),200);});

@@ -10,7 +10,7 @@ const SHARE={1:[100],2:[60,40],3:[50,30,20],4:[40,28,20,12],5:[35,25,18,13,9],6:
 function shares(prize,places){return (SHARE[places]||[]).map(p=>Math.floor(prize*p/200));}
 
 function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligible,blocked,available,opening=()=>null,idle=()=>{},now=Date.now,
- ugRooms=null,soon=()=>{},online=()=>true,dm=()=>{},pay=()=>true,censor=(u,x)=>({text:x}),announce=()=>{},cancelled=()=>{}}){
+ ugRooms=null,soon=()=>{},hour=()=>{},online=()=>true,dm=()=>{},pay=()=>true,censor=(u,x)=>({text:x}),announce=()=>{},cancelled=()=>{}}){
  const key='pairToursV1';
  let cache=null;
  const db=()=>{if(!store.isReady())throw Error('Baza hali tayyor emas');return store.db[key]||(store.db[key]=[]);};
@@ -167,6 +167,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   if(m.type==='lbPairCancelEvent'){
    if(!['reg','blocked'].includes(t.status))throw Error('Faqat admin, ro‘yxat yoki to‘xtatilgan holatda');
    if(t.status==='blocked'&&liveMatches(t).some(m=>m.boards.some((b,j)=>{const r=RM(t).get(roomId(t,m,j));return r&&!r.finished;})))throw Error('Avval jonli doskalar yakunlansin');
+   for(const x of new Set([...t.teams.filter(p=>!p.out).flatMap(p=>p.players),...(t.seats||[]).map(s=>s.uid)])){notify(x,'Turnir bekor qilindi: '+t.name);dm(x,'«'+t.name+'» bekor qilindi.',t.id);}
    t.status='cancelled';t.invites=[];save();cancelled(t);return;
   }
   if(m.type==='lbPairResume'){
@@ -379,6 +380,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
    if(t.status==='reg'||t.status==='running')mergeSeats(t);
    if(t.status==='reg'){
     const left=t.startAt-now();
+    if(t.rec&&left<=3600000&&left>0&&!t.hourAt){t.hourAt=now();store.save();hour(t);}   // doimiy turnir: guruhlarga e'lon 1 soat oldin
     if(left<=0)start(t);
     else if(left<=900000&&!t.told){t.told=true;store.save();soon(t);for(const p of t.teams)for(const u of p.players)dm(u,'«'+t.name+'» '+Math.max(1,Math.round(left/60000))+' daqiqadan keyin boshlanadi. Tayyor turing!',t.id);}
    }
