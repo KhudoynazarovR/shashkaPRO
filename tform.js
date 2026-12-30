@@ -167,7 +167,7 @@
       var nx = r.next ? new Date(r.next) : null, hm = String(r.hh).padStart(2, '0') + ':' + String(r.mm).padStart(2, '0');
       var nxt = nx ? (nx.getDate() + '.' + String(nx.getMonth() + 1).padStart(2, '0') + ' ' + hm) : '—';
       var skipped = r.skip && nx && new Date(r.next + 5 * 3600e3).toISOString().slice(0, 10) === r.skip;
-      return '<div class="r"><div><b>' + esc(r.name) + '</b><small>' + r.days.map(function (d) { return DN[d]; }).join(', ') + ' ' + hm + ' · ' + esc(r.tc) + (r.flag ? ' · 🏳️' : '') + (r.prize ? ' · 💰 ' + r.prize : '') + ' · o‘tkazildi: ' + r.n + '<br>' +
+      return '<div class="r"><div><b>' + esc(r.name) + '</b><small>' + r.days.map(function (d) { return DN[d]; }).join(', ') + ' ' + hm + ' · ' + esc(r.tc) + (r.pair ? ' · Juftlik' + (r.game === 'ug' ? ', Ugolki' : '') : '') + (r.flag ? ' · 🏳️' : '') + (r.prize ? ' · 💰 ' + r.prize : '') + ' · o‘tkazildi: ' + r.n + '<br>' +
         (r.pause ? '⏸ To‘xtatilgan' : skipped ? '⏭ Keyingisi o‘tkazib yuboriladi (' + nxt + ')' : 'Keyingisi: ' + nxt) + '</small></div>' +
         '<button data-a="pause" data-i="' + r.id + '">' + (r.pause ? '▶' : '⏸') + '</button><button data-a="skip" data-i="' + r.id + '">⏭</button><button data-a="del" data-i="' + r.id + '">🗑</button></div>';
     }).join('');

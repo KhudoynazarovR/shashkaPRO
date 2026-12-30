@@ -432,7 +432,7 @@
       } else if (m.type === "lbTPlayer") { window.dispatchEvent(new CustomEvent("lbTPlayer", { detail: m }));
       } else if (m.type === "lbTAnnList") {
         if (S.me?.adm) window.dispatchEvent(new CustomEvent("lbTAnnList", { detail: m }));
-      } else if (m.type === "lbRec") { if (window.tfRec) window.tfRec(m.list || []);
+      } else if (m.type === "lbRec") { if (window.tfRec) window.tfRec(m.list || []); if (window.spPairRec) window.spPairRec(m.list || []);
       } else if (m.type === "gmJoinIn") {   // 👥 guruh kartasi: do'st o'yiningizga qo'shildi — ilova ochiq bo'lsa o'yin o'zi ochiladi
         var _gid = "mx:" + m.g + ":" + m.code, _gb = !!(document.getElementById("mxOv") || document.getElementById("ugOv") || $("rcFrameOv") || inRoom), _gl = 3, _gt = 0;
         var _go = function () { clearInterval(_gt); if (window.mxOpen) window.mxOpen(_gid); };
