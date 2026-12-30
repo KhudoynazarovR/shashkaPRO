@@ -84,6 +84,7 @@
         localStorage.setItem(PL_KEY, JSON.stringify(plCache));
       } catch (e) {}
     }
+    function isBotUid(u) { return /^bot(_|$)/.test(String(u)); }
     function presenceLabel(key, liveCount) {
       if (hasLobbyState) return liveCount;
       return initialCounts && Number.isSafeInteger(initialCounts[key]) && initialCounts[key] >= 0 ? initialCounts[key] : "…";
@@ -1104,15 +1105,15 @@
         var hd = panel.querySelector("h2"); var row = hd && hd.parentNode;
         if (row && row.nextSibling) row.parentNode.insertBefore(td, row.nextSibling); else panel.insertBefore(td, panel.firstChild);
       }
-      var all = ((fromCache ? plCache.p : S.players) || []).filter(function (p) { return String(p.uid) !== String(me) && (!p.adm || (S.me && S.me.adm) || window.SP_DGN); });   // 🐉 ochilmagan bot — faqat adminga; o'yinchining o'zi ro'yxatda ko'rinmaydi (boshqalarga ko'rinadi)
-    var AVC = ['#3d6f9e', '#a35a34', '#6b58a6', '#427a45', '#8a6a2a', '#8d4b6b', '#2f7f7a'];   // rasmi yo‘q odamga: bosh harf, rangi ID dan
-    function avh(uid, has, name, pr) { return '<div class="lbav' + (pr ? ' lbpr' : '') + '" style="overflow:hidden;cursor:pointer' + (has ? '' : ';background:' + AVC[(Number(String(uid).slice(-3)) || 0) % AVC.length]) + '" onclick="window.spUser&&spUser(\'' + String(uid).replace(/[^0-9A-Za-z_-]/g, '') + '\')">' + (has ? '<img src="/api/av/' + encodeURIComponent(uid) + (/^bot/.test(String(uid)) ? '?botav=2' : '') + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : esc((Array.from(String(name || '?').trim())[0] || '?').toUpperCase())) + '</div>'; }
+      var all = ((fromCache ? plCache.p : S.players) || []).filter(function (p) { return String(p.uid) !== String(me) && !isBotUid(p.uid) && (!p.adm || (S.me && S.me.adm) || window.SP_DGN); });   // 🐉 ochilmagan bot — faqat adminga; o'yinchining o'zi va botlar ro'yxatda ko'rinmaydi (botlar — «Botlar» kartasida)
+    var AVC = ['#3b82f6,#1d4ed8', '#f97316,#c2410c', '#a855f7,#7e22ce', '#22c55e,#15803d', '#eab308,#a16207', '#ec4899,#be185d', '#14b8a6,#0f766e'];   // rasmi yo‘q odamga: bosh harf, rangi ID dan
+    function avh(uid, has, name, pr) { return '<div class="lbav' + (pr ? ' lbpr' : '') + '" style="overflow:hidden;cursor:pointer' + (has || window.SP_ESKI ? '' : ';background:linear-gradient(145deg,' + AVC[(Number(String(uid).slice(-3)) || 0) % AVC.length] + ')') + '" onclick="window.spUser&&spUser(\'' + String(uid).replace(/[^0-9A-Za-z_-]/g, '') + '\')">' + (has ? '<img src="/api/av/' + encodeURIComponent(uid) + (/^bot/.test(String(uid)) ? '?botav=2' : '') + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : window.SP_ESKI ? '👤' : esc((Array.from(String(name || '?').trim())[0] || '?').toUpperCase())) + '</div>'; }
       var list = (fromCache ? all.slice() : displayPresence(all, Date.now())).sort(function (a, b) { return (b.uid === me ? 1 : 0) - (a.uid === me ? 1 : 0) || String(a.uid).localeCompare(String(b.uid)); });
     var fl = S.friends || [], fin = S.freqIn || [], fset = {}, showF = !!window.__lbF;
     fl.forEach(function (f) { fset[f.uid] = 1; });
     if (showF) list = fl.map(function (f) { return { uid: f.uid, name: f.name, elo: f.elo, gems: f.gems, hasAv: f.hasAv, busy: false, offline: !f.online, ls: f.ls || 0 }; });
       var h = "<div class=\"tabs\"><button class=\"lbtb" + (showF ? "" : " on") + "\" data-t=\"pl\"><span class=\"lbtI\">🌐<i class=\"lbtOn\"></i></span><span class=\"lbtT\"><small>Online o‘yinchilar</small><b>" + presenceLabel("visible", all.length) + "</b></span></button>" +
-        "<button class=\"lbtb" + (showF ? " on" : "") + "\" data-t=\"f\"><span class=\"lbtI\">👥" + (fin.length ? "<i class=\"lbtNew\"></i>" : "") + "</span><span class=\"lbtT\"><small>Do‘stlar</small><b>" + presenceLabel("friends", fl.length) + "</b></span></button></div><div class=\"lbRw" + (window.__lbAll && !showF ? " all" : "") + "\">";   // lbRw: yonga suriladigan kartalar; «Hammasi» bosilsa — to‘liq ro‘yxat
+        "<button class=\"lbtb" + (showF ? " on" : "") + "\" data-t=\"f\"><span class=\"lbtI\">👥" + (fin.length ? "<i class=\"lbtNew\"></i>" : "") + "</span><span class=\"lbtT\"><small>Do‘stlar</small><b>" + presenceLabel("friends", fl.length) + "</b></span></button></div><div class=\"lbRw" + "\">";
     fin.forEach(function (r) { h += '<div class="lbp lbin">' + avh(r.uid, r.hasAv, r.name, false) + '<div class="lbinf"><b>' + esc(r.name) + '</b><small>do‘st bo‘lishni taklif qildi</small></div><button class="lbacc" data-f="acc" data-id="' + esc(r.uid) + '">Qabul</button><button class="lbrej" data-f="rej" data-id="' + esc(r.uid) + '">Rad</button></div>'; });
       (S.incoming || []).forEach(function (c) {
         h += "<div class=\"lbp lbin\"><div class=\"lbav\">" + esc((c.fromName || "?").charAt(0).toUpperCase()) + "</div><div class=\"lbinf\"><b>" + esc(c.fromName) + "</b><small>sizni o‘yinga taklif qildi · " + esc(c.tc) + (c.stake ? " · 💰 " + c.stake + " 🪙" : "") + "</small></div>" +
@@ -1133,23 +1134,21 @@
       }
       if (!list.length && !seeking) h += hasLobbyState ? "<div class=\"card muted\">" + (showF ? "Hozircha do‘stlar yo‘q." : "Hozircha boshqa o‘yinchi yo‘q. “Tasodifiy o‘yin” ▶ ni bosib raqib kutishingiz mumkin.") + "</div>" : "<div class=\"card muted\">Ro‘yxat yuklanmoqda…</div>";
       if (fromCache && list.length) h += "<div class=\"muted\" style=\"padding:4px 8px;font-size:12px\">Jonli holat yangilanmoqda</div>";
-      var cut = !showF && list.length > 7;   // bosh sahifada 6 kishi, qolgani «Hammasi» bosilganda
-      list.forEach(function (p, pi) {
-        var rating = p.elo === null ? "Reytingsiz" : "ELO " + (p.elo || 1000) + (p.busy ? "" : " · <span style=\"white-space:nowrap\"><i class=\"lbco\"></i>" + String(p.gems || 0).replace(/\B(?=(\d{3})+$)/g, "\u00a0") + "</span>"), lp = cut && pi > 11 && !window.__lbAll ? "lbp lbx" : "lbp";
+      var ES = window.SP_ESKI;   // ro'yxat doim to'liq ochiq
+      list.forEach(function (p) {
+        var rating = p.elo === null ? "Reytingsiz" : "ELO " + (p.elo || 1000) + (ES ? " · 🪙 " + (p.gems || 0) : p.busy ? "" : " · <span style=\"white-space:nowrap\"><i class=\"lbco\"></i>" + String(p.gems || 0).replace(/\B(?=(\d{3})+$)/g, "\u00a0") + "</span>"), lp = "lbp";
         if (p.reconnecting) { h += '<div class="' + lp + '">' + avh(p.uid,p.hasAv,p.name,p.prem) + '<div class="lbinf"><b>' + esc(p.name) + '</b><small>Aloqa tekshirilmoqda…</small></div></div>'; return; }
         h += "<div class=\"" + lp + "\">" + avh(p.uid, p.hasAv, p.name, p.prem) +
           "<div class=\"lbinf\"><b>" + (p.bot ? esc(p.name).replace(/BOT\s*$/, "<span style=\"color:#ff2b2b;text-shadow:0 0 8px #ff0000\">BOT</span>") : esc(p.name)) + (p.prem || (p.bot && /^bot_(champ|monster|terminator|kingkong)$/.test(p.uid)) ? " <span style=\"color:#f5b82e\">👑</span>" : "") + (p.busy ? " " + ({ game: "🎮", arena: "🏆", room: "🟡" }[p.act] || "🟡") : "") + "</b><small>" + rating + (p.busy ? " · " + (p.act === "room" ? "xonada" : p.act === "arena" ? "arenada" : "o‘ynayapti") + (p.opp ? " · " + esc(p.opp) : "") + (p.sec >= 60 ? " · " + Math.floor(p.sec / 60) + " daq" : "") : (p.act === "wait" ? " · arena kutmoqda" : "")) + (p.offline ? "<br>" + (outB[p.uid] ? "bot orqali taklif yuborildi · kutilmoqda" : "oflayn" + (p.ls ? " · " + agoTxt(p.ls) : "")) : "") + "</small></div>" +
           (fromCache ? (p.uid === me ? "<i class='muted'>Bu siz</i>" : "") : (p.uid === me ? "<i class='muted'>Bu siz</i>" : p.offline ? (out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>") : (fset[p.uid] || /^bot(_|$)/.test(String(p.uid))) ? "" : "") + (p.uid === me || p.offline ? "" : out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : (p.busy ? (p.room ? '<a class="lbinv" style="background:#3b3f8f;text-decoration:none;color:#fff" href="?room=' + p.room + '">👁 Tomosha</a>' : "") : (/^bot(_|$)/.test(String(p.uid)) || !/^\d+$/.test(String(p.uid)) ? "" : "<button class=\"lbinv\" style=\"background:linear-gradient(90deg,#f59e0b,#ea580c);margin-right:6px;padding-left:10px;padding-right:10px\" data-a=\"stk\" data-id=\"" + esc(p.uid) + "\">💰</button>") + "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>"))) + "</div>";
       });
       h += '</div>';
-      if (cut) h += '<button type="button" class="lbmore">' + (window.__lbAll ? 'Yig‘ish' : 'Hammasi (' + list.length + ')') + '</button>';
       if (presenceTimer) clearTimeout(presenceTimer);
       if (list.some(function(p){return p.reconnecting;})) presenceTimer=setTimeout(function(){if(panelOpen && curTab === "pl" && !document.hidden && !$("rcFrameOv") && !$("mxOv")) renderPlayers();}, 3500);
       var playerBox = $("lbPl");
       if (playerBox.__lastPlayersHtml === h) return;
       playerBox.__lastPlayersHtml = h;
       playerBox.innerHTML = h;
-      var moreB = playerBox.querySelector && playerBox.querySelector('.lbmore'); if (moreB) moreB.onclick = function () { window.__lbAll = !window.__lbAll; renderPlayers(); if (!window.__lbAll) playerBox.scrollIntoView({ block: 'start' }); };
     Array.prototype.forEach.call($("lbPl").querySelectorAll('[data-t]'), function (b) {
       b.onclick = function () { window.__lbF = b.getAttribute('data-t') === 'f'; renderAll(); };
     });
@@ -2118,7 +2117,7 @@
         var qc = $("hzQkC"), t = shortTc(), qt = t ? "⏱ " + t : "⏱ Tez";
         if (qc && qc.textContent !== qt) qc.textContent = qt;
         var fl = S.friends || [], nf = fl.filter(function (f) { return f.online; }).length;
-        setHtml($("hzCp"), "👥 <b>" + presenceLabel("all", (S.players || []).length) + "</b> o‘yinchi online" + ((S.incoming || []).length ? "<i class=\"hzDot\"></i>" : ""));
+        setHtml($("hzCp"), "👥 <b>" + presenceLabel("all", (S.players || []).filter(function (p) { return !isBotUid(p.uid); }).length) + "</b> o‘yinchi online" + ((S.incoming || []).length ? "<i class=\"hzDot\"></i>" : ""));
         setHtml($("hzCf"), "🤝 <b>" + presenceLabel("friendsOnline", nf) + "</b> do‘st online" + ((S.freqIn || []).length ? "<i class=\"hzDot\"></i>" : ""));
         var p = S.promo, pe = $("hzPromo");
         if (!p || !p.on || !S.me) pe.style.display = "none";

@@ -34,11 +34,11 @@ test('repaired tournament returns to the next snapshot', () => {
 
 test('initial presence optionally carries visible player list without full snapshot', () => {
   const start=source.indexOf('  function initialPresence('),end=source.indexOf('  function hello(',start);
-  const rows=[{uid:'1'},{uid:'adminBot',adm:1},...Array.from({length:90},(_,i)=>({uid:'p'+i}))];
+  const rows=[{uid:'1'},{uid:'adminBot',adm:1},{uid:'bot_champ'},...Array.from({length:90},(_,i)=>({uid:'p'+i}))];
   const fn=new Function('economy','playersList','friendState','lbClients',source.slice(start,end)+';return initialPresence')(
     {isAdmin:()=>false},()=>rows,()=>({friends:[{online:true}]}),()=>[]);
   const legacy=fn({lb:{uid:'1'}},false),preview=fn({lb:{uid:'1'}},true);
-  assert.equal(legacy.players,undefined);assert.equal(preview.visible,91);assert.equal(preview.players.length,80);
+  assert.equal(legacy.players,undefined);assert.equal(preview.visible,90);/* o'zi va botlar songa kirmaydi */assert.equal(preview.players.length,80);
   assert(!preview.players.some(p=>p.adm));assert.equal(preview.me,'1');
 });
 test('partial presence gives the server additional time without repeatedly extending the deadline',()=>{

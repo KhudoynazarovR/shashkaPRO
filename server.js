@@ -289,7 +289,7 @@ function serveFile(req, res) {
     if (old && old.until > now) return sendSmart(req, res, headers, old.tag, () => old.buf);
     let html = fs.readFileSync(file, "utf8");
     // Telegramdan tashqarida kirish (sayt / Play Market ilovasi) — boshqa skriptlardan oldin
-    if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?h=' + fileHash("/webauth.js") + '"></script><script src="/i18n.js?v=30"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
+    if (!html.includes("webauth.js")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="/webauth.js?h=' + fileHash("/webauth.js") + '"></script><script src="/i18n.js?v=31"></script><link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1b1150"><link rel="apple-touch-icon" href="/app/apple-180.png">');
     if (!html.includes("aiview.js")) {
       html = html.replace("</body>", '<script src="/aiview.js?v=' + VER + '" defer></script>\n</body>');
     }
@@ -304,6 +304,8 @@ function serveFile(req, res) {
     if (!html.includes("__spBoot")) html = html.replace("<head>", '<head><script>/*__spBoot*/(function(){try{if(/[?&](emb|pad)=1/.test(location.search))return;var d=new URLSearchParams(location.hash.slice(1)).get("tgWebAppData")||"";if(!d&&!window.TelegramWebviewProxy&&!window.TelegramWebview){try{var a=JSON.parse(localStorage.getItem("spAuth")||"null");if(a&&a.initData&&(a.guest||Date.now()-a.at<23*3600e3))d=a.initData}catch(e){}}if(!d||!window.fetch||!window.Response)return;var L=' + JSON.stringify(BOOT_API) + ';var F=window.fetch,t0=Date.now(),B=null,W=[];function fl(){var w=W;W=[];w.forEach(function(f){f()})}F.call(window,"/api/boot",{headers:{"x-init-data":d}}).then(function(r){return r.ok?r.json():{}}).then(function(j){B=j||{};fl()},function(){B={};fl()});setTimeout(function(){if(!B){B={};fl()}},750);function tk(u){var e=B&&B[u];if(!e)return null;return new Response(JSON.stringify(e.j),{status:e.s||200,headers:{"Content-Type":"application/json"}})}window.fetch=function(u,o){if(typeof u==="string"&&L.indexOf(u)>=0&&!(o&&o.method&&o.method!=="GET")&&Date.now()-t0<2000&&(!(o&&o.signal)||(u==="/api/home"&&o.spBootHome&&!o.signal.aborted))&&new Headers(o&&o.headers||{}).get("x-init-data")===d){var g=arguments;if(B){var r=tk(u);if(r)return Promise.resolve(r)}else return new Promise(function(ok){W.push(function(){var r=tk(u);ok(r||F.apply(window,g))})})}return F.apply(this,arguments)}}catch(e){}})();</script>');
     // 🛠 «Tizim yangilanmoqda» oynasi — <head> ning eng boshida, fetch/WebSocket boshqa skriptlardan oldin kuzatiladi
     if (!html.includes("maint.js")) html = html.replace("<head>", '<head><script src="/maint.js?h=' + fileHash("/maint.js") + '"></script>');
+    // «Eski bosh sahifa»ni tanlaganlar: belgi hamma skriptdan oldin qo'yiladi (eskibosh.js)
+    if (!html.includes("SP_ESKI")) html = html.replace("<head>", '<head><script>try{window.SP_ESKI=localStorage.getItem("spEskiBosh")==="1"}catch(e){}</script>');
     if (!html.includes("theme.js")) html = html.replace("</head>", '<script src="/theme.js"></script>\n</head>');   // 🎨 mavzu: shrift va fon — sahifa chizilishidan oldin
     if (!html.includes("rules-bridge.js")) {
       html = html.replace("</body>", '<script src="/rules-bridge.js" defer></script>\n</body>');
@@ -340,6 +342,7 @@ function serveFile(req, res) {
       html = html.replace("</body>", '<script src="/lobbyclient.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
     }
     if (process.env.PAIR_TOURNAMENTS!=="0" && !html.includes("/pairview.js")) html = html.replace("</body>", '<script src="/pairview.js?v=pair-admin-create" defer></script>\n</body>');
+    if (!html.includes("/eskibosh.js")) html = html.replace("</body>", '<script src="/eskibosh.js" defer></script>\n</body>');   // «Eski bosh sahifa» / «Yangi bosh sahifa» tugmasi
     if (!html.includes("/homepro.js")) html = html.replace("</body>", '<script src="/homepro.js" defer></script>\n</body>');   // bosh sahifaning ko'rinishi (homex.js dan oldin)
     if (!html.includes("/homex.js")) html = html.replace("</body>", '<script src="/homex.js" defer></script>\n</body>');
     if (!html.includes("/ldlive.js")) html = html.replace("</body>", '<script src="/ldlive.js" defer></script>\n</body>');   // 🌐 Lidraughts matchi: bosh sahifadagi jonli karta
