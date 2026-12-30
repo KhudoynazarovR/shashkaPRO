@@ -88,6 +88,7 @@
     if (e.pr) return '<b>' + pc(e.p / 2, e.pl === 1 ? [100] : e.pl === 2 ? [60, 40] : PZT[e.pl] || PZT[3]) + '</b> har biriga';
     return '<b>' + pc(e.p, PZT[e.pl || 3] || PZT[3]) + '</b> tanga';
   }
+  function op(e) { return e.pr ? dayTxt(e.at - DAY) + ' ' + uz(e.at - DAY).t : uz(e.at - 3600e3).t; }   // ro‘yxat ochiladigan vaqt: juftlik 1 kun oldin, qolganlari 1 soat
   function cap(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
   function av(q) { var c = (String(q.name || '?').replace(/[^\p{L}\p{N}]/gu, '').charAt(0) || '?').toUpperCase(); return '<span class="av"><img src="/api/av/' + encodeURIComponent(q.uid) + '" alt="" onerror="this.parentNode.textContent=\'' + c + '\'"></span>'; }
   function sheet() {
@@ -98,9 +99,9 @@
     var rb = function (v, a, t) { return '<button type="button" class="rm' + (m === v ? ' on' : '') + '" data-tc="rem" data-v="' + v + '" aria-pressed="' + (m === v) + '"><b>' + a + '</b><small>' + t + '</small></button>'; };
     var h = '<div class="hd"><div><b>' + esc(e.n) + '</b><small>' + cap(dayTxt(e.at)) + ' ' + d.t + (e.tc && e.gk !== 'mix' ? ' · ' + esc(e.tc) : '') + ' · ' + e.g + (e.u ? ' · ' + e.u + ' daq' : '') + '</small></div><button type="button" class="ib" data-tc="share" aria-label="Ulashish">' + I('s') + '</button><button type="button" class="ib" data-tc="x" aria-label="Yopish">' + I('x') + '</button></div>';
     if (e.sk) h += '<div class="nt">Bu kun o‘tkazib yuborilgan, turnir bo‘lmaydi.</div>';
-    else if (BELL && e.mine) h += '<button type="button" class="qq sg on" data-tc="sign">Yozildingiz</button><div class="nt">Ro‘yxat ' + uz(e.at - 3600e3).t + ' da ochilganda ' + (e.pr ? 'sizni sherik kutayotganlar qatoriga qo‘shamiz' : 'sizni o‘zimiz yozamiz') + (FEE && !e.pr ? ', ' + FEE + ' tanga o‘shanda olinadi' : '') + '. Bekor qilish uchun qayta bosing.</div>';
-    else if (BELL) h += '<button type="button" class="qq sg" data-tc="sign">Qatnashaman' + (FEE && !e.pr ? ' · ' + FEE + ' tanga' : '') + '</button><div class="rs2">' + rb('o', 'Ro‘yxat ochilganda', uz(e.at - 3600e3).t + ' da') + rb('15', '15 daqiqa oldin', uz(e.at - 9e5).t + ' da') + '</div><div class="nt">' + (m ? (e.w === 7 ? 'Bot har kuni shu vaqtda yozadi. ' : 'Bot har safar shu vaqtda yozadi. ') + 'O‘chirish uchun qayta bosing.' : 'Yoki faqat eslatma: bot qachon yozsin?') + '</div>';
-    else h += '<div class="nt">Ro‘yxat ' + uz(e.at - 3600e3).t + ' da ochiladi.</div>';
+    else if (BELL && e.mine) h += '<button type="button" class="qq sg on" data-tc="sign">Yozildingiz</button><div class="nt">Ro‘yxat ' + op(e) + ' da ochilganda ' + (e.pr ? 'sizni sherik kutayotganlar qatoriga qo‘shamiz' : 'sizni o‘zimiz yozamiz') + (FEE && !e.pr ? ', ' + FEE + ' tanga o‘shanda olinadi' : '') + '. Bekor qilish uchun qayta bosing.</div>';
+    else if (BELL) h += '<button type="button" class="qq sg" data-tc="sign">Qatnashaman' + (FEE && !e.pr ? ' · ' + FEE + ' tanga' : '') + '</button><div class="rs2">' + rb('o', 'Ro‘yxat ochilganda', op(e) + ' da') + rb('15', '15 daqiqa oldin', uz(e.at - 9e5).t + ' da') + '</div><div class="nt">' + (m ? (e.w === 7 ? 'Bot har kuni shu vaqtda yozadi. ' : 'Bot har safar shu vaqtda yozadi. ') + 'O‘chirish uchun qayta bosing.' : 'Yoki faqat eslatma: bot qachon yozsin?') + '</div>';
+    else h += '<div class="nt">Ro‘yxat ' + op(e) + ' da ochiladi.</div>';
     var w = WHO[e.key], ok = w && w.reg;
     if (e.f === 1 && w && !e.sk) h += ln('Viloyat', ok ? '<b>' + esc(w.reg) + ' ' + w.rn + ' / 5</b>' : 'Profilda viloyatingizni tanlang', ok ? '<button type="button" class="qq gr" data-tc="call">Chaqirish</button>' : '');
     if (e.p) h += ln('Sovrin', shares(e));

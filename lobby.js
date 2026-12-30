@@ -1555,7 +1555,6 @@ function createLobby({ send, clients, roomsApi }) {
   function recPairMake(r, startAt, dk) {
     const id = pairSvc.create(Object.assign({}, r.tpl, { name: r.name + ' #' + r.n, startAt }), r.id);
     try { cal.notify(pairSvc.brief(id), 'o', cal.joinAll(pairSvc.brief(id), dk, u => pairSvc.seat(id, u))); } catch (e) { console.log('[kalendar] eslatma xato:', e.message); }
-    try { const p = pairSvc.promo(id); require('./tposter.js').announce(p).then(() => { Object.assign(p.annSentTo, p.annGrp); p.saved(); }).catch(() => {}); } catch (e) {}
     return id;
   }
   function recTick() {
@@ -1567,7 +1566,7 @@ function createLobby({ send, clients, roomsApi }) {
         const day = new Date(now + 5 * 3600e3 + k * 86400e3), dk = day.toISOString().slice(0, 10);
         if (!r.days.includes(day.getUTCDay())) continue;
         const startAt = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), r.hh - 5, r.mm, 0);
-        if (startAt <= now + 2 * 60000 || startAt - now > REC_LEAD_H * 3600e3) continue;
+        if (startAt <= now + 2 * 60000 || startAt - now > (r.pair ? 24 : REC_LEAD_H) * 3600e3) continue;   // juftlikka sherik topish kerak: ro‘yxat 1 kun oldin ochiladi
         if (r.made[dk] || require('./reccal').skipped(r, dk) || (r.pair && !pairSvc)) continue;
         r.made[dk] = 'x'; r.n = (r.n || 0) + 1; ch = true;
         const m = Object.assign({}, r.tpl, { name: (r.name + ' #' + r.n).slice(0, 30), startAt, _prize: r.tpl.prize || 0, _paid: 0, _rec: r.id, announce: r.tpl.announce !== false });
@@ -3097,6 +3096,10 @@ function createLobby({ send, clients, roomsApi }) {
         else if (m.act === 'skip') { const p0 = recPub()[i]; const dk = p0 && p0.next ? new Date(p0.next + 5 * 3600e3).toISOString().slice(0, 10) : ''; if (dk) cal.skipDay(r.id, dk); }
         else if (m.act === 'skipday') { if (!cal.skipDay(r.id, m.day)) return err(c, 'Kun topilmadi'), true; }
         else if (m.act === 'del') { L.splice(i, 1); cal.forget(r.id); }
+        if (r.pair && pairSvc && (m.act === 'skip' || m.act === 'skipday')) {   // ro‘yxati ochilib bo‘lgan kun: turnir bekor qilinadi, qaytarilsa yangidan ochiladi
+          for (const dk of Object.keys(r.made)) if (require('./reccal').skipped(r, dk)) { try { pairSvc.action(String(me.uid), true, { type: 'lbPairCancelEvent', tid: r.made[dk] }); delete r.made[dk]; } catch (e) {} }
+          recTick();
+        }
         require('./store').save();
         send(c.ws, { type: 'lbRec', list: recPub() }); send(c.ws, calView(c));
         return true;
@@ -3752,6 +3755,7 @@ function createLobby({ send, clients, roomsApi }) {
   // Admin-created free pilot. Set PAIR_TOURNAMENTS=0 to disable.
   pairSvc = process.env.PAIR_TOURNAMENTS!=='0' ? require('./pairtour').createService({store:require('./store'),rooms:roomsApi,notify:toast,go:(uid,m)=>sendUid(uid,{type:'lbGo',reason:'tournament',...m}),changed:push,opening:pickOpening,idle:forfeitIdle,
     ugRooms:require('./pairug').create({onFinish:room=>pairSvc&&pairSvc.onFinish(room)}),soon:t=>{ if(t.rec)try{cal.notify(pairSvc.brief(t.id,true),'15');}catch(e){} },
+    hour:t=>{ const tp=require('./tposter.js'); tp.tournamentGroups().then(g=>{const p=pairSvc.promo(t.id);return tp.announceTo(p,[...g]).then(()=>p.saved());}).catch(e=>console.log('[juftlik] e’lon xato',e.message)); },
     eligible:uid=>!guests.isGuest(uid)&&!/^bot(_|$)/.test(uid)&&Object.hasOwn(require('./store').users(),uid)&&!economy.isHidden(uid)&&!require('./mod.js').playText(uid),
     blocked:(a,b)=>(require('./store').users()[a]?.blocked||[]).includes(b),
     available:uid=>!require('./mod.js').playText(uid)&&!queue.has(uid)&&!tblOf(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid)),
