@@ -171,6 +171,96 @@ async function sendParts(worker, parts, kind, opts, alive) {
   if(hold) await post(hold);
   if(alive()) worker.postMessage({format:'end',kind,opts});
 }
+// ---- Faqat o'zgargan qismni saqlash (runInc) ----
+// Har saqlashda hamma o'yinchi va bo'lim matni bir lahzada olinib, oldingisi bilan solishtiriladi; alohida oqimga faqat o'zgargani boradi.
+// Oqim qolganlarining tayyor matnini eslab turadi, shuning uchun natija packRows(db) bilan bir xil. Har 10 daqiqada va har xatodan keyin hammasi boshidan.
+// Eski yo'lga qaytish: SP_DB_INC=0.
+const FULL_MS=600000;
+// matn ichida katta satrlar o'rnida belgi turadi (JSON matnida bunday belgi uchramaydi): \x01 — tayyor (rasm), \x02 — o'girish kerak, \x03 — o'yinlar matni
+function unit(v,depth,key,refs) {
+  if(typeof v==='string') { if(safeImage(v)) { refs.push(v); return '\x01'; } if(v.length>LONG) { refs.push(v); return '\x02'; } return JSON.stringify(v); }
+  if(depth>0 && plain(v)) {
+    let t='{', first=true;
+    for(const k of Object.keys(v)) { const x=v[k]; if(x===undefined||typeof x==='function'||typeof x==='symbol') continue; t+=(first?'':',')+keyText(k)+unit(x,depth-1,k,refs); first=false; }
+    return t+'}';
+  }
+  if(key==='arch' && Array.isArray(v)) { refs.push(archText(v)); return '\x03'; }
+  return JSON.stringify(v) ?? 'null';
+}
+function unitParts(u,out) {
+  let n=0, from=0; const t=u.t;
+  for(let i=0;n<u.r.length;i++) { const c=t.charCodeAt(i); if(c>3) continue; if(i>from) out.push(t.slice(from,i)); from=i+1; const x=u.r[n++]; if(c===2) out.push({s:x}); else if(c===1) out.push('"',x,'"'); else out.push(x); }
+  if(from<t.length) out.push(t.slice(from));
+}
+function sameUnit(a,b) { if(!a||a.r.length!==b.r.length||a.t!==b.t) return false; for(let i=0;i<a.r.length;i++) if(a.r[i]!==b.r[i]) return false; return true; }
+const live=v=>v!==undefined&&typeof v!=='function'&&typeof v!=='symbol';
+const INC={worker:null,busy:false,u:new Map(),s:new Map(),ids:[],at:0,last:null};
+function resetInc() { INC.u.clear(); INC.s.clear(); INC.ids=[]; INC.at=0; }
+function dropWorker() { const w=INC.worker; INC.worker=null; resetInc(); if(w) void w.terminate(); }
+function diff(db) {
+  const reset=!INC.at||Date.now()-INC.at>FULL_MS; if(reset) { resetInc(); INC.at=Date.now(); }
+  const out=[]; let sent=0;
+  const scan=(o,old,skip)=>{
+    const keys=[]; let first=true;
+    for(const k of Object.keys(o)) {
+      if(k===skip||!live(o[k])) continue; keys.push(k);
+      const r=[], u={t:unit(o[k],1,k,r),r}; if(sameUnit(old.get(k),u)) continue;
+      old.set(k,u); out.push((first?'':',')+JSON.stringify(k)+':'); first=false; unitParts(u,out); sent++;
+    }
+    if(old.size!==keys.length) { const now=new Set(keys); for(const k of old.keys()) if(!now.has(k)) old.delete(k); }
+    return keys;
+  };
+  out.push('{"s":{'); const keys=scan(db,INC.s,'users');
+  out.push('},"u":{'); const ids=scan(db.users,INC.u); out.push('}}');
+  const same=!reset&&ids.length===INC.ids.length&&ids.every((x,i)=>x===INC.ids[i]); INC.ids=ids;
+  return {out,sent,extra:{reset,keys,ids:same?null:ids}};
+}
+async function runInc(db,opts={}) {
+  if(process.env.SP_DB_INC==='0'||process.env.SP_DB_WORKER==='0'||INC.busy) return run('rows',db,opts);
+  INC.busy=true; const start=performance.now();
+  try {
+    const d=diff(db), ms=performance.now()-start;
+    const value=await new Promise((resolve,reject)=>{
+      let done=false; const w=INC.worker||(INC.worker=new Worker(__filename));
+      const finish=(err,v)=>{ if(done) return; done=true; clearTimeout(timer); w.off('message',msg); w.off('error',bad); w.off('exit',bad); w.unref(); err?reject(err):resolve(v); };
+      const msg=m=>m.ok?finish(null,m.value):finish(Error(m.error)), bad=e=>finish(e instanceof Error?e:Error('Serialization worker exited: '+e));
+      const timer=setTimeout(()=>finish(Error('Serialization worker timeout')),30000);
+      w.ref(); w.on('message',msg); w.on('error',bad); w.on('exit',bad);
+      sendParts(w,d.out,'inc',{...opts,...d.extra},()=>!done).catch(finish);
+    });
+    INC.last={sent:d.sent,ms,total:performance.now()-start,reset:d.extra.reset};
+    if(ms>50) console.log('[db-perf] inc capture '+Math.round(ms)+' ms, '+d.sent+' qism');
+    return value;
+  } catch(e) {
+    dropWorker(); console.log('[db-perf] inc xato, eski yo‘l: '+e.message);
+    return run('rows',db,opts);
+  } finally { INC.busy=false; }
+}
+// oqim tomoni: P.u / P.s — kalit -> {p: tayyor matn, b: ichidagi rasmlar}
+const P={u:new Map(),s:new Map(),ids:[],buckets:[],h:new Map()};
+function applyInc(d,o) {
+  const ub=o.ub||16, hashes=new Map(o.hashes||[]), known=new Set(o.blobs||[]), blobs=new Map(), rows=[], dirty=new Set();
+  if(o.reset) { P.u.clear(); P.s.clear(); P.h.clear(); P.ids=[]; P.buckets=[]; }
+  const pack=v=>{ const b=[]; const p=JSON.stringify(v,(k,x)=>{
+    if(typeof x==='string') { x=clean(x); if(x.length>1500&&x.startsWith('data:')) { const h=digest(x); b.push(h); if(!known.has(h)) blobs.set(h,JSON.stringify(x)); return '@@blob:'+h; } }
+    return x; }); return {p,b}; };
+  for(const k of Object.keys(d.s)) { P.s.set(k,pack(d.s[k])); P.h.delete('s:'+k); }
+  for(const id of Object.keys(d.u)) { P.u.set(id,pack(d.u[id])); dirty.add(bucketOf(id,ub)); }
+  if(o.ids) {
+    const old=P.buckets; P.ids=o.ids; P.buckets=Array.from({length:ub},()=>[]); for(const id of o.ids) P.buckets[bucketOf(id,ub)].push(id);
+    for(let i=0;i<ub;i++) if(!old[i]||old[i].length!==P.buckets[i].length||old[i].some((x,j)=>x!==P.buckets[i][j])) dirty.add(i);
+    if(P.u.size!==o.ids.length) { const now=new Set(o.ids); for(const id of P.u.keys()) if(!now.has(id)) P.u.delete(id); }
+  }
+  const row=(k,make)=>{ let s, h=P.h.get(k); if(!h) { s=make(); h=digest(s); P.h.set(k,h); } if(hashes.get(k)!==h) rows.push([k,s??make(),h]); };
+  const check=e=>{ if(!e) throw Error('kesh to‘liq emas'); for(const h of e.b) if(!known.has(h)&&!blobs.has(h)) throw Error('rasm keshda yo‘q'); return e.p; };
+  for(const k of o.keys) { check(P.s.get(k)); row('s:'+k,()=>P.s.get(k).p); }
+  if(P.s.size!==o.keys.length) { const now=new Set(o.keys); for(const k of P.s.keys()) if(!now.has(k)) { P.s.delete(k); P.h.delete('s:'+k); } }
+  for(const id of P.ids) check(P.u.get(id));
+  for(const i of dirty) P.h.delete('u:'+i);
+  for(let i=0;i<ub;i++) row('u:'+i,()=>'{'+P.buckets[i].map(id=>JSON.stringify(id)+':'+P.u.get(id).p).join(',')+'}');
+  let pz=0; if(P.s.has('puzzles')) { if('puzzles' in d.s) P.pz=(d.s.puzzles||[]).length; pz=P.pz||0; }
+  return {keys:o.keys,rows,blobs:[...blobs],nUsers:P.ids.length,puzzles:pz};
+}
 let jobs=0;
 async function run(kind,db,opts={}){
   const start=performance.now();
@@ -236,9 +326,9 @@ if(!isMainThread&&parentPort){
       if(m.format==='chunk'){chunks.push(Buffer.from(m.data));return;}
       if(m.format==='end'){m.db=JSON.parse(Buffer.concat(chunks).toString('utf8'));chunks=null;}
       if(m.format==='json')m.db=JSON.parse(Buffer.from(m.data).toString('utf8'));
-      parentPort.postMessage({ok:true,value:execute(m)});
+      parentPort.postMessage({ok:true,value:m.kind==='inc'?applyInc(m.db,m.opts):execute(m)});
     }
     catch(e){chunks=null;parentPort.postMessage({ok:false,error:String(e.message)});}
   });
 }
-module.exports={fastParts,packRows,run,bucketOf,capture,jsonParts};
+module.exports={runInc,resetInc,incLast:()=>INC.last,fastParts,packRows,run,bucketOf,capture,jsonParts};

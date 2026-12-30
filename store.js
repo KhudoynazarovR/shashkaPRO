@@ -114,13 +114,13 @@ async function writeDb(force, sections) {
   writing = true;
   let success = false;
   try {
-    if (force) lastHash.clear();
+    if (force) { lastHash.clear(); dbSerialize.resetInc(); }
     let campaign=null; try{campaign=require('./campaign-live');}catch(e){}   // testlar require'siz ishlatadi
     if(campaign&&campaign.isLive()&&campaignSafe&&!campaignFinalDurable&&!db.campaignDec26Final&&Date.now()>=require('./campaign-settlement').end)campaign.prepare(db,Date.now());
     const settling=!!campaign&&campaign.isLive()&&campaignSafe&&!campaignFinalDurable&&!!db.campaignDec26Final;
     const partial = !settling&&canSaveSections(sections, force), startedAt = Date.now();
     const source = partial ? Object.assign({users:{}},Object.fromEntries(sections.map(k=>[k,db[k]]))) : db;
-    const packed = await dbSerialize.run('rows', source, {ub: UB, hashes: [...lastHash], blobs: [...savedBlobs]});
+    const packed = await (partial ? dbSerialize.run.bind(null, 'rows') : dbSerialize.runInc)(source, {ub: UB, hashes: [...lastHash], blobs: [...savedBlobs]});
     if (partial) {
       // The user buckets in the small input are placeholders, never writes.
       // Metadata remains unchanged because these keys already exist in it.
@@ -169,6 +169,7 @@ async function writeDb(force, sections) {
     else console.log('[db-perf] checkpoint '+sections.join(',')+' rows '+n+' total '+(Date.now()-startedAt)+' ms');
     success = true;
   } catch (e) {
+    dbSerialize.resetInc();   // keyingi saqlash hammasini boshidan tekshiradi
     console.log('DB yozish xatosi:', e.message);
     failN++;
     alertAdmin('write', 'bazaga yozib bo‘lmadi: ' + e.message + '\nRender → shashkapro_db ni tekshiring! O‘zgarishlar saqlanmayapti.');

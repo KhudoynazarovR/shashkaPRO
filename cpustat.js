@@ -67,10 +67,12 @@ async function profile(sec = 20) {
   const s = new (require('inspector').Session)(), post = (m, p) => new Promise((ok, no) => s.post(m, p, (e, r) => e ? no(e) : ok(r)));
   try {
     s.connect(); await post('Profiler.enable'); await post('Profiler.setSamplingInterval', { interval: 2000 }); await post('Profiler.start');
-    await new Promise(r => setTimeout(r, sec * 1000)); const { profile: p } = await post('Profiler.stop');
-    return top(p);
+    const c0 = process.cpuUsage(), t0 = Date.now(); await new Promise(r => setTimeout(r, sec * 1000)); const c = process.cpuUsage(c0), dt = Date.now() - t0; const { profile: p } = await post('Profiler.stop');
+    const jami = Math.round((c.user + c.system) / 10 / dt), txt = top(p), asosiy = Number((/^Band: (\d+)/.exec(txt) || [])[1]) || 0;
+    return 'Server jami: ' + jami + '% · asosiy oqim: ' + asosiy + '% · yon oqimlar (baza saqlash, siqish, rasm): ' + Math.max(0, jami - asosiy) + '%\n' + bazaRep() + '\n' + txt;
   } finally { try { s.disconnect(); } catch (e) {} busy = false; }
 }
+function bazaRep() { try { const x = require('./dbserialize.js').incLast(); return x ? 'Oxirgi baza saqlash: ' + x.sent + ' qism o‘zgargan, ' + Math.round(x.total) + ' ms' + (x.reset ? ' (to‘liq)' : '') + '\n' : ''; } catch (e) { return ''; } }
 function top(p) {
   const N = new Map(p.nodes.map(n => [n.id, n])), own = new Map(), inc = new Map(), self = new Map(); for (const n of p.nodes) for (const c of n.children || []) N.get(c).up = n;
   let all = 0, idle = 0; p.samples.forEach((id, i) => own.set(id, (own.get(id) || 0) + (p.timeDeltas[i] || 0)));
