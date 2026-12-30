@@ -171,7 +171,7 @@
   function settle(el) { var o = el.__spO, v = el.__spV || {}; if (!o) return; for (var p in o) { if (el.style.getPropertyPriority(p) === 'important' && el.style.getPropertyValue(p) === v[p]) { if (o[p][0]) el.style.setProperty(p, o[p][0], o[p][1]); else el.style.removeProperty(p); } } el.__spO = null; el.__spV = null; }
   function restore(el) { var o = el.__spO; if (!o) return; for (var p in o) { if (o[p][0]) el.style.setProperty(p, o[p][0], o[p][1]); else el.style.removeProperty(p); } el.__spO = null; el.__spV = null; }
   var SKIP = /^(CANVAS|IMG|SVG|PATH|VIDEO|SCRIPT|STYLE|IFRAME|svg|path)$/;
-  var NOTT = '.board,#board,#pzB,.cell,.sq,.pc,.taFt,[data-r][data-c],[data-nott],#spThSheet,#spBgSheet,#nvPlayBtn,.gvG,#hzHero,#nvTcChip,#nvMore';   // doskalar (o'yin, masala, arena) va donalar
+  var NOTT = '.board,#board,#pzB,.cell,.sq,.pc,.taFt,[data-r][data-c],[data-nott],#spThSheet,#spBgSheet,#nvPlayBtn,.gvG' + (window.SP_ESKI ? '' : ',#hzHero,#nvTcChip,#nvMore');   // doskalar (o'yin, masala, arena) va donalar
   function paint(el, t) {
     if (!el || el.nodeType !== 1 || SKIP.test(el.tagName) || el.hasAttribute('data-spth')) return;
     if (el.closest && el.closest(NOTT)) return;   // doska kataklari, donalar va mavzu oynasi tegilmaydi
@@ -239,7 +239,7 @@
   function set(k) {
     if (k === 'd' || k === 'auto') { setMode(k === 'd' ? 'light' : 'auto'); return; }
     if (!T[k]) return;
-    var oldMode = mode();
+    var pv = T[ls('spTheme')], oldMode = pv && pv.p && pv.lt ? 'dark' : mode();   // oq rasmli fondan (Kumush…) to'q mavzuga qaytilganda kartalar oq bo'lib qolmasin
     ls('spTheme', k); ls('spThUser', '1'); ls('spThMode', T[k].p ? (T[k].lt ? 'light' : 'dark') : oldMode); refresh();
   }
   // fonview.js uchun: ro'yxat, hozirgi fon, o'z rasmi (img — data URL, avg — [r,g,b])

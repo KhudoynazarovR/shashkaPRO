@@ -339,6 +339,19 @@ function handle(req, res, url) {
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     send(res, 200, { theme: (store.db && store.db.platformTheme) || '', admin: _ADM(tg) }); return true;
   }
+  // «Eski bosh sahifa» tugmasi: kim qaysi ko'rinishni tanlagani; sonini faqat admin ko'radi (eskibosh.js)
+  if (p === '/api/eskibosh') {
+    const tg = guests.verify(req.headers['x-init-data']) || verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN), id = tg ? String(tg.id) : '';
+    if (!id) { send(res, 401, { error: 'auth' }); return true; }
+    const son = () => { if (!_ADM(tg)) return { ok: 1 }; const o = { ok: 1, eski: 0, qaytgan: 0 }; Object.values(store.users()).forEach(u => { if (u && u.eskiB === 1) o.eski++; else if (u && u.eskiB === 0) o.qaytgan++; }); return o; };
+    if (req.method !== 'POST') { send(res, 200, son()); return true; }
+    readBody(req, 200, body => {
+      let j = {}; try { j = JSON.parse(body) || {}; } catch (e) {}
+      const u = store.users()[id], v = j.eski ? 1 : 0; if (u && u.eskiB !== v) { u.eskiB = v; store.save(); }
+      send(res, 200, son());
+    });
+    return true;
+  }
   if (p === '/api/platformtheme' && req.method === 'POST') {
     const tg = verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
     if (!_ADM(tg)) { send(res, 403, { error: 'admin emassiz' }); return true; }

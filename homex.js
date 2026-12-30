@@ -623,6 +623,7 @@
       var fh = '<div class="hxH"><span>Do‘stlar</span>' + (FL.length ? ' <i class="n">' + sn.friends.length + '</i> <a data-f="all">Hammasi</a>' : '') + '</div><div class="rw"><div class="f add" data-f="add"><span class="hxAvW"><span class="hxAv">+</span></span><span>Qo‘shish</span></div>' +
         (FL.length ? FL.map(function (f) { return '<div class="f" data-f="u" data-u="' + esc(f.uid) + '">' + avh(f.uid, f.name, f.hasAv, f.online) + '<span>' + esc(String(f.name || '?').split(' ')[0]) + '</span>' + (f.elo ? '<small>' + esc(f.elo) + '</small>' : '') + '</div>'; }).join('')
           : '<div class="nf">Do‘stlaringizni taklif qiling — birga o‘ynash qiziqroq</div>') + '</div>';
+      if (window.SP_ESKI) fh = fh.replace('<span>Do‘stlar</span>', 'Do‘stlar').replace(/ <i class="n">\d+<\/i>/, '').replace(/<small>[^<]*<\/small>/g, '');   // eski bosh sahifa
       var frs = el('hxFrs', fh);
       if (!frs.__oc) {
         frs.__oc = 1;

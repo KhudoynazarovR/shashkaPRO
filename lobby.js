@@ -2287,9 +2287,9 @@ function createLobby({ send, clients, roomsApi }) {
     const uid = c.lb.uid, admin = economy.isAdmin(uid);
     const players = playersList(true);
     const f = friendState(uid, new Set(lbClients().map(x => String(x.lb.uid)))).friends;
-    const visible = players.filter(p => !p.adm || admin);
-    return { type: 'lbPresence', visible: visible.length,
-      all: players.length, friends: f.length, friendsOnline: f.filter(p => p.online).length,
+    const visible = players.filter(p => !p.adm || admin), odam = p => !/^bot(_|$)/.test(String(p.uid));   // onlayn soniga botlar kirmaydi
+    return { type: 'lbPresence', visible: visible.filter(p => odam(p) && String(p.uid) !== String(uid)).length,
+      all: players.filter(odam).length, friends: f.length, friendsOnline: f.filter(p => p.online).length,
       ...(withPlayers ? { me: uid, players: visible.slice(0, 80) } : {}) };
   }
 
