@@ -33,6 +33,15 @@ function list() {
   const d = t => new Date(t + 5 * 3600e3).toISOString().slice(5, 16).replace('T', ' ');
   return '🧾 <b>Oxirgi xatolar</b> (' + last.length + ')\n\n' + last.slice(-15).reverse().map(x => d(x.t) + ' · ' + esc(x.loc) + (x.ctx ? ' · ' + esc(x.ctx) : '') + '\n<code>' + esc(x.msg.slice(0, 160)) + '</code>').join('\n\n');
 }
+const RSS_MB = 5000;   // sayt jarayoni shundan oshsa xabar (server RAMi kichik bo'lsa — uning 70% i)
+function ramFree() { try { return +/MemAvailable:\s+(\d+)/.exec(require('fs').readFileSync('/proc/meminfo', 'utf8'))[1] * 1024; } catch (e) { return require('os').freemem(); } }
+function memWarn(m, heapLim, ram, free) {
+  const M = x => Math.round(x / 1048576), pc = (a, b) => Math.round(a * 100 / b);
+  if (m.heapUsed > heapLim * .8) return 'Sayt o‘z ichki chegarasiga yaqin: ' + M(m.heapUsed) + ' MB / ' + M(heapLim) + ' MB (' + pc(m.heapUsed, heapLim) + '%). Qayta ishga tushishi mumkin.';
+  if (m.rss > Math.min(RSS_MB * 1048576, ram * .7)) return 'Sayt jarayoni ' + M(m.rss) + ' MB, server RAMi ' + M(ram) + ' MB.';
+  if (ram - free > ram * .85) return 'Butun server: ' + M(ram - free) + ' MB / ' + M(ram) + ' MB (' + pc(ram - free, ram) + '%) band.';
+  return '';
+}
 let installed = false;
 function install() {
   if (installed) return; installed = true;
@@ -50,9 +59,11 @@ function install() {
     lagN = lag > 1500 ? lagN + 1 : 0;
     if (lagN >= 5 && now - lagAt > 30 * 60e3) { lagAt = now; send('🐢 <b>Server sekinlashdi</b>\nHodisalar sikli kechikishi: ' + lag + ' ms (5 soniya ketma-ket). Bot va o‘yinlar sekin javob berishi mumkin.'); }
   }, 1000).unref();
+  // xotira: saytning o'z chegarasi (V8), jarayon hajmi va butun server RAMi alohida qaraladi
   setInterval(() => {
-    const lim = Number(process.env.MEM_LIMIT_MB || 512), rss = Math.round(process.memoryUsage().rss / 1048576);
-    if (rss > lim * 0.85 && Date.now() - memAt > 60 * 60e3) { memAt = Date.now(); send('🐢 <b>Xotira to‘lib bormoqda</b>\n' + rss + ' MB / ' + lim + ' MB (' + Math.round(rss * 100 / lim) + '%). Server qayta ishga tushishi mumkin.'); }
+    if (Date.now() - memAt < 60 * 60e3) return;
+    const w = memWarn(process.memoryUsage(), require('v8').getHeapStatistics().heap_size_limit, require('os').totalmem(), ramFree());
+    if (w) { memAt = Date.now(); send('🐢 <b>Xotira to‘lib bormoqda</b>\n' + w + '\nBatafsil: /kesh'); }
   }, 60e3).unref();
 }
-module.exports = { install, report, list, send };
+module.exports = { memWarn, install, report, list, send };

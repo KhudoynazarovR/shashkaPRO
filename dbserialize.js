@@ -108,6 +108,69 @@ async function sendJsonChunks(worker, json, kind, opts, alive) {
   }
   if(alive()) worker.postMessage({format:'end',kind,opts});
 }
+// Tezkor nusxa: bir lahzada (sinxron) olinadi, lekin o'zgarmaydigan katta qismlar qayta hisoblanmaydi:
+//  - users[x].arch dagi tugagan o'yinlar matni eslab qolinadi (GAME; biror maydoni yoki yurishlar soni o'zgarsa qayta yasaladi);
+//  - uzun satrlar (rasm, tSave…) shu yerda o'girilmaydi, { s } bo'lib o'tadi — satr o'zgarmas, uni sendParts bo'lib-bo'lib yuboradi.
+const GAME=new WeakMap(), LONG=65536;
+const KEYS=new Map(), keyText=k=>{ let t=KEYS.get(k); if(t===undefined) { t=JSON.stringify(k)+':'; if(KEYS.size<20000) KEYS.set(k,t); } return t; };
+function gameText(g) {
+  if(!g || typeof g!=='object' || !Array.isArray(g.m)) return JSON.stringify(g) ?? 'null';
+  const c=GAME.get(g); let n=0; for(const k in g) { n++; if(c && k!=='m') { const v=g[k]; if((v!==null && typeof v==='object') || c.v[k]!==v) { n=-1; break; } } }
+  if(c && n===c.n && c.m===g.m && c.len===g.m.length) return c.t;
+  const t=JSON.stringify(g); let flat=true; n=0; for(const k in g) { n++; if(k!=='m' && g[k]!==null && typeof g[k]==='object') flat=false; }
+  if(flat) GAME.set(g,{m:g.m,len:g.m.length,n,v:{...g,m:0},t});   // ichida boshqa obyekt bo'lsa eslab qolinmaydi
+  return t;
+}
+// arch ro'yxatining o'zi: tarkibi (uzunligi, birinchi va oxirgi o'yini) o'zgarmagan bo'lsa tayyor matn; har 8-saqlashda o'yinlar bittalab tekshiriladi
+const ARCH=new WeakMap(); let turn=0;
+function archText(a) {
+  const n=a.length, c=ARCH.get(a);
+  if(c && c.n===n && c.a===a[0] && c.z===a[n-1] && --c.left>0 && (!n || gameText(a[0])===c.t0)) return c.t;
+  const L=a.map(gameText), t='['+L.join(',')+']'; ARCH.set(a,{n,a:a[0],z:a[n-1],t,t0:L[0],left:4+(turn=(turn+1)%8)}); return t;
+}
+// rasm (data:…;base64) — o'girish kerak bo'lmagan satr; tekshiruvi bir marta
+const SAFE=new Set();
+function safeImage(v) { if(v.length<1500 || !v.startsWith('data:')) return false; if(SAFE.has(v)) return true; if(!/^[\x20\x21\x23-\x5b\x5d-\x7e]*$/.test(v)) return false; if(SAFE.size>50000) SAFE.clear(); SAFE.add(v); return true; }
+function plain(o) { if(!o||typeof o!=='object'||Array.isArray(o)||typeof o.toJSON==='function') return false; const p=Object.getPrototypeOf(o); return p===Object.prototype||p===null; }
+function fastParts(db) {
+  const out=[]; let buf='';
+  const long=s=>{ if(buf){out.push(buf);buf='';} out.push({s}); };
+  function value(v,depth,key) {   // undefined — JSON.stringify kabi tashlab ketiladi
+    if(typeof v==='string') { if(v.length>LONG) long(v); else if(safeImage(v)) buf+='"'+v+'"'; else buf+=JSON.stringify(v); return; }
+    if(depth>0 && plain(v)) {
+      let first=true; buf+='{';
+      for(const k of Object.keys(v)) {
+        const x=v[k]; if(x===undefined||typeof x==='function'||typeof x==='symbol') continue;
+        if(!first) buf+=','; first=false; buf+=keyText(k); value(x,k==='users'&&depth===3?2:depth===3?1:depth-1,k);
+        if(buf.length>LONG) { out.push(buf); buf=''; }
+      }
+      buf+='}'; return;
+    }
+    if(key==='arch' && Array.isArray(v)) { buf+=archText(v); return; }
+    buf+=JSON.stringify(v) ?? 'null';
+  }
+  value(db,3,''); if(buf) out.push(buf);
+  return out;
+}
+async function sendParts(worker, parts, kind, opts, alive) {
+  const encoder=new TextEncoder(), size=262144; let hold='';
+  const post=async t=>{ const data=encoder.encode(t); worker.postMessage({format:'chunk',data},[data.buffer]); await new Promise(setImmediate); };
+  worker.postMessage({format:'begin'});
+  for(const p of parts) {
+    if(!alive()) return;
+    if(typeof p==='string') { hold+=p; if(hold.length>=size) { const t=hold; hold=''; await post(t); } continue; }
+    if(hold) { const t=hold; hold=''; await post(t); }
+    await post('"');
+    for(let i=0;i<p.s.length;) {
+      if(!alive()) return;
+      let end=Math.min(p.s.length,i+size); const c=p.s.charCodeAt(end-1); if(end<p.s.length && c>=0xd800 && c<=0xdbff) end++;
+      await post(JSON.stringify(p.s.slice(i,end)).slice(1,-1)); i=end;
+    }
+    await post('"');
+  }
+  if(hold) await post(hold);
+  if(alive()) worker.postMessage({format:'end',kind,opts});
+}
 let jobs=0;
 async function run(kind,db,opts={}){
   const start=performance.now();
@@ -139,6 +202,10 @@ async function run(kind,db,opts={}){
           const captureMs=performance.now()-t;
           if(captureMs>50) console.log('[db-perf] '+kind+' capture '+Math.round(captureMs)+' ms');
           sendChunks(worker,snapshot,kind,opts,()=>!done).catch(e=>finish(e));
+        }else if(!process.env.SP_DB_TRANSFER){   // odatiy yo'l; eskisiga qaytish: SP_DB_TRANSFER=split
+          const parts=fastParts(db), ms=performance.now()-t;
+          if(ms>50) console.log('[db-perf] '+kind+' fast capture '+Math.round(ms)+' ms');
+          sendParts(worker,parts,kind,opts,()=>!done).catch(e=>finish(e));
         }else if(process.env.SP_DB_TRANSFER!=='clone' && process.env.SP_DB_TRANSFER!=='json'){
           const json=JSON.stringify(db);
           const encodeMs=performance.now()-t;
@@ -174,4 +241,4 @@ if(!isMainThread&&parentPort){
     catch(e){chunks=null;parentPort.postMessage({ok:false,error:String(e.message)});}
   });
 }
-module.exports={packRows,run,bucketOf,capture,jsonParts};
+module.exports={fastParts,packRows,run,bucketOf,capture,jsonParts};

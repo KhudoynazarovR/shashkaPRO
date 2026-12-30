@@ -84,7 +84,11 @@ async function cmd(msg, text) {
   if (!ADM().includes(String(msg.from && msg.from.id))) return false;
   const a = String(text || '').trim().split(/\s+/)[1] || '';
   if (a === 'tozala') { const r = await cleanReport(); await tg('sendMessage', { chat_id: msg.chat.id, text: done(r), parse_mode: 'HTML', reply_markup: KB }); return true; }
-  await tg('sendMessage', { chat_id: msg.chat.id, text: '🧠 <b>Xotira holati</b>\n' + fmtSnap(snap()) + '\n\n/kesh tozala — keshlarni bo‘shatish\nAvtomatik tozalash: ' + AUTO_MB + ' MB dan oshganda', parse_mode: 'HTML', reply_markup: KB });
+  if (a === 'tahlil') {
+    await tg('sendMessage', { chat_id: msg.chat.id, text: 'Server 20 soniya kuzatilyapti…' }); let r; try { r = await require('./cpustat.js').profile(20); } catch (e) { r = 'Tahlil bo‘lmadi: ' + e.message; }
+    await tg('sendMessage', { chat_id: msg.chat.id, text: '<pre>' + String(r).replace(/&/g, '&amp;').replace(/</g, '&lt;').slice(0, 3800) + '</pre>', parse_mode: 'HTML' }); return true;
+  }
+  await tg('sendMessage', { chat_id: msg.chat.id, text: '🧠 <b>Xotira holati</b>\n' + fmtSnap(snap()) + '\n\n/kesh tozala — keshlarni bo‘shatish\n/kesh tahlil — server vaqti nimaga ketyapti\nAvtomatik tozalash: ' + AUTO_MB + ' MB dan oshganda', parse_mode: 'HTML', reply_markup: KB });
   return true;
 }
 function done(r) { return '🧹 <b>Keshlar tozalandi</b> (' + r.r.n + ' ta nusxa, ' + MB(r.r.b) + ' MB)\nJami: ' + MB(r.a.jami) + ' MB → <b>' + MB(r.b.jami) + ' MB</b>\nheap: ' + MB(r.a.heap) + ' → ' + MB(r.b.heap) + ' MB · ab: ' + MB(r.a.ab) + ' → ' + MB(r.b.ab) + ' MB\n\nℹ️ Xotira tizimga bir necha daqiqada to‘liqroq qaytadi.'; }

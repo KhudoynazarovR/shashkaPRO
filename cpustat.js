@@ -60,4 +60,23 @@ function start() {
   lastEng = engProc();
   setInterval(() => { try { tick(); } catch (e) {} }, 60e3).unref();
 }
-module.exports = { start, report, tick, hist: () => H };
+// /kesh tahlil — 20 soniya kuzatib, server vaqti qaysi funksiyalarga ketayotganini aytadi (faqat admin)
+let busy = false;
+async function profile(sec = 20) {
+  if (busy) return 'Tahlil allaqachon ketyapti, natijasini kuting.'; busy = true;
+  const s = new (require('inspector').Session)(), post = (m, p) => new Promise((ok, no) => s.post(m, p, (e, r) => e ? no(e) : ok(r)));
+  try {
+    s.connect(); await post('Profiler.enable'); await post('Profiler.setSamplingInterval', { interval: 2000 }); await post('Profiler.start');
+    await new Promise(r => setTimeout(r, sec * 1000)); const { profile: p } = await post('Profiler.stop');
+    return top(p);
+  } finally { try { s.disconnect(); } catch (e) {} busy = false; }
+}
+function top(p) {
+  const N = new Map(p.nodes.map(n => [n.id, n])), own = new Map(), inc = new Map(), self = new Map(); for (const n of p.nodes) for (const c of n.children || []) N.get(c).up = n;
+  let all = 0, idle = 0; p.samples.forEach((id, i) => own.set(id, (own.get(id) || 0) + (p.timeDeltas[i] || 0)));
+  const nm = n => n.callFrame.functionName === '(garbage collector)' ? 'xotira tozalash (GC)' : /^\(/.test(n.callFrame.functionName) || /^node:/.test(n.callFrame.url) ? '' : (n.callFrame.functionName || 'nomsiz') + ' ' + n.callFrame.url.split('/').pop() + ':' + (n.callFrame.lineNumber + 1);
+  for (const [id, t] of own) { all += t; let n = N.get(id); if (n.callFrame.functionName === '(idle)') { idle += t; continue; } const seen = new Set(); let first = true; for (; n; n = n.up) { const k = nm(n); if (!k) continue; if (first) { self.set(k, (self.get(k) || 0) + t); first = false; } if (!seen.has(k)) { seen.add(k); inc.set(k, (inc.get(k) || 0) + t); } } }
+  const f = m => [...m].sort((a, b) => b[1] - a[1]).slice(0, 14).map(x => (x[1] * 100 / all).toFixed(1) + '% ' + x[0]).join('\n');
+  return 'Band: ' + Math.round((all - idle) * 100 / all) + '%\n\nIchidagilari bilan:\n' + f(inc) + '\n\nO‘zi:\n' + f(self);
+}
+module.exports = { profile, top, start, report, tick, hist: () => H };

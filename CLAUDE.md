@@ -96,6 +96,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 
 ## Bilib qo'yish kerak
 
+- Baza nusxasi: `dbserialize.js` `fastParts` — bir lahzalik nusxa, lekin tugagan o‘yinlar (`u.arch`) va rasmlar matni eslab qolinadi; arxivdagi o‘yin obyektini joyida o‘zgartirma, yangisini qo‘y (qaytish: `SP_DB_TRANSFER=split`). Turnirlar: `lobby.js` `tCached`. Server vaqti nimaga ketayotgani — botda `/kesh tahlil` (`cpustat.js` `profile`). Xotira ogohlantirishi — `alert.js` `memWarn`.
 - `store.save()` **butun bazani** serializatsiya qiladi — yurish sayin chaqirilmaydi, o'yin qotadi. Tez-tez yoziladigan narsa uchun `store.kvSet` (checkpoint).
 - Bot rasmlari `store.db.botAv[uid]` da (base64 JPEG), admin yuklaydi.
 - Doskada o'ynaladigan katak: `(r + c) % 2 === 1` → CSS klassi `d`. `l` — oq xona, hech qachon belgilanmaydi.

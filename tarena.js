@@ -93,7 +93,7 @@
     '#taP .taW{display:block;width:100%;max-width:360px;margin:10px auto 0;border:0;border-radius:10px;padding:10px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;font-size:14px}' +
     '#taP .taTg{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.09)}' +
     '#taP .taTg:last-child{border-bottom:0}#taP .taTg div{font-size:14px;line-height:1.5;min-width:0}#taP .taTg div span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '#taP .taTg small{color:var(--spMute,#b9ab98)}#taP .taTg .rk{display:inline-block;background:rgba(255,255,255,.09);border-radius:5px;padding:0 5px;font-size:12px;margin-right:4px;color:#d6ccbd}' +
+    '#taP .taTg small{color:var(--spMute,#b9ab98)}#taP .taTg .rk{position:static;opacity:1;display:inline-block;background:rgba(255,255,255,.09);border-radius:5px;padding:0 5px;font-size:12px;margin-right:4px;color:#d6ccbd}' +
     '#taP .taTg button{border:0;border-radius:9px;background:rgba(255,255,255,.1);color:#fff;padding:8px 10px;font-size:13px}' +
     '#taP .cHd{display:flex;align-items:center;justify-content:space-between}#taP .cSw{position:relative;display:inline-block;width:44px;height:24px;margin:0;flex:none}#taP .cSw input{opacity:0;width:0;height:0;position:absolute}#taP .cSw i{position:absolute;inset:0;background:rgba(255,255,255,.14);border-radius:999px;transition:.2s}#taP .cSw i:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}#taP .cSw input:checked+i{background:#81b64c}#taP .cSw input:checked+i:before{transform:translateX(20px)}#taP .cFt{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.09);color:#9c8f80;font-size:12px}#taP .cX{float:right;border:0;border-radius:8px;background:rgba(255,255,255,.09);color:#d6ccbd;font-size:12px;padding:4px 9px;font-weight:700}#taP .cm{display:flex;gap:8px;margin:0 0 10px;align-items:flex-start}#taP .cm .taAv{margin:0;width:30px;height:30px;font-size:14px}#taP .cb{min-width:0;flex:1}#taP .cb>b{font-size:13px;color:#e9c46a}#taP .cm.me .cb>b{color:#f5b72b}#taP .cq{border-left:3px solid #81b64c;padding:2px 8px;margin:3px 0;font-size:12px;color:#cdbfae;background:rgba(255,255,255,.06);border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#taP .ct{font-size:14px;line-height:1.4;word-break:break-word;color:#f2f2f7}#taP .cA{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}#taP .cA button{border:0;background:transparent;color:#b9ab98;font-size:12px;padding:3px 6px;border-radius:6px}#taP .cA button.on{color:#f5b72b;font-weight:700}#taP .cA button[data-act=del],#taP .cA button[data-act=blk]{color:#f08a80}#taP .cRp{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 10px;font-size:12px;color:#d6ccbd;margin:6px 0}#taP .cRp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#taP .cRp button{border:0;background:transparent;color:#d6ccbd;font-size:16px}#taP .ce{color:var(--spMute,#b9ab98);margin:0}#taP .taCard.cols .taCh,#taP .taCard.cols .taCi,#taP .taCard.cols #taRp{display:none}#taP .taCard.cols #taChX{}#taP .taCh{max-height:340px;overflow-y:auto;font-size:14px;line-height:1.45}#taP .taCh p{margin:0 0 5px}#taP .taCh p b{color:#e9c46a;margin-right:5px}#taP .taCh p.me b{color:#f5b72b}' +
     '#taP .taCi{display:flex;gap:6px;margin-top:8px}#taP .taCi input{flex:1;min-width:0;border:1px solid rgba(255,255,255,.09);background:rgba(0,0,0,.3);color:#fff;border-radius:10px;padding:10px;font-size:15px}' +
@@ -206,6 +206,11 @@
     '<p>⏸ Pauza bossangiz juftlanmaysiz, ochkolaringiz saqlanadi. «Qatnashish» bilan qaytasiz. 30 soniyada o‘yinga kirmasangiz — mag‘lubiyat va pauza.</p>' +
     '<p>🏁 Vaqt tugaganda ketayotgan o‘yinlar oxirigacha o‘ynaladi va hisoblanadi.</p>';
 
+  // viloyatlar va klublar jadvali (.taSc): kunduzi qora/oq, tunda oq/qora — o'qilishi oson bo'lsin
+  var scCss = document.createElement('style'); scCss.textContent = '#taP[data-arena-theme=light]{--sc-i:#000;--sc-k:#23262f;--sc-c:#8a3d00;--sc-p:#0b3aa8;--sc-l:#c4c8d4}#taP[data-arena-theme=dark]{--sc-i:#fff;--sc-k:#eef0f6;--sc-c:#ffd65c;--sc-p:#c3d4ff;--sc-l:#4a5165}' +
+    '#taP[data-arena-theme] .taScC h4{color:var(--sc-i)!important;font-weight:700}#taP[data-arena-theme=dark] .taScC{background:#10131b!important}#taP[data-arena-theme] .taSc{background:none!important}#taP .taSc{padding:8px 0;border-bottom:1px solid var(--sc-l);color:var(--sc-i)}#taP .taSc:last-child{border-bottom:0}#taP .taSc .a{display:flex;align-items:center;gap:8px}#taP .taSc .n{width:24px;flex:none;text-align:center;font-size:16px;font-weight:800}#taP .taSc .r{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16.5px;font-weight:800}' +
+    '#taP .taSc .k{flex:none;font-size:13.5px;font-weight:700;color:var(--sc-k)!important;opacity:1}#taP .taSc .o{min-width:42px;text-align:right;font-size:21px;font-weight:900;line-height:1.1;color:var(--sc-c)!important}#taP .taSc .z{display:flex;gap:8px;margin:3px 0 0 32px;font-size:14.5px;font-weight:600;line-height:1.35;color:var(--sc-i)!important}#taP .taSc .z>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#taP .taSc .z b{font-weight:800;color:inherit}#taP .taSc .p{flex:none;font-weight:800;color:var(--sc-p)!important}#taP .taSc .z .g{color:var(--sc-c)!important}';
+  document.head.appendChild(scCss);
   var ARENA_THEME_KEY='sp_arena_theme_v1';
   function arenaThemeRead(){try{return localStorage.getItem(ARENA_THEME_KEY)==='dark'?'dark':'light';}catch(e){return 'light';}}
   function arenaThemeApply(mode,save){
@@ -424,39 +429,29 @@
     if (cl.length) {
       var md2 = fin ? ['🥇', '🥈', '🥉'] : [];   // medal faqat turnir tugaganda
       var fmtN3 = function (n) { return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
-      ch = '<div class="taCard" style="margin-top:10px"><h4>👥 Klublar jangi · eng yaxshi 5 o‘yinchi</h4>' + cl.map(function (c, i) {
-        return '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.09);font-size:14px">' +
-          '<div style="display:flex;align-items:center;gap:8px"><span style="width:26px;text-align:center">' + (md2[i] || (i + 1)) + '</span>' +
-          '<b style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + nm(c.name) + '</b>' +
-          '<small style="opacity:.6;min-width:60px;text-align:center">' + (c.players || 0) + ' kishi</small>' +
-          '<b style="min-width:42px;text-align:right;color:#f5b72b;font-size:15px">' + (c.score || 0) + '</b></div>' +
-          (function () {
-            var bk = (c.top || []).slice(0, 5).filter(function (x) { return (x.score || x.s || 0) > 0; }).map(function (x) { return x.score || x.s; }).join('+');
-            var cc = ((t.pay || {}).grp || []).filter(function (x) { return (x.name || x.r) === c.name; })[0];
-            var ln = (bk ? bk + ' ' : '') + (c.rsum ? '<span style="float:right;color:#8fb0ff">⚔ ' + fmtN3(c.rsum) + '</span>' : '') + (cc ? ' <b style="color:#f5b72b">· 🪙 ' + fmtN3(cc.amt) + '</b>' : '');
-            return ln ? '<div style="margin:3px 0 0 34px;font-size:12.5px;color:var(--spMute,#b9ab98)">' + ln + '</div>' : '';
-          })() + '</div>';
+      ch = '<div class="taCard taScC" style="margin-top:10px"><h4>👥 Klublar jangi · eng yaxshi 5 o‘yinchi</h4>' + cl.map(function (c, i) {
+        var bk = (c.top || []).slice(0, 5).filter(function (x) { return (x.score || x.s || 0) > 0; }).map(function (x) { return x.score || x.s; }).join('+');
+        var cc = ((t.pay || {}).grp || []).filter(function (x) { return (x.name || x.r) === c.name; })[0];
+        var ln = bk + (cc ? ' <b class="g">· 🪙 ' + fmtN3(cc.amt) + '</b>' : ''), pw = c.rsum ? '<span class="p">⚔ ' + fmtN3(c.rsum) + '</span>' : '';
+        return '<div class="taSc"><div class="a"><span class="n">' + (md2[i] || (i + 1)) + '</span><b class="r">' + nm(c.name) + '</b><small class="k">' + (c.players || 0) + ' kishi</small><b class="o">' + (c.score || 0) + '</b></div>' +
+          (ln || pw ? '<div class="z"><span>' + ln + '</span>' + pw + '</div>' : '') + '</div>';
       }).join('') + '</div>';
     }
     if (t.flag && (t.regs || []).length) {   // 🏳️ viloyatlar hisobi: eng yaxshi 5 o'yinchi
       var R = t.regs, md3 = fin ? ['🥇', '🥈', '🥉'] : [];   // medal faqat turnir tugaganda
-      ch = '<div class="taCard" style="margin-top:10px"><h4>🗺 Viloyatlar hisobi · eng yaxshi 5 o‘yinchi</h4>' + R.slice(0, 14).map(function (r, i) {
+      ch = '<div class="taCard taScC" style="margin-top:10px"><h4>🗺 Viloyatlar hisobi · eng yaxshi 5 o‘yinchi</h4>' + R.slice(0, 14).map(function (r, i) {
         var fmtN2 = function (n) { return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
         // eng kuchli a'zo — ismi va reytingi; kapitan bo'lsa 👑 bilan
         var bst = r.best, isCap = !!(bst && r.cap && String(r.cap.uid) === String(bst.uid));
         var brk = (r.top || []).slice(0, 5).filter(function (x) { return (x.score || 0) > 0; }).map(function (x) { return x.score; }).join('+');
         var rCoin = ((t.pay || {}).grp || []).filter(function (x) { return x.r === r.r; })[0];
-        var lead = (brk ? brk + ' ' : '') +
-          (bst ? '<span style="opacity:.85">· ' + (isCap ? '👑 ' : '') + esc(String(bst.name || '').slice(0, 12)) + (bst.elo ? ' <b style="color:#dcd2c4">' + bst.elo + '</b>' : '') + '</span>'
-               : (r.cap ? '· 👑 ' + esc(String(r.cap.name || '').slice(0, 12)) : '')) +
-          (rCoin ? ' <b style="color:#f5b72b">· 🪙 ' + fmtN2(rCoin.amt) + '</b>' : '') +
-          (r.rsum && !rCoin ? '<span style="float:right;color:#8fb0ff">⚔ ' + fmtN2(r.rsum) + '</span>' : '');
-        return '<div class="taReg" data-reg="' + esc(r.r) + '" style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.09);font-size:14px">' +
-          '<div style="display:flex;align-items:center;gap:8px"><span style="width:24px;text-align:center">' + (md3[i] || (i + 1)) + '</span>' + bdg(r.k, r.c) +
-          '<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(r.r) + '</span>' +
-          '<small style="opacity:.6;min-width:60px;text-align:center">' + r.n + ' kishi</small>' +
-          '<b style="min-width:42px;text-align:right;color:#f5b72b;font-size:15px">' + r.score + '</b></div>' +
-          (lead ? '<div style="margin:3px 0 0 56px;font-size:12.5px;color:var(--spMute,#b9ab98)">' + lead + '</div>' : '') + '</div>';
+        var lead = brk +
+          (bst ? (brk ? ' · ' : '') + (isCap ? '👑 ' : '') + esc(String(bst.name || '').slice(0, 12)) + (bst.elo ? ' <b>' + bst.elo + '</b>' : '')
+               : (r.cap ? (brk ? ' · ' : '') + '👑 ' + esc(String(r.cap.name || '').slice(0, 12)) : '')) +
+          (rCoin ? ' <b class="g">· 🪙 ' + fmtN2(rCoin.amt) + '</b>' : ''), pow = r.rsum && !rCoin ? '<span class="p">⚔ ' + fmtN2(r.rsum) + '</span>' : '';
+        return '<div class="taReg taSc" data-reg="' + esc(r.r) + '"><div class="a"><span class="n">' + (md3[i] || (i + 1)) + '</span>' + bdg(r.k, r.c) +
+          '<span class="r">' + esc(r.r) + '</span><small class="k">' + r.n + ' kishi</small><b class="o">' + r.score + '</b></div>' +
+          (lead || pow ? '<div class="z"><span>' + lead + '</span>' + pow + '</div>' : '') + '</div>';
       }).join('') + '</div>' + ch;
     }
     setHtml(g('taClubs'), payCard + ch);   // 🪙 taqsimot eng tepada
@@ -477,18 +472,18 @@
           var ini = esc(String(x.name || '?').charAt(0).toUpperCase());
           var avh = '<span style="width:30px;height:30px;flex:none;border-radius:50%;background:#3b3fa8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;overflow:hidden;position:relative">' + ini +
             (x.av ? '<img src="/api/av/' + encodeURIComponent(x.uid) + '" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' : '') + '</span>';
-          return '<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08)' + (off ? ';opacity:.55' : '') + '">' +
-            '<span style="width:22px;opacity:.6">' + (j + 1) + '</span>' + avh +
+          return '<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08)' + (off ? ';opacity:.75' : '') + '">' +
+            '<span style="width:22px;font-weight:700">' + (j + 1) + '</span>' + avh +
             '<b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.name || '') + '</b>' +
-            '<small style="opacity:.6">' + (x.elo || '') + '</small><b style="min-width:34px;text-align:right;color:#f5b72b">' + (x.score || 0) + '</b>' +
+            '<small style="font-size:14px;font-weight:700;color:#fff">' + (x.elo || '') + '</small><b style="min-width:38px;text-align:right;font-size:18px;font-weight:900;color:#ffd65c">' + (x.score || 0) + '</b>' +
             (fin ? '<b style="min-width:58px;text-align:right;color:' + (cn ? '#f5b72b' : 'rgba(255,255,255,.35)') + '">' + (cn ? '🪙 ' + cn : '—') + '</b>' : '') +
             ((adm || isCap) ? '<button data-cap="' + esc(x.uid) + '" style="border:0;border-radius:10px;padding:7px 10px;background:#3a2f66;color:#fff;font-size:12px">👑</button>' : '') + '</div>';
         }).join('');
-        var gLine = gSum ? '<div style="font-size:13.5px;color:#b9c3f0;margin-bottom:10px">🪙 Viloyat ulushi: <b style="color:#f5b72b">' + fmtC(gSum.amt) + '</b> tanga · eng yaxshi 5 o‘yinchiga ochkosiga qarab bo‘lindi</div>' : '';
+        var gLine = gSum ? '<div style="font-size:13.5px;color:#e3e8ff;margin-bottom:10px">🪙 Viloyat ulushi: <b style="color:#f5b72b">' + fmtC(gSum.amt) + '</b> tanga · eng yaxshi 5 o‘yinchiga ochkosiga qarab bo‘lindi</div>' : '';
         ov.innerHTML = '<div style="width:100%;max-height:86vh;overflow:auto;background:#141833;color:#fff;border-radius:20px 20px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 14px);box-sizing:border-box">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><b style="font-size:17px">🗺 ' + esc(key) + '</b>' +
           '<button data-x="1" style="border:0;background:#262b5a;color:#fff;border-radius:10px;width:36px;height:36px">✕</button></div>' +
-          '<div style="font-size:13.5px;color:#b9c3f0;margin-bottom:' + (gLine ? '4' : '10') + 'px">Kapitan: <b style="color:#ffd76a">' + (cap ? esc(cap.name) : 'tayinlanmagan') + '</b> · ' + (R2.n || 0) + ' o‘yinchi</div>' + gLine +
+          '<div style="font-size:13.5px;color:#e3e8ff;margin-bottom:' + (gLine ? '4' : '10') + 'px">Kapitan: <b style="color:#ffd76a">' + (cap ? esc(cap.name) : 'tayinlanmagan') + '</b> · ' + (R2.n || 0) + ' o‘yinchi</div>' + gLine +
           (rows || '<div style="opacity:.7;padding:10px 0">Hozircha o‘yinchi yo‘q</div>') +
           ((adm && cap) ? '<button data-cap="" style="width:100%;margin-top:10px;border:0;border-radius:12px;padding:12px;background:#4a1b1b;color:#ffd9d9;font-weight:700">Kapitanni olib tashlash</button>' : '') + '</div>';
         document.body.appendChild(ov);

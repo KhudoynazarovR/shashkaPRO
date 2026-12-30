@@ -60,17 +60,21 @@ test('actual sendSmart uses async compression, ETag and identity responses', asy
   const c=await req({'if-none-match':a.head.ETag});
   assert.equal(c.status,304);assert.equal(c.body,undefined);
 });
-test('actual tournament persistence skips unchanged files and preserves map serialization', () => {
+test('actual tournament persistence skips unchanged files and preserves map serialization', async () => {
   const tournaments=new Map([['a',{id:'a',status:'reg',players:new Map([['u',1]])}],['b',{id:'b',status:'running',type:'swiss',round:2,players:new Map([['u',2]])}]]);
   const timer={};timer.self=timer;tournaments.get('b').timer=timer;
   const db={},files=[];let saves=0;
   const code=section(source('lobby.js'),'  let lastTournamentFile = null;','  try { for (const t of JSON.parse(fs.readFileSync(T_FILE')+'\nsaveTournaments';
-  const save=vm.runInNewContext(code,{tReady:true,tournaments,T_FILE:'tournaments.json',_rep:(k,v)=>v instanceof Map?{__map:[...v]}:v,fs:{writeFileSync(f,s){files.push(s);},renameSync(){}},require:()=>({db,saveSection(key){assert.equal(key,'tSave');saves++;}}),console});
-  save();save();
+  const save=vm.runInNewContext(code,{tReady:true,tournaments,T_FILE:'tournaments.json',_rep:(k,v)=>v instanceof Map?{__map:[...v]}:v,fs:{writeFileSync(f,s){files.push(s);},renameSync(){},promises:{writeFile:async(f,s)=>{files.push(s);}}},require:()=>({db,saveSection(key){assert.equal(key,'tSave');saves++;}}),console});
+  const tick=()=>new Promise(setImmediate);save();await tick();save();await tick();
   assert.equal(files.length,1);assert.equal(saves,1);
   assert.deepEqual(JSON.parse(files[0]),[{id:'a',status:'reg',players:{__map:[['u',1]]}},{id:'b',status:'running',type:'swiss',round:2,players:{__map:[['u',2]]}}]);
-  tournaments.get('a').players.set('v',2);save();
+  tournaments.get('a').players.set('v',2);save();await tick();
   assert.equal(files.length,2);assert.equal(saves,2);assert.equal(db.tSave,files[1]);
+  // tugagan turnir: belgisi o'zgarmasa tayyor matn, o'chishda (all) hammasi yangidan
+  tournaments.set('c',{id:'c',status:'finished',finishedAt:1,note:1,players:new Map()});save();await tick();tournaments.get('c').note=2;save();await tick();
+  assert.equal(JSON.parse(db.tSave)[2].note,1);save(true);assert.equal(JSON.parse(db.tSave)[2].note,2);assert.equal(JSON.parse(files.at(-1))[2].note,2);
+  tournaments.get('c').hiddenAt=5;tournaments.get('c').note=3;save();assert.equal(JSON.parse(db.tSave)[2].note,3);
 });
 test('actual async store snapshot cannot overwrite a newer synchronous snapshot', async () => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-perf-')), FILE=path.join(dir,'players.json');
