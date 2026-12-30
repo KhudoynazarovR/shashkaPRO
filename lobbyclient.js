@@ -1104,7 +1104,7 @@
         var hd = panel.querySelector("h2"); var row = hd && hd.parentNode;
         if (row && row.nextSibling) row.parentNode.insertBefore(td, row.nextSibling); else panel.insertBefore(td, panel.firstChild);
       }
-      var all = ((fromCache ? plCache.p : S.players) || []).filter(function (p) { return !p.adm || (S.me && S.me.adm) || window.SP_DGN; });   // 🐉 ochilmagan bot — faqat adminga
+      var all = ((fromCache ? plCache.p : S.players) || []).filter(function (p) { return String(p.uid) !== String(me) && (!p.adm || (S.me && S.me.adm) || window.SP_DGN); });   // 🐉 ochilmagan bot — faqat adminga; o'yinchining o'zi ro'yxatda ko'rinmaydi (boshqalarga ko'rinadi)
     var AVC = ['#3d6f9e', '#a35a34', '#6b58a6', '#427a45', '#8a6a2a', '#8d4b6b', '#2f7f7a'];   // rasmi yo‘q odamga: bosh harf, rangi ID dan
     function avh(uid, has, name, pr) { return '<div class="lbav' + (pr ? ' lbpr' : '') + '" style="overflow:hidden;cursor:pointer' + (has ? '' : ';background:' + AVC[(Number(String(uid).slice(-3)) || 0) % AVC.length]) + '" onclick="window.spUser&&spUser(\'' + String(uid).replace(/[^0-9A-Za-z_-]/g, '') + '\')">' + (has ? '<img src="/api/av/' + encodeURIComponent(uid) + (/^bot/.test(String(uid)) ? '?botav=2' : '') + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : esc((Array.from(String(name || '?').trim())[0] || '?').toUpperCase())) + '</div>'; }
       var list = (fromCache ? all.slice() : displayPresence(all, Date.now())).sort(function (a, b) { return (b.uid === me ? 1 : 0) - (a.uid === me ? 1 : 0) || String(a.uid).localeCompare(String(b.uid)); });
