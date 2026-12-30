@@ -206,10 +206,10 @@
     '<p>⏸ Pauza bossangiz juftlanmaysiz, ochkolaringiz saqlanadi. «Qatnashish» bilan qaytasiz. 30 soniyada o‘yinga kirmasangiz — mag‘lubiyat va pauza.</p>' +
     '<p>🏁 Vaqt tugaganda ketayotgan o‘yinlar oxirigacha o‘ynaladi va hisoblanadi.</p>';
 
-  // viloyatlar va klublar jadvali (.taSc): kunduzi qora/oq, tunda oq/qora — o'qilishi oson bo'lsin
+  // viloyatlar va klublar jadvali (.taSr): kunduzi qora/oq, tunda oq/qora — o'qilishi oson bo'lsin
   var scCss = document.createElement('style'); scCss.textContent = '#taP[data-arena-theme=light]{--sc-i:#000;--sc-k:#23262f;--sc-c:#8a3d00;--sc-p:#0b3aa8;--sc-l:#c4c8d4}#taP[data-arena-theme=dark]{--sc-i:#fff;--sc-k:#eef0f6;--sc-c:#ffd65c;--sc-p:#c3d4ff;--sc-l:#4a5165}' +
-    '#taP[data-arena-theme] .taScC h4{color:var(--sc-i)!important;font-weight:700}#taP[data-arena-theme=dark] .taScC{background:#10131b!important}#taP[data-arena-theme] .taSc{background:none!important}#taP .taSc{padding:8px 0;border-bottom:1px solid var(--sc-l);color:var(--sc-i)}#taP .taSc:last-child{border-bottom:0}#taP .taSc .a{display:flex;align-items:center;gap:8px}#taP .taSc .n{width:24px;flex:none;text-align:center;font-size:16px;font-weight:800}#taP .taSc .r{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16.5px;font-weight:800}' +
-    '#taP .taSc .k{flex:none;font-size:13.5px;font-weight:700;color:var(--sc-k)!important;opacity:1}#taP .taSc .o{min-width:42px;text-align:right;font-size:21px;font-weight:900;line-height:1.1;color:var(--sc-c)!important}#taP .taSc .z{display:flex;gap:8px;margin:3px 0 0 32px;font-size:14.5px;font-weight:600;line-height:1.35;color:var(--sc-i)!important}#taP .taSc .z>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#taP .taSc .z b{font-weight:800;color:inherit}#taP .taSc .p{flex:none;font-weight:800;color:var(--sc-p)!important}#taP .taSc .z .g{color:var(--sc-c)!important}';
+    '#taP[data-arena-theme] .taScC h4{color:var(--sc-i)!important;font-weight:700}#taP[data-arena-theme=dark] .taScC{background:#10131b!important}#taP[data-arena-theme] .taSr{background:none!important}#taP .taSr{padding:8px 0;border-bottom:1px solid var(--sc-l);color:var(--sc-i)}#taP .taSr:last-child{border-bottom:0}#taP .taSr .a{display:flex;align-items:center;gap:8px}#taP .taSr .n{width:24px;flex:none;text-align:center;font-size:16px;font-weight:800}#taP .taSr .r{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16.5px;font-weight:800}' +
+    '#taP .taSr .k{flex:none;font-size:13.5px;font-weight:700;color:var(--sc-k)!important;opacity:1}#taP .taSr .o{min-width:42px;text-align:right;font-size:21px;font-weight:900;line-height:1.1;color:var(--sc-c)!important}#taP .taSr .z{display:flex;gap:8px;margin:3px 0 0 32px;font-size:14.5px;font-weight:600;line-height:1.35;color:var(--sc-i)!important}#taP .taSr .z>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#taP .taSr .z b{font-weight:800;color:inherit}#taP .taSr .p{flex:none;font-weight:800;color:var(--sc-p)!important}#taP .taSr .z .g{color:var(--sc-c)!important}';
   document.head.appendChild(scCss);
   var ARENA_THEME_KEY='sp_arena_theme_v1';
   function arenaThemeRead(){try{return localStorage.getItem(ARENA_THEME_KEY)==='dark'?'dark':'light';}catch(e){return 'light';}}
@@ -433,7 +433,7 @@
         var bk = (c.top || []).slice(0, 5).filter(function (x) { return (x.score || x.s || 0) > 0; }).map(function (x) { return x.score || x.s; }).join('+');
         var cc = ((t.pay || {}).grp || []).filter(function (x) { return (x.name || x.r) === c.name; })[0];
         var ln = bk + (cc ? ' <b class="g">· 🪙 ' + fmtN3(cc.amt) + '</b>' : ''), pw = c.rsum ? '<span class="p">⚔ ' + fmtN3(c.rsum) + '</span>' : '';
-        return '<div class="taSc"><div class="a"><span class="n">' + (md2[i] || (i + 1)) + '</span><b class="r">' + nm(c.name) + '</b><small class="k">' + (c.players || 0) + ' kishi</small><b class="o">' + (c.score || 0) + '</b></div>' +
+        return '<div class="taSr"><div class="a"><span class="n">' + (md2[i] || (i + 1)) + '</span><b class="r">' + nm(c.name) + '</b><small class="k">' + (c.players || 0) + ' kishi</small><b class="o">' + (c.score || 0) + '</b></div>' +
           (ln || pw ? '<div class="z"><span>' + ln + '</span>' + pw + '</div>' : '') + '</div>';
       }).join('') + '</div>';
     }
@@ -449,7 +449,7 @@
           (bst ? (brk ? ' · ' : '') + (isCap ? '👑 ' : '') + esc(String(bst.name || '').slice(0, 12)) + (bst.elo ? ' <b>' + bst.elo + '</b>' : '')
                : (r.cap ? (brk ? ' · ' : '') + '👑 ' + esc(String(r.cap.name || '').slice(0, 12)) : '')) +
           (rCoin ? ' <b class="g">· 🪙 ' + fmtN2(rCoin.amt) + '</b>' : ''), pow = r.rsum && !rCoin ? '<span class="p">⚔ ' + fmtN2(r.rsum) + '</span>' : '';
-        return '<div class="taReg taSc" data-reg="' + esc(r.r) + '"><div class="a"><span class="n">' + (md3[i] || (i + 1)) + '</span>' + bdg(r.k, r.c) +
+        return '<div class="taReg taSr" data-reg="' + esc(r.r) + '"><div class="a"><span class="n">' + (md3[i] || (i + 1)) + '</span>' + bdg(r.k, r.c) +
           '<span class="r">' + esc(r.r) + '</span><small class="k">' + r.n + ' kishi</small><b class="o">' + r.score + '</b></div>' +
           (lead || pow ? '<div class="z"><span>' + lead + '</span>' + pow + '</div>' : '') + '</div>';
       }).join('') + '</div>' + ch;

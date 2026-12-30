@@ -73,11 +73,12 @@ function fmtBots() {
   if (q) t += '\nDvigatel navbati: o‘rtacha ' + q.avg + ' ms, eng ko‘p ' + Math.round(q.max / 100) / 10 + ' s, 1.5 s dan uzoq: ' + q.slow + ' marta (hozir navbatda ' + q.queue + ')';
   return t;
 }
+function qotRep() { try { return require('./qotish.js').report(); } catch (e) { return ''; } }
 function fmtSnap(s) {
   return 'RAM jami: <b>' + MB(s.jami) + ' MB</b> / ' + LIMIT_MB + ' MB (' + Math.round(MB(s.jami) * 100 / LIMIT_MB) + '%)\n' +
     'Node: rss ' + MB(s.rss) + ' · heap ' + MB(s.heap) + ' · ext ' + MB(s.ext) + ' · ab ' + MB(s.ab) + ' MB' + (s.dv ? '\nDvigatel (KestoG): ' + MB(s.dv) + ' MB' : '') +
     '\nUlanishlar: ' + s.ws + (s.rooms ? ' · Xonalar: ' + s.rooms : '') +
-    '\n\n🗂 Keshlar:\n' + (s.c.length ? s.c.map(x => '• ' + x.n + ': ' + x.k + ' ta, ' + MB(x.b) + ' MB').join('\n') : '—') + fmtBots() + cpuRep();
+    '\n\n🗂 Keshlar:\n' + (s.c.length ? s.c.map(x => '• ' + x.n + ': ' + x.k + ' ta, ' + MB(x.b) + ' MB').join('\n') : '—') + fmtBots() + cpuRep() + qotRep();
 }
 const KB = { inline_keyboard: [[{ text: '🧹 Keshni tozalash', callback_data: 'mg:clr' }, { text: '🔄 Yangilash', callback_data: 'mg:st' }]] };
 async function cmd(msg, text) {
