@@ -18,7 +18,7 @@ function dayStr(t) { const d = tz(t); return DAYS[d.getUTCDay()] + ', ' + d.getU
 function tcCat(tc) { const m = /^([\d.]+)\+(\d+)/.exec(String(tc || '')); if (!m) return ''; const e = +m[1] * 60 + +m[2] * 40; return e < 180 ? 'Bullet' : e < 480 ? 'Blits' : 'Rapid'; }
 function tcTxt(tc) { const m = /^([\d.]+)\+(\d+)$/.exec(String(tc || '')); if (!m) return String(tc || ''); const b = +m[1]; const bs = b === 0.25 ? '¼' : b === 0.5 ? '½' : b === 0.75 ? '¾' : b === 1.5 ? '1½' : String(b); return bs + '+' + m[2]; }
 const MIXN = { mm: '🧠 Xotira', sh: '⚫ Shashka', ug: '🏁 Ugolki', chess: '♟ Shaxmat', go: '⚪ Go', gomoku: '⭕ Gomoku', pod: '🔄 Poddavki' };
-function kindTxt(t) { return t.pair ? '2×2 ' + (t.type === 'arena' ? 'Arena' : 'Swiss') : t.mix ? 'Miks' : t.type === 'arena' ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'; }
+function kindTxt(t) { return t.pair ? '2×2 ' + (t.game === 'ug' ? 'Ugolki ' : '') + (t.type === 'arena' ? 'Arena' : 'Swiss') : t.mix ? 'Miks' : t.type === 'arena' ? 'Arena' : t.type === 'olympic' ? 'Olimpiya' : 'Shveytsar'; }
 function sharp() { try { return require('sharp'); } catch (e) { return null; } }
 async function png(svg) { const sh = sharp(); if (!sh) return null; try { return await sh(Buffer.from(svg)).png().toBuffer(); } catch (e) { console.log('[tposter] png', e.message); return null; } }
 async function tg(method, params) {
@@ -229,13 +229,13 @@ function resSvg(t, st, regs, pay) {
   return s + '</svg>';
 }
 // ---------- e'lon
-function joinKb(t) { return { inline_keyboard: [[{ text: '▶️ Turnirga qo‘shilish', url: APP() + '?startapp=' + (t.pair ? 'pt_' : t.cal ? 'cal_' : 'lbt_') + (t.cal || t.id) }]] }; }
+function joinKb(t) { return { inline_keyboard: [[{ text: '▶️ Turnirga qo‘shilish', url: APP() + '?startapp=' + (t.cal ? 'cal_' : t.pair ? 'pt_' : 'lbt_') + (t.cal || t.id) }]] }; }
 // 👥 juftliklar turniri matni: guruh e'loni va a'zolarga taklif uchun bir xil
 function pairCap(t) {
   const live = t.status === 'running', L = ['👥 <b>' + h(t.name) + '</b>', live ? 'Turnir boshlandi, hali qo‘shilish mumkin!' : 'Juftliklar turniriga taklif!', ''];
   if (live && t.endAt) L.push('⌛ Tugashiga: <b>' + Math.max(1, Math.round((t.endAt - Date.now()) / 60000)) + ' daqiqa</b>');
   else if (!live) L.push('🕒 Boshlanish: <b>' + dayStr(t.startAt) + ', ' + hm(t.startAt) + '</b> (Toshkent)');
-  L.push('⏱ Vaqt nazorati: <b>' + h(t.tc) + '</b>', '🎯 ' + (t.type === 'arena' ? 'Arena, ' + t.durationMin + ' daqiqa' : 'Swiss, ' + t.rounds + ' tur'));
+  L.push('⏱ Vaqt nazorati: <b>' + h(t.tc) + '</b>', '🎯 ' + (t.game === 'ug' ? 'Ugolki, ' : '') + (t.type === 'arena' ? 'Arena, ' + t.durationMin + ' daqiqa' : 'Swiss, ' + t.rounds + ' tur'));
   if (t.prize > 0) L.push('💰 Sovrin: <b>' + fmt(t.prize) + ' tanga</b>, ' + t.places + ' ta o‘ringa');
   return L.concat('', 'Ikki kishi bir jamoa. Sherigingiz bo‘lmasa, stol oching: sherik topiladi.').join('\n');
 }

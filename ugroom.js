@@ -17,7 +17,7 @@ function who(m) {
 }
 function clocks(r) {   // qolgan vaqt (ms), yurayotgan tomonning soati hozirgacha hisoblanadi
   if (!r.tc || !r.S) return null;
-  const c = r.clk.slice(); if (r.status === 'play' && r.runAt) c[r.S.turn - 1] -= Date.now() - r.runAt;
+  const c = r.clk.slice(); if (r.status === 'play' && r.runAt && !r.hold) c[r.S.turn - 1] -= Date.now() - r.runAt;
   return c.map(x => Math.max(0, Math.round(x)));
 }
 // 👁 tomoshabinlar ro'yxati: bir odam bir marta, o'yinchilarning o'zi kirmaydi
@@ -57,7 +57,7 @@ function arenaFirst(r) {
   if (r.firstT.unref) r.firstT.unref();
 }
 function arm(r) {
-  clearTimeout(r.tmr); if (!r.tc || r.status !== 'play') return;
+  clearTimeout(r.tmr); if (!r.tc || r.status !== 'play' || r.hold) return;
   const s = r.S.turn, left = r.clk[s - 1];
   r.tmr = setTimeout(() => { if (r.status === 'play' && r.S.turn === s) { r.clk[s - 1] = 0; end(r, s === 1 ? 2 : 1, 'time'); } }, Math.max(0, left) + 250);
 }
@@ -112,6 +112,7 @@ function handle(c, m) {
     let st = null; try { st = require('./store.js'); } catch (e) {}
     if (st && st.isReady && !st.isReady()) return send(c.ws, { type: 'ugErr', msg: 'Server yangilanmoqda — o‘yin bir necha soniyada qaytadi', retry: 1 }), true;   // baza yuklanguncha kutadi
     const k0 = String(m.code || '').toUpperCase();
+    const pl = st && st.db && st.db.ugLive && st.db.ugLive[k0]; if (pl && (pl.pr || pl.pw) && Date.now() - (pl.at || 0) < 30 * 60e3) return send(c.ws, { type: 'ugErr', msg: 'Server yangilanmoqda — o‘yin bir necha soniyada qaytadi', retry: 1 }), true;   // juftlik turniri doskasini pairtour.js tiklaydi
     r = restoreLive(k0) || revive(k0);   // 🔄 yangilanishdan oldingi o'yin, yoki 📣 guruh kartasi (server qayta yongan bo'lsa ham)
   }
   if (!r) return send(c.ws, { type: 'ugErr', msg: 'O‘yin topilmadi yoki tugagan' }), true;
@@ -125,6 +126,7 @@ function handle(c, m) {
     }
     if (p.ws && p.ws !== c.ws && p.cid !== c.id) { send(p.ws, { type: 'ugErr', msg: 'O‘yin boshqa oynada ochildi' }); byConn.delete(p.cid); }   // eski oyna jim qolib, eskirgan doskani ko‘rsatmasin
     p.ws = c.ws; p.cid = c.id; p.offAt = 0; p.j = true; byConn.set(c.id, r.code);
+    if (r.hold) { r.hold = false; r.runAt = Date.now(); arm(r); }   // server yangilangach soat birinchi qaytgan o'yinchi bilan yuradi
     if (r.status === 'play' && r.S && r.S.ply === 0 && r.p.length === 2 && r.p.every(x => x.ws)) { r.runAt = Date.now(); r.at = Date.now(); arm(r); }   // soat ikkala o‘yinchi kirgandan keyin boshlanadi (xona oldindan ochilgan bo‘lsa)
     if (r.p.length === 2 && r.status === 'wait' && (!(r.onEnd || r.inline) || r.p.every(x => x.ws))) begin(r);   // turnir / guruh kartasi — ikkalasi ham kirganda
     else if (r.inline && r.status === 'wait' && r.p.length === 2 && !r.p[0].ws) { pingHost(r); card(r); }
@@ -201,7 +203,7 @@ function onClose(c) {
 setInterval(() => {
   const now = Date.now();
   for (const [k, r] of rooms) {
-    if (r.status === 'play') { const off = r.p.find(x => !x.ws && x.offAt && now - x.offAt > (r.arena ? 30e3 : 60e3)); if (off) end(r, off.side === 1 ? 2 : 1, 'left'); }
+    if (r.status === 'play') { const off = r.p.find(x => !x.ws && x.offAt && now - x.offAt > (r.arena ? 30e3 : 60e3)); if (off && r.hold) end(r, 0, 'noshow'); else if (off) end(r, off.side === 1 ? 2 : 1, 'left'); }
     if (r.status === 'play' && !r.onEnd && !r.p.some(x => x.ws || x.offAt) && now - r.at > 90e3) end(r, 0, 'noshow');   // hech kim kirmagan eskirgan xona hech kimni band qilib turmasin
     if (r.inline && r.status === 'wait' && r.p.length === 2 && !r.p[1].ws && r.p[1].offAt && now - r.p[1].offAt > 180e3) { r.p.pop(); clearTimeout(r.stmr); r.pinged = 0; card(r); push(r); }
     const on = r.p.some(x => x.ws);
@@ -210,14 +212,15 @@ setInterval(() => {
 }, 1000).unref();
 // 🔀 Miks turnir: ikkala o'rin oldindan band (a — birinchi yuradi), natija onEnd(res 1|2|0, {why, plies, noshow, noshowBoth}) bilan qaytadi.
 // noshowMs ichida o'yin boshlanmasa: kirgan yutadi, hech kim kirmasa — ikkalasi ham kelmadi.
-function createPair(a, b, tcK, onEnd, noshowMs, g, waitForBoth) {
+// fixCode — juftlik turniri (pairug.js): kod oldindan ma'lum, o'yin server yangilanganda ham saqlanadi
+function createPair(a, b, tcK, onEnd, noshowMs, g, waitForBoth, fixCode) {
   const tm = /^(\d{1,2}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(String(tcK));
   if (tm && +tm[1] >= 0.25 && +tm[1] <= 60 && +tm[2] <= 30) {
     tcK = String(tcK);
     if (!TCS[tcK]) TCS[tcK] = [+tm[1] * 60, +tm[2]];
   } else tcK = TCS[tcK] ? String(tcK) : '3+2';
-  let k = code(); while (rooms.has(k)) k = code();
-  const r = { code: k, tcK, tc: TCS[tcK][0], inc: TCS[tcK][1], p: [{ uid: String(a.uid), name: a.name, ws: null, offAt: 0 }, { uid: String(b.uid), name: b.name, ws: null, offAt: 0 }], status: 'wait', at: Date.now(), S: null, fixed: true, arena: noshowMs === 15000, onEnd };
+  let k = fixCode || code(); while (!fixCode && rooms.has(k)) k = code();
+  const r = { code: k, tcK, tc: TCS[tcK][0], inc: TCS[tcK][1], pair: !!fixCode, p: [{ uid: String(a.uid), name: a.name, ws: null, offAt: 0 }, { uid: String(b.uid), name: b.name, ws: null, offAt: 0 }], status: 'wait', at: Date.now(), S: null, fixed: true, arena: noshowMs === 15000, onEnd };
   if (g) r.g = g;
   r.nsT = setTimeout(() => {   // ⏱ 30 s: kirmagan — texnik mag'lubiyat (ikkalasi ham kirmasa — ikkalasiga ham)
     if (r.reported || r.status === 'over') return;
@@ -225,7 +228,7 @@ function createPair(a, b, tcK, onEnd, noshowMs, g, waitForBoth) {
     if (j[0] && j[1]) return;
     if (!r.S) begin(r);
     r.reported = 1; clearTimeout(r.tmr); r.status = 'over'; r.at = Date.now();
-    const res = j[0] ? 1 : j[1] ? 2 : 0;
+    const res = j[0] ? 1 : j[1] ? 2 : 0; clearTimeout(r.firstT);
     if (r.S && !r.S.over) { r.S.over = true; r.S.res = res; r.S.why = 'noshow'; }
     try { onEnd(res, { why: 'noshow', plies: 0, noshow: true, noshowBoth: !j[0] && !j[1] }); } catch (e) { console.log('[mix]', e.message); }
     push(r);
@@ -261,16 +264,27 @@ function revive(codeX) {
 function snapLive() {
   const out = {}, now = Date.now();
   for (const [k, r] of rooms) {
-    if (r.status !== 'play' || r.onEnd || !r.S || r.S.over) continue;
+    if (r.pair && r.status === 'wait') { out[k] = { pw: 1, tcK: r.tcK, p: r.p.map(x => ({ uid: String(x.uid), name: String(x.name || '') })), at: now }; continue; }
+    if (r.status !== 'play' || (r.onEnd && !r.pair) || !r.S || r.S.over) continue;
     out[k] = { tcK: r.tcK, tc: r.tc, inc: r.inc, p: r.p.map(x => ({ uid: String(x.uid), name: String(x.name || ''), side: x.side || 0 })), S: r.S, clk: clocks(r) || [0, 0],
-      games: r.games || 1, chat: (r.chat || []).slice(-30), chatN: r.chatN || 0, inline: !!r.inline, imid: r.imid || '', link: r.link || '', img: r.img || '', g: r.g || '', at: now };
+      games: r.games || 1, chat: (r.chat || []).slice(-30), chatN: r.chatN || 0, inline: !!r.inline, imid: r.imid || '', link: r.link || '', img: r.img || '', g: r.g || '', pr: r.pair ? 1 : 0, at: now };
   }
   return out;
 }
-function restoreLive(codeX) {
+function restorePair(codeX, onEnd) {   // juftlik turnirining doskasi: natija turnirga qaytadi, soat o'yinchi kirguncha turadi
+  let d = null; try { d = require('./store.js').db; } catch (e) {}
+  const o = d && d.ugLive && d.ugLive[codeX]; if (!o || Date.now() - (o.at || 0) > 30 * 60e3) return null;
+  if (o.pw) { delete d.ugLive[codeX]; return createPair(o.p[0], o.p[1], o.tcK, onEnd, 120000, 'ug', true, codeX); }
+  if (!o.pr) return null;
+  const r = restoreLive(codeX, true); if (!r) return null;
+  r.onEnd = onEnd; r.pair = true; r.hold = true; clearTimeout(r.tmr); return r;
+}
+// o'yin holati turnir sahifasidagi kichik doska uchun
+function liveView(r) { const S = r.S; return { bd: S ? S.b.join('') : U.start().b.join(''), clk: r.S ? clocks(r) : [r.tc * 1000, r.tc * 1000], turn: S ? S.turn : 1, run: r.status === 'play' && !r.hold, last: S && S.last ? [S.last[0], S.last[S.last.length - 1]] : null }; }
+function restoreLive(codeX, pairOk) {
   let d = null; try { d = require('./store.js').db; } catch (e) {}
   const L = d && d.ugLive, o = L && L[codeX];
-  if (!o || !o.S || !Array.isArray(o.p) || o.p.length !== 2 || Date.now() - (o.at || 0) > 30 * 60e3) return null;
+  if (!o || o.pw || (o.pr && !pairOk) || !o.S || !Array.isArray(o.p) || o.p.length !== 2 || Date.now() - (o.at || 0) > 30 * 60e3) return null;
   delete L[codeX];
   const now = Date.now();
   const r = { code: codeX, tcK: o.tcK, tc: o.tc || 0, inc: o.inc || 0, p: o.p.map(x => ({ uid: String(x.uid), name: String(x.name || 'O‘yinchi').slice(0, 20), side: x.side, ws: null, offAt: now + 60e3 })),   // qaytish uchun 2 daqiqa
@@ -318,4 +332,4 @@ function pingFriend(r) {
   if (!/^\d+$/.test(String(f.uid))) return;
   try { TG('sendMessage', { chat_id: f.uid, parse_mode: 'HTML', text: '🏁 Ugolki' + ': <b>' + esc(r.p[0].name) + '</b> o‘yinga kirdi va sizni kutyapti!', reply_markup: { inline_keyboard: [[{ text: '▶ O‘yinga kirish', url: r.link || ('https://t.me/DraughtsPRObot/play?startapp=' + 'ug_' + r.code) }]] } }); } catch (e) {}
 }
-module.exports = { handle, onClose, rooms, createPair, remember, forget, GN };
+module.exports = { snapLive, restorePair, liveView, endPair: end, handle, onClose, rooms, createPair, remember, forget, GN };

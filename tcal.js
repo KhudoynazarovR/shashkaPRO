@@ -27,11 +27,12 @@
     });
     try {
       (window.spPairCards ? window.spPairCards() : []).forEach(function (t) {
+        if (t.rec) made[t.rec + ':' + (t.firstAt || t.startAt)] = 1;
         if (t.status !== 'reg' || !(t.startAt > now)) return;
-        L.push({ k: 'p', id: String(t.id), n: clean(t.name), at: t.startAt, tc: t.tc, g: 'Juftlik 2×2', p: t.prize || 0, mine: (t.teams || []).some(function (p) { return !p.out && (p.players || []).some(function (x) { return String(x.uid) === ME; }); }) });
+        L.push({ k: 'p', id: String(t.id), n: clean(t.name), at: t.startAt, tc: t.tc, g: t.game === 'ug' ? 'Juftlik, Ugolki' : 'Juftlik 2×2', p: t.prize || 0, mine: (t.teams || []).some(function (p) { return !p.out && (p.players || []).some(function (x) { return String(x.uid) === ME; }); }) });
       });
     } catch (e) {}
-    REC.forEach(function (r) { if (r.at > now && !made[r.r + ':' + r.at]) L.push({ k: 'r', id: r.r, n: clean(r.n), at: r.at, tc: r.tc, g: kind(r.g), gk: r.g, p: r.p || 0, w: r.w, c: r.c, mine: !!r.me, fr: r.fr, u: r.u, f: r.f, pl: r.pl, sk: r.sk }); });
+    REC.forEach(function (r) { if (r.at > now && !made[r.r + ':' + r.at]) L.push({ k: 'r', id: r.r, n: clean(r.n), at: r.at, tc: r.tc, g: r.pr ? (r.gm ? 'Juftlik, Ugolki' : 'Juftlik 2×2') : kind(r.g), gk: r.pr ? 'pair' : r.g, pr: r.pr, p: r.p || 0, w: r.w, c: r.c, mine: !!r.me, fr: r.fr, u: r.u, f: r.f, pl: r.pl, sk: r.sk }); });
     return L.sort(function (a, b) { return a.at - b.at; });
   }
   function left(at) {
@@ -84,6 +85,7 @@
   function shares(e) {
     var pc = function (P, L) { return L.map(function (x) { return num(Math.floor(P * x / 100)); }).join(' · '); }, G = Math.floor(e.p * .6);
     if (e.f) return (e.f === 1 ? 'Viloyat ' : 'Klub ') + '<b>' + pc(G, [60, 25, 15]) + '</b><br>O‘yinchi <b>' + pc(e.p - G, [50, 30, 20]) + '</b>';
+    if (e.pr) return '<b>' + pc(e.p / 2, e.pl === 1 ? [100] : e.pl === 2 ? [60, 40] : PZT[e.pl] || PZT[3]) + '</b> har biriga';
     return '<b>' + pc(e.p, PZT[e.pl || 3] || PZT[3]) + '</b> tanga';
   }
   function cap(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
@@ -96,8 +98,8 @@
     var rb = function (v, a, t) { return '<button type="button" class="rm' + (m === v ? ' on' : '') + '" data-tc="rem" data-v="' + v + '" aria-pressed="' + (m === v) + '"><b>' + a + '</b><small>' + t + '</small></button>'; };
     var h = '<div class="hd"><div><b>' + esc(e.n) + '</b><small>' + cap(dayTxt(e.at)) + ' ' + d.t + (e.tc && e.gk !== 'mix' ? ' · ' + esc(e.tc) : '') + ' · ' + e.g + (e.u ? ' · ' + e.u + ' daq' : '') + '</small></div><button type="button" class="ib" data-tc="share" aria-label="Ulashish">' + I('s') + '</button><button type="button" class="ib" data-tc="x" aria-label="Yopish">' + I('x') + '</button></div>';
     if (e.sk) h += '<div class="nt">Bu kun o‘tkazib yuborilgan, turnir bo‘lmaydi.</div>';
-    else if (BELL && e.mine) h += '<button type="button" class="qq sg on" data-tc="sign">Yozildingiz</button><div class="nt">Ro‘yxat ' + uz(e.at - 3600e3).t + ' da ochilganda sizni o‘zimiz yozamiz' + (FEE ? ', ' + FEE + ' tanga o‘shanda olinadi' : '') + '. Bekor qilish uchun qayta bosing.</div>';
-    else if (BELL) h += '<button type="button" class="qq sg" data-tc="sign">Qatnashaman' + (FEE ? ' · ' + FEE + ' tanga' : '') + '</button><div class="rs2">' + rb('o', 'Ro‘yxat ochilganda', uz(e.at - 3600e3).t + ' da') + rb('15', '15 daqiqa oldin', uz(e.at - 9e5).t + ' da') + '</div><div class="nt">' + (m ? (e.w === 7 ? 'Bot har kuni shu vaqtda yozadi. ' : 'Bot har safar shu vaqtda yozadi. ') + 'O‘chirish uchun qayta bosing.' : 'Yoki faqat eslatma: bot qachon yozsin?') + '</div>';
+    else if (BELL && e.mine) h += '<button type="button" class="qq sg on" data-tc="sign">Yozildingiz</button><div class="nt">Ro‘yxat ' + uz(e.at - 3600e3).t + ' da ochilganda ' + (e.pr ? 'sizni sherik kutayotganlar qatoriga qo‘shamiz' : 'sizni o‘zimiz yozamiz') + (FEE && !e.pr ? ', ' + FEE + ' tanga o‘shanda olinadi' : '') + '. Bekor qilish uchun qayta bosing.</div>';
+    else if (BELL) h += '<button type="button" class="qq sg" data-tc="sign">Qatnashaman' + (FEE && !e.pr ? ' · ' + FEE + ' tanga' : '') + '</button><div class="rs2">' + rb('o', 'Ro‘yxat ochilganda', uz(e.at - 3600e3).t + ' da') + rb('15', '15 daqiqa oldin', uz(e.at - 9e5).t + ' da') + '</div><div class="nt">' + (m ? (e.w === 7 ? 'Bot har kuni shu vaqtda yozadi. ' : 'Bot har safar shu vaqtda yozadi. ') + 'O‘chirish uchun qayta bosing.' : 'Yoki faqat eslatma: bot qachon yozsin?') + '</div>';
     else h += '<div class="nt">Ro‘yxat ' + uz(e.at - 3600e3).t + ' da ochiladi.</div>';
     var w = WHO[e.key], ok = w && w.reg;
     if (e.f === 1 && w && !e.sk) h += ln('Viloyat', ok ? '<b>' + esc(w.reg) + ' ' + w.rn + ' / 5</b>' : 'Profilda viloyatingizni tanlang', ok ? '<button type="button" class="qq gr" data-tc="call">Chaqirish</button>' : '');

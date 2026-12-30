@@ -1542,6 +1542,22 @@ function createLobby({ send, clients, roomsApi }) {
     L.push(r); require('./store').save();
     return Object.assign({ daysTxt: days.map(x => DN[x]).join(', '), time: String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') }, r);
   }
+  // 👥 doimiy juftlik turniri (pairview.js formasi): shartlar bir martalik turnirniki bilan bir xil tekshiriladi
+  function recPair(uid, m) {
+    const days = [...new Set((Array.isArray(m.recDays) ? m.recDays : []).map(Number).filter(d => d >= 0 && d <= 6))].sort(), h = /^(\d{1,2}):(\d{2})$/.exec(String(m.time || ''));
+    if (!days.length) throw Error('Kamida bitta kunni tanlang');
+    if (!h || +h[1] > 23 || +h[2] > 59) throw Error('Boshlanish soatini tanlang');
+    const L = recList(); if (L.length >= 20) throw Error('Doimiy turnirlar ko‘p (20)');
+    const t = pairSvc.build(Object.assign({}, m, { startAt: Date.now() + 3600e3, delayMinutes: null }));
+    L.push({ id: hex(3), pair: true, name: t.name.slice(0, 50), days, hh: +h[1], mm: +h[2], tpl: { kind: t.type, game: t.game, tc: t.tc, rounds: t.rounds, duration: t.durationMin, pos: t.pos, prize: t.prize, places: t.places, berserk: t.berserk, fire: t.fire }, n: 0, made: {}, pause: false, skip: '', by: String(uid), at: Date.now() });
+    require('./store').save();
+  }
+  function recPairMake(r, startAt, dk) {
+    const id = pairSvc.create(Object.assign({}, r.tpl, { name: r.name + ' #' + r.n, startAt }), r.id);
+    try { cal.notify(pairSvc.brief(id), 'o', cal.joinAll(pairSvc.brief(id), dk, u => pairSvc.seat(id, u))); } catch (e) { console.log('[kalendar] eslatma xato:', e.message); }
+    try { const p = pairSvc.promo(id); require('./tposter.js').announce(p).then(() => { Object.assign(p.annSentTo, p.annGrp); p.saved(); }).catch(() => {}); } catch (e) {}
+    return id;
+  }
   function recTick() {
     const L = recList(); if (!L.length) return;
     const now = Date.now(); let ch = false;
@@ -1552,16 +1568,16 @@ function createLobby({ send, clients, roomsApi }) {
         if (!r.days.includes(day.getUTCDay())) continue;
         const startAt = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), r.hh - 5, r.mm, 0);
         if (startAt <= now + 2 * 60000 || startAt - now > REC_LEAD_H * 3600e3) continue;
-        if (r.made[dk] || require('./reccal').skipped(r, dk)) continue;
+        if (r.made[dk] || require('./reccal').skipped(r, dk) || (r.pair && !pairSvc)) continue;
         r.made[dk] = 'x'; r.n = (r.n || 0) + 1; ch = true;
         const m = Object.assign({}, r.tpl, { name: (r.name + ' #' + r.n).slice(0, 30), startAt, _prize: r.tpl.prize || 0, _paid: 0, _rec: r.id, announce: r.tpl.announce !== false });
-        const t = makeT({ uid: 'sys', name: 'ShashkaPRO' }, m, true);
+        let t; if (r.pair) { try { t = { id: recPairMake(r, startAt, dk), name: r.name }; } catch (e) { t = e.message; } } else t = makeT({ uid: 'sys', name: 'ShashkaPRO' }, m, true);
         if (typeof t === 'string') {
           console.log('[doimiy] yaratilmadi:', r.name, t); r.n--; delete r.made[dk];
           if (r.errAt !== dk) { r.errAt = dk; ch = true; for (const a of (process.env.ADMIN_IDS || '').split(',').map(z => z.trim()).filter(Boolean)) tgCall('sendMessage', { chat_id: Number(a), text: '⚠️ Doimiy turnir yaratilmadi: ' + r.name + ' (' + dk + ')\nSabab: ' + t }).catch(() => {}); }
           continue;
         }
-        r.made[dk] = t.id;
+        r.made[dk] = t.id; if (r.pair) { console.log('[doimiy] juftlik yaratildi:', t.name, dk); continue; }
         console.log('[doimiy] yaratildi:', t.name, dk);
         if (t.announce) { try { require('./tposter.js').announce(t); } catch (e) {} }
         try { cal.notify(t, 'o', cal.joinAll(t, dk, u => calJoin(t, u))); } catch (e) { console.log('[kalendar] eslatma xato:', e.message); }
@@ -1578,7 +1594,7 @@ function createLobby({ send, clients, roomsApi }) {
     return recList().map(r => {
       let next = 0;
       for (let k = 0; k <= 7 && !next; k++) { const day = new Date(now + 5 * 3600e3 + k * 86400e3); if (!r.days.includes(day.getUTCDay())) continue; const s0 = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), r.hh - 5, r.mm, 0); if (s0 > now) next = s0; }
-      return { id: r.id, name: r.name, days: r.days, hh: r.hh, mm: r.mm, n: r.n || 0, pause: !!r.pause, skip: next && require('./reccal').skipped(r, new Date(next + 5 * 3600e3).toISOString().slice(0, 10)) ? new Date(next + 5 * 3600e3).toISOString().slice(0, 10) : '', next, tc: r.tpl.tc, kind: r.tpl.kind, prize: r.tpl.prize || 0, flag: !!r.tpl.flag };
+      return { id: r.id, name: r.name, days: r.days, hh: r.hh, mm: r.mm, n: r.n || 0, pause: !!r.pause, skip: next && require('./reccal').skipped(r, new Date(next + 5 * 3600e3).toISOString().slice(0, 10)) ? new Date(next + 5 * 3600e3).toISOString().slice(0, 10) : '', next, tc: r.tpl.tc, kind: r.tpl.kind, prize: r.tpl.prize || 0, flag: !!r.tpl.flag, pair: !!r.pair, game: r.tpl.game || 'sh' };
     });
   }
   function finishT(t) {
@@ -2419,6 +2435,10 @@ function createLobby({ send, clients, roomsApi }) {
         if (['lbPairGroups','lbPairPodium','lbPairAnnounce','lbPairInviteAll'].includes(m.type)) {   // 📣 e'lon, a'zolarga taklif va shohsupa rasmi (faqat admin)
           if (!economy.isAdmin(uid)) return reply({error:'Faqat admin'}),true;
           pairPodium(m,reply); return true;
+        }
+        if (m.type === 'lbPairRec') {   // 🔁 doimiy juftlik turniri (faqat admin)
+          if (!economy.isAdmin(uid)) return reply({error:'Faqat admin'}),true;
+          recPair(uid,m); recTick(); push(); send(c.ws,{type:'lbRec',list:recPub()}); send(c.ws,calView(c)); return reply({}),true;
         }
         const id=pairSvc.action(String(uid),economy.isAdmin(uid),m);
         if (['lbPairDetail','lbPairChat','lbPairChatDel','lbPairRemind'].includes(m.type)) return reply({tid:m.tid,detail:id}),true;
@@ -3731,6 +3751,7 @@ function createLobby({ send, clients, roomsApi }) {
   const pushUid = (uid, msg) => { const cs = connsOf(String(uid)).filter(c => !c.lb.inRoom); cs.forEach(c => send(c.ws, msg)); return cs.length; };   // 📲 ilova ichidagi xabar (masalan: guruh kartasidagi o'yinga do'st qo'shildi)
   // Admin-created free pilot. Set PAIR_TOURNAMENTS=0 to disable.
   pairSvc = process.env.PAIR_TOURNAMENTS!=='0' ? require('./pairtour').createService({store:require('./store'),rooms:roomsApi,notify:toast,go:(uid,m)=>sendUid(uid,{type:'lbGo',reason:'tournament',...m}),changed:push,opening:pickOpening,idle:forfeitIdle,
+    ugRooms:require('./pairug').create({onFinish:room=>pairSvc&&pairSvc.onFinish(room)}),soon:t=>{ if(t.rec)try{cal.notify(pairSvc.brief(t.id,true),'15');}catch(e){} },
     eligible:uid=>!guests.isGuest(uid)&&!/^bot(_|$)/.test(uid)&&Object.hasOwn(require('./store').users(),uid)&&!economy.isHidden(uid)&&!require('./mod.js').playText(uid),
     blocked:(a,b)=>(require('./store').users()[a]?.blocked||[]).includes(b),
     available:uid=>!require('./mod.js').playText(uid)&&!queue.has(uid)&&!tblOf(uid)&&!_liveRoomOf(uid)&&![...roomsApi.rooms.values()].some(r=>!r.finished&&[String(r.white?.uid),String(r.black?.uid)].includes(uid))&&![...tournaments.values()].some(t=>['reg','running'].includes(t.status)&&t.players.has(uid)),
