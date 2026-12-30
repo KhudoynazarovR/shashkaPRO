@@ -571,19 +571,32 @@ function createLobby({ send, clients, roomsApi }) {
   let lastTournamentFile = null;
   let archiveEpoch=Date.now();
 
-  function saveTournaments() {
+  // Tugagan turnir matni eslab qolinadi: ilgari har 5 soniyada hamma eski turnir qayta yozilardi (server qotardi).
+  // Yangi tugagani (15 daqiqa) doim, eskisi — belgilari o'zgarsa yoki 2–4 daqiqada bir qayta yasaladi; server o'chayotganda hammasi.
+  const tText = new WeakMap(); let tSaving = false, tGen = 0;
+  const tStr = t => JSON.stringify(t, (k, v) => k === 'timer' ? undefined : _rep(k, v));
+  function tCached(t, all) {
+    const now = Date.now();
+    if (t.status !== 'finished' || now - (t.finishedAt || now) < 900000) return tStr(t);
+    const ch = t.chat || [], k = [ch.length, ch.length ? ch[ch.length - 1].id : '', t.hiddenAt || 0, (t.payReg || []).length, (t.awards || []).length, t.pin ? 1 : 0, t.chatOff ? 1 : 0, t.name, t.players ? t.players.size : 0, Object.keys(t).length].join('|');
+    const c = tText.get(t); if (c && !all && c.k === k && now < c.till) return c.s;
+    const s = tStr(t); tText.set(t, { k, s, till: now + 120000 + Math.random() * 120000 }); return s;
+  }
+  function saveTournaments(all) {
     if (!tReady) return;
     try {
       const items = [];
       for (const t of tournaments.values()) {
         if (t.status !== 'reg' && t.status !== 'finished' && !(t.status==='running'&&(t.type==='arena'||(!t.mix&&(!t.type||t.type==='swiss'))))) continue;
-        /*TSAVE1*/ try { const s = JSON.stringify(t, (k,v)=>k==='timer'?undefined:_rep(k,v)); items.push(s === undefined ? 'null' : s); } catch (e) {}
+        /*TSAVE1*/ try { const s = tCached(t, all === true); items.push(s === undefined ? 'null' : s); } catch (e) {}
       }
       const _s = '[' + items.join(',') + ']';
       if (lastTournamentFile !== _s) {
-        fs.writeFileSync(T_FILE + '.tmp', _s);
-        fs.renameSync(T_FILE + '.tmp', T_FILE); /*TSAVE2*/
-        lastTournamentFile = _s;
+        if (all === true) { tGen++; fs.writeFileSync(T_FILE + '.tmp', _s); fs.renameSync(T_FILE + '.tmp', T_FILE); lastTournamentFile = _s; } /*TSAVE2*/
+        else if (!tSaving) {   // diskka yozish o'yinlarni to'xtatmasin
+          tSaving = true; const gen = tGen;   // o'chish paytidagi yangi nusxa ustiga eskisi tushmasin
+          fs.promises.writeFile(T_FILE + '.bg', _s).then(() => { if (gen === tGen) { fs.renameSync(T_FILE + '.bg', T_FILE); lastTournamentFile = _s; } }).then(null, e => console.log('[turnir] faylga yozish xato:', e.message)).finally(() => { tSaving = false; });
+        }
       }
       if (tReady) { try { const _st = require('./store'); if (_st.db.tSave !== _s) { _st.db.tSave = _s; _st.saveSection('tSave'); } } catch (e) { console.log('[turnir] bazaga saqlash xato:', e.message); } }
     } catch (e) { console.log('[turnir] saqlashda xato:', e.message); }
@@ -633,8 +646,8 @@ function createLobby({ send, clients, roomsApi }) {
     push();
   }
   setTimeout(tLoad, 0);
-  setInterval(saveTournaments, 5000);
-  require('./store').onShutdown(saveTournaments);
+  setInterval(() => saveTournaments(), 5000);
+  require('./store').onShutdown(() => { tSaving = true; saveTournaments(true); });
   const roomToBoard = new Map(); // roomId -> { t, b }
   const roomToSeries = new Map();
   const simuls = new Map();       // sid -> simul
