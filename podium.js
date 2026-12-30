@@ -9,6 +9,7 @@ function withTimeout(p, ms) { return Promise.race([p, new Promise(r => setTimeou
 async function avatar(uid) {
   if (!process.env.BOT_TOKEN || !uid) return null;
   try {
+    if (require('./mod.js').isAvBanned(uid)) return null;
     const ph = await withTimeout(fetch(api() + '/getUserProfilePhotos?user_id=' + encodeURIComponent(uid) + '&limit=1').then(r => r.json()), 4000);
     const sz = ph && ph.ok && ph.result.photos[0]; if (!sz || !sz.length) return null;
     const f = sz.find(x => x.width >= 160) || sz[sz.length - 1];
