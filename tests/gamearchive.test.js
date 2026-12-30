@@ -421,3 +421,15 @@ test('archive retries malformed Unicode in legacy journal without losing games o
     assert.equal(fs.readdirSync(dir).filter(x=>x.endsWith('.json')).length,0);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('100 katak alohida bo‘limda, jami sonlar bo‘limlar bo‘yicha', async () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-i100-'));
+  try {
+    const a=createArchive({users:()=>({}),isReady:()=>true},dir,{background:false}),now=Date.UTC(2026,11,30,12);
+    const g={...normal,at:now-1000},h={kind:'i100',id:'i100-x',w:'A',b:'B',wu:'7',bu:'8',win:'draw',why:'agreed',tc:'5+3',m:[[[31,26],[]],[[20,25],[]]]};
+    a.record({...g,id:'n1'});a.record({...g,id:'n2',at:now-864e5});a.record({...g,id:'b1',wu:'bot_a',bu:'bot_b'});a.record({...h,at:now-5});
+    const ids=async(s,u='7')=>(await a.list(s,u)).list.map(x=>x.id);
+    assert.deepEqual(await ids('i100'),['i100-x']);assert.deepEqual(await ids('all'),['b1','n1','n2']);assert.deepEqual(await ids('bots'),['b1']);assert.deepEqual(await ids('mine'),[]);assert.deepEqual(await ids('mine-games'),['i100-x']);
+    assert.deepEqual(await a.counts(now),{sh:[2,1],bots:[1,1],ug:[0,0],i100:[1,1]});
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
