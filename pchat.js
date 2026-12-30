@@ -634,6 +634,7 @@ function tgAvatar(uid) {
 }
 function http(req, res, url, h) {
   if (url.pathname === '/api/pchat/tgav') {
+    if (require('./mod.js').isAvBanned(url.searchParams.get('u'))) { h.send(res, 404, { error: 'Rasm yo‘q' }); return true; }   // rasm taqiqi: Telegram surati ham chiqmaydi
     tgAvatar(url.searchParams.get('u')).then(f => {
       if (!f) return h.send(res, 404, { error: 'Rasm yo‘q' });
       fs.readFile(f, (e, b) => { if (e) return h.send(res, 404, { error: 'Rasm yo‘q' }); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }); res.end(b); });

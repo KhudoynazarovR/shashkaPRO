@@ -1,6 +1,7 @@
 'use strict';
 // mod.js — moderatsiya: ⚠️ shikoyat, 💬 chat taqiqi, 🎮 o'yin taqiqi, so'kinish filtri.
 // Jazo zinapoyasi (har tur alohida sanaladi): 1-marta 1 kun, 2-marta 7 kun, 3-va keyingilari 30 kun.
+// 🖼 rasm taqiqi — zinapoyasiz: admin 1 oy yoki butunlay tanlaydi (days: 0 — butunlay); taqiqda chat va g'oliblar rasmida Telegram surati ham chiqmaydi.
 // 🎮 o'yin taqiqi — odamlar bilan o'yin, turnir, kubok, reytingli o'yinlar yopiladi (botlar va masalalar ochiq), chat ham yopiladi.
 const store = require('./store.js');
 const DAY = 86400000;
@@ -26,9 +27,11 @@ function playText(uid) {
   const s = active(uid, 'play'); if (!s) return '';
   return '🎮 Siz ' + dm(s.until) + ' gacha odamlar bilan o‘ynay olmaysiz (botlar va masalalar ochiq). Sabab: ' + (s.reason || '—');
 }
+const PERM = Date.UTC(2099, 0, 1);   // «butunlay»
 function isAvBanned(uid) { return !!active(uid, 'av'); }
 function avText(uid) {
   const s = active(uid, 'av'); if (!s) return '';
+  if (s.until >= PERM) return 'Rasm qo‘yish siz uchun butunlay yopilgan. Sabab: ' + (s.reason || '—');
   return 'Rasm qo‘yish ' + dm(s.until) + ' gacha yopiq. Sabab: ' + (s.reason || '—');
 }
 function clearAvatar(uid) {
@@ -37,25 +40,25 @@ function clearAvatar(uid) {
 }
 function info(uid) {
   const u = store.users()[String(uid)], o = {};
-  for (const k of ['chat', 'play', 'av']) { const s = u && u.sanc && u.sanc[k]; o[k] = { n: (s && s.n) || 0, until: s && s.until > Date.now() ? s.until : 0, reason: (s && s.reason) || '' }; }
+  for (const k of ['chat', 'play', 'av']) { const s = u && u.sanc && u.sanc[k]; o[k] = { n: (s && s.n) || 0, until: s && s.until > Date.now() ? s.until : 0, reason: (s && s.reason) || '', perm: !!(s && s.until >= PERM) }; }
   return o;
 }
 
 // ---------- jazo
-function punish(uid, kind, reason, by) {
+function punish(uid, kind, reason, by, avDays) {
   const u = store.users()[String(uid)]; if (!u || !KIND[kind]) return null;
   u.sanc = u.sanc || {}; const s = u.sanc[kind] = u.sanc[kind] || { n: 0, until: 0 };
   s.n = (s.n || 0) + 1;
-  const days = s.n === 1 ? 1 : s.n === 2 ? 7 : 30;
-  s.until = Date.now() + days * DAY; s.reason = String(reason || 'Qoidabuzarlik').slice(0, 80); s.by = String(by || ''); s.at = Date.now();
+  const days = kind === 'av' ? (avDays === 0 ? 0 : 30) : s.n === 1 ? 1 : s.n === 2 ? 7 : 30;
+  s.until = days ? Date.now() + days * DAY : PERM; s.reason = String(reason || 'Qoidabuzarlik').slice(0, 80); s.by = String(by || ''); s.at = Date.now();
   if (kind === 'av') delete u.avatar;
   store.save();
   tg('sendMessage', { chat_id: String(uid), text: (kind === 'av'
-    ? '🖼 Profil rasmingiz olib tashlandi va ' + days + ' kun (' + dm(s.until) + ' gacha) yangi rasm qo‘ya olmaysiz.'
+    ? '🖼 Profil rasmingiz olib tashlandi. ' + (days ? days + ' kun (' + dm(s.until) + ' gacha) yangi rasm qo‘ya olmaysiz.' : 'Endi rasm qo‘yish siz uchun butunlay yopiq.')
     : kind === 'play'
     ? '⛔ Sizga ' + days + ' kunlik o‘yin taqiqi qo‘yildi (' + dm(s.until) + ' gacha).\nOdamlar bilan o‘yin, turnir va kuboklar yopiq, chat ham yopiq. Botlar va masalalar ochiq.'
     : '🔇 Sizga ' + days + ' kunlik chat taqiqi qo‘yildi (' + dm(s.until) + ' gacha).') +
-    '\nSabab: ' + s.reason + '\n\nTakrorlansa muddat oshadi: 1 kun → 7 kun → 30 kun.' });
+    '\nSabab: ' + s.reason + (kind === 'av' ? '' : '\n\nTakrorlansa muddat oshadi: 1 kun → 7 kun → 30 kun.') });
   return { days, until: s.until, n: s.n };
 }
 function unpunish(uid, kind) {
@@ -176,7 +179,7 @@ function handle(req, res, p, h) {
       h.send(res, 200, { ok: true, removed, sanc: info(to) }); return;
     }
     if (j.act !== 'chat' && j.act !== 'play' && j.act !== 'av') { h.send(res, 400, { error: 'act' }); return; }
-    const pn = punish(to, j.act, String(j.reason || '').trim() || 'Admin qarori', me);
+    const pn = punish(to, j.act, String(j.reason || '').trim() || 'Admin qarori', me, j.act === 'av' && j.days === 0 ? 0 : 30);
     h.send(res, 200, { ok: true, days: pn.days, until: pn.until, sanc: info(to) });
   });
   return true;

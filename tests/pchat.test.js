@@ -14,7 +14,7 @@ fake('store.js', { db: {}, users: () => users, isPremium: u => u.premiumUntil > 
   save: () => saved.saves++, kvGet: async k => saved.kv[k] || null, kvSet: async (k, v) => { saved.kv[k] = v; return true; } });
 fake('economy.js', { isAdmin: id => String(id) === '1', isHidden: () => false });
 fake('guests.js', { isGuest: id => /^g/.test(String(id)) });
-fake('mod.js', { censor: t => t.replace(/ahmoq/gi, '*****'), isMuted: id => punished.includes(String(id)), punish: (u) => { punished.push(String(u)); return { days: 1 }; }, report: (...a) => reports.push(a) });
+fake('mod.js', { censor: t => t.replace(/ahmoq/gi, '*****'), isAvBanned: () => false, isMuted: id => punished.includes(String(id)), punish: (u) => { punished.push(String(u)); return { days: 1 }; }, report: (...a) => reports.push(a) });
 fake('gcard.js', { tg: () => Promise.resolve(null) });
 const pc = require('../pchat.js');
 

@@ -346,7 +346,7 @@ async function avBuf(uid, isBot) {   // ishtirokchi rasmi: profil rasmi → Tele
     const u = require('./store.js').users()[String(uid)] || {};
     const m = /^data:image\/(?:jpeg|png|webp);base64,(.+)$/.exec(isBot ? (u.avatar || '') : (require('./store.js').avOf(u) || ''));
     if (m) return Buffer.from(m[1], 'base64');
-    if (!isBot && /^\d+$/.test(String(uid))) {
+    if (!isBot && /^\d+$/.test(String(uid)) && !require('./mod.js').isAvBanned(uid)) {
       const p = await tg('getUserProfilePhotos', { user_id: Number(uid), limit: 1 }), ph = p && p.ok && p.result.photos[0];
       if (ph) { const f = await tg('getFile', { file_id: ph[ph.length - 1].file_id }); if (f && f.ok) { const r = await fetch('https://api.telegram.org/file/bot' + process.env.BOT_TOKEN + '/' + f.result.file_path); if (r.ok) return Buffer.from(await r.arrayBuffer()); } }
     }

@@ -424,13 +424,13 @@
           var w = document.createElement("div");
           w.style.cssText = "border:1px dashed #5a2a35;border-radius:16px;padding:10px;margin-bottom:8px;text-align:left";
           function dt(t) { var x = new Date(t); return ("0" + x.getDate()).slice(-2) + "." + ("0" + (x.getMonth() + 1)).slice(-2) + " " + ("0" + x.getHours()).slice(-2) + ":" + ("0" + x.getMinutes()).slice(-2); }
-          function line(k, ic, nm) { var z = (d.sanc && d.sanc[k]) || { n: 0, until: 0 }; return "<div style=\"font-size:13px;margin:3px 0\">" + ic + " " + nm + ": " + (z.until ? "<b style=\"color:#ff6b7f\">" + dt(z.until) + " gacha</b> (" + esc(z.reason) + ")" : "ochiq") + " · " + z.n + " marta</div>"; }
+          function line(k, ic, nm) { var z = (d.sanc && d.sanc[k]) || { n: 0, until: 0 }; return "<div style=\"font-size:13px;margin:3px 0\">" + ic + " " + nm + ": " + (z.until ? "<b style=\"color:#ff6b7f\">" + (z.perm ? "butunlay yopiq" : dt(z.until) + " gacha") + "</b> (" + esc(z.reason) + ")" : "ochiq") + " · " + z.n + " marta</div>"; }
           function act(a, lab, bg) { return "<button data-ma=\"" + a + "\" style=\"flex:1;border:0;border-radius:12px;padding:10px 4px;font-size:13px;color:#fff;background:" + bg + "\">" + lab + "</button>"; }
           function paint() {
             w.innerHTML = "<div style=\"font-size:13px;color:#ff9aa8;font-weight:700;margin-bottom:4px\">🛡 Admin</div>" + line("chat", "💬", "Chat") + line("play", "🎮", "O‘yin") + line("av", "🖼", "Rasm") +
               (d.cheat ? "<div style=\"font-size:13px;margin:3px 0\">🕵️ Dragon bilan moslik: <b style=\"color:" + (d.cheat.avg >= 80 ? "#ff6b7f" : "#7ee08a") + "\">" + d.cheat.avg + "%</b> (" + d.cheat.n + " ta g‘alaba tahlili)</div>" : "") +
               "<div style=\"display:flex;gap:6px;margin-top:8px\">" + act("chat", "💬 Chat ⛔", "#8a5a00") + act("play", "🎮 O‘yin ⛔", "#a3263a") + act("undo", "↩️ Bekor", "#3a3f6b") + (d.bhunt && d.bhunt.length ? act("bhunt", "🎖 Ovchi ⛔", "#6b4f00") : "") + "</div>" +
-              "<div style=\"display:flex;gap:6px;margin-top:6px\">" + act("avdel", "🖼 Rasmni o‘chirish", "#4b3a8f") + act("av", "🖼 Rasm ⛔", "#6b2a7a") + "</div>";
+              "<div style=\"display:flex;gap:6px;margin-top:6px\">" + act("avdel", "Rasmni o‘chirish", "#4b3a8f") + act("av1", "O‘chirib, 1 oy yopish", "#6b2a7a") + act("av0", "O‘chirib, butunlay yopish", "#a3263a") + "</div>";
             if (d.dgw !== undefined) w.innerHTML += "<div style=\"display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px\"><span style=\"flex:1\">🐉 Dragon kuzatuvi: <b style=\"color:" + (d.dgw ? "#7ee08a" : "#ff6b7f") + "\">" + (d.dgwAdm ? "admin — doim yoniq" : d.dgw ? "yoqiq" : "o‘chiq") + "</b></span>" +
               (d.dgwAdm ? "" : "<button data-dgw=\"1\" style=\"border:0;border-radius:12px;padding:9px 12px;font-size:13px;color:#fff;background:" + (d.dgw ? "#a3263a" : "#2e7d32") + "\">" + (d.dgw ? "O‘chirish" : "Yoqish") + "</button>") + "</div>";   // 🐉 tomoshabin tahlili shu odamga
             var _dgb = w.querySelector("[data-dgw]");
@@ -446,15 +446,19 @@
                 var a = b.getAttribute("data-ma"), reason = "";
                 if (a === "bhunt") { if (!confirm("“" + d.name + "” dan «Botlar ovchisi» nishoni olib tashlansinmi?")) return; }
                 else if (a === "avdel") { if (!confirm("“" + d.name + "” profil rasmi olib tashlansinmi?")) return; reason = "Nomaqbul rasm"; }
-                else if (a === "av") { reason = prompt("Sabab (rasm o‘chiriladi va yangi rasm qo‘yish yopiladi):", "Nomaqbul rasm"); if (reason === null) return; }
+                else if (a === "av1" || a === "av0") { reason = prompt("Rasm o‘chiriladi, yangi rasm qo‘yish " + (a === "av0" ? "butunlay" : "1 oyga") + " yopiladi. Sabab:", "Nomaqbul rasm"); if (reason === null) return; }
                 else if (a !== "undo") { reason = prompt("Sabab (masalan: so‘kinish, chiterlik):", a === "play" ? "Chiterlik" : "Haqorat / so‘kinish"); if (reason === null) return; }
                 else if (!confirm("“" + d.name + "” dan barcha faol jazolar olib tashlansinmi?")) return;
                 b.disabled = true;
-                fetch("/api/mod", { method: "POST", headers: { "Content-Type": "application/json", "x-init-data": (tg && tg.initData) || "" }, body: JSON.stringify({ uid: d.id, act: a, reason: reason }) })
+                fetch("/api/mod", { method: "POST", headers: { "Content-Type": "application/json", "x-init-data": (tg && tg.initData) || "" }, body: JSON.stringify({ uid: d.id, act: /^av[01]$/.test(a) ? "av" : a, days: a === "av0" ? 0 : 30, reason: reason }) })
                   .then(function (r) { return r.json(); })
                   .then(function (j) {
                     if (j.error) { alert(j.error); b.disabled = false; return; }
                     d.sanc = j.sanc;
+                    if (/^av/.test(a)) {   // rasm kartadan darhol yo‘qoladi, telefondagi 5 daqiqalik nusxasi ham yangilanadi
+                      d.hasAv = false; [].forEach.call(box.querySelectorAll('img[src^="/api/av/' + encodeURIComponent(d.id) + '"]'), function (im) { var g = document.createElement("div"); g.style.cssText = im.style.cssText + ";background:#1a00a8;display:flex;align-items:center;justify-content:center;font-size:44px"; g.textContent = "👤"; im.replaceWith(g); });
+                      try { fetch("/api/av/" + encodeURIComponent(d.id), { cache: "reload" }).catch(function () {}); } catch (e) {}
+                    }
                     if (j.bhunt) { d.bhunt = j.bhunt; var bh = box.querySelector("#pfBh"), bl = box.querySelector("#pfBhL"); if (bh) bh.remove(); if (bl) bl.remove(); }
                     paint();
                   })
