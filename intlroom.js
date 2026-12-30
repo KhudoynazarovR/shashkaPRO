@@ -31,14 +31,17 @@ function createService(opts={}){
  function canDraw(r,side){return !!side&&!r.result&&!r.draw&&r.state.ply>=DRAW_PLY&&r.offerPly[side]<r.state.ply;}
  function each(r,f){for(const [u,c] of r.connections)f(c,u);for(const [u,w] of r.watchers)if(!r.connections.has(u))f(w.c,u);}
  function push(r){each(r,(c,u)=>out(c,packet(r,u,r.cv)));}
- function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();r.draw=0;if(reason!=='abort')try{const d=rate(r);if(d)r.eloD=d;else r.rated=false;r.h2h=h2h(r.ids[1],r.ids[2]);}catch(e){console.error('[intl100 rating]',e.message);}if(r.card)try{cards.finished(r);}catch(e){}try{ads.finished(r);}catch(e){console.error('[intl100 karta]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
+ // tugagan o'yin umumiy arxivga (kind: 'i100'); bekor qilingani yozilmaydi
+ const record=opts.record||(g=>require('./gamearchive').record(g));
+ function archive(r){if(r.result.reason==='abort'||r.moves.length<2)return;try{const i=r.info;record({kind:'i100',id:'i100-'+r.id,at:r.ended,w:r.names[1],b:r.names[2],wu:r.ids[1],bu:r.ids[2],we:i[1]&&i[1].elo,be:i[2]&&i[2].elo,win:r.result.winner===1?'white':r.result.winner===2?'black':'draw',why:r.result.reason,tc:r.tc,m:r.moves});}catch(e){console.error('[intl100 arxiv]',e.message);}}
+ function finish(r,winner,reason){if(r.result)return;r.clock=clock(r);r.result={winner,reason};r.ended=now();r.draw=0;if(reason!=='abort')try{const d=rate(r);if(d)r.eloD=d;else r.rated=false;r.h2h=h2h(r.ids[1],r.ids[2]);}catch(e){console.error('[intl100 rating]',e.message);}archive(r);if(r.card)try{cards.finished(r);}catch(e){}try{ads.finished(r);}catch(e){console.error('[intl100 karta]',e.message);}for(const u of r.ids.slice(1))if(byUser.get(u)===r.id)byUser.delete(u);push(r);}
  // birinchi yurish qilinmasa (raqibda oyna ochilmagan bo'lishi mumkin) o'yin bekor bo'ladi, reyting o'zgarmaydi
  function timeout(r){if(!r.result&&r.state.ply<2&&now()-r.at>=FIRST_MS){finish(r,0,'abort');each(r,c=>out(c,{type:'i100Note',text:'Birinchi yurish 30 soniyada qilinmadi — o‘yin bekor qilindi'}));return true;}
   if(!r.result&&clock(r)[r.state.turn]===0){finish(r,3-r.state.turn,'time');return true;}return !!r.result;}
  function attach(r,u,c,cv){r.connections.set(u,c);out(c,packet(r,u,cv));}
  function start(a,b,tc,via){
   if(rooms.size>=128)return null;
-  const [min,inc]=tc.split('+').map(Number),r={id:crypto.randomBytes(10).toString('hex'),ids:[null,a.u,b.u],names:[null,a.name,b.name],tc,inc:inc*1000,state:R.create(),clock:[0,min*60000,min*60000],at:now(),connections:new Map([[a.u,a.c],[b.u,b.c]]),result:null,
+  const [min,inc]=tc.split('+').map(Number),r={id:crypto.randomBytes(10).toString('hex'),ids:[null,a.u,b.u],names:[null,a.name,b.name],tc,inc:inc*1000,state:R.create(),moves:[],clock:[0,min*60000,min*60000],at:now(),connections:new Map([[a.u,a.c],[b.u,b.c]]),result:null,
    link:a.id,info:[null,info(a.u,tc),info(b.u,tc)],h2h:h2h(a.u,b.u),watchers:new Map(),chat:[],cv:0,chatN:0,draw:0,offerPly:[0,-1,-1],rematch:0,eloD:null,rated:true};
   rooms.set(r.id,r);byUser.set(a.u,r.id);byUser.set(b.u,r.id);q.delete(a.u);leave(b.u);links.set(a.id,r.id);
   try{ads.found(a,r,via);}catch(e){console.error('[intl100 karta]',e.message);}
@@ -165,7 +168,7 @@ function createService(opts={}){
    if(side!==r.state.turn||m.ply!==r.state.ply||!Array.isArray(m.path)||m.path.length<2||m.path.length>21){err(c,'Yurish navbati yoki yo‘li noto‘g‘ri.');return true;}
    let next;try{next=R.play(r.state,m.path);}catch(e){err(c,'Bu yurish mumkin emas.');return true;}
    const t=now(),cl=clock(r,t);if(cl[side]===0){finish(r,3-side,'time');return true;}
-   cl[side]+=r.inc;r.clock=cl;r.state=next;r.at=t;r.draw=0;r.connections.set(u,c);
+   cl[side]+=r.inc;r.clock=cl;r.state=next;r.moves.push([m.path.slice(),next.last.captures.slice()]);r.at=t;r.draw=0;r.connections.set(u,c);
    if(next.result)finish(r,next.result.winner,next.result.reason);else push(r);
    return true;
   }

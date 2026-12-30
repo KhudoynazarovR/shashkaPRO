@@ -12,7 +12,7 @@ function archiveJson(rows) {
     : v);
 }
 function highlight(g) {
-  if (g && g.kind === 'ug') return null;
+  if (g && (g.kind === 'ug' || g.kind === 'i100')) return null;
   try {
     let st = { b: rules.startOf({ opening: g.o ? { board: g.o } : null }), dead: [], forced: null, turn: g.f === 'black' ? 'black' : 'white' };
     let men = 0, kings = 0, start = 0, best = null;
@@ -56,8 +56,14 @@ function ugTrace(moves) {
   }
   return {preview:st.b.join(''),highlight:best,st};
 }
+// 100 katak: m = [[yo'l (1..50)], [urilganlar]] — qoidalar bo'yicha qayta yurib tekshiriladi
+function i100Trace(moves) {
+  if (!Array.isArray(moves) || !moves.length || moves.length > 600) return null;
+  try { const R = require('./intl100'); let s = R.create(); for (const x of moves) { s = R.play(s, x[0]); if (String(s.last.captures) !== String(x[1] || [])) return null; } return { preview: s.board.slice(1).join('') }; } catch (e) { return null; }
+}
 function typeMatch(g,scope){
-  const ug=g.kind==='ug';
+  const ug=g.kind==='ug',i100=g.kind==='i100';
+  if(scope==='i100')return i100;if(i100)return scope==='mine-games';
   return scope==='bots'?!ug&&botGame(g):scope==='ug'?ug:scope==='mine-games'||scope==='beautiful-games'?true:!ug;
 }
 const botGame = g => /^bot_/.test(String(g.wu)) && /^bot_/.test(String(g.bu));   // «Botlar o‘yinlari»
@@ -68,6 +74,7 @@ function entryOf(g) {
   const key = crypto.createHash('sha256').update(JSON.stringify([String(g.id), g.at, String(g.wu), String(g.bu)])).digest('hex');
   const game = { id: String(g.id), at: g.at, w: String(g.w || ''), b: String(g.b || ''), wu: String(g.wu), bu: String(g.bu), we: g.we, be: g.be, win: g.win, why: g.why, tc: g.tc, o: g.o, f: g.f, m: g.m, highlight: highlight(g) };
   if(g.kind==='ug'){const t=ugTrace(g.m);if(!t||(g.preview&&g.preview!==t.preview))return null;game.kind='ug';game.preview=t.preview;game.ugHighlight=t.highlight;}
+  if(g.kind==='i100'){const t=i100Trace(g.m);if(!t)return null;game.kind='i100';game.preview=t.preview;}
   return { key, game };
 }
 function cursorOf(e) { return String(e.game.at) + ':' + e.key; }
@@ -209,7 +216,7 @@ function createArchive(store, dir, options = {}) {
     return [...found.values()];
   }
   async function list(scope, uid, before) {
-    scope = ['all', 'bots', 'beautiful', 'mine','ug','mine-games','beautiful-games'].includes(scope) ? scope : 'mine';
+    scope = ['all', 'bots', 'beautiful', 'mine','ug','i100','mine-games','beautiful-games'].includes(scope) ? scope : 'mine';
     uid = [uid].flat().map(String);
     if (before && !cursorRead(before)) throw new Error('Invalid archive cursor');
     let syncError=false;
@@ -220,7 +227,7 @@ function createArchive(store, dir, options = {}) {
     }
     const c = cursorRead(before);
     try {
-      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 NOT IN ('mine','mine-games') OR wu = ANY($2::text[]) OR bu = ANY($2::text[])) AND ($1 NOT IN ('beautiful','beautiful-games') OR beautiful) AND ($1 <> 'bots' OR (LEFT(wu, 4) = 'bot_' AND LEFT(bu, 4) = 'bot_')) AND ($1 IN ('mine-games','beautiful-games') OR CASE WHEN $1 = 'ug' THEN game->>'kind' = 'ug' ELSE COALESCE(game->>'kind','sh') <> 'ug' END) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
+      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 NOT IN ('mine','mine-games') OR wu = ANY($2::text[]) OR bu = ANY($2::text[])) AND ($1 NOT IN ('beautiful','beautiful-games') OR beautiful) AND ($1 <> 'bots' OR (LEFT(wu, 4) = 'bot_' AND LEFT(bu, 4) = 'bot_')) AND ($1 IN ('mine-games','beautiful-games') OR CASE WHEN $1 IN ('ug','i100') THEN game->>'kind' = $1 ELSE COALESCE(game->>'kind','sh') NOT IN ('ug','i100') END) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
       const rows=r.rows.map(e=>({key:e.game_key,game:e.game}));
       if(!syncError)return response(rows,scope);
       const combined=new Map(cachedGames(scope,uid).map(e=>[e.key,e]));
@@ -230,6 +237,18 @@ function createArchive(store, dir, options = {}) {
       log(e);
       return {...pageOf(cachedGames(scope,uid),scope,uid,before),partial:true};
     }
+  }
+  // jami va bugungi (Toshkent) partiyalar soni: sh — shashka 64, bots — bot bilan bot, ug — ugolki, i100 — 100 katak. 5 daqiqalik kesh
+  let cnt=null,cntAt=0,cntRun=null;
+  function counts(now=Date.now()){
+    if(cnt&&now-cntAt<3e5)return Promise.resolve(cnt);
+    if(!cntRun)cntRun=(async()=>{
+      const t0=Math.floor((now+18e6)/864e5)*864e5-18e6,o={sh:[0,0],bots:[0,0],ug:[0,0],i100:[0,0]};
+      if(db){const r=await db("SELECT CASE WHEN game->>'kind' IN ('ug','i100') THEN game->>'kind' WHEN LEFT(wu,4)='bot_' AND LEFT(bu,4)='bot_' THEN 'bots' ELSE 'sh' END k, count(*)::int n, (count(*) FILTER (WHERE at >= $1))::int d FROM game_archive GROUP BY 1",[t0]);r.rows.forEach(x=>{if(o[x.k])o[x.k]=[x.n,x.d];});}
+      else{seedLocal();for(const e of diskEntries()){const g=e.game,k=o[g.kind]?g.kind:botGame(g)?'bots':'sh';o[k][0]++;if(g.at>=t0)o[k][1]++;}}
+      cnt=o;cntAt=now;return o;
+    })().finally(()=>{cntRun=null;});
+    return cntRun;
   }
   async function findRoom(id,wu,bu){
     id=String(id);wu=String(wu);bu=String(bu);
@@ -262,7 +281,7 @@ function createArchive(store, dir, options = {}) {
     if(failed)throw Error('Archive temporarily unavailable');
     return null;
   }
-  return { record, list, find, findRoom, sync, isMigrated: () => migrated };
+  return { record, list, counts, find, findRoom, sync, isMigrated: () => migrated };
 }
 let instance;
 function get() {
@@ -272,4 +291,4 @@ function get() {
   }
   return instance;
 }
-module.exports = { createArchive, highlight, entryOf, pageOf, ugTrace, record: g => get().record(g), list: (...a) => get().list(...a), find: key => get().find(key), findRoom:(...a)=>get().findRoom(...a), isMigrated: () => get().isMigrated() };
+module.exports = { createArchive, highlight, entryOf, pageOf, ugTrace, record: g => get().record(g), list: (...a) => get().list(...a), counts: () => get().counts(), i100Trace, find: key => get().find(key), findRoom:(...a)=>get().findRoom(...a), isMigrated: () => get().isMigrated() };

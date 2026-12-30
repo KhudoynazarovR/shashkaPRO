@@ -279,6 +279,7 @@ function handle(req, res, url) {
   if (p.startsWith('/api/ld/')) { require('./ldmatch.js').http(req, res, p, { verifyInitData, send, readBody }); return true; }
   if (p.startsWith('/api/dragonworkshop/')) return require('./dragonadm').handle(req,res,p,{verifyInitData,send,readBody});
   if (p.startsWith('/api/dragon')) { if (require('./dragonsrv.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
+  if (p.startsWith('/api/baza/')) { if (require('./bazapoz.js').handle(req, res, url, { send, readBody, auth: r => guests.verify(r.headers['x-init-data']) || verifyInitData(r.headers['x-init-data'] || '', process.env.BOT_TOKEN) })) return true; }   // partiyalar bazasi
   if (p === '/api/ai/tahlil') { if (require('./tahlil.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }   // 🐉 hammaning tahlil taxtasi
   if (p === '/api/explore' || p === '/api/ai/multipv') { if (require('./posdb.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p.startsWith('/api/kkrep')) { if (require('./kkrep.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
@@ -541,6 +542,11 @@ function handle(req, res, url) {
       const {wu,bu,...publicGame} = g;
       send(res,200,publicGame);
     }).catch(e=>{console.log('[archive replay]',e.message);send(res,503,{error:'archive_unavailable'});});
+    return true;
+  }
+  if (p === '/api/archive/counts' && req.method === 'GET') {   // arxivdagi jami va bugungi partiyalar soni
+    if (!guests.verify(req.headers['x-init-data']) && !verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN)) { send(res, 401, { error: 'auth' }); return true; }
+    require('./gamearchive').counts().then(o => send(res, 200, o), e => { console.log('[archive counts]', e.message); send(res, 503, { error: 'archive_unavailable' }); });
     return true;
   }
   if (p === '/api/archive' && req.method === 'GET') {

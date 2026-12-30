@@ -119,3 +119,14 @@ test('jonli stollar ro‘yxati va tomoshabinlar: yashirin o‘yinchi ko‘rinmay
  const l=s.home();assert.equal(l.length,1);assert.equal(l[0].id,'i100:'+x.id);assert.equal(l[0].bd.length,50);assert.equal(l[0].wElo,'1500?');assert.equal(l[0].spectators,1);
  call(a,{type:'i100Abort',id:x.id});assert.equal(s.home().length,0);
 });
+
+test('tugagan 100 katakli o‘yin arxivga to‘liq yoziladi, bekor bo‘lgani yozilmaydi',()=>{
+ const A=require('../gamearchive'),saved=[],{a,b,call,start}=harness({record:g=>{saved.push(g);return true;},info:u=>({uid:u,elo:1500+ +u})});
+ const x=start();let bd=x.board,t=1;
+ for(let i=0;i<30;i++){const L=R.legal(bd,t),m=L[i%L.length];call(t===1?a:b,{type:'i100Move',id:x.id,ply:i,path:m.path});const o=a.out.at(-1);bd=o.board;t=o.turn;}
+ call(a,{type:'i100Move',id:x.id,ply:30,path:[1,2]});call(b,{type:'i100Resign',id:x.id});
+ assert.equal(saved.length,1);const g=saved[0];assert.equal(g.m.length,30);assert.equal(g.win,'white');assert.equal(g.wu,'1');assert.equal(g.we,1501);assert.ok(g.m.some(q=>q[1].length));
+ const e=A.entryOf(g);assert.equal(e.game.kind,'i100');assert.equal(e.game.preview,bd.slice(1).join(''));
+ assert.equal(A.entryOf({...g,m:[[[31,26],[5]]]}),null);
+ const y=start();call(a,{type:'i100Resign',id:y.id});assert.equal(saved.length,1);
+});
