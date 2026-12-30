@@ -279,6 +279,7 @@ function handle(req, res, url) {
   if (p.startsWith('/api/ld/')) { require('./ldmatch.js').http(req, res, p, { verifyInitData, send, readBody }); return true; }
   if (p.startsWith('/api/dragonworkshop/')) return require('./dragonadm').handle(req,res,p,{verifyInitData,send,readBody});
   if (p.startsWith('/api/dragon')) { if (require('./dragonsrv.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
+  if (p === '/api/ai/tahlil') { if (require('./tahlil.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }   // 🐉 hammaning tahlil taxtasi
   if (p === '/api/explore' || p === '/api/ai/multipv') { if (require('./posdb.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p.startsWith('/api/kkrep')) { if (require('./kkrep.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }
   if (p.startsWith('/api/kkbook')) { if (require('./kkbook.js').handle(req, res, p, { verifyInitData, send, readBody })) return true; }

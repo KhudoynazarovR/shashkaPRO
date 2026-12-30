@@ -82,6 +82,16 @@
         else cb(null);
       }).catch(function () { cb(null); });
   }
+  // 🐉 hammaning tahlili: haqiqiy Dragon (server: tahlil.js). cb(null) — baho olinmadi; band bo'lsa qayta so'raydi
+  function dgAsk(h, o, cb, tr) {
+    tr = tr || 0;
+    var again = function (ms) { if (tr < 6 && document.getElementById('spBd')) setTimeout(function () { dgAsk(h, o, cb, tr + 1); }, ms); else cb(null); };
+    fetch('/api/ai/tahlil', { method: 'POST', headers: hd(), body: JSON.stringify({ board: toEng(h.b), side: h.t, time: o.time, plies: o.plies || 0, n: o.n || 1 }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && !j.error && j.ev != null) cb(j); else if (j && j.error === 'busy') again(700); else cb(null); })
+      .catch(function () { if (tr < 2) again(900); else cb(null); });
+  }
+  function dgRes(r) { return r && r.best ? { ev: r.ev, d: r.depth, eng: r.eng, bk: r.bk || null, best: { from: [r.best.from >> 3, r.best.from & 7], to: [r.best.to >> 3, r.best.to & 7], cap: r.best.caps > 0 } } : null; }
   // 🎨 o'yindagi doska: ☰ Menyu'da tanlangan (rc_menu_v1.board), bo'lmasa o'yin doskasining o'z ranglari
   var RCB = [["#EFD9B1", "#B58863"], ["#DEE3E6", "#8CA2AD"], ["#FFFFDD", "#86A666"], ["#DDDDDD", "#A0A0A0"], ["#F1D5CC", "#B5685D"], ["#E3DAEE", "#8B72B5"], ["#D5F0EC", "#4A9A93"], ["#9AA5B8", "#3E4A5E"], ["#F7E7B4", "linear-gradient(135deg,#C9A227,#8A6508)"], ["linear-gradient(135deg,#FAFAFA,#E3E3E0 55%,#F5F5F3)", "linear-gradient(135deg,#4B5563,#1F2937)"], ["#D9F2E3", "linear-gradient(135deg,#0F766E,#064E3B)"], ["#1E1B4B", "linear-gradient(135deg,#7C3AED,#DB2777)"]];
   var SQC = null;
@@ -328,34 +338,30 @@
   function pvBox(k) {
     var r = PVC[k];
     if (!r || r.err) return '';
-    if (!r.pv || !r.d) return '<div style="margin-top:8px;text-align:left;background:#1d1f3a;border-radius:10px;padding:8px 10px;font-size:13px;opacity:.75">🐉 Dragon tahlil qilyapti…</div>';
+    if (!r.pv) return '<div style="margin-top:8px;text-align:left;background:#1d1f3a;border-radius:10px;padding:8px 10px;font-size:13px;opacity:.75">🐉 Dragon tahlil qilyapti…</div>';
     window.__pvT = function () { S.pvc = !S.pvc; sv(); if (PVREDRAW) PVREDRAW(); };
     var NW = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     return '<div style="margin-top:8px;text-align:left;background:#1d1f3a;border-radius:10px;padding:6px 10px">' +
-      '<div onclick="window.__pvT()" style="font-size:12.5px;opacity:.8;display:flex;justify-content:space-between;cursor:pointer;padding:2px 0"><span>🐉 Dragon · chuqurlik ' + r.d + '</span><span>' + (S.pvc ? '▶' : '▼') + '</span></div>' + (S.pvc ? '' :
+      '<div onclick="window.__pvT()" style="font-size:12.5px;opacity:.8;display:flex;justify-content:space-between;cursor:pointer;padding:2px 0"><span>' + (r.eng === 'KestoG' ? 'KestoG' : '🐉 Dragon') + (r.d ? ' · chuqurlik ' + r.d : '') + '</span><span>' + (S.pvc ? '▶' : '▼') + '</span></div>' + (S.pvc ? '' :
       (r.lines && r.lines.length > 1 && (S.mpv || 3) > 1 ? r.lines.slice(0, S.mpv || 3).map(function (L, i) { return '<div style="' + NW + 'font-size:13.5px;line-height:1.5;margin-top:4px;border-top:1px solid #2b2f55;padding-top:4px"><b style="display:inline-block;min-width:44px;color:' + (L.ev == null ? '#ccc' : L.ev > 0.3 ? '#9be89b' : L.ev < -0.3 ? '#ff9b9b' : '#ddd') + '">' + (L.ev == null ? '–' : evFmt(L.ev)) + '</b>' + pvLine(L.pv, r.side) + '</div>'; }).join('') : '<div style="' + NW + 'font-size:13.5px;line-height:1.5;margin-top:4px;border-top:1px solid #2b2f55;padding-top:4px"><b style="display:inline-block;min-width:44px">' + (r.sc != null ? r.sc : '') + '</b>' + pvLine(r.pv, r.side) + '</div>')) + '</div>';
   }
   function pvStart(h, k) {
     if (PVW) { try { PVW.terminate(); } catch (e) {} PVW = null; }
     PVK = k; PVC[k] = { d: 0, done: false };
     var tok = ++PVT;
-    setTimeout(function () {   // 🧠 telefon dvigateli o'rniga — serverdagi KestoG
+    setTimeout(function () {   // variantlar: avval 1 ta (tez), keyin qolganlari
       if (tok !== PVT) return;
-      var NN = S.mpv || 3;
-      (function req(n) {   // avval 1 ta variant (tez), keyin qolganlari
-      fetch('/api/ai/multipv', { method: 'POST', headers: hd(), body: JSON.stringify({ board: toEng(h.b), side: h.t, time: Math.min(2, S.t || 1), n: n, plies: S.pl || 8 }) })
-        .then(function (r) { return r.json(); })
-        .then(function (j) {
+      var NN = S.mpv || 1;
+      (function req(n) {
+        dgAsk(h, { time: S.t || 1, plies: S.pl || 8, n: n }, function (j) {
           if (!document.getElementById('spBd')) return;
-          if (n < NN && tok === PVT) setTimeout(function () { if (tok === PVT) req(NN); }, 0);
-          if (n < NN && PVC[k] && PVC[k].lines && PVC[k].lines.length > 1) return;
-          if (j && j.lines && j.lines.length) j = { pv: j.lines[0].pv, d: j.lines[0].pv.length, ev: j.lines[0].ev, lines: j.lines };
-          if (!j || j.error || !j.pv) { PVC[k] = { err: 1, done: true }; }
-          else PVC[k] = { pv: j.pv, d: j.d, done: true, side: h.t, sc: j.ev == null ? null : evFmt(j.ev), lines: j.lines || null };
+          if (!j || !j.lines || !j.lines.length) { if (!PVC[k] || !PVC[k].pv) PVC[k] = { err: 1, done: true }; }
+          else PVC[k] = { pv: j.lines[0].pv, d: j.depth || 0, eng: j.eng, ev: j.ev, bk: j.bk || null, best: dgRes(j).best, done: true, side: h.t, sc: evFmt(j.ev), lines: j.lines };
           var el = document.getElementById('spPV');
           if (el && el.getAttribute('data-k') === k) el.innerHTML = pvBox(k);
           if (PVREDRAW) PVREDRAW();
-        }).catch(function () { if (!PVC[k] || !PVC[k].pv) PVC[k] = { err: 1, done: true }; });
+          if (n < NN && tok === PVT && j) req(NN);
+        });
       })(1);
     }, 250);
   }
@@ -424,7 +430,7 @@
     var old = document.getElementById('spBd'); if (old) old.remove();
     var ov = document.createElement('div'); ov.id = 'spBd';
     // arena (#taP 2147483050) va turnir (#tvP 2147483100) sahifalari ustida ochilsin — aks holda doska ularning orqasida qolib, ko'rinmasdi
-    ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483300;background:radial-gradient(circle at 30% 10%,#3a1a7a 0,#241058 50%,#140a33 100%);color:#fff;overflow-y:auto;padding:12px;box-sizing:border-box;font-family:Arial,sans-serif;text-align:center';
+    ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147483300;background:radial-gradient(circle at 30% 10%,#3a1a7a 0,#241058 50%,#140a33 100%);color:#fff;overflow-y:auto;overflow-x:hidden;padding:12px;box-sizing:border-box;font-family:Arial,sans-serif;text-align:center';
     if(WS){ov.style.padding='0';ov.style.background='#12122b';ov.style.fontFamily='system-ui,Roboto,sans-serif';wsCss();}
     if(weekly){ov.className='wgReplay';ov.style.background='#19140f';ov.style.padding='10px 12px 24px';ov.style.zIndex='100300';}
     document.body.appendChild(ov);
@@ -466,7 +472,7 @@
       if (!legal(h.b, h.t).length) return;
       busyK[k] = 1;
       if (WS) return wsAsk(h, k);
-      ask(h, function (r) { delete busyK[k]; if (r) EV[k] = r; else FAIL[k] = 1; if (alive()) draw(); });
+      dgAsk(h, { time: 0.25 }, function (r) { delete busyK[k]; r = dgRes(r); if (r) { if (!EV[k]) EV[k] = r; } else FAIL[k] = 1; if (alive()) draw(); });
     }
     function runAll() {
       if (WS) return wsReview();
@@ -476,7 +482,7 @@
         if (i >= hist.length) { allRun = false; prog = ''; draw(); return; }
         var h = hist[i], k = kf(h); i++;
         if (EV[k] || !legal(h.b, h.t).length) { nx(); return; }
-        ask(h, function (r) { if (r) EV[k] = r; prog = i + '/' + hist.length; draw(); nx(); }, 0, 0.7);   // to'liq tahlil: har pozitsiyaga 0.7 s (server yengil)
+        dgAsk(h, { time: 0.25 }, function (r) { r = dgRes(r); if (r) EV[k] = r; prog = i + '/' + hist.length; draw(); nx(); });   // to'liq tahlil: har pozitsiyaga 0.25 s — to'liq kuchdagidan o'rtacha 0.04 farq
       })();
     }
     function engMove() {
@@ -542,6 +548,13 @@
       if (window.TX) go2(); else { var sc = document.createElement('script'); sc.src = '/tahlilx.js?v=1'; sc.onload = go2; sc.onerror = function () { blRun = false; }; document.head.appendChild(sc); }
     }
     function fullAna() { if (!S.engine) { S.engine = true; sv(); } runAll(); blScan(); draw(); }
+    // tik ustun: kim ustun bo'lsa, uning rangi ko'proq (uw — 920 ta usta partiyasi holatining haqiqiy natijasiga moslangan). Baho kelguncha oxirgi holatida turadi
+    function uBar(e) {
+      if (e != null) ov.ubW = e >= 9.9 ? 100 : e <= -9.9 ? 0 : Math.max(1, Math.min(99, Math.round(uw(e) * 100)));
+      var w = ov.ubW == null ? 50 : ov.ubW, q = function (n, wh) { return n < 8 ? '' : '<span style="position:absolute;left:0;right:0;' + (wh !== flip ? 'bottom' : 'top') + ':3px;text-align:center;font:700 10.5px system-ui,Roboto,sans-serif;color:' + (wh ? '#222' : '#fff') + '">' + n + '%</span>'; };
+      return '<div style="display:flex;width:min(calc(100% + 24px),520px);margin-left:calc((100% - min(calc(100% + 24px),520px)) / 2);box-sizing:border-box"><div id="spUB" data-w="' + w + '" style="width:28px;flex:none;position:relative;background:#2b2b31;overflow:hidden"><i style="position:absolute;left:0;right:0;' + (flip ? 'top' : 'bottom') + ':0;height:' + w + '%;background:#f1f1f1"></i>' + q(100 - w, false) + q(w, true) + '</div>';
+    }
+    function uw(e) { return 1 / (1 + Math.exp(-1.4 * Math.max(-9.9, Math.min(9.9, e)))); }
     function wc(e) { return 1 / (1 + Math.exp(-1.1 * Math.max(-9, Math.min(9, e)))); }   // yutish ehtimoli (oq uchun)
     function anaHtml() {
       var n = hist.length - 1; if (n < 2 || !S.engine || PL) return '';
@@ -563,7 +576,7 @@
       for (var q = 0; q < n; q++) {
         var t = hist[q].t, A = pts[q], Bv = pts[q + 1], mk2 = mark(q), o = T[t > 0 ? 1 : '-1'];
         if (mk2 === '?!') o.a++; else if (mk2 === '?') o.b++; else if (mk2 === '??') o.c++;
-        if (A != null && Bv != null) { var lw = Math.max(0, (t > 0 ? wc(A) - wc(Bv) : wc(Bv) - wc(A))) * 100; if (BL[q] >= 1) lw = Math.max(lw, 30); o.acc += Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * lw) - 3.1669)); o.n++; }
+        if (A != null && Bv != null) { var lw = Math.max(0, (t > 0 ? uw(A) - uw(Bv) : uw(Bv) - uw(A))) * 100; o.acc += Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * lw) - 3.1669)); o.n++; }
       }
       var row = function (t, lb) { var o = T[t]; return '<tr><td style="text-align:left;padding:4px 6px">' + lb + '</td><td style="color:#fbbf24">' + o.a + '</td><td style="color:#fb923c">' + o.b + '</td><td style="color:#f87171;font-weight:700">' + o.c + '</td><td><b>' + (o.n ? Math.round(o.acc / o.n) + '%' : '–') + '</b></td></tr>'; };
       h += '<table style="width:100%;margin-top:8px;border-collapse:collapse;background:#1d1858;border-radius:12px;font-size:14px;text-align:center"><tr style="opacity:.7;font-size:12px"><td></td><td>?! noaniq</td><td>? xato</td><td>?? qo‘pol</td><td>aniqlik</td></tr>' +
@@ -583,11 +596,10 @@
     }
     function mark(i) {
       if (WS) return RW && RW.ready && (hist === RW.h || (VR && VR.h === RW.h && i < VR.at)) ? RW.mk[i] || '' : '';
-      if (BL[i] >= 1) return '??';   // 🛡 majburiy yo'l bilan dona yo'qotadi (dvigatel ko'rmasa ham)
       var a = evOf(i), b = evOf(i + 1);
-      if (a == null || b == null) return '';
-      var loss = (hist[i].t) * (a - b);
-      return loss >= 1.5 ? '??' : loss >= 0.8 ? '?' : loss >= 0.4 ? '?!' : '';
+      if (a == null || b == null) return BL[i] >= 1 ? '??' : '';   // baho yo'q: majburiy yo'l bilan dona yo'qotadimi
+      var loss = hist[i].t * (uw(a) - uw(b));   // yutish imkoni qancha kamaydi: teng holatda 0.4 / 0.8 / 1.5 dona, yutib turganda ko'proq kerak
+      return loss >= 0.38 ? '??' : loss >= 0.25 ? '?' : loss >= 0.13 ? '?!' : '';
     }
     function newPos(b, t) { VR = RT = RW = null; AU.run = false; AU.msg = ''; GI = null; hist = [{ b: cp(b), t: t, m: null }]; cur = 0; sel = null; PL = null; panel = null; E = null; draw(); analyzeCur(); }
     function cnt(b, f) { var n = 0; b.forEach(function (row) { row.forEach(function (p) { if (p && f(p)) n++; }); }); return n; }
@@ -1218,6 +1230,7 @@
     function draw() {
       var st = ov.scrollTop, h = hist[cur], k = kf(h), e = EV[k], ed = panel === 'edit';
       var _pf = pvFirst(PVC[k]); if (_pf && e && e.best) e = Object.assign({}, e, { best: _pf }); PVREDRAW = draw;
+      if (!WS && PVC[k] && PVC[k].ev != null && !PVC[k].sync) { PVC[k].sync = 1; EV[k] = e = { ev: PVC[k].ev, d: PVC[k].d, eng: PVC[k].eng, bk: PVC[k].bk, best: PVC[k].best }; delete FAIL[k]; }
       var nb0 = RT && RT.nb, B = ed ? E.b : nb0 ? nb0.b : h.b, ms = ed ? [] : legal(h.b, h.t), over = !ed && !ms.length;
       var en = !weekly && S.engine && !PL && !ed;
       var x = en ? evOf(cur) : null, pc = 50 + Math.max(-5, Math.min(5, x == null ? 0 : x)) * 10, s = '';
@@ -1232,7 +1245,8 @@
       var GS = gameSkin();
       function dwPlayer(side){return '<div data-dw-side="'+side+'" style="display:flex;align-items:center;justify-content:space-between;padding:8px 4px;font-size:16px;font-weight:700"><span>'+ (side===1?'⚪ ':'⚫ ')+String(side===1?ov.dwMatch.white:ov.dwMatch.black).replace(/[<>&]/g,'')+'</span><span data-dw-clock="'+side+'" style="font-size:23px;font-variant-numeric:tabular-nums">'+dwClockText(ov.dwMatch,side,Date.now())+'</span></div>';}
       if(g&&g.workshop&&ov.dwMatch) s+=dwPlayer(flip?1:-1);
-      s += (WS ? wsBar(x) + '<div style="position:relative;flex:1;min-width:0;box-sizing:border-box">' : '<div style="position:relative;width:min(calc(100% + 24px),520px);margin-left:calc((100% - min(calc(100% + 24px),520px)) / 2);box-sizing:border-box">') + '<div id="spBdB" data-th="' + GS.th + '" data-ps="' + GS.ps + '" style="--pz:' + GS.pz + '%;--km:\'' + GS.km + '\';display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border:0!important;box-shadow:none!important">';
+      var UB = !WS && en;
+      s += (WS ? wsBar(x) + '<div style="position:relative;flex:1;min-width:0;box-sizing:border-box">' : UB ? uBar(over ? (h.t > 0 ? -9.9 : 9.9) : x) + '<div style="position:relative;flex:1;min-width:0;box-sizing:border-box">' : '<div style="position:relative;width:min(calc(100% + 24px),520px);margin-left:calc((100% - min(calc(100% + 24px),520px)) / 2);box-sizing:border-box">') + '<div id="spBdB" data-th="' + GS.th + '" data-ps="' + GS.ps + '" style="--pz:' + GS.pz + '%;--km:\'' + GS.km + '\';display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border:0!important;box-shadow:none!important">';
       var lmm = nb0 ? nb0.m : h.m, lm = (!ed && lmm && S.alm !== false) ? [lmm.path[0], lmm.path[lmm.path.length - 1]] : [], wm = WS && !ed && !RT && cur ? mark(cur - 1) : '', we = wm && h.m.path[h.m.path.length - 1], rr, cc, r, c, p, hl, dot;
       for (rr = 0; rr < 8; rr++) for (cc = 0; cc < 8; cc++) {
         r = flip ? 7 - rr : rr; c = flip ? 7 - cc : cc; p = B[r][c];
@@ -1264,7 +1278,7 @@
         var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy) || 1; x2 -= dx / L * .3; y2 -= dy / L * .3;
         s += '<svg viewBox="0 0 8 8" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"><defs><marker id="bdAh" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="' + AC + '"/></marker></defs><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + AC + '" stroke-width=".15" stroke-linecap="round" opacity=".8" marker-end="url(#bdAh)"/></svg>';
       }
-      s += WS ? '</div></div>' : '</div>';
+      s += WS || UB ? '</div></div>' : '</div>';
       if(weekly){
         s+=wPlayer(flip?-1:1);
         s=s.replace('@@INFO@@','');
