@@ -305,7 +305,7 @@
       var RCM_BOARDS = window.SPRcUI.BOARDS;
       window.addEventListener("spEq", function () { try { render(); } catch (e) {} });
       window.addEventListener("spPrem", function () { try { rcmApply(); } catch (e) {} });
-      var rcm = { night: false, sound: true, flat: false, board: -1, pieces: -1, auto: false, autoPro: false, tapOne: false, tapTo: true, drag: true, chat: true };
+      var rcm = { night: false, sound: true, flat: false, board: -1, pieces: -1, auto: false, autoPro: false, tapOne: false, tapTo: true, drag: true, multi: false, chat: true };
       try { var rcmSv = JSON.parse(localStorage.getItem(RCM_KEY) || "{}"); for (var rcmK in rcmSv) rcm[rcmK] = rcmSv[rcmK]; } catch (e) {}
       function rcmSave() { try { localStorage.setItem(RCM_KEY, JSON.stringify(rcm)); } catch (e) {} }
       // hamma uchun asosiy doska — «Yog‘och» (tekis klassik ranglar) va odatiy donalar; o'zi boshqa doska tanlaganlarniki o'zgarmaydi
@@ -392,7 +392,7 @@
       var rcmStyle = document.createElement("style"); rcmStyle.id = "rcmStyle"; document.head.appendChild(rcmStyle);
       // 🖼 o'yin oynasi foni: kulrang (asosiy), krem, jigarrang — bepul; qolganlari tangaga; «O‘z rasmim» — rasm faqat shu telefonda saqlanadi
       // Menu oynasi (sozlamalar, doska rangi, fon, toshlar, Chiqish) — rcui.js, 100 katakli oyna bilan umumiy
-      var rcmMenu = window.SPRcUI.menu({ root: root, rcm: rcm, save: rcmSave, apply: function () { rcmApply(); }, box: function () { return document.getElementById("rcmBox"); }, hide: function () { rcmPanel.style.display = "none"; },
+      var rcmMenu = window.SPRcUI.menu({ root: root, rcm: rcm, multi: true, save: rcmSave, apply: function () { rcmApply(); }, box: function () { return document.getElementById("rcmBox"); }, hide: function () { rcmPanel.style.display = "none"; },
         canExit: function () { return rcmCanExit(); }, needAbort: function () { return rcmNeedAbort(); }, exit: function () { rcExit(); }, abort: function () { send({ type: "roomAbort", roomId: roomId }); }, equip: function () { render(); } });
       var rcBgApply = rcmMenu.bg, rcmBuild = rcmMenu.build;
       function rcmApply() {
@@ -458,7 +458,7 @@
           if (st.vsBot && !st.botStarted) return;
           if (!bothIn() || st.turn !== st.color) return;
           if (st.optN > 0) return;   // oldingi qadamga server javobi kelmaguncha kutamiz (takroriy qadam bo'lmasin)
-          if (st.pre) return;   // oldindan belgilangan yurish bor — avval u tekshiriladi
+          if (st.pre || (st.preL && st.preL.length)) return;   // oldindan belgilangan yurish bor — avval u tekshiriladi
           if (st.oppAt && Date.now() - st.oppAt < 550) return;   // raqib yurishi ko'rinib bo'lsin (toshlar «joy almashgandek» ko'rinmasin)
           var now = Date.now(); if (now - rcmLast < (st.forced ? 1200 : 600)) return;
           var chain = !!st.forced;
@@ -1729,6 +1729,72 @@
       if (pm && !p && preStep(pm.from, to)) { pm.to = to; return; }
       st.pre = null;
     }
+    // Oldindan bir nechta yurish (Menu → «Oldindan bir nechta yurish», rcm.multi): st.preL — navbat [{from,to}], ko'pi 5 ta; st.preS — tanlangan dona.
+    // Belgilash rejadagi doskada tekshiriladi: 1-yurishdan bo'shagan katakka 2-yurishni qo'ysa bo'ladi. Navbat kelganda birinchisi
+    // odatdagi qoidalar bilan (majburiy urish ham) tekshiriladi, to'g'ri kelmasa butun navbat bekor bo'ladi.
+    var PRE_MAX = 5;
+    function preMulti() { return typeof rcm !== "undefined" && !!rcm.multi; }
+    function preClear() { st.preL = null; st.preS = null; st.preSent = -1; }
+    function prePlan() {
+      var b = st.board;
+      (st.preL || []).forEach(function (m) {
+        var dr = Math.sign(m.to.r - m.from.r), dc = Math.sign(m.to.c - m.from.c), cap = [];
+        for (var r = m.from.r + dr, c = m.from.c + dc; r !== m.to.r; r += dr, c += dc) if (b[r][c] && !sameSide(b[r][c], myCode())) cap.push({ r: r, c: c });
+        if (b[m.from.r][m.from.c]) b = applyStep(b, { from: m.from, to: m.to, captures: cap });
+      });
+      return b;
+    }
+    function preOk(b, from, to) {
+      var p = b[from.r][from.c], dr = to.r - from.r;
+      if (!sameSide(p, myCode()) || sameSide(b[to.r][to.c], myCode())) return false;
+      if ((to.r + to.c) % 2 !== 1 || !dr || Math.abs(dr) !== Math.abs(to.c - from.c)) return false;
+      if (isKing(p)) return true;
+      return Math.abs(dr) === 2 || dr === (isWhite(p) ? -1 : 1);   // oddiy dona: oldinga bir katak yoki urib sakrash
+    }
+    function queueMulti(r, c, direct) {
+      var L = st.preL || (st.preL = []), b = prePlan(), p = b[r][c], S = st.preS, to = { r: r, c: c }, own = sameSide(p, myCode());
+      if (S && S.r === r && S.c === c) { st.preS = null; return; }
+      if (!own && S && L.length < PRE_MAX) {
+        if (p && !direct) {   // raqib donasini bosib urish
+          var dr = Math.sign(r - S.r), dc = Math.sign(c - S.c), l = { r: r + dr, c: c + dc };
+          if (Math.abs(r - S.r) === Math.abs(c - S.c) && l.r >= 0 && l.r < 8 && l.c >= 0 && l.c < 8 && !b[l.r][l.c] && preOk(b, S, l)) to = l;
+        }
+        if (preOk(b, S, to)) { L.push({ from: S, to: to }); st.preS = null; return; }
+      }
+      if (direct) { st.preS = null; return; }
+      if (own) { st.preS = to; return; }
+      if (S && L.length >= PRE_MAX) { st.preS = null; return; }   // to'lgan: ortiqchasi qabul qilinmaydi, bori qoladi
+      preClear();
+    }
+    function runMultiPre() {
+      if (!st.preL && !st.preS) return;
+      if (st.finished || !preMulti()) { preClear(); return; }
+      if (st.turn !== st.color || st.pending || st.masterPaused || botBusy || st.preBusy || drag.on) return;
+      var L = st.preL || [];
+      if (L.length && st.preSent === st.moves.length && !st.resend) { preClear(); setTimeout(render, 0); return; }   // server oldingisini qabul qilmadi
+      if (!L.length) {   // faqat dona tanlangan: navbat kelganda oddiy tanlov bo'lib qoladi
+        var S = st.preS; preClear();
+        if (S && !st.forced && sameSide(st.board[S.r][S.c], myCode())) { st.selected = S; if (!options().length) st.selected = null; setTimeout(render, 0); }
+        return;
+      }
+      var own = st, ply = st.moves.length; st.preBusy = true;
+      setTimeout(function () {
+        own.preBusy = false;
+        try {
+          if (st !== own || !st.joined || !st.preL || !st.preL.length) return;
+          if (st.turn !== st.color || st.pending || st.finished || st.masterPaused || st.optN > 0 || st.moves.length !== ply) { render(); return; }
+          var m = st.preL[0], hit = null, o = [];
+          if (sameSide(st.board[m.from.r][m.from.c], myCode())) {
+            if (st.forced) o = st.forced.r === m.from.r && st.forced.c === m.from.c ? captureSteps(st.board, m.from.r, m.from.c) : [];
+            else { st.selected = m.from; o = options(); st.selected = null; }
+          }
+          for (var q = 0; q < o.length; q++) if (o[q].to.r === m.to.r && o[q].to.c === m.to.c) hit = o[q];
+          if (!hit) { preClear(); render(); return; }
+          st.preL.shift(); st.preSent = ply;
+          if (!sendMove(hit)) { preClear(); render(); }
+        } catch (e) { st.selected = null; preClear(); render(); }
+      }, 0);
+    }
     function runQueuedPre() {
       if (!st.pre || !st.pre.to || st.turn !== st.color || st.pending || st.forced || st.finished || st.masterPaused || botBusy) return;
       var pm = st.pre, pmState = st, ply = st.moves.length;
@@ -1782,6 +1848,8 @@
       applySkin();
       var ntView = null; try { ntView = spSwap() ? null : spNoteView(); } catch (e) {}   // sharhlovchi varianti / lahza
       var shown = ntView ? ntView.b : st.board;
+      var pmk = {}, pmA = function (q) { return pmk[q.r + "," + q.c] || (pmk[q.r + "," + q.c] = { n: [] }); };   // oldindan belgilangan yurishlar kataklari
+      if (preMulti() && !st.finished) { (st.preL || []).forEach(function (m, i) { pmA(m.from); pmA(m.to).n.push(i + 1); }); if (st.preS) pmA(st.preS); }
       var lastMv = ntView ? ntView.last : st.moves.length ? st.moves[st.moves.length - 1] : null;
       if (!elBoard._big) { elBoard._big = 1; var _bs = elBoard.style; _bs.setProperty("width", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("height", "var(--mdBoardSize, min(100vw, 560px))", "important"); _bs.setProperty("max-width", "none", "important"); _bs.setProperty("margin-left", (root.classList.contains("rcMasterActive")||rcArenaFlat()) ? "0" : "calc(50% - min(50vw, 280px))", "important"); _bs.setProperty("margin-right", "0", "important"); _bs.setProperty("border", "0", "important"); _bs.setProperty("border-radius", "0", "important"); _bs.setProperty("box-sizing", "border-box", "important"); try { elBoard.parentNode.style.setProperty("overflow", (root.classList.contains("rcMasterActive")||rcArenaFlat()) ? "auto" : "visible", "important"); } catch (e) {} }
       // 🧱 Doskani har safar qaytadan yasamaymiz: 64 katak bir marta yaratiladi, keyin faqat
@@ -1813,6 +1881,8 @@
             else { var _st0 = cell._pc.style; if (_st0.visibility) _st0.visibility = ""; }   // sudrashdan qolgan yashirin holat tiklanadi
           } else if (cell._pc) { try { cell._pc.remove(); } catch (e) {} cell._pc = null; cell._pv = 0; }
           if (cell._pg) { try { cell._pg.remove(); } catch (e) {} cell._pg = null; }
+          var pmq = pmk[r + "," + c];
+          if (pmq) { cell.classList.add("pmq"); if (pmq.n.length) { var pb = document.createElement("div"); pb.className = "pmB"; pb.innerHTML = (p ? "" : "<i></i>") + "<b>" + pmq.n.join("·") + "</b>"; cell._pg = pb; cell.appendChild(pb); } }
           if (st.pre && st.pre.to && st.pre.to.r === r && st.pre.to.c === c) { var pg = document.createElement("div"); pg.className = "preGhost"; cell._pg = pg; cell.appendChild(pg); }   // ⏳ oldindan yurish qayerga tushishi
         }
       }
@@ -1825,10 +1895,12 @@
         ".cell.pre{box-shadow:inset 0 0 0 100px rgba(74,163,255,.28),inset 0 0 0 4px #4aa3ff!important;animation:rcPre 1.2s ease-in-out infinite}" +
         "@keyframes rcPre{50%{box-shadow:inset 0 0 0 100px rgba(74,163,255,.14),inset 0 0 0 4px #9ed0ff}}" +
         ".preGhost{position:absolute;left:10%;top:10%;width:80%;height:80%;border-radius:50%;opacity:.45;pointer-events:none;border:2px dashed #cfe8ff}" +   /* oldindan yurishning borish nuqtasi */
+        ".cell.pmq{position:relative;box-shadow:inset 0 0 0 100px rgba(255,170,40,.4),inset 0 0 0 3px #ffb02e!important}.pmB{position:absolute;inset:0;pointer-events:none;z-index:8;-webkit-user-select:none;user-select:none}.pmB i{position:absolute;inset:10%;border-radius:50%;border:2px dashed rgba(255,255,255,.55);background:rgba(255,255,255,.25)}" +
+        ".pmB b{position:absolute;right:1px;top:1px;min-width:19px;height:19px;padding:0 3px;box-sizing:border-box;border-radius:10px;background:#ffb02e;color:#2b1700;font:800 13px/19px Roboto,system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6)}" +
         ".rcPreTip{position:absolute;left:50%;transform:translateX(-50%);bottom:6px;z-index:5;background:rgba(10,20,40,.82);color:#cfe8ff;border:1px solid #4aa3ff;border-radius:999px;padding:3px 10px;font:700 13px system-ui;pointer-events:none}" +
         "@media(prefers-reduced-motion:reduce){.cell.pre{animation:none}}" + "body.rcPlaying #rcZal{display:none!important}"; document.head.appendChild(pcs); }
       if (st.pre && st.finished) st.pre = null;
-      runQueuedPre();
+      runQueuedPre(); runMultiPre();
       try { var _br = elBoard.getBoundingClientRect(), _want = (document.documentElement.clientWidth - _br.width + (spDgvOn() ? DGW : 0)) / 2, _ml = parseFloat(getComputedStyle(elBoard).marginLeft) || 0; if (Math.abs(_br.left - _want) > 0.5) elBoard.style.setProperty("margin-left", (_ml + _want - _br.left) + "px", "important"); } catch (e) {}
       if (!st.finished && !st.vsBot && st.joined && bothIn() && (st.moves || []).length < 2) { var _fk = st.moves.length + ":" + st.turn; if (st._fmK !== _fk) { st._fmK = _fk; st._fmAt = Date.now(); } } else { st._fmK = null; st._fmAt = 0; }
       if (!st._fmIv) st._fmIv = setInterval(function () {
@@ -1963,7 +2035,9 @@
         drag.moved = true;
         if (drag.pre) {
           if (st.turn === st.color || !sameSide(st.board[drag.from.r][drag.from.c], myCode())) { dragEnd(false); return; }
-          st.pre = { from: { r: drag.from.r, c: drag.from.c } }; render();
+          if (preMulti()) { if ((st.preL || []).length >= PRE_MAX || !sameSide(prePlan()[drag.from.r][drag.from.c], myCode())) { dragEnd(false); return; } st.preS = { r: drag.from.r, c: drag.from.c }; }
+          else st.pre = { from: { r: drag.from.r, c: drag.from.c } };
+          render();
         } else {
           onCell(drag.from.r, drag.from.c);
           if (!st.selected || st.selected.r !== drag.from.r || st.selected.c !== drag.from.c) { dragEnd(false); return; }
@@ -1997,14 +2071,14 @@
       dragEnd(moved);
       if (!moved) return;
       if (wasPre) {
-        if (st.turn !== st.color && to && (to.r !== from.r || to.c !== from.c)) queuePre(to.r, to.c, true);
-        else st.pre = null;
+        if (st.turn !== st.color && to && (to.r !== from.r || to.c !== from.c)) preMulti() ? queueMulti(to.r, to.c, true) : queuePre(to.r, to.c, true);
+        else { st.pre = null; st.preS = null; }
         render(); return;
       }
       if (to && (to.r !== from.r || to.c !== from.c)) onCell(to.r, to.c);
       else render();
     }, true);
-    function cancelRoomDrag(){if(drag.on){if(drag.pre&&drag.moved)st.pre=null;dragEnd(false);render();}}
+    function cancelRoomDrag(){if(drag.on){if(drag.pre&&drag.moved){st.pre=null;st.preS=null;}dragEnd(false);render();}}
     elBoard.addEventListener('pointercancel',cancelRoomDrag,true);
     elBoard.addEventListener('lostpointercapture',cancelRoomDrag,true);
     window.addEventListener('blur',cancelRoomDrag);
@@ -2014,7 +2088,8 @@
       if (!st.joined || st.finished || st.pending || st.masterPaused || (st.vsBot && !st.botStarted)) return;
       if (st.voice && st.color !== "spectator") { if (window.spVoice) window.spVoice.hint("🎤 Ovozli bellashuv: yurishni 🎤 tugmasini bosib ayting (masalan: «c3 d4»)"); return; }
       if (st.color === "spectator" || !bothIn()) return;
-      if (st.turn !== st.color) { queuePre(r, c, false); try { render(); } catch (e) {} return; }
+      if (st.turn !== st.color) { preMulti() ? queueMulti(r, c, false) : queuePre(r, c, false); try { render(); } catch (e) {} return; }
+      if (st.preL) preClear();   // o'zi yurdi — oldingi belgilar kerak emas
       var me = myCode(), p = st.board[r][c], mv;
 
       if (st.forced) {

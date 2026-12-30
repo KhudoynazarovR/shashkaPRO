@@ -285,9 +285,9 @@
           ["tapOne", "⚡⚡ Bir bosishda yurish", "Donaning yagona yurishi bo‘lsa, donani bosishning o‘zi yurishni bajaradi"],
           ["tapTo", "🎯 Katakni bosib yurish", "Donani tanlamasdan borish katagini bossangiz, o‘sha yerga bora oladigan dona yuradi"],
           ["drag", "✋ Sudrab yurish", "Donani barmoq bilan sudrab tashlash"],
-          
+          ctx.multi && ["multi", "Oldindan bir nechta yurish", "Raqib o‘ylayotganda 5 tagacha yurishni ketma-ket belgilash. Mos kelmasa, hammasi bekor bo‘ladi"],
           ["chat", "💬 Chat", ""]
-        ];
+        ].filter(Boolean);
         var h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:19px">☰ Menu</b><span id="rcmX" style="font-size:24px;padding:4px 8px">✕</span></div>';
         T.forEach(function (t) {
           h += '<label style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.1)">' +
