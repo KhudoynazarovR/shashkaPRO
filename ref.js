@@ -46,15 +46,16 @@ function join(uid, ref) {
   const u = us[String(uid)], inv = us[rid];
   if (!u || !inv || rid === String(uid) || u.refBy) return null;
   if (Date.now() - (u.created || 0) > 3600000) return null;   // faqat yangi o'yinchi
-  const ak = require('./aksiya.js');   // «Do‘st olib keling» aksiyasi: 50 talik chegara yo'q, har odamga 100 tanga, bosqichlar yo'q
+  const ak = require('./aksiya.js');   // «Do‘st olib keling» aksiyasi: 50 talik chegara yo'q, tanga miqdori admin panelida, bosqichlar yo'q
   if (!ak.on() && (inv.refCount || 0) - ak.count(rid) >= MAX_REF) return null;
   u.refBy = rid; u.refG = 0; u.refSt = 0; inv.refCount = (inv.refCount || 0) + 1; store.save();
-  add(rid, JOIN_INV, 'ref-join');   // darhol: taklif qilganga
+  const bir = ak.on() ? ak.hoz() : JOIN_INV, qol = ak.on() ? ak.coin() - bir : 0;
+  add(rid, bir, 'ref-join');   // darhol: taklif qilganga
   add(uid, JOIN_NEW, 'ref-join-new');   // darhol: yangi qo‘shilganga
   if (ak.joined(rid, uid)) {
-    dm(rid, 'Do‘stingiz ' + nm(u) + ' qo‘shildi. Sizga ' + JOIN_INV + ' tanga berildi. Jami olib kelgan odamlaringiz: ' + ak.count(rid));
+    dm(rid, 'Do‘stingiz ' + nm(u) + ' qo‘shildi. Sizga ' + bir + ' tanga berildi.' + (qol ? ' U odam bilan birinchi o‘yinini o‘ynasa, yana ' + qol + ' tanga olasiz.' : '') + ' Jami olib kelgan odamlaringiz: ' + ak.count(rid));
     dm(uid, 'Siz do‘stingiz ' + nm(inv) + ' taklifi bilan keldingiz. Sizga ' + JOIN_NEW + ' tanga sovg‘a berildi.');
-    return { inviter: rid, name: nm(u), ak: 1 };
+    return { inviter: rid, name: nm(u), ak: 1, coin: bir };
   }
   dm(rid, '👋 Do‘stingiz ' + nm(u) + ' qo‘shildi! Sizga darhol +' + JOIN_INV + ' 🪙 berildi.\nU odamlar bilan ' + G1 + ' ta o‘yin o‘ynasa yana +' + P1 + ' 🪙, ' + G2 + ' ta o‘ynasa +' + P2 + ' 🪙 olasiz.');
   dm(uid, '🎁 Siz do‘stingiz ' + nm(inv) + ' taklifi bilan keldingiz. Sizga darhol +' + JOIN_NEW + ' 🪙 berildi. Odamlar bilan ' + G2 + ' ta o‘yin o‘ynasangiz yana +' + P2F + ' 🪙 sovg‘a!');
@@ -66,6 +67,7 @@ function onGame(a, b) {
   for (const [x, opp] of [[a, b], [b, a]]) {
     const u = users()[String(x)]; if (!u || !u.refBy || u.refSt == null || u.refSt >= 2 || String(opp) === u.refBy) continue;
     const inv = users()[u.refBy]; if (!inv) continue;
+    if (u.refQ > 0) { const q = u.refQ; delete u.refQ; add(u.refBy, q, 'ref-aksiya'); require('./aksiya.js').pul(u.refBy, q); dm(u.refBy, 'Do‘stingiz ' + nm(u) + ' birinchi o‘yinini o‘ynadi. Sizga yana ' + q + ' tanga berildi.'); }
     u.refG = (u.refG || 0) + 1;
     if (u.refG >= G1 && !(u.refSt >= 1)) {
       u.refSt = 1; if (!u.refAk) { add(u.refBy, P1, 'ref-3');
