@@ -6,7 +6,7 @@
   // tayyor juftliklar: [fon, doska nomi]
   var SETS = [['f0', 'Yong‘oq'], ['f19', 'Eman'], ['f14', 'Oq marmar'], ['f21', 'Feruza'], ['f3', 'Yashil'], ['f20', 'Binafsha'], ['f13', 'Yong‘oq'], ['f5', 'Yong‘oq och'], ['f16', 'Ko‘k marmar'], ['f15', 'Tungi'], ['f11', 'Tosh'], ['f7', 'Qizil daraxt'], ['f26', 'Binafsha'], ['f28', 'Shisha'], ['f12', 'Metall'], ['f23', 'Yong‘oq och'], ['f9', 'Zarang']];
   // bosh sahifa kartasi: fonlar va doskalar alohida qatorda
-  var HF = ['e', 'f18', 'f0', 'f19', 'f14', 'f21', 'f3', 'f20', 'f13'], HB = ['Yog‘och', 'Yong‘oq', 'Eman', 'Yashil', 'Ko‘k marmar', 'Oq marmar', 'Feruza', 'Binafsha'];
+  var HF = ['e', 'f18', 'f0', 'f19', 'f14', 'f21', 'f3', 'f20', 'f13'], HB = ['Yog‘och', 'Lidraughts', 'Yong‘oq', 'Eman', 'Yashil', 'Ko‘k marmar', 'Oq marmar', 'Feruza', 'Binafsha'];
   var MEN = { b: [1, 3, 7, 10, 12, 14, 17, 21, 30], w: [33, 42, 44, 49, 51, 53, 56, 60, 62] }, shop = null, O = null;
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -160,7 +160,7 @@
     }).catch(function () {});
   }
   // skin.js boshqa oynalarda kerak bo'lganda yuklanadi — bu yerda bosh sahifa chizilgach
-  function skin(cb) { if (K()) return cb && cb(); var q = document.createElement('script'); q.src = '/skin.js?v=2'; q.onload = function () { if (cb) cb(); }; document.head.appendChild(q); }
+  function skin(cb) { if (K()) return cb && cb(); var q = document.createElement('script'); q.src = '/skin.js?v=3'; q.onload = function () { if (cb) cb(); }; document.head.appendChild(q); }
   window.spFonOpen = function (t) { skin(function () { open(typeof t === 'number' ? t : 0); }); };
   setTimeout(function () { skin(); }, 1200);
   setTimeout(function () { skin(restore); }, 2500);

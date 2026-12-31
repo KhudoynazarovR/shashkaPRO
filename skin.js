@@ -6,6 +6,8 @@
   if (window.spSkin) return;
   var tg = window.Telegram && window.Telegram.WebApp;
   var KEY = 'rc_menu_v1';
+  // «Lidraughts» doskasi (qatorda 7-element 1): bitta yaxlit rasm /board_photo.jpg, kataklar shaffof (100 katakda — /fon/gul-100.webp)
+  function gul(b, l, d) { return b + '{background:url(/board_photo.jpg) center/100% 100% no-repeat content-box!important}' + l + ',' + d + '{background:transparent!important}'; }
   var BOARDS = [
     ['Yog‘och', '#EFD9B1', '#B58863', 0], ['Ko‘k-kul', '#DEE3E6', '#8CA2AD', 0],
     ['Yashil', '#FFFFDD', '#86A666', 0], ['Kulrang', '#DDDDDD', '#A0A0A0', 0],
@@ -28,7 +30,8 @@
     ["Yashil charm", "url(/fon/d11l.webp) center/cover", "url(/fon/d11d.webp) center/cover", 0, "#eae6da", "#1f543c"],
     ["Feruza", "url(/fon/d12l.webp) center/cover", "url(/fon/d12d.webp) center/cover", 0, "#e6f5f2", "#43a09a"],
     ["Binafsha", "url(/fon/d13l.webp) center/cover", "url(/fon/d13d.webp) center/cover", 0, "#ece9f4", "#8772b5"],
-    ["Tungi", "url(/fon/d14l.webp) center/cover", "url(/fon/d14d.webp) center/cover", 0, "#8e9ab4", "#3d4866"]
+    ["Tungi", "url(/fon/d14l.webp) center/cover", "url(/fon/d14d.webp) center/cover", 0, "#8e9ab4", "#3d4866"],
+    ["Lidraughts", "url(/fon/d15l.webp) center/cover", "url(/fon/d15d.webp) center/cover", 0, "#e0bf93", "#bb7540", 1]
   ];
   // masalalar bo'limidagi doskalar
   var SEL = ['#rsB', '#ptB', '#btB', '#spDeb .bd', '#spTrap .bd', '#bzBoard', '.hzLvB'];
@@ -52,9 +55,9 @@
       var B = BOARDS[b];
       SEL.forEach(function (s) {
         // .lm/.sel chetlab o'tilmaydi — belgisi box-shadow, doska rangi ustiga tushadi
-        t += s + ' .l{background:' + B[1] + '!important}' + s + ' .d{background:' + B[2] + '!important}';
+        t += s + ' .l{background:' + B[1] + '!important}' + s + ' .d{background:' + B[2] + '!important}' + (B[6] ? gul(s, s + ' .l', s + ' .d') : '');
       });
-      t += '#bzBoard .sq.l{background:' + B[1] + '!important}#bzBoard .sq.d{background:' + B[2] + '!important}#bzBoard{border:0!important;box-shadow:0 6px 20px #0005!important}';
+      t += '#bzBoard .sq.l{background:' + B[1] + '!important}#bzBoard .sq.d{background:' + B[2] + '!important}' + (B[6] ? gul('#bzBoard', '#bzBoard .sq.l', '#bzBoard .sq.d') : '') + '#bzBoard{border:0!important;box-shadow:0 6px 20px #0005!important}';
     }
     el.textContent = t;
   }

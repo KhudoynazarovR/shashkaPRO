@@ -37,7 +37,7 @@ test('yorug‘ fonda to‘q yozuv, to‘q fonda och; oldingi mavzular o‘zgarma
 });
 test('doska ro‘yxatlari skin.js va rcui.js da bir xil tartibda, teksturalar bor', () => {
   const list = s => { const a = s.indexOf('BOARDS = [') + 9; return vm.runInNewContext(s.slice(a, s.indexOf('\n  ];', a) + 4)); }, A = list(src('skin.js')), B = list(src('rcui.js'));
-  assert.equal(JSON.stringify(A.map(b => b.slice(0, 4))), JSON.stringify(B.map(b => b.slice(0, 4)))); assert.equal(A.length, 27);
+  assert.equal(JSON.stringify(A.map(b => b.slice(0, 4))), JSON.stringify(B.map(b => b.slice(0, 4)))); assert.equal(A.length, 28);
   for (const b of A.slice(12)) for (const u of [b[1], b[2]]) assert(fs.existsSync(path.join(root, 'public', u.match(/url\((.*?)\)/)[1])));
   const V = src('fonview.js'), S = eval(V.match(/var SETS = (\[\[[\s\S]*?\]\]);/)[1]); for (const s of S) assert(A.slice(12).some(b => b[0] === s[1]), s[1]);
 });

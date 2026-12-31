@@ -9,7 +9,7 @@ if(!K){ // yangilanishdan oldin ochilgan sahifa rcui.js ni bilmaydi: o'zimiz yuk
  var wait=[],names=['sp100Open','sp100Watch','sp100Msg'],fail=function(){names.forEach(function(n){delete window[n];});};
  names.forEach(function(n){window[n]=function(){wait.push([n,arguments]);};});
  var add=function(src,ok){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){s.remove();fail();};document.head.appendChild(s);};
- add('/rcui.js',function(){fail();if(!window.SPRcUI)return;add('/intlview.js?v=6',function(){wait.forEach(function(w){if(window[w[0]])window[w[0]].apply(null,w[1]);});});});
+ add('/rcui.js',function(){fail();if(!window.SPRcUI)return;add('/intlview.js?v=7',function(){wait.forEach(function(w){if(window[w[0]])window[w[0]].apply(null,w[1]);});});});
  return;
 }
 var syncAt=0,ov=null,U={},mode='local',remote=null,watch=null,pending=0,queued=false,timer=null,tc='5+3',live=[],msg='',received=0,scan=false;
@@ -41,7 +41,7 @@ function css(){if(document.getElementById('i100Css'))return;var s=el('style');s.
  O+'.i100Board{position:relative;width:var(--bs);margin:0 auto;aspect-ratio:1;background:conic-gradient(var(--d) 25%,var(--l) 0 50%,var(--d) 0 75%,var(--l) 0) 0 0/20% 20%;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;cursor:pointer}'+
  O+'.i100Board>*{position:absolute;left:0;top:0;width:10%;height:10%;margin:0}'+
  O+'.i100Sq{padding:0;border:0;background:none;cursor:pointer;outline:0}'+O+'.i100Sq:focus-visible{outline:3px solid #6c5bbd;outline-offset:-3px}'+
- O+'.i100M{pointer-events:none}'+O+'.i100Last{background:rgba(226,190,40,.62)}'+O+'.i100Sel{background:rgba(20,85,30,.55)}'+O+'.i100Must{box-shadow:inset 0 0 0 2px rgba(20,85,30,.6)}'+
+ O+'.i100M{pointer-events:none}'+O+'.i100Last{background:rgba(226,190,40,.62)}#i100Ov.ixGul .i100Board{background:url(/fon/gul-100.webp) center/100% 100%}#i100Ov.ixGul .i100Last{background:rgba(155,199,0,.42)}'+O+'.i100Sel{background:rgba(20,85,30,.55)}'+O+'.i100Must{box-shadow:inset 0 0 0 2px rgba(20,85,30,.6)}'+
  O+'.i100Target{background:radial-gradient(rgba(20,85,30,.6) 21%,transparent 23%)}'+
  O+'.i100No{font:600 clamp(8px,2.3vw,12px)/1 system-ui;padding:3px;color:var(--l)}'+
  O+'.i100P{pointer-events:none;background:center/contain no-repeat;transition:transform '+STEP+'ms ease,opacity .19s;z-index:2}'+
@@ -125,7 +125,7 @@ function askScan(){var s=last();pending=Date.now();msg='Scan o‘ylayapti…';if
 // ---------- sozlamalar (64 katak bilan umumiy)
 function save(){try{localStorage.setItem('rc_menu_v1',JSON.stringify(P));}catch(e){}if(window.spSkin&&window.spSkin.refresh)window.spSkin.refresh();}
 function apply(){if(!ov)return;var B=K.BOARDS[P.board]||K.BOARDS[0];if(B[3]&&window.rcIsPremium&&!window.rcIsPremium())B=K.BOARDS[0];
- ov.style.setProperty('--l',B[4]||B[1]);ov.style.setProperty('--d',B[5]||B[2]);ov.classList.toggle('ixFlat',!!P.flat);
+ ov.style.setProperty('--l',B[4]||B[1]);ov.style.setProperty('--d',B[5]||B[2]);ov.classList.toggle('ixFlat',!!P.flat);ov.classList.toggle('ixGul',!!B[6]);
  ov.style.background=P.night?'radial-gradient(circle at 30% 10%,#10162b 0,#0a0e1d 55%,#05070f 100%)':'';menu.bg();
  if(P.chat===false)chatOpen=false;if(H.length)ui();}
 function openMenu(){menu.build();U.menu.hidden=false;}
