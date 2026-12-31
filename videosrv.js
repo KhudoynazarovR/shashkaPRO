@@ -108,6 +108,8 @@ function tikla() {
   if (RQ.length) chizPump();
 }
 const S = (x, n) => String(x == null ? '' : x).slice(0, n);
+const b64 = x => typeof x === 'string' && /^[A-Za-z0-9+/=]+$/.test(x) ? x : null;
+const taqiq = uid => { try { return !!require('./mod.js').isAvBanned(uid); } catch (e) { return false; } };   // rasm taqiqi: o'z rasmini qo'ya olmaydi
 // telefondan kelgan sozlama: faqat kerakli maydonlar olinadi
 function vazifa(b) {
   const P = b && b.P, v = b && b.vd; if (!P || typeof P !== 'object' || Array.isArray(P) || !v || !Array.isArray(v.moves) || !v.moves.length || v.moves.length > 500) return null;
@@ -119,7 +121,7 @@ function vazifa(b) {
   if (!Array.isArray(P.lay) || P.lay.length > 40 || !(P.speed >= .2 && P.speed <= 6)) return null;
   const mv = x => Math.min(100, Math.max(0, Number(x) || 0));
   const q = { ...P, title: S(P.title, 40), slogan: S(P.slogan, 60), w: S(P.w, 30), b: S(P.b, 30), we: S(P.we, 6), be: S(P.be, 6), mba: S(P.mba, 120), mv: mv(P.mv), sv: mv(P.sv), sk: [0, 1, 2, 3].includes(P.sk) ? P.sk : 0, mus: Number.isInteger(P.mus) ? P.mus : -1, fmt: [0, 1, 2, 3].includes(P.fmt) ? P.fmt : 0 };
-  return { P: q, vd: { moves, start: S(v.start, 32), w: S(v.w, 30), b: S(v.b, 30), we: S(v.we, 6), be: S(v.be, 6), wu: S(v.wu, 40), bu: S(v.bu, 40), win: S(v.win, 1), init: '' }, tosh: Array.isArray(b.tosh) ? b.tosh.slice(0, 2) : null, mb: [5, 12, 25].includes(b.mb) ? b.mb : 12, rasm: typeof b.rasm === 'string' && /^[A-Za-z0-9+/=]+$/.test(b.rasm) ? b.rasm : null };
+  return { P: q, vd: { moves, start: S(v.start, 32), w: S(v.w, 30), b: S(v.b, 30), we: S(v.we, 6), be: S(v.be, 6), wu: S(v.wu, 40), bu: S(v.bu, 40), win: S(v.win, 1), init: '' }, tosh: Array.isArray(b.tosh) ? b.tosh.slice(0, 2) : null, mb: [5, 12, 25].includes(b.mb) ? b.mb : 12, rasm: b64(b.rasm), muq: b64(b.muq) };
 }
 async function pump() {
   if (busy) return; busy = true;
@@ -183,7 +185,7 @@ async function http(req, res, url, { send, verifyInitData }) {
   if (!tg) return send(res, 401, { error: 'auth' });
   if (off()) return send(res, 503, { error: 'off' });
   const uid = String(tg.id), id = String(url.searchParams.get('id') || ''), key = uid + '_' + id, okId = /^[a-z0-9]{8,24}$/.test(id);
-  if (p === '/api/video' && req.method === 'GET') return send(res, 200, { coins: eco().balance(uid), price: price(uid), server: bor(), bot: /^\d{1,11}$/.test(uid) && !!(process.env.BOT_TOKEN || T.tg) });
+  if (p === '/api/video' && req.method === 'GET') return send(res, 200, { coins: eco().balance(uid), price: price(uid), server: bor(), rasm: !taqiq(uid), bot: /^\d{1,11}$/.test(uid) && !!(process.env.BOT_TOKEN || T.tg) });
   if (p === '/api/video/part' && req.method === 'POST') {
     const n = Number(url.searchParams.get('n')); if (!okId || !Number.isInteger(n) || n < 0 || n > 200) return send(res, 400, { error: 'bad' });
     if (JOB.has(key)) return send(res, 409, { error: 'done' });
@@ -212,8 +214,9 @@ async function http(req, res, url, { send, verifyInitData }) {
     if (eco().balance(uid) < price(uid)) return send(res, 402, { error: 'coins' });
     if (RQ.length >= 40 || dirSize > DIRMAX) return send(res, 503, { error: 'busy' });
     if ([...JOB.values()].filter(j => j.uid === uid && j.srv && j.st === 'work').length >= 2) return send(res, 429, { error: 'kutmoqda' });
-    let b; try { b = JSON.parse((await body(req, 3e6)).toString('utf8')); } catch (e) { if (!res.headersSent) send(res, e.message === 'big' ? 413 : 400, { error: e.message === 'big' ? 'big' : 'bad' }); return; }
+    let b; try { b = JSON.parse((await body(req, 4e6)).toString('utf8')); } catch (e) { if (!res.headersSent) send(res, e.message === 'big' ? 413 : 400, { error: e.message === 'big' ? 'big' : 'bad' }); return; }
     const J = vazifa(b); if (!J) return send(res, 400, { error: 'bad' });
+    if ((J.rasm || J.muq) && taqiq(uid)) return send(res, 403, { error: 'rasm' });
     const d = { J }; let u = null;
     if (J.P.mus === 99) {
       if (b.kuy) { d.kuy = S(b.kuy, 40); const t = MT.get(d.kuy); if (!t) return send(res, 410, { error: 'kuy' }); d.kuyU = t.url; }

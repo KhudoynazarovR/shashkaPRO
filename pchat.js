@@ -622,7 +622,7 @@ function tgAvatar(uid) {
   const api = (m, q) => fetch('https://api.telegram.org/bot' + T + '/' + m + '?' + new URLSearchParams(q)).then(r => r.json());
   const p = api('getUserProfilePhotos', { user_id: uid, limit: 1 }).then(r => {
     const ph = r && r.ok && r.result.photos && r.result.photos[0]; if (!ph || !ph.length) throw 0;
-    const sz = ph.find(x => x.width >= 160) || ph[ph.length - 1];
+    const sz = ph.find(x => x.width >= 320) || ph[ph.length - 1];
     return api('getFile', { file_id: sz.file_id });
   }).then(r => {
     if (!r || !r.ok || !r.result.file_path) throw 0;

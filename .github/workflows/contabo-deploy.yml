@@ -47,6 +47,7 @@ jobs:
           node --check pairtour.js
           node --check videosrv.js
           node --check videochiz.js
+          for f in public/video/*.js; do node --check "$f"; done
           node --test tests/*.test.js
           bash -n ops/contabo-deploy.sh
           bash -n ops/configure-contabo-deploy.sh

@@ -58,6 +58,7 @@ test('server chizolmasa: tanga yechilmaydi va odamga xabar boradi; buzuq sozlama
   await call('POST', '/api/video/chiz?id=srvbbbbb1', 12, vaz()); await V._wait(); assert.equal((await call('GET', '/api/video/job?id=srvbbbbb1', 12)).st, 'error'); assert.equal(users['12'].diamonds, 90); assert.equal(xb.length, 1); assert.match(xb[0][1], /yechilmadi/);
   for (const b of ['{', '{}', '{"P":{},"vd":{"moves":[{"f":[9,9],"p":[[1,1]],"c":[]}]}}']) assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb2', 12, Buffer.from(b))).c, 400);
   assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb3', 12, vaz({ range: [0, 999] }))).c, 400);
+  const mod = require('../mod.js'), eski = mod.isAvBanned; mod.isAvBanned = u => u === '12'; assert.equal((await call('GET', '/api/video', 12)).rasm, false); assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb5', 12, vaz({}, { muq: 'AAAA' }))).c, 403); mod.isAvBanned = eski;   // rasm taqiqi
   V._t.bor = false; assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb4', 12, vaz())).c, 501); V._t.bor = true;
 });
 test('server qayta yonsa: tugallanmagan video davom etadi, tangasi yechilgani ikkinchi marta yechilmaydi', async () => {
@@ -77,4 +78,18 @@ test('partiya: bosqichma-bosqich urish bitta yurishga birlashadi, damka va ismla
   const b = Array(32).fill('.'), at = (r, c) => r * 4 + (c >> 1); b[at(4, 1)] = 'w'; b[at(3, 2)] = 'b'; b[at(1, 2)] = 'b';
   w.spVideo({ white: '⚪ 🟢 Ali 1500  (siz)', black: 'Vali', winner: 'white', start: b.join(''), moves: [{ from: { r: 4, c: 1 }, to: { r: 2, c: 3 }, captures: [{ r: 3, c: 2 }] }, { from: { r: 2, c: 3 }, to: { r: 0, c: 1 }, captures: [{ r: 1, c: 2 }] }] });
   const v = w.__spVid; assert.equal(v.moves.length, 1); assert.equal(JSON.stringify([v.moves[0].t, v.moves[0].k, v.moves[0].c.length, v.w, v.we, v.win]), JSON.stringify(['b4:d6:b8', 1, 2, 'Ali', '1500', 'w']));
+});
+test('ko‘p urish arxivda faqat boshi va oxiri bilan: to‘liq yo‘l tiklanadi, yo‘lda damka bo‘lgani yo‘qolmaydi', () => {
+  const R = require('../russian-rules.js'), vm = require('vm'), src = fs.readFileSync(path.join(__dirname, '../videoview.js'), 'utf8');
+  const ber = g => { const w = {}; vm.runInNewContext(src, { window: w, document: { getElementById: () => null, createElement: () => ({ style: {} }), body: { appendChild() {} } }, alert() {}, Telegram: undefined }); w.spVideo(g); return JSON.parse(JSON.stringify(w.__spVid.moves)); };
+  const b = Array(32).fill('.'), q = (x, y) => ({ r: 7 - y, c: 7 - x }), at = o => o.r * 4 + (o.c >> 1), caps = [q(2, 5), q(2, 3), q(2, 1), q(5, 2)]; b[at(q(1, 6))] = 'b'; caps.forEach(o => { b[at(o)] = 'w'; });
+  const m = ber({ start: b.join(''), moves: [{ from: q(1, 6), to: q(7, 4), captures: caps }] })[0]; assert.deepEqual([m.t, m.k, m.p.length], ['g7:e5:g3:e1:a5', 1, 4]);
+  // 400 ta tasodifiy partiya: yo'lsiz yozuvdan ham damkalar va oxirgi holat qoidadagidek chiqadi
+  let s = 11, kop = 0, yolda = 0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 400; i++) {
+    let bd = R.startPosition(), side = 'white'; const M = [], K = [];
+    for (let j = 0; j < 90; j++) { const A = R.getAllMoves(bd, side); if (!A.length) break; const v = A[Math.floor(rnd() * A.length)], f = v.from, t = v.to, oldin = R.isKing(bd[f[0]][f[1]]); bd = R.applyMove(bd, v); const c = (v.captures || []).map(z => Array.isArray(z) ? { r: z[0], c: z[1] } : { r: z.r, c: z.c }); if (c.length > 1) kop++; const damka = !oldin && R.isKing(bd[t[0]][t[1]]); if (damka && t[0] !== 0 && t[0] !== 7) yolda++; M.push({ from: { r: f[0], c: f[1] }, to: { r: t[0], c: t[1] }, captures: c }); K.push([damka ? 1 : 0, Math.max(1, c.length)]); side = side === 'white' ? 'black' : 'white'; }
+    assert.deepEqual(ber({ moves: M }).map(x => [x.k, x.p.length]), K, 'partiya ' + i);
+  }
+  assert.ok(kop > 500 && yolda > 5, kop + ' / ' + yolda);
 });
