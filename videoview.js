@@ -27,7 +27,7 @@
     window.__spVid = { start: String(g.start || '').length === 32 ? String(g.start) : '', moves: M, w: w.n, b: b.n, we: g.we ? String(g.we) : w.e, be: g.be ? String(g.be) : b.e, wu: g.wu || '', bu: g.bu || '', win: g.winner === 'white' ? 'w' : g.winner === 'black' ? 'b' : g.winner === 'draw' ? '=' : '',
       init: (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '', tg: window.Telegram && Telegram.WebApp, close: close };
     var d = document.createElement('div'); d.id = 'spVid'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483500;background:#0d0e12';
-    d.innerHTML = '<iframe title="Video yaratish" src="/video/video.html?v=2" allow="autoplay" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>';
+    d.innerHTML = '<iframe title="Video yaratish" src="/video/video.html?v=3" allow="autoplay" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>';
     document.body.appendChild(d);
   };
   function close() { var d = document.getElementById('spVid'); if (d) d.remove(); window.__spVid = null; }
