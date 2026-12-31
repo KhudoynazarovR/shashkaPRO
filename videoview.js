@@ -35,15 +35,16 @@
     return M;
   }
   function name(s, d) { s = String(s || '').replace(/[<>⚪⚫]|🟢|🔴|\(siz\)/g, '').replace(/\s+/g, ' ').trim(); var m = /^(.*?)\s*\(?(\d{3,4})\)?$/.exec(s); return m && m[1] ? { n: m[1].slice(0, 18), e: m[2] } : { n: (s || d).slice(0, 18), e: '' }; }
+  function doska() { try { var m = JSON.parse(localStorage.getItem('rc_menu_v1') || '{}'); return m.board >= 0 ? m.board : -1; } catch (e) { return -1; } }   // o'yinda tanlangan doska (skin.js BOARDS raqami)
   window.spVideo = function (g) {
     if (document.getElementById('spVid')) return;
     var M = norm(g || {}); if (!M.length) { alert('Avval kamida bitta yurish bo‘lsin.'); return; }
     var w = name(g.white, 'Oq'), b = name(g.black, 'Qora'), sq = function (q) { return 'abcdefgh'.charAt(q[1]) + (8 - q[0]); };
     M.forEach(function (m) { var s = m.c.length ? ':' : '-', a = [sq(m.f)].concat(m.p.map(sq)); m.t = a.join(s); m.ts = a[0] + s + a[a.length - 1]; });
     window.__spVid = { start: String(g.start || '').length === 32 ? String(g.start) : '', moves: M, w: w.n, b: b.n, we: g.we ? String(g.we) : w.e, be: g.be ? String(g.be) : b.e, wu: g.wu || '', bu: g.bu || '', win: g.winner === 'white' ? 'w' : g.winner === 'black' ? 'b' : g.winner === 'draw' ? '=' : '',
-      init: (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '', tg: window.Telegram && Telegram.WebApp, close: close };
+      prem: !window.rcIsPremium || window.rcIsPremium() ? 1 : 0, doska: doska(), init: (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '', tg: window.Telegram && Telegram.WebApp, close: close };
     var d = document.createElement('div'); d.id = 'spVid'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483500;background:#0d0e12';
-    d.innerHTML = '<iframe title="Video yaratish" src="/video/video.html?v=4" allow="autoplay" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>';
+    d.innerHTML = '<iframe title="Video yaratish" src="/video/video.html?v=5" allow="autoplay" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>';
     document.body.appendChild(d);
   };
   function close() { var d = document.getElementById('spVid'); if (d) d.remove(); window.__spVid = null; }

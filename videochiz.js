@@ -19,7 +19,7 @@ const shrift = s => String(s).replace(/,?\s*(system-ui|Georgia|serif|ui-monospac
 function rasmchi(C, port) {
   const W = new Set(), keep = new Map();
   const olish = async u => {
-    if (/^\/api\/(av|shop\/img)/.test(u)) { const r = await fetch('http://127.0.0.1:' + port + u, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw Error('rasm'); return Buffer.from(await r.arrayBuffer()); }
+    if (/^\/api\/(av\/|shop\/img\?|pchat\/tgav\?)/.test(u)) { const r = await fetch('http://127.0.0.1:' + port + u, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw Error('rasm'); return Buffer.from(await r.arrayBuffer()); }
     const p = path.normalize(path.join(PUB, u[0] === '/' ? u : 'video/' + u)); if (!p.startsWith(PUB + path.sep)) throw Error('yo‘l'); return fs.promises.readFile(p);
   };
   class Image extends C.Image {
@@ -28,7 +28,7 @@ function rasmchi(C, port) {
       this._u = u; if (!keep.has(u)) keep.set(u, olish(u));
       const p = keep.get(u).then(b => C.loadImage(b)).then(m => {   // o'lchami bor tayyor rasm: kanvasga ko'chiriladi
         this._m = m; if (this.onload) this.onload();
-      }).catch(() => {}).finally(() => W.delete(p)); W.add(p);
+      }).catch(() => { if (this.onerror) this.onerror(); }).finally(() => W.delete(p)); W.add(p);
     }
     get width() { return this._m ? this._m.width : 0; } get height() { return this._m ? this._m.height : 0; }
     get naturalWidth() { return this.width; } get naturalHeight() { return this.height; }
@@ -62,8 +62,8 @@ function muhit(J) {
   const doc = { createElement: () => kanvas(), querySelector: () => null, addEventListener() {} };
   const w = { document: doc, Image: R.Image, parent: { __spVid: J.vd }, console, setTimeout, clearTimeout, location: { protocol: 'https:' } }; w.window = w;
   vm.createContext(w);
-  for (const f of ['partiya', 'dunyo', 'sahna', 'lahza', 'ovoz']) vm.runInContext(fs.readFileSync(path.join(PUB, 'video', f + '.js'), 'utf8'), w, { filename: f + '.js' });
-  const api = vm.runInContext('({frame,build,hits,duck,TOSHLAR,rasm:i=>{UIMG=i;UIN++},n:GAME.length,uslub:ST.length})', w);
+  for (const f of ['partiya', 'dunyo', 'sahna', 'muqova', 'lahza', 'ovoz']) vm.runInContext(fs.readFileSync(path.join(PUB, 'video', f + '.js'), 'utf8'), w, { filename: f + '.js' });
+  const api = vm.runInContext('({frame,build,hits,duck,TOSHLAR,rasm:i=>{UIMG=i;UIN++},muq:i=>{MIMG=i},ava:(q,i)=>{AVI[q]=i},TAXTA,TKAM,FL,FXN,LAHZA,LGR,qurI:GAME.findIndex((_,i)=>QB(i)),n:GAME.length,uslub:ST.length})', w);
   return { C, R, kanvas, api, tez };
 }
 
@@ -98,6 +98,7 @@ async function chiz(J, out, ff, foiz = () => {}) {
   if (J.tosh) { api.TOSHLAR.push(J.tosh); P.pc = api.TOSHLAR.length - 1; }
   if (!api.TOSHLAR[P.pc]) P.pc = 0;
   if (J.rasm) { const m = await C.loadImage(Buffer.from(J.rasm, 'base64')); api.rasm({ width: m.width, height: m.height, _m: m }); }
+  if (J.muq) { const m = await C.loadImage(Buffer.from(J.muq, 'base64')); api.muq({ width: m.width, height: m.height, _m: m }); }
   const S = api.build(P); if (!(S.T > 0) || S.T > MAXT) throw Error('uzun');
   const [a, b] = FM[P.fmt] || FM[0], k = 720 / Math.min(a, b), W = Math.round(a * k / 2) * 2, H = Math.round(b * k / 2) * 2, c = kanvas(W, H), g = c.getContext('2d');
   const wav = out + '.f32'; ovoz(J, S, api, ff, wav);

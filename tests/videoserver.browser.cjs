@@ -15,7 +15,8 @@ const vd = mk(24, 10); vd.init = 'x';
   }).listen(0); await new Promise(o => srv.once('listening', o)); process.env.PORT = srv.address().port;
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 360, height: 700 } }), err = [], A = process.env.ARTIFACT_DIR; p.on('pageerror', e => err.push(e.message));
   await p.route(/fonts\.g/, r => r.abort()); await p.goto(`http://127.0.0.1:${process.env.PORT}/`); const f = await (await p.waitForSelector('iframe')).contentFrame(); await f.waitForFunction(() => window.__o && window.__o.B === 100, null, { polling: 100 });
-  await f.click('#mn .go'); await f.click('[data-a="ha"]'); const t0 = Date.now();
+  const [ch] = await Promise.all([p.waitForEvent('filechooser'), f.click('[data-k="muqr"]')]); await ch.setFiles(path.join(R, 'video/malika_bot.jpg')); await f.waitForFunction(() => window.__o.P.muq === 2, null, { polling: 50 }); if (A) { await p.waitForTimeout(300); await p.screenshot({ path: A + '/4-muqova.png' }); }
+  await f.click('#ol'); await f.click('[data-a="ha"]'); const t0 = Date.now();
   await f.waitForFunction(() => /yopsangiz ham bo‘ladi/.test(document.querySelector('#db').textContent), null, { polling: 50 }); const yub = Date.now() - t0;
   await f.waitForFunction(() => /[1-9]\d*%/.test(document.querySelector('#yh').textContent), null, { polling: 100, timeout: 60000 }); if (A) await p.screenshot({ path: A + '/3-navbat.png' });
   assert.equal(sent.length, 0); await p.goto('about:blank'); await V._wait();   // oyna yopildi

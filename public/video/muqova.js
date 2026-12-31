@@ -1,0 +1,14 @@
+// Muqova: video boshidagi butun ekranli kadr (S da k:'muq'). P.muq: 1 — ikki o‘yinchining profil rasmi, 2 — o‘z rasmi (MIMG), 0 — yo‘q.
+// Birinchi kadri to‘liq tayyor chiqadi (Instagram muqovasi shu kadr). Brauzer va server (videochiz.js) uchun bir xil.
+let MIMG=null;const MUQ=(()=>{const XC={},SY='M,system-ui';
+const xira=(q)=>{const i=AVI[q];if(!i)return null;if(XC[q]&&XC[q].i===i)return XC[q].c;const c=document.createElement('canvas');c.width=c.height=9;const z=Math.min(i.width,i.height);c.getContext('2d').drawImage(i,(i.width-z)/2,(i.height-z)/2,z,z,0,0,9,9);const d=document.createElement('canvas');d.width=d.height=160;const h=d.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(c,0,0,160,160);XC[q]={i,c:d};return d};
+const tola=(g,i,x,y,w,h,z=1,px=.5,py=.5)=>{const k=Math.max(w/i.width,h/i.height)*z,a=i.width*k,b=i.height*k;g.drawImage(i,x+(w-a)*px,y+(h-b)*py,a,b)};
+function tomon(g,q,n,e,x,y,w,h,u,k,yon){g.save();g.beginPath();g.rect(x,y,w,h);g.clip();const c=AVC[q];g.fillStyle=lg(g,x,y,x+w,y+h,c[0],c[1]);g.fillRect(x,y,w,h);const b=xira(q);if(b){g.globalAlpha=.75;tola(g,b,x,y,w,h,1.15+.08*k);g.globalAlpha=1}
+g.fillStyle=lg(g,0,y,0,y+h,'#0a0c2a55','#0a0c2acc');g.fillRect(x,y,w,h);const r=(yon?66:72)*u,cx=x+w/2,cy=y+h*(yon?.42:y>0?.353:.4);g.save();g.shadowColor='#000a';g.shadowBlur=22*u;ava(g,cx,cy,r*(1+.03*k),n,q);g.restore();const m=w*.86;
+text(g,n,cx,cy+r+23*u,26*u,{f:SY,w:900,c:'#fff',max:m});if(e)text(g,String(e),cx,cy+r+47*u,18*u,{f:SY,w:800,c:'#ffd75a',max:m});g.restore()}
+function chiz(g,W,H,P,k,al){const land=W>H*.95,u=land?H/400:W/360;g.save();g.globalAlpha=1;const c0=al<1?(MUQ.c=MUQ.c||document.createElement('canvas')):null;let q=g;if(c0){if(c0.width!==W||c0.height!==H){c0.width=W;c0.height=H}q=c0.getContext('2d');q.globalAlpha=1;q.globalCompositeOperation='source-over'}
+if(P.muq===2&&MIMG){q.fillStyle='#0a0c2a';q.fillRect(0,0,W,H);q.imageSmoothingQuality='high';tola(q,MIMG,0,0,W,H,(P.mz||1)*(1+.03*k),P.mx,P.my);if(P.mt){q.fillStyle=lg(q,0,H*.55,0,H,'#00000000','#000000d8');q.fillRect(0,H*.55,W,H*.45);text(q,P.title,W/2,H*.8,40*u*P.ts,{f:FONT[P.font][1],w:900,c:P.tc||'#ffd75a',max:W*.88,st:'#101018'});text(q,P.w+'  –  '+P.b,W/2,H*.8+38*u,17*u,{f:SY,w:800,c:'#fff',max:W*.88})}}
+else{if(land){tomon(q,'w',P.w,P.we,0,0,W/2,H,u,k,1);tomon(q,'b',P.b,P.be,W/2,0,W/2,H,u,k,1)}else{tomon(q,'w',P.w,P.we,0,0,W,H/2,u,k);tomon(q,'b',P.b,P.be,0,H/2,W,H/2,u,k)}
+q.fillStyle='#ffd75a';land?q.fillRect(W/2-1.5*u,0,3*u,H):q.fillRect(0,H/2-1.5*u,W,3*u);const r=33*u;q.beginPath();q.arc(W/2,H/2,r,0,7);q.fill();q.fillStyle='#14163c';q.beginPath();q.arc(W/2,H/2,r-3.5*u,0,7);q.fill();text(q,'VS',W/2,H/2+1*u,26*u,{f:SY,w:900,c:'#ffd75a'});if(P.mt&&!land)text(q,P.title,W/2,27*u,24*u,{f:FONT[P.font][1],w:900,c:P.tc||'#ffd75a',max:W*.9,st:'#101018'})}
+brend(q,W/2,H-22*u,u*.95,1);if(c0){g.globalAlpha=al;g.drawImage(c0,0,0,W,H)}g.restore();g.globalAlpha=1}
+return{chiz}})();

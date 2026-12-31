@@ -58,6 +58,7 @@ test('server chizolmasa: tanga yechilmaydi va odamga xabar boradi; buzuq sozlama
   await call('POST', '/api/video/chiz?id=srvbbbbb1', 12, vaz()); await V._wait(); assert.equal((await call('GET', '/api/video/job?id=srvbbbbb1', 12)).st, 'error'); assert.equal(users['12'].diamonds, 90); assert.equal(xb.length, 1); assert.match(xb[0][1], /yechilmadi/);
   for (const b of ['{', '{}', '{"P":{},"vd":{"moves":[{"f":[9,9],"p":[[1,1]],"c":[]}]}}']) assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb2', 12, Buffer.from(b))).c, 400);
   assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb3', 12, vaz({ range: [0, 999] }))).c, 400);
+  const mod = require('../mod.js'), eski = mod.isAvBanned; mod.isAvBanned = u => u === '12'; assert.equal((await call('GET', '/api/video', 12)).rasm, false); assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb5', 12, vaz({}, { muq: 'AAAA' }))).c, 403); mod.isAvBanned = eski;   // rasm taqiqi
   V._t.bor = false; assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb4', 12, vaz())).c, 501); V._t.bor = true;
 });
 test('server qayta yonsa: tugallanmagan video davom etadi, tangasi yechilgani ikkinchi marta yechilmaydi', async () => {
