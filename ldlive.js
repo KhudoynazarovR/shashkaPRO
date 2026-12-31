@@ -15,7 +15,7 @@ function draw(){
   if(!box){box=document.createElement('div');box.id='ldCard';box.setAttribute('role','button');box.onclick=function(){if(D&&D.g&&window.rcOpen)window.rcOpen(D.g.id);};}
   if(box.parentNode!==duo.parentNode)duo.parentNode.insertBefore(box,duo.nextSibling);
   var g=D.g,row=function(c){var on=g.turn===c&&!g.over;return '<div class="p"><u class="'+(c==='black'?'k':'')+'"></u><span>'+esc(g[c])+'</span><em class="'+(on?'on':'')+'" data-c="'+c+'">'+clk(c)+'</em></div>';};
-  var drg=D.w+D.d/2,op=D.l+D.d/2,key=[g.id,g.bd,g.turn,g.over,D.k,D.n,drg,op,g.spec].join();
+  var drg=D.w+D.d/2,op=D.l+D.d/2,key=[g.id,g.bd,g.turn,g.over,D.k,D.n,drg,op,g.spec,window.spEqId].join();
   if(box._k!==key){box._k=key;box.innerHTML='<div class="bd">'+window.spMiniBd(g.bd,g.last)+'</div><div class="x"><div class="t"><i class="tg" style="font-style:normal">Jonli</i>'+D.k+'-o‘yin / '+D.n+' · '+esc(tl(g.tc))+'</div>'+row('white')+row('black')+'<div class="f"><span>DragonBOT '+drg+' : '+op+(g.spec?'<br>'+g.spec+' tomoshabin':'')+'</span><b>Ko‘rish</b></div></div>';}
   else [].forEach.call(box.querySelectorAll('[data-c]'),function(e){var t=clk(e.getAttribute('data-c'));if(e.textContent!==t)e.textContent=t;});
 }
