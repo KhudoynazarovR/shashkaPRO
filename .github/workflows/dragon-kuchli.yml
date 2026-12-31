@@ -1,0 +1,29 @@
+name: Dragon 0+1 mashqi (780 pozitsiya)
+on:
+  push:
+    branches: [mashq-kuchli]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: dragon-kuchli
+  cancel-in-progress: true
+jobs:
+  d1:
+    uses: ./.github/workflows/dragon-kuchli-davra.yml
+    with: { davra: '1' }
+  d2:
+    needs: d1
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/dragon-kuchli-davra.yml
+    with: { davra: '2' }
+  d3:
+    needs: d2
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/dragon-kuchli-davra.yml
+    with: { davra: '3' }
+  imtihon:
+    needs: d3
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/dragon-kuchli-davra.yml
+    with: { davra: '4', imtihon: 'imtihon', minut: '90' }

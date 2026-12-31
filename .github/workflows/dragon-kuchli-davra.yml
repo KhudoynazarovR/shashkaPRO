@@ -1,0 +1,64 @@
+name: Dragon 0+1 mashqi — bitta davra
+on:
+  workflow_call:
+    inputs:
+      davra: { type: string, required: true }
+      imtihon: { type: string, default: '' }
+      minut: { type: string, default: '290' }
+permissions:
+  contents: write
+  actions: read
+jobs:
+  mashq:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 18   # 20 tadan 2 tasi sayt tekshiruvlariga qoladi
+      matrix:
+        b: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: raqib
+          path: raqib
+          run-id: 52163803138
+          github-token: ${{ github.token }}
+      - run: |
+          mkdir -p natija-oldin natija
+          if git fetch -q origin kuchli-natija; then for f in qoshimcha.json holat.json; do git show FETCH_HEAD:$f > natija-oldin/$f; done; fi
+          gcc -O3 -march=native -w -pthread -o engine/dragon2.bin engine/dragon2.c -lm
+          node engine/mktb5.js
+          cd engine && gcc -O3 -march=native -w -o tb6gen.bin tb6.c -lm && { timeout 15m ./tb6gen.bin tb5.wld tb6.part && mv tb6.part tb6.wld || rm -f tb6.part; }; cd ..
+          ls -la engine/*.wld
+          for p in 0 1 2 3; do K=$(( ${{ matrix.b }} * 4 + p )); DRAGON_TB6=0 MINUTES=${{ inputs.minut }} timeout 320m node tools/dragon-train/kuchli.js $K 72 natija/$K.jsonl ${{ inputs.davra }} ${{ inputs.imtihon }} > xato$K.log 2>&1 & done
+          wait || true
+          cat natija/*.jsonl | wc -l; grep -hi error xato*.log | sort | uniq -c | head || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k${{ inputs.davra }}-${{ matrix.b }}
+          path: natija
+  yigish:
+    needs: mashq
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: qism
+          pattern: k${{ inputs.davra }}-*
+          merge-multiple: true
+      - run: |
+          mkdir -p natija-oldin
+          if git fetch -q origin kuchli-natija; then for f in $(git ls-tree --name-only FETCH_HEAD); do git show FETCH_HEAD:$f > natija-oldin/$f; done; fi
+          node tools/dragon-train/kuchli-yig.js ${{ inputs.davra }} ${{ inputs.imtihon }}
+          mkdir /tmp/x && cp natija/* /tmp/x/ && cd /tmp/x && git init -q && git add -A
+          git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "Dragon 0+1 mashqi: ${{ inputs.davra }}-davra"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:kuchli-natija
