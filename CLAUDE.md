@@ -81,6 +81,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Match 1–10 (bitta IDF pozitsiyasi oq va qorada; `room.gamesTotal` = match × 2): hisob, muddatidan oldin tugash, kelmagan o'yinchi, tanaffus (`roomMatchPause`), admin sharhlovchi bo'lib joy bo'shatishi (`roomWatch`), tomoshabinlar chati va sharhni o'yinchilardan yashirish (`maySee`, `roomSecrets`); mijoz: `roomclient.js` `mtBar`, `spMini` (kichik jonli doska), `chHead`; sinov: `tests/roommatch.test.js`, `tests/roommatch.browser.cjs` | `roommatch.js` + `rooms.js` |
 | Telegram bot: `getUpdates`, buyruqlar (`/efir`, `/doska`, `/doskastat`) | `bot.js` |
 | Bitta nusxa qulfi (409 Conflict oldini oladi) | `botlock.js` |
+| Bayram sovg‘asi: admin botga rasmni «/sovga 1000» izohi bilan yuboradi → namuna → «Yuborish»; a’zolarga rasm va tanga tugmasi (10/s dan sekin, server yonsa davom etadi), tanga bir marta, 3 kun; holat `/sovga`, to‘xtatish `/sovga toxta`; `store.db.sovga` | `sovga.js` (o‘chirish `SOVGA_OFF=1`; sinov `tests/sovga.test.js`) |
 | Guruhga jonli efir | `tvgrp.js` · Guruh doskasi: `gboard.js` · Guruh kartasi: `gcard.js` |
 | Master-klass e'loni: rasm va matn `mastershare.js` (fon `public/img/mk_bg.jpg`), guruhga yuborish, tahrirdan keyin yangilash (`sm.posts`), `/yangila`, «Bot a'zolariga» (`sm.dm`, 10 ta/soniya) | `mastersend.js` |
 | 100 ta unvon (faqat g'alaba bilan, `u.lv`), Reyting → Liga (`ratingx.js` `liga`), yangi unvon oynasi `leagueview.js` `levelUp`, istoriya ranglari `sharecard.js` `lv1..lv10` | `levels.js` |

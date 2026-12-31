@@ -144,6 +144,7 @@ async function onMessage(msg) {
     }
   }
   const text = (msg.text || "").trim();
+  if (msg.chat && msg.chat.type === 'private' && /^\/sovga/i.test(msg.text || msg.caption || '')) { if (await require('./sovga.js').cmd(msg)) return; }   // bayram sovg'asi (admin)
   if(msg.chat&&msg.chat.type==='private'&&msg.from&&require('./campaign-live').enabled()){
     const admin=(process.env.ADMIN_IDS||'').split(',').map(x=>x.trim()).filter(Boolean).includes(String(msg.from.id));
     if(admin&&msg.photo&&/^\/aksiyabanner(?:@\w+)?(?:\s|$)/i.test(msg.caption||'')){
@@ -398,6 +399,7 @@ async function start() {
     try { if (q.data && q.data.indexOf('mg:') === 0 && await require('./memguard.js').onCallback(q)) return; } catch (e) { console.log('[xotira]', e.message); }
     try { if (q.data && /^mg[ADX]:/.test(q.data) && await require('./mgplay.js').onCallback(q)) return; } catch (e) { console.log('[mg]', e.message); }   // ⚔ mini o'yinga taklif: Qabul / Rad
     try { if (q.data && q.data.indexOf('ig:') === 0 && await require('./social.js').onCallback(q)) return; } catch (e) { console.log('[ig]', e.message); }
+    try { if (q.data && q.data.indexOf('sv:') === 0 && await require('./sovga.js').onCallback(q)) return; } catch (e) { console.log('[sovga]', e.message); }
     try { if (q.data && q.data.indexOf('el:') === 0 && await require('./elon.js').onCallback(q)) return; } catch (e) { console.log('[elon]', e.message); }
     try { if (q.data && q.data.indexOf('md:') === 0 && await require('./mod.js').onCallback(q)) return; } catch (e) { console.log('[mod]', e.message); }
     try { if (q.data && q.data.indexOf('g:') === 0 && await require('./grp.js').onCallback(q)) return; } catch (e) { console.log('[grp]', e.message); }
