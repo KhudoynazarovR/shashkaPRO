@@ -1,0 +1,1 @@
+Shriftlar: Montserrat (M-*), Oswald, Russo One, Playfair Display, Lobster, Noto Sans Thai/Math/Symbols 2, Noto Color Emoji — SIL Open Font License 1.1 (OFL.txt); DejaVu Sans Bold — DejaVu/Bitstream Vera litsenziyasi (erkin).

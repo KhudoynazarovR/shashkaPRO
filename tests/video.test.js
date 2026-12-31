@@ -43,6 +43,35 @@ test('musiqa: faqat CC0 va CC BY, ichki manzil ochilmaydi', async () => {
   const r = await call('GET', '/api/video/music?q=epic', 5); assert.deepEqual(r.list.map(x => [x.n, x.by, x.s]), [['Epic', true, 90], ['L', false, 0]]); assert.match(asked, /license=cc0%2Cby/); assert.equal(r.list[0].url, undefined);
   assert.equal((await call('GET', '/api/video/mp3?k=' + id(1), 5)).b.toString(), 'abcd'); assert.equal((await call('GET', '/api/video/mp3?k=' + id(3), 5)).c, 404); assert.equal((await call('GET', '/api/video/mp3?k=' + id(2), 5)).c, 404);
 });
+// serverda chizish
+const mkP = require('./videopartiya.cjs'), vaz = (o = {}, x = {}) => { const v = mkP(20, 7); return Buffer.from(JSON.stringify({ P: mkP.P(v, o), vd: v, mb: 12, ...x })); };
+test('server chizadi: tanga tayyor bo‘lganda bir marta, botga boradi, takror so‘rov yangi video ochmaydi', async () => {
+  V._t.bor = true; let n = 0; V._t.chiz = async (j, spec, out) => { n++; assert.ok(JSON.parse(fs.readFileSync(spec)).vd.moves.length > 10); fs.writeFileSync(out, Buffer.alloc(4000, 1)); return true; };
+  users['11'] = { id: '11', name: 'S', diamonds: 60 }; sent = [];
+  assert.equal((await call('GET', '/api/video', 11)).server, true);
+  assert.equal((await call('POST', '/api/video/chiz?id=srvaaaaa1', 11, vaz())).c, 200); await call('POST', '/api/video/chiz?id=srvaaaaa1', 11, vaz()); await V._wait();
+  const j = await call('GET', '/api/video/job?id=srvaaaaa1', 11); assert.deepEqual([j.st, j.coins, j.sent, n, sent.length, users['11'].diamonds], ['ready', 10, true, 1, 1, 10]);
+  assert.equal((await call('POST', '/api/video/chiz?id=srvaaaaa2', 11, vaz())).c, 402); assert.equal(fs.readdirSync(V.DIR).filter(f => /ish|json|kuy/.test(f)).length, 0);
+});
+test('server chizolmasa: tanga yechilmaydi va odamga xabar boradi; buzuq sozlama rad etiladi; kutubxona yo‘q bo‘lsa telefon yo‘li', async () => {
+  const xb = []; V._t.xabar = async (u, t) => xb.push([u, t]); V._t.chiz = async () => false; users['12'] = { id: '12', name: 'T', diamonds: 90 };
+  await call('POST', '/api/video/chiz?id=srvbbbbb1', 12, vaz()); await V._wait(); assert.equal((await call('GET', '/api/video/job?id=srvbbbbb1', 12)).st, 'error'); assert.equal(users['12'].diamonds, 90); assert.equal(xb.length, 1); assert.match(xb[0][1], /yechilmadi/);
+  for (const b of ['{', '{}', '{"P":{},"vd":{"moves":[{"f":[9,9],"p":[[1,1]],"c":[]}]}}']) assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb2', 12, Buffer.from(b))).c, 400);
+  assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb3', 12, vaz({ range: [0, 999] }))).c, 400);
+  V._t.bor = false; assert.equal((await call('POST', '/api/video/chiz?id=srvbbbbb4', 12, vaz())).c, 501); V._t.bor = true;
+});
+test('server qayta yonsa: tugallanmagan video davom etadi, tangasi yechilgani ikkinchi marta yechilmaydi', async () => {
+  users['13'] = { id: '13', name: 'U', diamonds: 70 }; users['14'] = { id: '14', name: 'V', diamonds: 70 }; sent = []; V._t.chiz = async (j, s, out) => { fs.writeFileSync(out, Buffer.alloc(4000, 1)); return true; };
+  fs.writeFileSync(path.join(V.DIR, '13_srvccccc1.ish'), JSON.stringify({ J: V.vazifa(JSON.parse(vaz())) }));
+  const tok = 'ab'.repeat(12); fs.writeFileSync(path.join(V.DIR, tok + '.mp4'), Buffer.alloc(4000, 1)); fs.writeFileSync(path.join(V.DIR, '14_srvccccc2.ish'), JSON.stringify({ tayyor: tok }));
+  V.tikla(); await V._wait(); assert.deepEqual([users['13'].diamonds, users['14'].diamonds, sent.length], [20, 70, 2]); assert.equal(fs.readdirSync(V.DIR).filter(f => /ish$/.test(f)).length, 0);
+});
+test('haqiqiy chizish: MP4, o‘lchami va uzunligi to‘g‘ri, ovozi bor', async t => {
+  const cp = require('child_process'); let ok = cp.spawnSync('ffmpeg', ['-version']).status === 0; try { require(process.env.CANVAS_PATH || '@napi-rs/canvas'); } catch (e) { ok = false; } if (!ok) return t.skip('kutubxona yoki ffmpeg yo‘q');
+  const v = mkP(6, 7), out = path.join(D, 'x.mp4'), J = V.vazifa(JSON.parse(JSON.stringify({ P: mkP.P(v, { style: 45, mus: 0, outro: 0, len: 0, lay: [{ e: '1f339', x: .5, y: .3, z: 1, a: 0, b: 999, an: 1, r: 0, s: '' }] }), vd: v, mb: 5 })));
+  const r = await require('../videochiz.js').chiz(J, out, 'ffmpeg'); const s = cp.spawnSync('ffmpeg', ['-i', out]).stderr.toString();
+  assert.match(s, /720x1280/); assert.match(s, /Audio: aac/); const m = /Duration: 00:00:(\d+\.\d+)/.exec(s); assert.ok(Math.abs(Number(m[1]) - r.T) < .3, m[1] + ' / ' + r.T);
+});
 test('partiya: bosqichma-bosqich urish bitta yurishga birlashadi, damka va ismlar', () => {
   const vm = require('vm'), doc = { getElementById: () => null, createElement: () => ({ style: {} }), body: { appendChild() {} } }, w = {}; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../videoview.js'), 'utf8'), { window: w, document: doc, alert: () => { w.al = 1; }, Telegram: undefined });
   const b = Array(32).fill('.'), at = (r, c) => r * 4 + (c >> 1); b[at(4, 1)] = 'w'; b[at(3, 2)] = 'b'; b[at(1, 2)] = 'b';
