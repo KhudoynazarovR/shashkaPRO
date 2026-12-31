@@ -9,3 +9,6 @@ test('kichik doska: damka oddiy donadan farq qiladi, ::after ishlatilmaydi', () 
   const h = window.spMiniBd(bd); assert.match(h, /class="p3"/); assert.match(h, /class="p4"/); assert.match(css, /\.spMb \.p3\{background:radial-gradient/); assert.match(css, /grid-template-rows:repeat\(8/);
   window.spEqId = 'sp-atlas'; assert.match(window.spMiniBd(bd), /class="p3 im" style="background-image:url\('\/api\/shop\/img\?id=sp-atlas&amp;k=wk'\)"/);
 });
+test('damka belgisi CSS da to‘g‘ri yozilgan («u265» harflari chiqmaydi)', () => {
+  const s = fs.readFileSync(path.join(__dirname, '..', 'appmain.js'), 'utf8'); assert.ok(!/content:\\?'\\\\u265/.test(s)); assert.match(s, /\.pc\.k::after\{content:\\?'\\\\265B/);
+});

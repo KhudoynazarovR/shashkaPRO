@@ -753,6 +753,20 @@
       if (navigator.share) { navigator.share({ title: "ShashkaPRO", text: text, url: url }).catch(function () {}); return; }
       try { navigator.clipboard.writeText(url).then(function () { elInfo.textContent = "🔗 Havola nusxalandi"; }); } catch (e) {}
     }
+    // Lidraughts matchi (ld_): o'yin tugagach tomoshabin matchning keyingi o'yiniga o'zi o'tadi. «Shu o‘yinda qolish» bosilsa — o'tmaydi.
+    function ldWait() { return /^ld_/.test(String(roomId)) && st.color === "spectator" && !!st.finished && !st._ldStay && st._ldOn !== 0; }
+    setInterval(function () {
+      if (!ldWait() || document.hidden || st._ldQ) return;
+      var me = st, id = roomId, inp = document.getElementById("rcInput"); st._ldEnd = st._ldEnd || Date.now();
+      if (Date.now() - st._ldEnd < 3000 || (inp && inp.value.trim())) return;   // natijani ko'rib olsin; xabar yozayotgan bo'lsa kutamiz
+      try { if (spNoteView()) return; } catch (e) {}
+      st._ldQ = true;
+      fetch("/api/ld/live", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+        if (st !== me || roomId !== id || !ldWait()) return;
+        if (!j || !j.on) { if (Date.now() - me._ldEnd > 60000) { me._ldOn = 0; render(); } return; }   // match tugagan
+        if (j.g && j.g.id !== id && !j.g.over) spOpenRoom(j.g.id);
+      }).catch(function () {}).then(function () { me._ldQ = false; });
+    }, 1500);
     function spNextLive(b) { st._nl = b; b.disabled = true; b.textContent = "⏳ Qidirilmoqda…"; send({ type: "roomLive" }); }
     // 🐉 Dragon bilan kuzatish: tomoshabin yoqadi, server baholaydi — strelka hozirgi o'rindagi kuchli yurishni yurishdan oldin ko'rsatadi
     function spDgOn() { if (!st.dgOk) return false; if (st.dgAdm) return true; try { return localStorage.getItem("spDg") === "1"; } catch (e) { return !!st._dgOn; } }   // admin uchun doim yoniq
@@ -1378,7 +1392,11 @@
         window.__rvDone = window.__rvDone || {};
         if (!window.__rvDone[roomId] && !st.opening) { window.__rvDone[roomId] = 1; setTimeout(openRv, 1800); }   // o'yin tugashi bilan o'zi ochiladi
       }
-      if (spec && st.finished && !mtWait()) {   // 👁 o'yin tugadi: boshqa jonli o'yinga o'tish yoki zalga
+      if (spec && st.finished && ldWait()) {
+        line("Keyingi o‘yin boshlanishi bilan o‘zi ochiladi");
+        btn("Shu o‘yinda qolish", function () { st._ldStay = 1; render(); });
+        btn("🏟 Zalga", function () { elZal.onclick(); });
+      } else if (spec && st.finished && !mtWait()) {   // 👁 o'yin tugadi: boshqa jonli o'yinga o'tish yoki zalga
         var _nb = btn(st._nlT && Date.now() - st._nlT < 3000 ? "Hozir boshqa jonli o‘yin yo‘q" : "▶ Keyingi jonli o‘yin", function () { spNextLive(_nb); });
         _nb.style.cssText = "margin:3px;background:#5c9a2e;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:16px;font-weight:bold";
         btn("🏟 Zalga", function () { elZal.onclick(); });
