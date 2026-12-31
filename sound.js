@@ -76,6 +76,17 @@
     tone(a, t, 170, 0.11, "sine", gain * 1.1, 70);
   }
 
+  // Ovoz fayllari sahifa ochilishi bilan oldindan olinadi: birinchi tegishni kutsak, o'yin boshida zaxira (sintez) ovoz chiqib qolardi
+  var RAW = {}, FILES = { move: ["/sounds/move.mp3?v=1", "/sounds/move.wav?v=4"], capture: ["/sounds/capture.mp3?v=1", "/sounds/capture.wav?v=1"], berserk: ["/sounds/berserk.mp3?v=1"] };
+  function raw(n) {
+    if (RAW[n]) return RAW[n];
+    var get = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(n + " audio"); return r.arrayBuffer(); }); }, F = FILES[n];
+    var p = RAW[n] = get(F[0]).catch(function (e) { if (F[1]) return get(F[1]); throw e; });
+    p.catch(function () { if (RAW[n] === p) RAW[n] = null; });   // keyingi safar qayta urinadi
+    return p;
+  }
+  setTimeout(function () { if (cfg.on) for (var n in FILES) try { raw(n); } catch (e) {} }, 800);
+
   // yumshoq taxta ovozi (/sounds/move.wav); yuklanmasa eski sintez ovoz ishlaydi
   var moveBuf = null, moveLoading = false;
   var _dbgT = null;
@@ -96,8 +107,8 @@
     if (moveBuf || moveLoading) return;
     moveLoading = true;
     try {
-      fetch("/sounds/move.mp3?v=1").then(function (r) { return r.ok ? r : fetch("/sounds/move.wav?v=4"); }).then(function (r) { if (!r.ok) throw new Error("move audio"); return r.arrayBuffer(); }).then(function (ab) {
-        a.decodeAudioData(ab, function (b) { moveBuf = b; dbg("wav yuklandi " + b.duration.toFixed(2) + "s"); }, function () { moveLoading = false; dbg("wav dekod xato"); });
+      raw("move").then(function (ab) {
+        a.decodeAudioData(ab.slice(0), function (b) { moveBuf = b; dbg("wav yuklandi " + b.duration.toFixed(2) + "s"); }, function () { moveLoading = false; dbg("wav dekod xato"); });
       }).catch(function () { moveLoading = false; dbg("wav fetch xato"); });
     } catch (e) { moveLoading = false; }
   }
@@ -112,14 +123,14 @@
 
   var capBuf = null, capLoading = false;
   function loadCap(a) { if (capBuf || capLoading) return; capLoading = true;
-    try { fetch("/sounds/capture.mp3?v=1").then(function (r) { return r.ok ? r : fetch("/sounds/capture.wav?v=1"); }).then(function (r) { if (!r.ok) throw new Error("capture audio"); return r.arrayBuffer(); }).then(function (ab) {
-      a.decodeAudioData(ab, function (b) { capBuf = b; }, function () { capLoading = false; }); }).catch(function () { capLoading = false; });
+    try { raw("capture").then(function (ab) {
+      a.decodeAudioData(ab.slice(0), function (b) { capBuf = b; }, function () { capLoading = false; }); }).catch(function () { capLoading = false; });
     } catch (e) { capLoading = false; } }
   // Berserk: lidraughts'dagi tayyor ovoz (/sounds/berserk.mp3); yuklanmasa pastdagi sintez ovoz ishlaydi
   var berBuf = null, berLoading = false;
   function loadBer(a) { if (berBuf || berLoading) return; berLoading = true;
-    try { fetch("/sounds/berserk.mp3?v=1").then(function (r) { if (!r.ok) throw new Error("berserk audio"); return r.arrayBuffer(); }).then(function (ab) {
-      a.decodeAudioData(ab, function (b) { berBuf = b; }, function () { berLoading = false; }); }).catch(function () { berLoading = false; });
+    try { raw("berserk").then(function (ab) {
+      a.decodeAudioData(ab.slice(0), function (b) { berBuf = b; }, function () { berLoading = false; }); }).catch(function () { berLoading = false; });
     } catch (e) { berLoading = false; } }
   var SOUNDS = {
     move: function (a, t) { loadCap(a); wood(a, t, 0.9, 1, 520, 0.3); },
@@ -155,7 +166,9 @@
       lastBoardSound[name] = now;
     }
     loadBer(a);
+    var t0 = Date.now();
     function emit() { try {
+      if (name === "berserk" && !berBuf && berLoading && Date.now() - t0 < 2000) { setTimeout(emit, 60); return; }   // fayl yuklanguncha kutamiz: kim olsa ham bir xil ovoz
       if (name === "berserk" && berBuf) { var bs = a.createBufferSource(), bg = a.createGain(); bs.buffer = berBuf; bg.gain.value = 1; bs.connect(bg); bg.connect(master); bs.start(a.currentTime + 0.005); return; }
       SOUNDS[name](a,a.currentTime+0.005); } catch(e) {} }
     // A confirmed Berserk can arrive before the mobile WebView finishes unlocking audio.
