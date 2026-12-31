@@ -536,15 +536,21 @@
     function rcFit() {
       rcFitQ = 0;
       try {
-        if (root.classList.contains("rcMasterActive")) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); } return; }
-        if(rcArenaFlat()){root._fitSm=0;root.style.removeProperty("--mdBoardSize");elBoard.style.setProperty("margin-left","0","important");return;}
+        function ix(v) { root.classList.toggle("rcIx", v); elBar.classList.toggle("rcIx", v); }
+        if (root.classList.contains("rcMasterActive")) { ix(false); if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); } return; }
+        if(rcArenaFlat()){ix(false);root._fitSm=0;root.style.removeProperty("--mdBoardSize");elBoard.style.setProperty("margin-left","0","important");return;}
+        function bor() {   // doskaga qolgan balandlik
         var vh = root.clientHeight, used = parseFloat(getComputedStyle(root).paddingTop) || 0;
         ["spSH", "spDG", "rcStatus", "rcDrawInfo", "spPC", "rcTc", "rcTop", "rcBottom", "spMB", "spNE"].concat(root.classList.contains("rcTwo") ? ["spLM", "spNC", "spNB"] : []).forEach(function (id) {
           var el = root.querySelector("#" + id); if (!el || !el.getClientRects().length || (id === "rcDrawInfo" && el.parentNode !== root)) return;
           var cs = getComputedStyle(el); used += el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
         });
         var bar = elBar.getClientRects().length ? elBar.offsetHeight : 0;   // fixed elementda offsetParent doim null
-        var evb = spDgvOn() ? DGW : 0, full = Math.min(root.clientWidth, 560) - evb, size = Math.max(root.classList.contains("rcTwo") ? 290 : 220, Math.floor(Math.min(full, vh - used - bar - 8)));
+        return vh - used - bar - 8;
+        }
+        var two = root.classList.contains("rcTwo"), evb = spDgvOn() ? DGW : 0, full = Math.min(root.clientWidth, 560) - evb;
+        ix(false); var joy = bor(); if (joy < full && !two) { ix(true); joy = bor(); }   // joy yetmasa kartalar va tugmalar ixchamlashadi (.rcIx, rcui.js), doska katta qoladi
+        var size = Math.max(two ? 290 : 220, Math.floor(Math.min(full, joy)));
         if (size >= full && !evb) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); elBoard.style.setProperty("margin-left", "calc(50% - min(50vw, 280px))", "important"); } }
         else { root._fitSm = 1; root.style.setProperty("--mdBoardSize", size + "px"); elBoard.style.setProperty("margin-left", evb + "px", "important"); }
       } catch (e) {}
@@ -1171,6 +1177,7 @@
           };
         }
         pc.toggleAttribute("data-empty", !n);
+        if (!pc.classList.contains("bor") && (n || elDrawInfo.style.display !== "none")) { pc.classList.add("bor"); rcFitSoon(); }   // ixcham ko'rinishda qator bir marta chiqadi va qoladi: doska sakramaydi
         var list = pc.querySelector("#spSL");
         if (!n && list) list.remove();
         var ah = L.slice(0, 3).map(spAv).join("");
@@ -2565,6 +2572,8 @@
         var _atBot = turn === (flipped() ? "black" : "white");
         if (st.color === "spectator") { bar._bot = null; bar.style.position = "absolute"; bar.style.bottom = "auto"; bar.style.top = Math.round(elBoard.offsetTop + elBoard.offsetHeight / 2 - bar.offsetHeight / 2) + "px"; }   // tomoshabinda — doskaning o'rtasida (kartalarni yopmaydi)
         else if (bar._bot !== _atBot) { bar._bot = _atBot; if (_atBot) { bar.style.position = "fixed"; bar.style.top = "auto"; bar.style.bottom = "calc(env(safe-area-inset-bottom,0px) + 104px)"; } else { bar.style.position = "absolute"; bar.style.bottom = "auto"; bar.style.top = "calc(env(safe-area-inset-top,0px) + 8px)"; } }
+        if (bar._bot === true && elBar.offsetHeight) { var _bb = elBar.offsetHeight + (elBar.classList.contains("rcIx") ? 2 : 8) + "px"; if (bar.style.bottom !== _bb) bar.style.bottom = _bb; }   // tugmalar balandligiga qarab: kartani yopmaydi
+        var _pl = bar._bot === false && elZalB.offsetWidth && !rcArenaFlat() ? Math.max(7, elZalB.offsetLeft + elZalB.offsetWidth + 8 - (root.clientWidth - bar.offsetWidth) / 2) + "px" : "7px"; if (bar.style.paddingLeft !== _pl) { bar.style.paddingLeft = _pl; bar.style.whiteSpace = "nowrap"; bar.style.fontSize = _pl === "7px" ? "15px" : "13px"; }   // «O‘yin zali» tugmasi yozuvni yopmasin
         var msg = left === 0 ? "Natija kutilmoqda…" : ((st.color === turn || st.color === "spectator") ? "" : "Raqib: ") + left + " soniya birinchi yurishga";
         if (bar.textContent !== msg) bar.textContent = msg;
         if (left <= 5 && left > 0 && left !== _fmLast && st.color === turn) spBeep();

@@ -7,6 +7,7 @@ test('room board shrinks to fit above the bottom bar', () => {
   const f = s.slice(a, b);
   assert(f.includes('elBar.getClientRects().length ? elBar.offsetHeight : 0'), 'fixed bar height is counted');
   assert(f.includes('vh - used - bar - 8'), 'board size uses the free height');
+  assert(f.includes('if (joy < full && !two) { ix(true); joy = bor(); }') && s.includes('#rcBar.rcIx'), 'short screens compact the cards and buttons before shrinking the board');
   assert(f.includes('rcMasterActive'), 'master-class layout is left alone');
   assert(f.includes('new ResizeObserver(rcFitSoon)'), 'refits when the draw counter appears');
 });
