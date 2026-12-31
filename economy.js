@@ -317,6 +317,7 @@ function handle(req, res, url) {
   if (p === '/api/pchat/last' || p === '/api/pchat/img' || p === '/api/pchat/tgav') return require('./pchat').http(req,res,url,{send,verifyInitData});   // 💬 umumiy chat: o'qilmaganlar
   if (p === '/api/fon' || p === '/api/fon/img') return require('./fon').http(req,res,url,{send,readBody,verifyInitData});   // tanlangan fon, doska va o'z rasmi
   if (p === '/api/aksiya' || p === '/api/aksiya/dragon') return require('./aksiya.js').http(req, res, url, { send, verifyInitData });   // «Do‘st olib keling» aksiyasi
+  if (p === '/api/video' || p.startsWith('/api/video/')) return require('./videosrv.js').http(req, res, url, { send, verifyInitData });   // «Video yaratish»: 50 tanga
   if (p === '/api/guruh') return require('./guruh').http(req,res,url,{send,verifyInitData});   // guruhga qo'shilish va 100 tanga
   if (p.startsWith('/api/ig/')) return require('./igsync').http(req,res,url,{send,verifyInitData});   // 🎬 Instagram videolari + izoh uchun tanga
   if (p.startsWith('/api/sup/')) return require('./support').handle(req,res,url,{verifyInitData,send,readBody,isAdmin});   // 💬 yordam yozishmasi

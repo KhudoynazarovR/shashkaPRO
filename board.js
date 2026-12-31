@@ -1265,7 +1265,7 @@
     function wsMenu() {
       var b = function (a, i, t, c) { return '<button ' + (a.charAt(0) === '#' ? 'id="' + a.slice(1) + '"' : 'data-a="' + a + '"') + (c ? ' class="' + c + '"' : '') + '><i>' + i + '</i>' + t + '</button>'; };
       if (panel === 'dr') return '<div class="wsN dr">' + b('dw:lid', '🐉', 'Lidraughts', 'v') + b('dw:games', '⚔️', 'Dvigatel match', 'u') + b('dw:samples', '🔬', 'Chuqur tahlil') + b('dw:book', '📖', 'Debyut') + b('dw:mem', '🧠', 'Xotira va statistika') + b('dw:settings', '⚙', 'Vaqt sozlamalari') + '</div>';
-      return '<div class="wsN">' + b('flip', '🔄', 'Taxtani aylantirish') + b('edit', '✏️', 'Taxta muharriri') + b('play', '🎯', 'Kompyuter bilan mashq') + b('cont', '♟', 'Shu yerdan davom etish') + b('auto', '🤖', 'Kompyuter vs Kompyuter') + b('learn', '📚', 'O‘rganish') + b('set', '⚙️', 'Sozlamalar') + b('#bdReel', '🎬', 'Reels yaratish') + b('#bdA', '📊', 'Hammasini baholash', 'gn') + b('#wsCF', '📋', 'FEN nusxa') + b('#wsCP', '📋', 'PDN nusxa') + b('#bdN', '🗑', 'Yangi o‘yin', 'rd') + '</div><div class="wsF"><input id="fpIn" placeholder="FEN yoki PDN qo‘ying…"><button id="fpLoad">Yuklash</button></div>';
+      return '<div class="wsN">' + b('flip', '🔄', 'Taxtani aylantirish') + b('edit', '✏️', 'Taxta muharriri') + b('play', '🎯', 'Kompyuter bilan mashq') + b('cont', '♟', 'Shu yerdan davom etish') + b('auto', '🤖', 'Kompyuter vs Kompyuter') + b('learn', '📚', 'O‘rganish') + b('set', '⚙️', 'Sozlamalar') + b('#bdReel', '🎬', 'Video yaratish') + b('#bdA', '📊', 'Hammasini baholash', 'gn') + b('#wsCF', '📋', 'FEN nusxa') + b('#wsCP', '📋', 'PDN nusxa') + b('#bdN', '🗑', 'Yangi o‘yin', 'rd') + '</div><div class="wsF"><input id="fpIn" placeholder="FEN yoki PDN qo‘ying…"><button id="fpLoad">Yuklash</button></div>';
     }
     function wsLine(pv, side) { var t = side, n = cur + (hist[0].t < 0 ? 1 : 0), o = ''; pv.forEach(function (m, i) { o += (t > 0 ? (n >> 1) + 1 + '. ' : i ? '' : (n >> 1) + 1 + '… ') + m.path.map(function (q) { return sq(q >> 3, q & 7); }).join(m.caps ? ':' : '-') + ' '; t = -t; n++; }); return o; }
     function wsMain(h, k, en, over) {
@@ -1445,7 +1445,7 @@
       else {
       if (VR) s += '<div style="display:flex;align-items:center;gap:8px;margin:6px -8px 0;padding:7px 10px;border-radius:10px;background:#1d1f3a;font-size:14px"><span style="flex:1;text-align:left"><b>Variant</b> · partiya saqlanib turibdi</span><button data-a="vrx" style="border:0;border-radius:10px;padding:8px 12px;background:#6b5cf0;color:#fff">Partiyaga qaytish</button></div>';
       if (en && e && e.best && !over) s += '<div style="margin:0 -8px">' + pvHtml(h) + '</div>';
-      if (!ed && !PL) s += '<button id="bdReel" type="button" style="border:1px solid #655681;border-radius:10px;background:#292343;color:#f0e2ff;font-size:14px;font-weight:700;padding:10px;margin:8px 0 0;width:100%;box-sizing:border-box">🎬 Reels yaratish</button>' + fpHtml();
+      if (!ed && !PL) s += '<button id="bdReel" type="button" style="border:1px solid #655681;border-radius:10px;background:#292343;color:#f0e2ff;font-size:14px;font-weight:700;padding:10px;margin:8px 0 0;width:100%;box-sizing:border-box">🎬 Video yaratish</button>' + fpHtml();
       if (AU.run && panel !== 'auto') s += '<div style="margin-top:8px">🤖 ' + Math.ceil(cur / 2) + '-yurish… <button data-a="auoff" style="' + sm + ';background:#8a2b3a">⏸ To‘xtatish</button></div>';
       if (PL) s += '<div style="margin-top:8px"><button data-a="stop" style="' + sm + ';background:#8a2b3a">⏹ Mashqni to‘xtatish</button></div>';
       if (!ed) s += anaHtml();
@@ -1467,7 +1467,7 @@
       on('#bdX', function () { ov.remove(); if (WS && RW && !RW.ready) wsPost('review', { cancel: 1 }).catch(function () {}); if (g && g.onClose) try { g.onClose(); } catch (e) {} });
       on('#bd0', function () { go(0); }); on('#bd1', function () { go(cur - 1); });
       on('#bd2', function () { go(cur + 1); }); on('#bd3', function () { go(hist.length - 1); });
-      on('#bdA', runAll); on('#bdFull', fullAna); on('#bdReel', analysisReel);
+      on('#bdA', runAll); on('#bdFull', fullAna); on('#bdReel', function () { if (hist.length < 2) { alert('Avval kamida bitta yurish qiling.'); return; } if (AU.run) auStop('⏸ To‘xtatildi'); var L = window.spVideo && hist.every(function (h, i) { return !i || h.m; }) ? hist : null; if (!L) return analysisReel(); var ch = '', b = hist[0].b; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) if ((r + c) % 2) ch += '.wbWB'.charAt(b[r][c] || 0); window.spVideo({ white: GI && GI.white, black: GI && GI.black, winner: GI && GI.winner, wu: GI && GI.wu, bu: GI && GI.bu, we: GI && GI.we, be: GI && GI.be, start: ch, moves: hist.slice(1).map(function (h) { return h.m; }) }); });
       on('#bdN', function () { newPos(start(), 1); });
       on('#bdRt', function () { delete FAIL[kf(hist[cur])]; analyzeCur(); draw(); });
       Array.prototype.forEach.call(ov.querySelectorAll('[data-a]'), function (el) { el.onclick = function (ev) { if (ev) ev.stopPropagation(); act(el.getAttribute('data-a')); }; });
