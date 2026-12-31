@@ -21,6 +21,10 @@ test('disk archive: legacy scopes unchanged, Ugolki and personal mixed filters, 
  const bad={...g,id:'bad',m:[[0,63]]};assert.equal(a.record(bad),false);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+test('chiroyli o‘yinlar: shashka va ugolki alohida ro‘yxatda',()=>{
+ const e=(k,ug)=>({key:k,game:{id:k,at:1,wu:'1',bu:'2',m:[[1]],...(ug?{kind:'ug',ugHighlight:{jumps:7}}:{highlight:{total:5}})}}),L=[e('s'),e('u',1),{key:'x',game:{id:'x',at:1,wu:'1',bu:'2',kind:'ug',m:[[1]]}}],ids=s=>A.pageOf(L,s,'9').list.map(x=>x.id);
+ assert.deepEqual(ids('beautiful'),['s']);assert.deepEqual(ids('ug-beautiful'),['u']);assert.deepEqual(ids('beautiful-games').sort(),['s','u']);
+});
 test('archive database sync stores exact Ugolki game and mixed scope query preserves legacy type filter',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-ug-db-'));const rows=new Map(),sqls=[];
  const db=async(sql,p=[])=>{sqls.push(sql);if(sql.startsWith('SELECT k'))return {rows:[]};if(sql.startsWith('INSERT INTO game_archive ')){for(const r of JSON.parse(p[0]))rows.set(r.game_key,r);return {rows:[]};}if(sql.startsWith('SELECT game_key')){const scope=p[0];return {rows:[...rows.values()].filter(r=>(scope==='ug'?r.game.kind==='ug':scope==='mine-games'||scope==='beautiful-games'?true:r.game.kind!=='ug')&&(!['mine','mine-games'].includes(scope)||p[1].includes(r.wu)||p[1].includes(r.bu)))};}if(sql.startsWith('SELECT game FROM'))return {rows:[rows.get(p[0])].filter(Boolean)};return {rows:[]};};
@@ -49,5 +53,5 @@ test('live room archives accepted moves, survives snapshot and creates distinct 
 test('archive browser script compiles and uses four tabs and separate replay',()=>{
  const src=fs.readFileSync(path.join(__dirname,'../menu.js'),'utf8');new vm.Script(src);
  const x=src.slice(src.indexOf('function archOpen(initialScope'),src.indexOf('window.mnClose = close;'));
- for(const tag of ["['all','Shashka']","['ug','Ugolki']","['mine-games','O‘yinlarim']","['beautiful-games','✦ Chiroyli o‘yinlar']","replayUg(g)","spBoardOpen","spWeekly.actions"])assert.ok(x.includes(tag),tag);
+ for(const tag of ["['all','Shashka']","['ug','Ugolki']","['mine-games','O‘yinlarim']","['beautiful','✦ Chiroyli shashka']","['ug-beautiful','✦ Chiroyli ugolki']","replayUg(g)","spBoardOpen","spWeekly.actions"])assert.ok(x.includes(tag),tag);
 });

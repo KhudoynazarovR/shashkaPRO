@@ -64,11 +64,11 @@ function i100Trace(moves) {
 function typeMatch(g,scope){
   const ug=g.kind==='ug',i100=g.kind==='i100';
   if(scope==='i100')return i100;if(i100)return scope==='mine-games';
-  return scope==='bots'?!ug&&botGame(g):scope==='ug'?ug:scope==='mine-games'||scope==='beautiful-games'?true:!ug;
+  return scope==='bots'?!ug&&botGame(g):scope==='ug'||scope==='ug-beautiful'?ug:scope==='mine-games'||scope==='beautiful-games'?true:!ug;
 }
 const botGame = g => /^bot_/.test(String(g.wu)) && /^bot_/.test(String(g.bu));   // «Botlar o‘yinlari»
 function isMine(scope){return scope==='mine'||scope==='mine-games';}
-function isBeautiful(scope){return scope==='beautiful'||scope==='beautiful-games';}
+function isBeautiful(scope){return scope==='beautiful'||scope==='beautiful-games'||scope==='ug-beautiful';}
 function entryOf(g) {
   if (!g || !g.id || !Number.isSafeInteger(g.at) || g.at <= 0 || !Array.isArray(g.m) || !g.m.length || !g.wu || !g.bu) return null;
   const key = crypto.createHash('sha256').update(JSON.stringify([String(g.id), g.at, String(g.wu), String(g.bu)])).digest('hex');
@@ -216,7 +216,7 @@ function createArchive(store, dir, options = {}) {
     return [...found.values()];
   }
   async function list(scope, uid, before) {
-    scope = ['all', 'bots', 'beautiful', 'mine','ug','i100','mine-games','beautiful-games'].includes(scope) ? scope : 'mine';
+    scope = ['all', 'bots', 'beautiful', 'mine','ug','i100','mine-games','beautiful-games','ug-beautiful'].includes(scope) ? scope : 'mine';
     uid = [uid].flat().map(String);
     if (before && !cursorRead(before)) throw new Error('Invalid archive cursor');
     let syncError=false;
@@ -227,7 +227,7 @@ function createArchive(store, dir, options = {}) {
     }
     const c = cursorRead(before);
     try {
-      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 NOT IN ('mine','mine-games') OR wu = ANY($2::text[]) OR bu = ANY($2::text[])) AND ($1 NOT IN ('beautiful','beautiful-games') OR beautiful) AND ($1 <> 'bots' OR (LEFT(wu, 4) = 'bot_' AND LEFT(bu, 4) = 'bot_')) AND ($1 IN ('mine-games','beautiful-games') OR CASE WHEN $1 IN ('ug','i100') THEN game->>'kind' = $1 ELSE COALESCE(game->>'kind','sh') NOT IN ('ug','i100') END) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
+      const r = await db("SELECT game_key, game FROM game_archive WHERE ($1 NOT IN ('mine','mine-games') OR wu = ANY($2::text[]) OR bu = ANY($2::text[])) AND ($1 NOT IN ('beautiful','beautiful-games','ug-beautiful') OR beautiful) AND ($1 <> 'bots' OR (LEFT(wu, 4) = 'bot_' AND LEFT(bu, 4) = 'bot_')) AND ($1 IN ('mine-games','beautiful-games') OR CASE WHEN $1 = 'ug-beautiful' THEN game->>'kind' = 'ug' WHEN $1 IN ('ug','i100') THEN game->>'kind' = $1 ELSE COALESCE(game->>'kind','sh') NOT IN ('ug','i100') END) AND ($3::bigint IS NULL OR (at, game_key) < ($3::bigint, $4::text)) ORDER BY at DESC, game_key DESC LIMIT 31", [scope, uid, c ? c.at : null, c ? c.key : '']);
       const rows=r.rows.map(e=>({key:e.game_key,game:e.game}));
       if(!syncError)return response(rows,scope);
       const combined=new Map(cachedGames(scope,uid).map(e=>[e.key,e]));

@@ -454,7 +454,7 @@
     ov.style.cssText='position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;overflow-y:auto;box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif';
     document.body.appendChild(ov);archCss();
     var dark=true;try{dark=localStorage.getItem('sp_archive_theme')!=='light';}catch(e){}
-    var tabs=[['all','Shashka'],['bots','Botlar o‘yinlari'],['beautiful-games','✦ Chiroyli o‘yinlar'],['mine-games','O‘yinlarim'],['ug','Ugolki'],['i100','100 katak']],cnts=null;
+    var tabs=[['all','Shashka'],['beautiful','✦ Chiroyli shashka'],['ug','Ugolki'],['ug-beautiful','✦ Chiroyli ugolki'],['mine-games','O‘yinlarim'],['bots','Botlar o‘yinlari'],['i100','100 katak']],cnts=null;
     var ends={},scope=ugGame||initialScope==='ug'?'ug':initialScope==='mine'||window.SP_GUEST?'mine-games':'all',list=[],next=null,loading=false,error='',seq=0,admin=false,partial=false,q='',onlySaved=false;
     var bookmarks={};try{bookmarks=JSON.parse(localStorage.getItem('sp_archive_bookmarks')||'{}')||{};}catch(e){}
     function colors(){return dark?{bg:'#12122B',card:'#1C1D4A',ink:'#FFFFFF',muted:'#B9B5EC',line:'#2F3170',soft:'#2B2E74',accent:'#C6A5FF',win:'#77E4A0',gold:'#FFD079'}:{bg:'#EEF0FB',card:'#FFFFFF',ink:'#17182F',muted:'#565A7E',line:'#DCDFF2',soft:'#E8E7FB',accent:'#6129AE',win:'#126B36',gold:'#875400'};}
