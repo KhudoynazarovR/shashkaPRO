@@ -18,7 +18,8 @@ test('Arena finished actions are in normal flow, not an overlay on the board',()
   assert(s.includes('.rcArenaFlat #spAE{position:static!important'));
   assert(s.includes('arenaMeta.insertAdjacentElement("afterend",bx)'));
   assert(s.includes('.rcArenaFlat #rcBerserk{position:static!important'));
-  assert(s.includes('.rcArenaFlat #spFM{position:static!important'));
+  assert(s.includes('.rcArenaFlat #rcArenaMeta #spFM{position:static!important'));   // o'zimizning vaqt — pastki karta ostida
+  assert(s.includes('_up = _fl && !_atBot') && s.includes('elTop.offsetTop - 29'));   // raqibning vaqti — tepadagi karta ustida
   assert(s.includes('root.insertBefore(arenaHeader,root.firstChild)'));
 });
 test('Arena standings preserve actual ranks when compact and can expand',()=>{

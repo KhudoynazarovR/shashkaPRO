@@ -17,3 +17,6 @@ test('berserk sound uses original synthesized notes and respects independent mut
  const calls=[];const f=vm.runInNewContext('({'+s.slice(a,b)+'}).berserk',{tone:(...args)=>calls.push(args)});
  f({},0);assert.equal(calls.length,3);assert(calls.every(x=>x[3]<.3));
 });
+test('ovoz fayllari oldindan yuklanadi, berserk fayl tayyor bo‘lguncha kutadi',()=>{
+ const s=src('sound.js');assert(s.includes('for (var n in FILES) try { raw(n); }'));assert(s.includes('name === "berserk" && !berBuf && berLoading'));
+});
