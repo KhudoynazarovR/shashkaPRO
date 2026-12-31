@@ -1,7 +1,7 @@
 'use strict';
 // reklama.js — admin paneli «Aksiya va reklama» (mijoz: reklamaview.js, Menyu → ADMIN). Faqat admin.
 // GET /api/reklama → holat · POST /aksiya { on, coin, shart, kun:'2027-01-14' } — «Do'st olib keling» aksiyasi (aksiya.js, store.db.aks.cfg)
-// POST /namuna { oz, coin, kun, inv, photo | img } → adminning botiga namuna · POST /yubor { id } → hammaga (sovga.js) · POST /toxta
+// POST /namuna { oz, coin, kun, inv, joy: oyna|dokon|masala, img } → adminning botiga namuna · POST /yubor { id } → hammaga (sovga.js) · POST /toxta
 const store = require('./store.js'), S = require('./sovga.js'), A = require('./aksiya.js');
 const DAY = 864e5, MAX_IMG = 1500 * 1024; let now = () => Date.now(), band = false;
 const holat = () => ({ now: now(), max: S.MAX, aks: { on: A.on(), coin: A.coin(), shart: A.coin() > A.hoz() || !!((store.db.aks || {}).cfg || {}).shart, hoz: A.hoz(), end: A.end(), kun: A.kun(A.end()), odam: Object.values((store.db.aks || {}).c || {}).reduce((s, x) => s + (x.n || 0), 0) }, ...S.holat() });
@@ -29,13 +29,14 @@ function http(req, res, url, { send, readBody, verifyInitData, isAdmin }) {
       if (!oz || oz.length > 600) return xato('Matn 1 dan 600 belgigacha bo‘lsin');
       if (coin && !son(coin, 1, S.MAX)) return xato('Tanga 1 dan ' + S.MAX + ' gacha bo‘lsin');
       if (coin && !son(j.kun, 1, 30)) return xato('Sovg‘a muddati 1 dan 30 kungacha bo‘lsin');
+      if (j.joy && !Object.hasOwn(S.JOY, j.joy)) return xato('Tugma noto‘g‘ri');
       if (inv && !A.on()) return xato('Avval do‘st aksiyasini boshlang');
       if (j.img) {
         if (typeof j.img !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(j.img)) return xato('Rasm noto‘g‘ri');
         rasm = Buffer.from(j.img, 'base64'); if (rasm.length > MAX_IMG || rasm.length < 100 || rasm[0] !== 0xff || rasm[1] !== 0xd8) return xato('Rasm noto‘g‘ri');
       }
       if (band) return xato('Namuna yuborilmoqda'); band = true;
-      let r; try { r = await S.namuna(String(t.id), { coin, oz, kun: coin ? j.kun : 3, inv, rasm }); } finally { band = false; }
+      let r; try { r = await S.namuna(String(t.id), { coin, oz, kun: coin ? j.kun : 3, inv, joy: j.joy || 'oyna', rasm }); } finally { band = false; }
       return r.error ? xato(r.error) : ok({ id: r.id });
     }
     if (p === '/yubor') { const e = S.boshla(String(j.id || '')); return e ? xato(e) : ok(); }

@@ -60,6 +60,7 @@ function kbFor(msg) {
       [{ text: "👤 Profil", callback_data: "g:p" }],
       [{ text: "🧩 Masala yechish", url: L + "puz", style: "success" }],
       [{ text: "🤖 AI bilan o‘ynash", url: L + "ai", style: "primary" }],
+      [{ text: "Tosh do‘koni", url: roomLink("shop_ochish"), style: "success" }],
       ...(msg.from && !require("./notify.js").allowed(msg.from.id,"weekly") ? [[{text:"🔔 Haftalik chiroyli o‘yinga obuna",callback_data:"nf:on:weekly"}]] : [])
     ]
   };

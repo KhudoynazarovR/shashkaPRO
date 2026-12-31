@@ -13,7 +13,7 @@ test.after(() => setTimeout(() => process.exit(process.exitCode), 100));
 test('faqat admin; noto‘g‘ri qiymatlar qaytariladi', async () => {
   put('900'); put('101'); assert.equal((await call('', null, '101')).c, 403); assert.equal((await call('/aksiya', { on: 1 }, '')).c, 403); assert.equal((await call('')).aks.coin, 100);
   for (const x of [{ coin: 0 }, { coin: 9999 }, { coin: '500' }, { kun: '2026-12-31' }, { kun: '2027-09-01' }, { kun: 'x' }]) assert.equal((await call('/aksiya', { on: 1, coin: 500, kun: '2027-01-14', ...x })).c, 400);
-  for (const x of [{ oz: '' }, { oz: 'a'.repeat(601) }, { coin: 6000 }, { kun: 31 }, { img: 'AAAA' }]) assert.equal((await call('/namuna', { oz: 'Salom', coin: 100, kun: 3, ...x })).c, 400);
+  for (const x of [{ oz: '' }, { oz: 'a'.repeat(601) }, { coin: 6000 }, { kun: 31 }, { joy: 'constructor' }, { img: 'AAAA' }]) assert.equal((await call('/namuna', { oz: 'Salom', coin: 100, kun: 3, ...x })).c, 400);
   assert.equal(L.length, 0); assert.equal(store.db.sovga, undefined);
 });
 test('500 tanga: 100 darhol, 400 birinchi o‘yindan keyin bir marta; eskilar 100 bo‘yicha qoladi', async () => {
@@ -32,6 +32,10 @@ test('namuna faqat adminga; tasdiqdan keyin hammaga, taklif havolasi har kimning
   assert.ok(p[0][1].caption.length < 1024);
   const m = await call('/namuna', { oz: 'Yangilik', coin: 0 }); L = []; await call('/yubor', { id: m.id }); await S._t.job(); const q = L.find(x => x[1].chat_id === 101)[1]; assert.equal(q.text, 'Yangilik'); assert.equal(q.reply_markup.inline_keyboard[0][0].text, 'O‘ynash');
   const h = await call(''); assert.equal(h.g.bosh, 'Yangilik'); assert.equal(h.g.done, true); assert.equal(h.tarix[0].coin, 1000); assert.equal(h.tarix[0].bosh, 'Bayram <b>!');
+});
+test('tosh do‘koni xabari: do‘kon va yaratish tugmalari', async () => {
+  const n = await call('/namuna', { oz: 'Toshlar', coin: 0, joy: 'dokon' }); L = []; await call('/yubor', { id: n.id }); await S._t.job();
+  const k = L.find(x => x[1].chat_id === 101)[1].reply_markup.inline_keyboard; assert.deepEqual(k.slice(0, 2).map(x => x[0].url.split('startapp=')[1]), ['shop_ochish', 'shop_yarat']);
 });
 test('tugatilsa taklif tugmasi yuborilmaydi va eski qoida qaytadi', async () => {
   const n = await call('/namuna', { oz: 'Kel', coin: 0, inv: 1 }); const r = await call('/aksiya', { on: 0 }); assert.equal(r.aks.on, false); assert.equal((await call('/yubor', { id: n.id })).c, 400); assert.equal((await call('/namuna', { oz: 'Kel', inv: 1 })).c, 400);

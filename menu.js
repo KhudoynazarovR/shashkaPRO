@@ -2293,7 +2293,7 @@
   try { window.spEqId = localStorage.getItem('spShopEquipped') || localStorage.getItem('spEqIdC') || ''; } catch (e) {}
   function merge(d) { S = d; applyEq(); }
 
-  function open() {
+  function open(yarat) {
     var old = document.getElementById('spShop'); if (old) old.remove();
     ov = document.createElement('div'); ov.id = 'spShop';
     ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:64px;z-index:9500;background:#0b0e1a;color:#fff;overflow-y:auto;padding:14px;box-sizing:border-box;font-family:inherit;text-align:center';
@@ -2302,7 +2302,7 @@
     ov.innerHTML = '<div style="padding:30px;opacity:.7">Yuklanmoqda…</div>';
     api('/api/shop').then(function (d) {
       if (d.error) { ov.innerHTML = '<div style="padding:30px">Telegram orqali kiring</div>'; return; }
-      merge(d); draw();
+      merge(d); if (yarat === true) { tab = 'usr'; form = { name: '', price: '150', pics: {}, usr: true }; } draw();
     }).catch(function () { ov.innerHTML = '<div style="padding:30px">Server bilan aloqa yo‘q</div>'; });
   }
   function close() { if (ov) ov.remove(); }
@@ -2509,7 +2509,7 @@
   
 window.spShop = open;
   var sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-  if (sp && sp.indexOf('shop_') === 0) setTimeout(open, 700);
+  if (sp && sp.indexOf('shop_') === 0) setTimeout(function () { open(sp === 'shop_yarat'); }, 700)   /* shop_yarat — «O‘z donangizni yarating» oynasi */;
   else if (initData) setTimeout(function () { api('/api/shop').then(function (d) { if (d && !d.error) merge(d); }).catch(function () {}); }, 900);
 })();
 

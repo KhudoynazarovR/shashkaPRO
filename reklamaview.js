@@ -2,8 +2,11 @@
 (function () {
   'use strict';
   var D = null, tab = 0, busy = '', err = '', msg = '', nid = '', T = 0, K = 'spReklama';
-  var A = null, X = { oz: '', gift: 1, coin: 1000, kun: 3, inv: 1 }, img = '';
+  var A = null, X = { oz: '', gift: 1, coin: 1000, kun: 3, inv: 1, joy: 'oyna' }, img = '';
   try { var q = JSON.parse(localStorage.getItem(K) || 'null'); if (q) for (var k in X) if (q[k] !== undefined) X[k] = q[k]; } catch (e) {}
+  // tayyor xabarlar: matn, rasm va tugma bir bosishda qo'yiladi
+  var TY = { dokon: { t: 'Tosh do‘koni', oz: 'Shashka toshlaringizni o‘zgartiring!\n\nTosh do‘konida tangaga yangi toshlar xarid qiling yoki 4 ta rasm yuklab, 600 tangaga o‘z toshingizni yarating. Toshingizni kimdir sotib olsa, narxining yarmi sizga tushadi.', gift: 0, inv: 0, joy: 'dokon' },
+    'yangi-yil': { t: 'Yangi yil', oz: 'Yangi yil muborak, aziz shashkachi!\n\nYangi yilda har bir o‘yiningiz chiroyli g‘alaba bilan tugasin.', gift: 1, coin: 1000, kun: 3, inv: 1, joy: 'oyna' } };
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function fm(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, ' '); }
@@ -38,10 +41,11 @@
   }
   function V1() {
     var g = D.g; if (g && !g.done) return hol(g);
-    var a = D.aks, sec = '<section><h3>Xabar</h3><div class="mu">' + fm(D.n) + ' obunachiga botdan boradi</div>' + (img ? '<img class="im" src="data:image/jpeg;base64,' + img + '" alt="Tanlangan rasm">' : '') + '<div class="sg"><button data-a="img">' + (img ? 'Rasmni almashtirish' : 'Rasm qo‘shish') + '</button>' + (img ? '<button data-a="noimg">Rasmni olib tashlash</button>' : '') + '</div><input type="file" id="rkF" accept="image/*" hidden>' +
+    var a = D.aks, sec = '<section><h3>Xabar</h3><div class="mu">' + fm(D.n) + ' obunachiga botdan boradi</div><div style="margin-top:12px">Tayyor xabarlar</div><div class="sg">' + Object.keys(TY).map(function (k) { return '<button data-y="' + k + '">' + TY[k].t + '</button>'; }).join('') + '</div>' + (img ? '<img class="im" src="data:image/jpeg;base64,' + img + '" alt="Tanlangan rasm">' : '') + '<div class="sg"><button data-a="img">' + (img ? 'Rasmni almashtirish' : 'Rasm qo‘shish') + '</button>' + (img ? '<button data-a="noimg">Rasmni olib tashlash</button>' : '') + '</div><input type="file" id="rkF" accept="image/*" hidden>' +
       '<textarea data-n="oz" maxlength="600" placeholder="Xabar matni" aria-label="Xabar matni">' + esc(X.oz) + '</textarea><div class="mu" id="rkL">' + X.oz.length + ' / 600</div>' +
       '<div class="f"><span>Tanga sovg‘a qilish<small>«Olish» tugmasi, har kimga bir marta</small></span>' + sw('gift', X.gift, 'Tanga sovg‘a qilish') + '</div>' + (X.gift ? '<div class="f"><span>Necha tanga<small id="rkJ">' + jami() + '</small></span>' + num('coin', X.coin, 1, D.max, 'Necha tanga') + '</div><div class="f"><span>Necha kun olish mumkin<small>yuborilgan kun ham kiradi</small></span>' + num('kun', X.kun, 1, 30, 'Necha kun') + '</div>' : '') +
       '<div class="f"><span>Do‘st taklif qilish tugmasi<small>' + (a.on ? 'Har do‘st uchun ' + fm(a.coin) + ' tanga, har kimning o‘z havolasi' : 'Avval «Do‘st aksiyasi» bo‘limida aksiyani boshlang') + '</small></span>' + sw('inv', X.inv && a.on, 'Do‘st taklif qilish tugmasi') + '</div>' +
+      '<div style="margin-top:14px">Xabar tugmasi nimani ochadi</div><div class="sg">' + [['oyna', 'O‘yin'], ['dokon', 'Tosh do‘koni'], ['masala', 'Masalalar']].map(function (j) { return '<button data-j="' + j[0] + '" class="' + (X.joy === j[0] ? 'on' : '') + '">' + j[1] + '</button>'; }).join('') + '</div>' +
       note() + '<button class="bt" data-a="nam"' + (busy ? ' disabled' : '') + '>' + (busy === 'nam' ? 'Yuborilmoqda' : 'Namunani o‘zimga yuborish') + '</button>' + (nid ? '<button class="bt y" data-a="go"' + (busy ? ' disabled' : '') + '>' + fm(D.n) + ' kishiga yuborish</button>' : '') + '</section>';
     return sec + (g ? hol(g) : '') + (D.tarix.length ? '<div class="tr"><b>Oldingi xabarlar</b></div>' + D.tarix.map(function (x) { return '<div class="tr">' + esc(x.bosh) + '<div class="mu">' + dm(x.at) + ' · yetib bordi ' + fm(x.ok) + (x.coin ? ' · ' + fm(x.coin) + ' tangadan ' + fm(x.n) + ' kishi oldi' : '') + '</div></div>'; }).join('') : '');
   }
@@ -60,12 +64,17 @@
     i.onload = function () { var s = Math.min(1, 1280 / Math.max(i.width, i.height)), c = document.createElement('canvas'), g; c.width = Math.round(i.width * s); c.height = Math.round(i.height * s); g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); img = c.toDataURL('image/jpeg', .88).split(',')[1]; nid = ''; err = msg = ''; draw(); };
     i.onerror = function () { URL.revokeObjectURL(u); err = 'Bu rasm ochilmadi'; draw(); }; i.src = u;
   }
+  function tayyor(k) {
+    var y = TY[k]; if (X.oz.trim() && X.oz !== y.oz && !confirm('Yozgan matningiz o‘rniga tayyor matn qo‘yilsinmi?')) return;
+    for (var q in y) if (q !== 't') X[q] = y[q]; keep(); nid = ''; err = msg = ''; draw();
+    fetch('/img/reklama/' + k + '.jpg').then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(pick).catch(function () { err = 'Rasm yuklanmadi, o‘zingiz tanlang'; draw(); });
+  }
   function act(a) {
     if (a === 'aks') { if (confirm('Har bir do‘st uchun ' + fm(A.coin) + ' tanga, ' + A.kun.split('-').reverse().join('.') + ' 23:59 gacha. ' + (D.aks.on ? 'Saqlansinmi?' : 'Boshlansinmi?'))) run('aks', '/aksiya', { on: 1, coin: +A.coin, shart: A.shart ? 1 : 0, kun: A.kun }, function (j) { msg = 'Aksiya ketyapti: ' + fm(j.aks.coin) + ' tanga, ' + j.aks.kun + ' 23:59 gacha'; nid = ''; }); }
     else if (a === 'aksoff') { if (confirm('Aksiya hozir tugatilsinmi?')) run('aks', '/aksiya', { on: 0 }, function () { msg = 'Aksiya tugatildi'; nid = ''; A = null; take(D); }); }
     else if (a === 'img') $('rkF').click();
     else if (a === 'noimg') { img = ''; nid = ''; msg = ''; draw(); }
-    else if (a === 'nam') run('nam', '/namuna', { oz: X.oz, coin: X.gift ? +X.coin : 0, kun: +X.kun, inv: X.inv && D.aks.on ? 1 : 0, img: img || undefined }, function (j) { nid = j.id; msg = 'Namuna botga yuborildi. Botda ko‘ring, to‘g‘ri bo‘lsa pastdagi tugmani bosing.'; });
+    else if (a === 'nam') run('nam', '/namuna', { oz: X.oz, coin: X.gift ? +X.coin : 0, kun: +X.kun, inv: X.inv && D.aks.on ? 1 : 0, joy: X.joy, img: img || undefined }, function (j) { nid = j.id; msg = 'Namuna botga yuborildi. Botda ko‘ring, to‘g‘ri bo‘lsa pastdagi tugmani bosing.'; });
     else if (a === 'go') { if (confirm(fm(D.n) + ' kishiga yuborilsinmi?' + (X.gift ? ' Hamma olsa, jami ' + fm(D.n * X.coin) + ' tanga tarqaladi.' : '') + ' Yuborilgan xabarni qaytarib bo‘lmaydi.')) run('go', '/yubor', { id: nid }, function () { nid = ''; img = ''; X.oz = ''; keep(); }); }
     else if (a === 'stop') { if (confirm('Yuborish to‘xtatilsinmi? Yetib borganlari joyida qoladi.')) run('stop', '/toxta', {}); }
   }
@@ -77,6 +86,8 @@
       var q = function (n) { var o = e.target.closest('[' + n + ']'); return o && !o.disabled ? o.getAttribute(n) : null; }, v;
       if (q('data-x')) return close(); if ((v = q('data-t')) !== null) { tab = +v; err = msg = ''; return draw(); }
       if ((v = q('data-h')) !== null) { A.shart = v === '1'; msg = ''; return draw(); }
+      if ((v = q('data-y')) && !busy) return tayyor(v);
+      if ((v = q('data-j'))) { X.joy = v; keep(); nid = ''; msg = ''; return draw(); }
       if ((v = q('data-s'))) { if (v === 'inv' && !D.aks.on) return; X[v] = X[v] ? 0 : 1; keep(); nid = ''; msg = ''; return draw(); } if ((v = q('data-a')) && !busy) act(v);
     };
     p.oninput = function (e) {

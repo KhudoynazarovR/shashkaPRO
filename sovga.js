@@ -17,9 +17,11 @@ const kun = t => { const d = new Date(t + 5 * 36e5); return d.getUTCDate() + '-'
 const ak = () => require('./aksiya.js');
 const dost = () => { const a = ak(), c = a.coin(), h = a.hoz(); return '\n\nDo‘stingizni taklif qiling: <b>har biri uchun ' + c + ' tanga</b> oling' + (c > h ? ' (' + h + ' tanga darhol, ' + (c - h) + ' tanga do‘stingiz odam bilan birinchi o‘yinini o‘ynaganda)' : '') + '. Aksiya ' + a.kun(a.end()) + ' kuni 23:59 gacha.'; };
 const matn = (coin, end, oz, inv) => (oz ? esc(oz) : '<b>Yangi yil muborak, aziz shashkachi!</b>\n\nYangi yilda har bir o‘yiningiz chiroyli g‘alaba bilan tugasin.') + (!coin ? '' : '\n\nSizga sovg‘a: <b>' + coin + ' tanga</b>. Tugmani bosing, tanga darhol hisobingizga tushadi.\n\nSovg‘a ' + kun(end) + ' kuni 23:59 gacha.') + (inv ? dost() : '');
-const ochish = () => [{ text: 'O‘ynash', url: 'https://t.me/' + BOT + '/' + APP + '?startapp=go_main' }];
 const taklif = uid => [{ text: 'Do‘stni taklif qilish', url: 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/' + BOT + '/' + APP + '?startapp=ref_' + uid) + '&text=' + encodeURIComponent('Shashka PRO: kel, birga o‘ynaymiz! Kirganingga 500 tanga sovg‘a') }];
-const tugma = (uid, coin, inv, data) => (coin ? [[{ text: coin + ' tangani olish', callback_data: data }]] : []).concat(inv ? [taklif(uid)] : [], [ochish()]);
+// xabar ostidagi asosiy tugma: panelda tanlanadi
+const JOY = { oyna: [['O‘ynash', 'go_main']], dokon: [['Tosh do‘konini ochish', 'shop_ochish'], ['O‘z toshimni yaratish', 'shop_yarat']], masala: [['Masala yechish', 'go_puz']] };
+const joylar = k => (JOY[k] || JOY.oyna).map(x => [{ text: x[0], url: 'https://t.me/' + BOT + '/' + APP + '?startapp=' + x[1] }]);
+const tugma = (uid, coin, inv, data, joy) => (coin ? [[{ text: coin + ' tangani olish', callback_data: data }]] : []).concat(inv ? [taklif(uid)] : [], joylar(joy));
 const xabar = (chat, g, kb, cat) => { const p = { chat_id: chat, parse_mode: 'HTML', reply_markup: { inline_keyboard: kb } }; if (cat) p._cat = 'promo'; return g.photo ? api('sendPhoto', { ...p, photo: g.photo, caption: g.text }) : api('sendMessage', { ...p, text: g.text, disable_web_page_preview: true }); };
 const say = (id, text) => api('sendMessage', { chat_id: id, text });
 const hisobot = g => (g.coin ? 'Sovg‘a: ' + g.coin + ' tanga' : 'Xabar') + '\n' + (g.done ? (g.stop ? 'Yuborish to‘xtatilgan' : 'Yuborish tugagan') : 'Yuborilmoqda: ' + (g.ok + g.off + g.bad) + ' / ' + g.jami) + '\n\nYetib bordi: ' + g.ok + '\nBunday xabarlarni o‘chirgan: ' + g.off + '\nYetmadi (botni bloklagan yoki ochmagan): ' + g.bad + (!g.coin ? '' : '\n\nSovg‘ani oldi: ' + g.n + ' kishi, jami ' + g.n * g.coin + ' tanga\nMuddati: ' + kun(g.end) + ' 23:59');
@@ -56,7 +58,7 @@ async function onCallback(q) {
   if (d[1] === 'ol') {
     if (!store.isReady()) { await ans('Bir daqiqadan keyin qayta bosing.', 1); return true; }
     const r = ol(d[2], q.from.id); await ans(r.t, 1);
-    if (r.bor && q.message) await api('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: tugma(q.from.id, 0, (store.db.sovga || {}).inv && ak().on()).concat(((q.message.reply_markup || {}).inline_keyboard || []).filter(x => x[0] && /^nf:/.test(x[0].callback_data || ''))) } });
+    if (r.bor && q.message) await api('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: tugma(q.from.id, 0, (store.db.sovga || {}).inv && ak().on(), '', (store.db.sovga || {}).joy).concat(((q.message.reply_markup || {}).inline_keyboard || []).filter(x => x[0] && /^nf:/.test(x[0].callback_data || ''))) } });
     return true;
   }
   if (d[1] === 'namuna') { await ans('Bu namuna. A’zolarda shu tugma tanga beradi.', 1); return true; }
@@ -75,18 +77,18 @@ function boshla(id) {
   if (g && !g.done) return 'Oldingi xabar hali yuborilmoqda';
   if (P.inv && !ak().on()) return 'Do‘st aksiyasi tugagan, qaytadan namuna oling';
   pend = null; const at = now(), end = oxiri(at, P.kun), tarix = g ? [qisqa(g)].concat(g.tarix || []).slice(0, 20) : [];
-  store.db.sovga = { id: P.id, coin: P.coin, inv: P.inv ? 1 : 0, photo: P.photo, text: matn(P.coin, end, P.oz, P.inv), at, end, by: P.by, last: 0, jami: ids().length, ok: 0, off: 0, bad: 0, n: 0, got: {}, tarix }; store.save(); run();
+  store.db.sovga = { id: P.id, coin: P.coin, inv: P.inv ? 1 : 0, joy: P.joy || 'oyna', photo: P.photo, text: matn(P.coin, end, P.oz, P.inv), at, end, by: P.by, last: 0, jami: ids().length, ok: 0, off: 0, bad: 0, n: 0, got: {}, tarix }; store.save(); run();
   return '';
 }
 const qisqa = g => ({ at: g.at, coin: g.coin, jami: g.jami, ok: g.ok, off: g.off, bad: g.bad, n: g.n, stop: g.stop ? 1 : 0, bosh: String(g.bosh || g.text || '').replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').split('\n')[0].slice(0, 80) });
 // ---------- ilovadagi panel (reklama.js)
-async function namuna(by, { coin, oz, kun: k, inv, photo, rasm }) {
+async function namuna(by, { coin, oz, kun: k, inv, joy, photo, rasm }) {
   const g = store.db.sovga; if (g && !g.done) return { error: 'Oldingi xabar hali yuborilmoqda' };
-  const x = { photo: photo || '', text: matn(coin, oxiri(now(), k), oz, inv) }, kb = tugma(by, coin, inv, 'sv:namuna');
+  const x = { photo: photo || '', text: matn(coin, oxiri(now(), k), oz, inv) }, kb = tugma(by, coin, inv, 'sv:namuna', joy);
   const r = rasm ? await rasmYubor(by, rasm, x.text, kb) : await xabar(by, x, kb);
   if (!r || !r.ok) return { error: 'Namuna botga bormadi: ' + ((r && r.description) || 'Telegram javob bermadi') };
   const ph = r.result && r.result.photo; if (rasm && !(ph && ph.length)) return { error: 'Rasm yuklanmadi, qayta urinib ko‘ring' };
-  pend = { id: now().toString(36), coin, oz, kun: k, inv, photo: rasm ? ph[ph.length - 1].file_id : x.photo, by: String(by) };
+  pend = { id: now().toString(36), coin, oz, kun: k, inv, joy, photo: rasm ? ph[ph.length - 1].file_id : x.photo, by: String(by) };
   return { id: pend.id, photo: pend.photo };
 }
 let rasmYubor = async (chat, buf, caption, kb) => {
@@ -100,7 +102,7 @@ function run() {
   job = (async () => {
     for (const id of ids()) {
       if (id <= g.last) continue; if (g.stop || now() > g.end) break;
-      let r = null; for (let k = 0; k < 4; k++) { r = await xabar(id, g, tugma(id, g.coin, g.inv, 'sv:ol:' + g.id), 1).catch(() => null); if (!r || r.error_code !== 429) break; await wait(((r.parameters && r.parameters.retry_after) || 3) * 1000 * (PACE ? 1 : 0)); }
+      let r = null; for (let k = 0; k < 4; k++) { r = await xabar(id, g, tugma(id, g.coin, g.inv, 'sv:ol:' + g.id, g.joy), 1).catch(() => null); if (!r || r.error_code !== 429) break; await wait(((r.parameters && r.parameters.retry_after) || 3) * 1000 * (PACE ? 1 : 0)); }
       if (r === null) { if (require('./notify.js').allowed(id, 'promo')) g.bad++; else g.off++; } else if (r.ok) g.ok++; else g.bad++;
       g.last = id; if ((g.ok + g.off + g.bad) % 20 === 0) store.save(); await wait(PACE);
     }
@@ -108,5 +110,5 @@ function run() {
   })().catch(e => console.log('[sovga]', e.message)).finally(() => { job = null; });
   return job;
 }
-module.exports = { cmd, onCallback, run, namuna, boshla, holat, toxta, MAX, _t: { rasm(f) { rasmYubor = f; }, set(a, n, p) { api = a; now = n || now; PACE = p === undefined ? PACE : p; }, job: () => job } };
+module.exports = { cmd, onCallback, run, namuna, boshla, holat, toxta, MAX, JOY, _t: { rasm(f) { rasmYubor = f; }, set(a, n, p) { api = a; now = n || now; PACE = p === undefined ? PACE : p; }, job: () => job } };
 if (process.env.BOT_TOKEN && process.env.SOVGA_OFF !== '1') { const t = setInterval(() => { if (store.isReady()) { clearInterval(t); setTimeout(run, 20e3).unref(); } }, 5000); t.unref(); }
