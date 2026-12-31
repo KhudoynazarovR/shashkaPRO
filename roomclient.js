@@ -1323,7 +1323,7 @@
     }
 
     // 🔁 O'yin tugagach 10 soniyalik panel (rcui.js): Revansh / Stolga qaytish
-    var rmPanel = window.SPRcUI.result({ st: function () { return st; }, id: function () { return roomId; }, send: send, leave: rcLeave, pre: "room", an: function () { var x = document.getElementById("rcAn"); if (x) x.click(); } });
+    var rmPanel = window.SPRcUI.result({ st: function () { return st; }, id: function () { return roomId; }, send: send, leave: rcLeave, pre: "room", vid: function () { var d = roomReplayData(), w = st.wInfo || {}, b = st.bInfo || {}; d.white = st.white || w.name; d.black = st.black || b.name; d.we = w.elo; d.be = b.elo; d.wu = w.uid; d.bu = b.uid; window.spVideo(d); }, an: function () { var x = document.getElementById("rcAn"); if (x) x.click(); } });
     // vaqt rejimi tugmalari (faqat o'yin boshlanmaguncha, faqat oq tanlaydi)
     function renderExtra() {
       try { rmPanel(); } catch (e) {}

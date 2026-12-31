@@ -170,7 +170,7 @@
       else if (st.rematch) { msg = '<b>' + nm(op) + '</b> revansh taklif qilyapti (ranglar almashadi)'; b1 = '<button data-rm="no" style="' + bs + 'background:transparent;border:2px solid #3a425a">Rad etish</button>'; b2 = '<button data-rm="yes" style="' + bs + 'background:#4f7dff;border:0">Qabul qilish</button>'; }
       else b1 = '<button data-rm="yes" style="' + bs + 'background:#5c9a2e;border:0">Revansh</button>';
       var ss = 'flex:1;border-radius:12px;padding:9px 0;font-size:14px;background:#1c2540;border:0;color:#fff;cursor:pointer';
-      var sm = '<div style="display:flex;gap:8px;margin:0 0 14px"><button data-rm="an" style="' + ss + '">' + (ctx.anText || '🔍 Tahlil') + '</button>' + (iw && window.spShareCard ? '<button data-rm="sh" style="' + ss + '">📸 Ulashish</button>' : '') + '</div>';
+      var sm = '<div style="display:flex;gap:8px;margin:0 0 14px"><button data-rm="an" style="' + ss + '">' + (ctx.anText || '🔍 Tahlil') + '</button>' + (ctx.vid && window.spVideo ? '<button data-rm="vd" style="' + ss + '">Video</button>' : '') + (iw && window.spShareCard ? '<button data-rm="sh" style="' + ss + '">📸 Ulashish</button>' : '') + '</div>';
       var h = '<div style="width:100%;max-width:420px;background:#141b2e;border-radius:24px;text-align:center;overflow:hidden;color:#fff;font-family:Roboto,system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)">' +
         '<div style="padding:20px 16px 16px;background:' + hd + '"><div style="font-size:40px;line-height:1">' + (dr ? '🤝' : iw ? '🏆' : '😔') + '</div><div style="font-size:28px;font-weight:900;margin-top:6px;color:' + (dr ? '#ffe08a' : iw ? '#fff' : '#ffb3b3') + '">' + (dr ? 'Durang' : iw ? 'G‘alaba!' : 'Mag‘lubiyat') + '</div><div style="font-size:14px;opacity:.78;margin-top:4px">' + why + '</div></div>' +
         '<div style="padding:4px 16px 0"><div style="display:flex;justify-content:space-around;align-items:flex-start;padding:14px 0 4px">' + pl(me) + '<div style="font-size:' + (dr ? 24 : 30) + 'px;font-weight:900;padding-top:18px;letter-spacing:1px;white-space:nowrap">' + (mt ? mf(mt[me]) + ' : ' + mf(mt[op]) : dr ? '½ : ½' : iw ? '1 : 0' : '0 : 1') + '</div>' + pl(op) + '</div>' + h2 +
@@ -185,6 +185,7 @@
             if (a === 'yes') ctx.send({ type: ctx.pre + "Rematch", roomId: ctx.id(), id: ctx.id() });
             else if (a === 'no') ctx.send({ type: ctx.pre + "RematchNo", roomId: ctx.id(), id: ctx.id() });
             else if (a === 'an') { RM.hid = true; RM.done = true; if (RM.el) { RM.el.remove(); RM.el = null; } ctx.an(); }
+            else if (a === 'vd') { RM.hid = true; RM.done = true; if (RM.el) { RM.el.remove(); RM.el = null; } ctx.vid(); }
             else if (a === 'sh') { var o2 = nm(op); try { window.spShareCard({ theme: "win", title: "G‘ALABA!", big: "🏆", sub: "Raqib: " + o2, sub2: (st.tc ? "⏱ " + st.tc : "") + (st.reason === "timeout" ? " · vaqt bo‘yicha" : ""), cap: "🏆 ShashkaPRO’da " + o2 + "ni yutdim!" }); } catch (e) {} }
             else if (a === 'leave') { RM.done = true; if (st.rematch) ctx.send({ type: ctx.pre + "RematchNo", roomId: ctx.id(), id: ctx.id() }); ctx.leave(); }
           };
