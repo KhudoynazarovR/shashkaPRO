@@ -80,7 +80,7 @@ async function chizPump() {
     const j = RQ.shift(); let tok = crypto.randomBytes(12).toString('hex'), out = path.join(DIR, tok + '.mp4'), spec = out + '.json', kuy = null;
     try {
       const d = JSON.parse(await fs.promises.readFile(ishF(j), 'utf8'));
-      if (d.tayyor && fs.existsSync(path.join(DIR, d.tayyor + '.mp4'))) { tok = d.tayyor; out = path.join(DIR, tok + '.mp4'); await yakun(j, tok, out, true); rm(ishF(j)); continue; }   // tanga yechilgan, server yuborishdan oldin o'chgan
+      if (d.tayyor && fs.existsSync(path.join(DIR, d.tayyor + '.mp4'))) { tok = d.tayyor; out = path.join(DIR, tok + '.mp4'); await yakun(j, tok, out, true); await rm(ishF(j)); continue; }   // tanga yechilgan, server yuborishdan oldin o'chgan
       d.urin = (d.urin || 0) + 1; if (d.urin > 3) throw Error('uch marta');
       await fs.promises.writeFile(ishF(j), JSON.stringify(d)); j.boshi = Date.now(); j.foiz = 0;
       if (d.J.P.mus === 99) {
@@ -91,7 +91,7 @@ async function chizPump() {
       await yakun(j, tok, out);
     } catch (e) { j.st = 'error'; j.err = 'failed'; rm(out); }
     if (j.st === 'error') xabar(j.uid, j.err === 'coins' ? 'Videongiz tayyor bo‘ldi, lekin hisobingizda 50 tanga yetmadi. Tanga yechilmadi.' : 'Videongiz chiqmadi, tanga yechilmadi. Iltimos, qayta urinib ko‘ring.');
-    rm(spec); rm(ishF(j)); rm(out + '.f32'); if (kuy) rm(kuy);
+    await Promise.all([spec, ishF(j), out + '.f32', ...(kuy ? [kuy] : [])].map(rm));   // navbatdagisi eski fayllar o'chgandan keyin boshlanadi
   }
   band = false;
 }
