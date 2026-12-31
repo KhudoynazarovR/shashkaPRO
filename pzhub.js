@@ -195,7 +195,7 @@
     h += '</div></div>';
     ov.innerHTML = h;
     var b = ov.querySelector('#pzBack'); if (b) b.onclick = ctx.back;
-    var skLoad = function (cb) { if (window.spSkin) return cb && cb(); var ss = document.createElement('script'); ss.src = '/skin.js?v=2'; ss.onload = function () { if (cb) cb(); }; document.head.appendChild(ss); };
+    var skLoad = function (cb) { if (window.spSkin) return cb && cb(); var ss = document.createElement('script'); ss.src = '/skin.js?v=3'; ss.onload = function () { if (cb) cb(); }; document.head.appendChild(ss); };
     skLoad();
     var skb = ov.querySelector('#pzhSk'); if (skb) skb.onclick = function () { skLoad(function () { window.spSkin.open(); }); };
     var mb = ov.querySelector('#pzhMu');

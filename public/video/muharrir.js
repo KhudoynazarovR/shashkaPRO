@@ -2,7 +2,7 @@
 // Tarkibi: uslub, musiqa, yozuv, sozlash, lahzalar va videoni olish (50 tanga). Chizish: sahna.js, lahza.js, dunyo.js; ovoz: ovoz.js; server: /api/video (videosrv.js)
 {const $=q=>document.querySelector(q),LG=GAME.length-1,cp=x=>JSON.parse(JSON.stringify(x)),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const F0=Object.fromEntries(FXN.map(f=>[f[0],0])),BF={...F0,iz:1,uchqun:1,portlash:.7,nur:.1};
-const MB=VD.doska>=12?VD.doska-11:VD.doska>=0&&(VD.prem||!TAXTA[ORG+VD.doska][4])?ORG+VD.doska:VD.doska<0||VD.doska==null?ORG+12:ORG;   // o‘yinchining o‘z doskasi
+const MB=VD.doska===27?TAXTA.length-1:VD.doska>=12?VD.doska-11:VD.doska>=0&&(VD.prem||!TAXTA[ORG+VD.doska][4])?ORG+VD.doska:VD.doska<0||VD.doska==null?ORG+12:ORG;   // o‘yinchining o‘z doskasi
 const DEF={muq:1,ms:1.5,mt:1,mx:.5,my:.5,mz:1,beat:1,tr:0,punch:.3,style:72,lh:{s:-1,z:-1,d:-1,q:-1,b:-1,y:-1},yut:VD.win,tz:1,mba:'',pauza:0,nat:1,board:MB,pc:0,cam:0,ch:0,cz:1,cs:1,fl:0,fa:.8,br:0,ct:0,st:0,vg:0,die:4,fx:BF,on:{title:1,names:1,count:1,move:1,handle:1},title:'Zo‘r partiya',w:VD.w,we:VD.we,b:VD.b,be:VD.be,slogan:'Aql bilan g‘alaba qozon!',font:0,tc:'',ts:1,tp:0,ta:4,to:0,range:[0,LG],clips:{},intro:1,outro:1,speed:1,flip:0,az:0,ins:3,mvn:0,outs:0,bgs:-1,pay:-1,bgm:0,lay:[],fmt:0,mus:10,mv:80,sv:70,sk:0};
 let P=cp(DEF),S,BI=-1,SI=0,t=2.2,play=false,exp=false,tab='uslub',cat='Hammasi',len=0,mb=12,BAL=0,COST=50,SHOP=[],OWN=[],UPB=null,UPN='',WM=1,hand=0;
 const FM=[['9:16','Reels',9,16],['1:1','Post',1,1],['4:5','Lenta',4,5],['16:9','YouTube',16,9]],cv=$('#cv'),g=cv.getContext('2d'),tm=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
@@ -44,7 +44,7 @@ uslub:()=>bo('Uslub',hm('uslub'))+qr([...new Set([P.style,...FORD])].slice(0,14)
 +bo('O‘lcham')+`<div class="c">${FM.map((x,i)=>ch('fmt',i,`${x[1]} <small>${x[0]}</small>`,P.fmt===i)).join('')}</div>`
 +bo('Fon')+qr(`<button class="th ${P.bgs===-1?'on':''}" data-k="bg" data-v="-1"><i class="st bo">Uslubniki</i></button>${RUX?`<button class="th ${P.bgs===-2?'on':''}" data-a="rasm"><i class="st bo">O‘z rasmim</i></button>`:''}`+[...Array(29).keys()].map(i=>`<button class="th ${P.bgs==='f'+i?'on':''}" data-k="bg" data-v="f${i}" aria-label="Fon ${i+1}"><i class="st" style="background:url(/fon/t${i}.webp) center/cover"></i></button>`).join(''))
 +bo('Rang filtri')+qr(FL.map((x,i)=>th('fl',i,an('fl',i,FL.length,1),x[0],P.fl===i)).join('')),
-doska:()=>bo('Doska')+qr([...new Set([MB,...Array.from({length:13},(_,i)=>ORG+i),0,...Array.from({length:ORG-1},(_,i)=>i+1)])].map(doskaTh).join(''),'i2')
+doska:()=>bo('Doska')+qr([...new Set([MB,...Array.from({length:13},(_,i)=>ORG+i),TAXTA.length-1,0,...Array.from({length:ORG-1},(_,i)=>i+1)])].map(doskaTh).join(''),'i2')
 +bo('Tosh')+qr(TOSHLAR.map((_,i)=>toshTh(i)).join(''),'i2')+tw('flip','Doskani aylantirish',P.flip),
 musiqa:()=>sl('mv','Musiqa balandligi: <b>'+P.mv+'%</b>',P.mv,0,100,1)+sl('sv','Yurish ovozi: <b>'+P.sv+'%</b>',P.sv,0,100,1)
 +bo('Kuy')+(UPB?mz(99,UPN,UPS):'')+`<div class="c w2">${ch('mus',-1,'Musiqasiz',P.mus===-1)}${TR.map((x,i)=>ch('mus',i,x.n,P.mus===i)).join('')}</div>`
