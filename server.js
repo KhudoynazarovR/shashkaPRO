@@ -872,6 +872,7 @@ function dragonVer() { const m = require.cache[path.join(__dirname, "dragonai.js
 if (process.env.DRAGON_WARM !== "0") setTimeout(() => { try { require("./dragonai.js"); } catch (e) { console.log("[Dragon]", e.message); } }, 8000).unref();
 if (process.env.TGJS !== "0") require("./tgjs.js").start();   // ⚡ Telegram skriptining o'z nusxasi
 server.listen(PORT, HOST, () => {
+  try { require('./videosrv.js'); } catch (e) {}   // tugallanmagan videolar davom etadi
   try { require('./bazapoz.js').boot(); } catch (e) { console.log('[baza]', e.message); }   // partiyalar bazasi: alohida jarayon
   console.log("");
   console.log("================================");

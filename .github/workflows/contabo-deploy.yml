@@ -45,6 +45,8 @@ jobs:
           node --check economy.js
           node --check pairview.js
           node --check pairtour.js
+          node --check videosrv.js
+          node --check videochiz.js
           node --test tests/*.test.js
           bash -n ops/contabo-deploy.sh
           bash -n ops/configure-contabo-deploy.sh
