@@ -1,7 +1,7 @@
 'use strict';
 // Jonli o'yindagi baho ustuni: faqat tomoshabinga, admin hammaga yoqadi/o'chiradi
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-process.env.DATABASE_URL = ''; process.env.DB_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'db-')), 'p.json'); process.env.ADMIN_IDS = '900'; delete process.env.BOT_TOKEN;
+process.env.DATABASE_URL = ''; process.env.DB_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'db-')), 'p.json'); process.env.ADMIN_IDS = '900'; delete process.env.BOT_TOKEN; process.env.DGBAR = '1';
 const DB = require('../dgbar.js'), W = require('../dgwatch.js'), { createRooms } = require('../rooms.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let calls = 0, active = 0, peak = 0; DB._t.setA(async (u, j) => { calls++; active++; peak = Math.max(peak, active); await wait(15); active--; return { ev: j.side * 0.5 }; });

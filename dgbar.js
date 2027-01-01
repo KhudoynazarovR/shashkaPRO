@@ -5,7 +5,8 @@
 const T = { secs: 0.4, retry: 1500, tries: 20 };
 let A = (...a) => require('./tahlil').analyze(...a);
 const cfg = () => { const s = require('./store'); return s.db.dgw || (s.db.dgw = { all: true, on: {}, off: {} }); };
-const on = () => process.env.DGBAR !== '0' && cfg().bar !== false;
+const off = process.env.DGBAR === '0' || (!!process.env.NODE_TEST_CONTEXT && process.env.DGBAR !== '1');   // boshqa sinovlarda dvigatel yoqilmasin
+const on = () => !off && cfg().bar !== false;
 const hooks = new Set();   // rooms.js: sozlama o'zgarganda ochiq xonalarni yangilaydi
 function set(v) { cfg().bar = !!v; require('./store').save(); for (const f of hooks) try { f(); } catch (e) { console.log('[baho ustuni]', e.message); } }
 const Q = []; let cur = null;
