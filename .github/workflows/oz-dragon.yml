@@ -1,0 +1,95 @@
+name: O'zimizning Dragon — ustozdan o'rganish
+on:
+  push:
+    branches: [oz-dragon]
+    paths: ['.github/workflows/oz-dragon.yml']
+permissions:
+  contents: read
+concurrency:
+  group: oz-dragon
+  cancel-in-progress: true
+jobs:
+  oyin:   # kuchli dvigatel o'zi bilan o'ynaydi, har holatni baholaydi
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        b: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: |
+          set -e; rustup toolchain install 1.100 --profile minimal && rustup default 1.100
+          (cd engine/dragon3/manba; cargo build --release --target-dir /tmp/u 2>&1 | tail -1); U=/tmp/u/release/shashki
+          $U tables build --pieces 5 --out engine/dragon3/db | tail -1; mkdir m
+          for p in 0 1 2 3; do $U ustoz $(( ${{ matrix.b }} * 4 + p + 101 )) 17400 10000 tools/dragon-train/idf.txt > m/$p.bin & done; wait
+          cat m/?.bin > m/barg-${{ matrix.b }}.bin; rm m/?.bin; gzip -1 m/*.bin; ls -la m
+      - uses: actions/upload-artifact@v4
+        with: { name: 'm-${{ matrix.b }}', path: m, compression-level: 0, retention-days: 60 }
+  orgat:   # o'zimizning tarmoq noldan
+    needs: oyin
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        h: [512, 1024]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: m, pattern: 'm-*', merge-multiple: true }
+      - run: |
+          free -g | head -2; du -sh m; gcc -Ofast -march=native -w -pthread -DNH=${{ matrix.h }} tools/dragon-train/trainnn.c -o tr -lm
+          mkdir t; NTR=4 CAP=700000000 BS=16384 timeout 345m ./tr engine/dragon2.w t/oz${{ matrix.h }}.nn 16 m/barg-*.bin.gz | tee t/oz${{ matrix.h }}.txt; ls -la t
+      - uses: actions/upload-artifact@v4
+        with: { name: 't-${{ matrix.h }}', path: t, retention-days: 90 }
+  imtihon:
+    needs: orgat
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    strategy:
+      fail-fast: false
+      matrix:
+        h: [512, 1024]
+        k: [0, 1, 2, 3]   # 0-2: saytdagi 3-avlodga qarshi 0.65 s; 3: o'zimizning oldingi 1024 tarmoqqa qarshi
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: 't-${{ matrix.h }}', path: t }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
+      - run: |
+          set -e; node engine/mktb5.js; mkdir n; cp t/oz${{ matrix.h }}.nn engine/oz.nn; chmod +x engine/dragon3/dragon3
+          (cd engine; gcc -O3 -march=native -w -pthread -o tb6t.bin tb6t.c -lm; ./tb6t.bin 4 tb6t.wld | tail -1; gcc -O3 -march=native -w -pthread -o dragon2.bin dragon2.c -lm; ./dragon3/dragon3 tables build --pieces 5 --out dragon3/db | tail -1)
+          if [ ${{ matrix.k }} = 3 ]; then
+            cp engine/dragon2.w engine/oz.nn engine/katta1024.nn engine/tb5.wld engine/tb6t.wld tools/dragon-train/idf.txt .; gcc -O3 -march=native -w -pthread tools/dragon-train/mtidf.c -o mtidf -lm
+            for p in 0 1 2; do B6=1 ./mtidf dragon2.w+oz.nn dragon2.w+katta1024.nn $((p+70)) 5400 t650 idf.txt > n/eski-${{ matrix.h }}-$p.txt & done; wait
+          else
+            for p in 0 1 2 3; do DRAGON_NN=oz.nn node tools/dragon-train/uch.js engine/dragon2.bin engine/dragon3/dragon3 $(( ${{ matrix.k }} * 4 + p )) 12 90 0.65 n/ustoz-${{ matrix.h }}-${{ matrix.k }}$p.txt | tail -1 & done; wait
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'n-${{ matrix.h }}-${{ matrix.k }}', path: n }
+  yigish:
+    needs: imtihon
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: q, pattern: 'n-*', merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { path: q, pattern: 't-*', merge-multiple: true }
+      - run: |
+          cd q; node -e "const fs=require('fs'),T={};for(const f of fs.readdirSync('.')){const m=f.match(/^(eski|ustoz)-(\d+)-/);if(!m)continue;const k=m[2]+' '+m[1]+'ga qarshi',t=T[k]=T[k]||[0,0,0],x=fs.readFileSync(f,'utf8').trim();if(m[1]==='eski')x.split(' ').map(Number).forEach((v,i)=>t[i]+=v);else for(const l of x.split('\n').filter(Boolean)){const r=JSON.parse(l).r;t[r>0?0:r<0?2:1]++}}
+          const e=x=>-400*Math.log10(1/x-1);fs.writeFileSync('natija.txt',Object.keys(T).map(k=>{const [w,d,l]=T[k],n=w+d+l,p=(w+d/2)/n,s=Math.sqrt((w*(1-p)**2+d*(.5-p)**2+l*p*p)/n/n);return k+': +'+w+' ='+d+' -'+l+'  Elo '+e(p).toFixed(1)+' ±'+((e(p+1.96*s)-e(p-1.96*s))/2).toFixed(1)}).join('\n')+'\n')"
+          cat natija.txt; git init -q; git add -A; git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "O'zimizning Dragon imtihoni"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:oz-natija
