@@ -6,12 +6,13 @@ const T = { quick: Number(process.env.DARS_QUICK || 3), deep: Number(process.env
 const HOLD = -90, LOSS = 50, BACK = 8, MAXP = 40;   // baho Dragon tomonidan, 200 = dona: ushlab turiladigan holat, xato farqi, orqaga qadam, eski o'yinlar
 let Q = [], DONE = new Set(), loaded = false, busy = false, saveT = null, timer = null, now = null;
 const store = () => require('./store.js'), off = () => process.env.DRAGON_DARS === '0';
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { store().kvSet('dgdars', { L: [...DP._t.DARS].filter(x => !DP._t.MASHQ.has(x[0])), Q, D: [...DONE].slice(-1500) }).catch(() => {}); }, 300); if (saveT.unref) saveT.unref(); }
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { store().kvSet('dgdars', { L: [...DP._t.DARS].filter(x => !/^mashq/.test(x[1][4] || '')), Q, D: [...DONE].slice(-1500) }).catch(() => {}); }, 300); if (saveT.unref) saveT.unref(); }
+function yoz(k, x) { DP._t.DARS.set(k, x); DP._t.MASHQ.delete(k); }   // saboq ishlatilmaydigan eski mashq yo'lini almashtiradi
 async function load() {
   if (loaded) return true; const S = store(); if (S.isReady && !S.isReady()) return false;
   let v; try { v = await S.kvGet('dgdars'); } catch (e) { return false; }   // o'qilmasa — bo'sh xotira ustiga yozilmaydi
   if (loaded) return true; loaded = true;
-  if (v) { for (const [k, x] of v.L || []) if (!DP._t.DARS.has(k)) DP._t.DARS.set(k, x); for (const d of v.D || []) DONE.add(d); Q = (v.Q || []).filter(x => !Q.some(y => y.id === x.id)).concat(Q); }
+  if (v) { for (const [k, x] of v.L || []) if (!DP.darsOf(k)) yoz(k, x); for (const d of v.D || []) DONE.add(d); Q = (v.Q || []).filter(x => !Q.some(y => y.id === x.id)).concat(Q); }
   return true;
 }
 function add(id, all, old) {   // all: Dragonning tanlovlari [[holat, yurish], ...]
@@ -52,7 +53,7 @@ async function tick() {
   if (busy || off() || !(await load()) || busy || !Q.length || !free()) return; busy = true;
   const x = Q[0]; now = x.id;
   try {
-    const r = await review(x.all); if (r && !DP._t.MASHQ.has(r.k)) DP._t.DARS.set(r.k, [r.good, r.v, r.bad, r.was, x.id]);
+    const r = await review(x.all); if (r && !/^mashq/.test((DP.darsOf(r.k) || [])[4] || '')) yoz(r.k, [r.good, r.v, r.bad, r.was, x.id]);
     console.log('[dragondars]', x.id, r ? r.bad + ' (' + r.was + ') → ' + r.good + ' (' + r.v + ')' : 'xato topilmadi');
   } catch (e) { console.log('[dragondars]', x.id, e.message); }
   DONE.add(x.id); Q = Q.filter(y => y.id !== x.id); now = null; busy = false; save();

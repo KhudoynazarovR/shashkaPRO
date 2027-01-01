@@ -5,7 +5,7 @@
 const { spawn } = require('child_process'), path = require('path'), KR = require('./kkrules'), DP = require('./dragonpath'), IDF = require('./idf780.js');
 const P = DP._t, T = { me: 0.1, op: 0.2, open: 0.5, first: 8, lost: 24, base: 12, test: 16, run: 14, max: 480e3, dep: 14, wait: 20000, tick: 30000 };   // soniya; o'yinlar soni (lost — matchda yutqazilgan pozitsiya uchun); ms
 const off = () => process.env.DRAGON_MASHQ === '0', store = () => require('./store.js');
-let B = {}, DONE = {}, loaded = false, busy = false, now = null, timer = null;
+let B = {}, B3 = {}, DONE = {}, loaded = false, busy = false, now = null, timer = null;
 // ---- dvigatel: ikkita past ustuvorlikli jarayon (Dragon va raqib), navbat bilan o'ylaydi
 const LINE = /^-?\d+( -?\d+){4,}$/, bit = i => (7 - (i >> 3)) * 4 + ((i & 7) >> 1);
 const enc = (b, s, t) => { let o = (s > 0 ? 1 : 2) + ' ' + t.toFixed(3) + '\n'; for (let y = 0; y < 8; y++) { for (let x = y % 2 ? 6 : 7; x >= 0; x -= 2) { const p = b[y * 8 + x]; o += (p === 0 ? 0 : p > 0 ? (p === 1 ? 5 : 9) : (p === -1 ? 6 : 10)) + ' '; } o += '\n'; } return o; };
@@ -67,10 +67,11 @@ async function train(E, b0, s0, me, gate, first = T.first) {   // → { n0, l0, 
 // ---- navbat va xotira
 const boardOf = p => { let j = 0; return Array.from({ length: 64 }, (_, i) => ((i >> 3) + (i & 7)) % 2 ? { w: 1, b: -1, W: 2, B: -2 }[p.board[j++]] || 0 : 0); };
 const ALL = []; for (const p of IDF) for (const c of ['w', 'b']) ALL.push([p.id + ' ' + c, p, c === 'w' ? 1 : -1]); const BY = new Map(ALL.map(x => [x[0], x]));
-function put(o) { for (const k in o) { P.DARS.set(k, [o[k], 0, '', 0, 'mashq']); P.MASHQ.add(k); } }
+const v3 = () => { try { return require('./dragonai').version() === 3; } catch (e) { return false; } };   // 3-avlod mashqi alohida saqlanadi (B3), eskisi unda o'ynalmaydi
+function put(o, t) { for (const k in o) { const q = P.DARS.get(k); if (!t && q && q[4] !== 'mashq') continue; P.DARS.set(k, [o[k], 0, '', 0, t || 'mashq']); P.MASHQ.add(k); } }
 async function load() {
   if (loaded) return true; const S = store(); if (S.isReady && !S.isReady()) return false; let v; try { v = await S.kvGet('dgmashq'); } catch (e) { return false; }
-  if (loaded) return true; loaded = true; if (v) { B = v.B || {}; DONE = v.D || {}; put(B); } return true;
+  if (loaded) return true; loaded = true; if (v) { B = v.B || {}; B3 = v.B3 || {}; DONE = v.D || {}; put(B); put(B3, 'mashq3'); } return true;
 }
 function next() {   // [nom, pozitsiya, rang]: mashqdan keyin yutqazilganlar → hali tekshirilmaganlar
   let L = []; try { const v = require('./ldmatch.js').view(); for (const m of [v.m, ...v.hist]) for (const g of (m && m.games) || []) if (g.r === 'l' && g.p) L.push([g.p + ' ' + g.c, g.at || 0]); } catch (e) {}
@@ -83,8 +84,8 @@ async function tick() {
   busy = true; now = x[0]; let E = null;
   try {
     const bin = require('./dragonai').bin(); if (!bin) return; E = [new Eng(bin), new Eng(bin)];
-    const r = await train(E, boardOf(x[1]), x[1].side === 'b' ? -1 : 1, x[2], gate, x[3] ? T.lost : T.first); if (r.B) { Object.assign(B, r.B); put(r.B); }
-    DONE[x[0]] = [r.n0, r.l0, r.l1, Date.now(), r.B ? 1 : 0]; await store().kvSet('dgmashq', { B, D: DONE });
+    const r = await train(E, boardOf(x[1]), x[1].side === 'b' ? -1 : 1, x[2], gate, x[3] ? T.lost : T.first); if (r.B) { const y = v3(); Object.assign(y ? B3 : B, r.B); put(r.B, y ? 'mashq3' : ''); }
+    DONE[x[0]] = [r.n0, r.l0, r.l1, Date.now(), r.B ? 1 : 0]; await store().kvSet('dgmashq', { B, B3, D: DONE });
     console.log('[dragonmashq]', x[0], 'mag‘lubiyat', r.l0 + '/' + r.n0, r.l0 ? '→ ' + r.l1 + '/' + T.test + (r.B ? ' tuzatildi' : ' tuzalmadi') : '');
   } catch (e) { console.log('[dragonmashq]', x[0], e.message); } finally { if (E) E.forEach(e => e.kill()); busy = false; now = null; }
 }
