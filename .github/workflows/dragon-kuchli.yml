@@ -9,12 +9,7 @@ concurrency:
   group: dragon-kuchli
   cancel-in-progress: true
 jobs:
-  d1:
-    uses: ./.github/workflows/dragon-kuchli-davra.yml
-    with: { davra: '1' }
   d2:
-    needs: d1
-    if: ${{ !cancelled() }}
     uses: ./.github/workflows/dragon-kuchli-davra.yml
     with: { davra: '2' }
   d3:
