@@ -1,0 +1,1 @@
+NATIJA {"jami":[0,897,103],"elo":-35.9,"xato":6.6,"xotirasiz":[0,443,57],"e0":{"elo":-39.8,"xato":9.8},"xotira":[0,454,46],"e1":{"elo":-32.1,"xato":8.9},"raqibChuqurlik":26.8,"nosoz":0,"nosozlar":[]}
