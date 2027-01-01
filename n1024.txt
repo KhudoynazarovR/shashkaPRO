@@ -1,0 +1,26 @@
+m/barg-0.bin.gz: jami 25555023
+m/barg-1.bin.gz: jami 42434396
+m/barg-10.bin.gz: jami 67945301
+m/barg-11.bin.gz: jami 92369182
+m/barg-12.bin.gz: jami 116731954
+m/barg-13.bin.gz: jami 142239223
+m/barg-14.bin.gz: jami 166427031
+m/barg-15.bin.gz: jami 196939659
+m/barg-16.bin.gz: jami 216799266
+m/barg-17.bin.gz: jami 241600603
+m/barg-2.bin.gz: jami 273193007
+m/barg-3.bin.gz: jami 304459175
+m/barg-4.bin.gz: jami 329973094
+m/barg-5.bin.gz: jami 350455176
+m/barg-6.bin.gz: jami 382190780
+m/barg-7.bin.gz: jami 399329187
+m/barg-8.bin.gz: jami 419997603
+m/barg-9.bin.gz: jami 419997603
+boshida (tarmoqsiz) 0.016892, namuna 419997603
+davr 1: o'rgatish 0.006120 tekshiruv 0.005421
+davr 2: o'rgatish 0.005238 tekshiruv 0.005113
+davr 3: o'rgatish 0.005016 tekshiruv 0.004954
+davr 4: o'rgatish 0.004866 tekshiruv 0.004822
+davr 5: o'rgatish 0.004759 tekshiruv 0.004743
+davr 6: o'rgatish 0.004700 tekshiruv 0.004712
+eng katta son 4156 / 32767
