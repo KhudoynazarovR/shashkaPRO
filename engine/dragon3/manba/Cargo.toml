@@ -1,0 +1,44 @@
+[package]
+name = "shashki"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "A fast Russian draughts engine: bitboard move generation, NNUE evaluation, parallel search, endgame tables"
+license = "MIT"
+
+[lib]
+name = "shashki"
+path = "src/lib.rs"
+
+[[bin]]
+name = "shashki"
+path = "src/main.rs"
+
+[features]
+# `Engine::visited`, for the generator of training data.
+visited = []
+
+[dependencies]
+
+[lints.rust]
+missing_debug_implementations = "warn"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(slow_pext)'] }
+
+[lints.clippy]
+iter_over_hash_type = "warn"  # another order in every run, and here the same input has to give the same output
+undocumented_unsafe_blocks = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = "line-tables-only"
+
+[profile.dev]
+opt-level = 2
+
+[profile.test]
+opt-level = 3
+debug-assertions = true
+overflow-checks = true
