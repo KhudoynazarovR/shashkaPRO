@@ -2,7 +2,7 @@
 // CHROMIUM_PATH=/usr/bin/google-chrome node tests/roommatch.browser.cjs
 const { chromium } = require('playwright'), { spawn } = require('node:child_process'), path = require('node:path'), assert = require('node:assert/strict');
 const PORT = 3977, OUT = process.env.ARTIFACT_DIR || require('node:os').tmpdir(), URL0 = 'http://127.0.0.1:' + PORT + '/?room=br' + Date.now().toString(36);
-const srv = spawn('node', ['server.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, PORT, ADMIN_IDS: 'g_adminadmin1', BOT_TOKEN: '', DATABASE_URL: '', REQUIRE_TG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', ['server.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, PORT, ADMIN_IDS: 'g_adminadmin1', BOT_TOKEN: '', DATABASE_URL: '', REQUIRE_TG: '', DGBAR: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
