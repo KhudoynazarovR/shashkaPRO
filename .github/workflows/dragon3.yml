@@ -20,6 +20,12 @@ jobs:
           curl -fsSL -o nets/champion.bin $H/champion6.1.bin; curl -fsSL -o nets/champion-endings.bin $H/champion6-endings.bin; sha256sum nets/*
           cargo build --release 2>&1 | tail -1; cp target/release/shashki /tmp/oddiy; /tmp/oddiy help 2>&1 | head -40 || true; /tmp/oddiy bench --help 2>&1 | head -20 || true
       - run: |
-          mkdir /tmp/t && cp dragon3/shashki/nets/* /tmp/t/ && cd /tmp/t && git init -q && git add -A
-          git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "Dragon 3 tarmoqlari (grok-rs/draughts, MIT)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:dragon3-tarmoq
+          set -e
+          cd dragon3/shashki; N="--network nets/champion.bin"; P=$(find $(rustc --print sysroot) -name llvm-profdata | head -1); echo "profdata $P"
+          RUSTFLAGS="-C target-cpu=native -Cprofile-generate=/tmp/pgo" cargo build --release --target-dir /tmp/tg 2>&1 | tail -1
+          /tmp/tg/release/shashki bench 16 $N | tail -1; printf 'setoption name EvalFile value nets/champion.bin\n' > /dev/null
+          $P merge -o /tmp/m.profdata /tmp/pgo/*.profraw
+          RUSTFLAGS="-C target-cpu=native -Cprofile-use=/tmp/m.profdata -Cllvm-args=-pgo-warn-missing-function" cargo build --release --target-dir /tmp/tu 2>&1 | tail -1; cp /tmp/tu/release/shashki /tmp/pgo1
+          echo "== 1 oqim, 16 MB"; for i in 1 2 3 4 5; do for b in oddiy pgo1; do echo $b $(taskset -c 1 /tmp/$b bench 16 $N | tail -1); done; done
+          echo "== xesh"; for h in 16 64 256; do for b in oddiy pgo1; do echo $b $h $(taskset -c 1 /tmp/$b bench 18 $N --hash $h | tail -1); done; done
+          echo "== oqim"; for t in 1 2 4; do echo $t $(/tmp/pgo1 bench 18 $N --hash 64 --threads $t | tail -1); done
