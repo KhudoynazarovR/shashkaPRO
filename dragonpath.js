@@ -79,4 +79,4 @@ function seed(list) {   // arxivdagi Lidraughts o'yinlari (server qayta yonganda
 function init() {
   return seeded || (seeded = (async () => { const A = require('./gamearchive'); let next = null, all = []; for (let i = 0; i < 15; i++) { const p = await A.list('bots', '1', next || undefined); all = all.concat(p.list || []); next = p.next; if (!next) break; } try { require('./dragondars').past(all); } catch (e) {} console.log('[dragonpath] o‘yinlar:', seed(all), 'yo‘llar:', Object.keys(T).length); })().catch(e => { seeded = null; console.log('[dragonpath]', e.message); }));
 }
-module.exports = { choose, dars, traceOf, trap, pick, end, safe, note, keep, init, _t: { T, J, LET, USTA, DARS, MASHQ, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
+module.exports = { choose, dars, general: (b, s) => kitob(b, s) || usta(b, s, '*'), traceOf, trap, pick, end, safe, note, keep, init, _t: { T, J, LET, USTA, DARS, MASHQ, MEM, SHUT, SAFE, seed, traceOf, keyOf, idOf, cost } };
