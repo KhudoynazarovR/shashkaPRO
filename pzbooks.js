@@ -67,6 +67,12 @@ function build() {
   C = { k: (store.db.pzVer || 0) + ':' + L.length + ':' + Object.keys(bad).filter(id => bad[id].st === 'err').length + ':' + F.at, v: out };
   return out;
 }
+// Server yongach oldindan, 8 ms lik bo'laklarda: birinchi o'yinchi masalalar ro'yxatini ochganda server to'xtab qolmaydi
+async function warm(ms = 8) {
+  const L = (store.db.puzzles || []).slice(), bad = (store.db.pzChk && store.db.pzChk.bad) || {}; let t = performance.now();
+  for (const p of L) { try { classify(p, bad); } catch (e) {} if (performance.now() - t >= ms) { await new Promise(r => setImmediate(r)); t = performance.now(); } }
+  build(); return L.length;
+}
 function rebuild() { delete store.db.pzRanks; C = { k: '', v: null }; return build(); }   // admin: darajalarni qaytadan saralash
 // daraja ochiqmi: 1-daraja va durang doim ochiq; admin qarori (hamma uchun ochiq/qulf, shu o'yinchiga ochilgan); oldingi darajadan UNLOCK ta yechilgan
 function rankOpen(k, u, B) {
@@ -105,4 +111,4 @@ function handle(req, res, p, h) {
   });
   return true;
 }
-module.exports = { build, rebuild, rankOpen, covers, handle, odd, RANKS, RK, UNLOCK };
+module.exports = { warm, build, rebuild, rankOpen, covers, handle, odd, RANKS, RK, UNLOCK };

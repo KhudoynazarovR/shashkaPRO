@@ -870,6 +870,7 @@ wss.on("connection", (ws, req) => {
 // 🐉 Dragon dvigateli server yonganda oldindan yig'iladi — birinchi o'yinchi kutmasin. /health: 2 — yangi, 1 — zaxira, 0 — tayyor emas
 function dragonVer() { const m = require.cache[path.join(__dirname, "dragonai.js")]; try { return m && m.exports.isReady() ? m.exports.version() : 0; } catch (e) { return 0; } }
 if (process.env.DRAGON_WARM !== "0") setTimeout(() => { try { require("./dragonai.js"); } catch (e) { console.log("[Dragon]", e.message); } }, 8000).unref();
+{ const go = n => { const st = require("./store"); if (!st.isReady() && n) return void setTimeout(go, 3000, n - 1).unref(); require("./pzbooks.js").warm().catch(e => console.log("[pz] tayyorlash:", e.message)); }; setTimeout(go, 12000, 40).unref(); }   // masalalar ro'yxati oldindan tayyorlanadi
 if (process.env.TGJS !== "0") require("./tgjs.js").start();   // ⚡ Telegram skriptining o'z nusxasi
 server.listen(PORT, HOST, () => {
   try { require('./videosrv.js'); } catch (e) {}   // tugallanmagan videolar davom etadi
