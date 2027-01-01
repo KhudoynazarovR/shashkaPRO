@@ -363,6 +363,7 @@
       socket.onmessage = function (ev) {
         if (ws !== socket) return;
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (typeof window !== "undefined" && window.spIz) window.spIz("z:" + m.type);
         if (m.type === "lbPresence" && !receivedPresence && deadline !== null) { receivedPresence = true; watch(20000); }
         if (m.type === "lbState") { clearDeadline(); retry = 0; }
         try { onMsg(m); } catch (e) { console.error("[lobby] message", m.type, e); }

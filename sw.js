@@ -24,7 +24,7 @@ const MT = '<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta nam
   '<div class="bar"><i id="b"></i></div><div class="ct"><b id="s">20</b> soniyada qayta tekshiriladi</div><button id="k">Hozir tekshirish</button></div>' +
   '<script>var L=20;function c(){fetch("/health?m="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ok)location.reload();else L=20}).catch(function(){L=20})}' +
   'document.getElementById("k").onclick=c;setInterval(function(){L--;if(L<=0){L=20;c()}document.getElementById("s").textContent=L;document.getElementById("b").style.width=((20-L)*5)+"%"},1000);setInterval(c,5000)</script></body></html>';
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(['/app/icon-192.png']).catch(() => {})).then(() => { fetch('/', { cache: 'no-store' }).then(saqla).catch(() => {}); }).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(['/app/icon-192.png']).catch(() => {})).then(() => { fetch('/?sw=1', { cache: 'no-store' }).then(saqla).catch(() => {}); }).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request;
