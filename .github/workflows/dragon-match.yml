@@ -1,0 +1,58 @@
+name: Dragon va grok-rs/draughts matchi (0+1)
+on:
+  push:
+    branches: [dragon-match]
+permissions:
+  contents: read
+concurrency:
+  group: dragon-match
+  cancel-in-progress: true
+jobs:
+  oyna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # mashq 18 ta, sayt tekshiruvlariga joy qolsin
+      matrix:
+        b: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: grok-rs/draughts, ref: 35c569b2e2bd62812cd4ff1164e340da5a639db3, path: raqib-kod, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
+      - run: |
+          set -e
+          rustup toolchain install 1.100 --profile minimal && rustup default 1.100
+          cd raqib-kod/shashki && cargo build --release 2>&1 | tail -1 && mkdir -p nets
+          H=https://huggingface.co/dromix/shashki/resolve/main
+          curl -fsSL -o nets/champion.bin $H/champion6.1.bin; curl -fsSL -o nets/champion-endings.bin $H/champion6-endings.bin
+          ls -l nets; sha256sum nets/*
+          target/release/shashki tables build --pieces 5 --out db | tail -1; echo uci | target/release/shashki | grep built
+      - run: |
+          gcc -O3 -march=native -w -pthread -o engine/dragon2.bin engine/dragon2.c -lm
+          node engine/mktb5.js
+          cd engine && gcc -O3 -march=native -w -o tb6gen.bin tb6.c -lm && { timeout 15m ./tb6gen.bin tb5.wld tb6.part && mv tb6.part tb6.wld || rm -f tb6.part; }; cd ..
+          mkdir -p natija; K=$PWD/raqib-kod/shashki
+          for p in 0 1 2 3; do DRAGON_TB6=0 SEK=0.65 MINUTES=85 QADAM=16 TARMOQ=$K/nets/champion.bin BAZA=$K/db node tools/dragon-train/shashki-match.js $K/target/release/shashki $(( ${{ matrix.b }} * 4 + p )) 500 natija/${{ matrix.b }}-$p.jsonl > x$p.log 2>&1 & done
+          wait || true; tail -n 2 x*.log; node tools/dragon-train/shashki-yig.js natija
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'm${{ matrix.b }}', path: natija }
+  yigish:
+    needs: oyna
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: q, pattern: 'm*', merge-multiple: true }
+      - run: |
+          node tools/dragon-train/shashki-yig.js q | tee q/natija.txt
+          cd q && git init -q && git add -A && git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "Dragon va grok-rs/draughts matchi"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:match-natija
