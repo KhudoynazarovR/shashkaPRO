@@ -16,6 +16,9 @@
 #include <unistd.h>
 #include <poll.h>
 #include <pthread.h>
+#ifdef __AVX2__
+#include <immintrin.h>
+#endif
 typedef uint32_t u32; typedef uint64_t u64; typedef uint16_t u16; typedef int16_t i16; typedef uint8_t u8;
 #define PC __builtin_popcount
 #define LS __builtin_ctz
@@ -131,8 +134,38 @@ static int feats(const Pos*p,int*x){ /* oq - qora ayirmasi (simmetrik) */
 typedef float v8 __attribute__((vector_size(32),aligned(32),may_alias));
 typedef struct{v8 e[128][NH/8],b[NH/8];float w2[4][16][NH] __attribute__((aligned(32)));float b2[4][16],w3[4][16],b3[4];}Net;
 static Net*NN=NULL;
-static int loadnn(const char*fn){FILE*f=fopen(fn,"rb");if(!f)return 0;Net*n=aligned_alloc(64,(sizeof(Net)+63)/64*64);char mg[4];int ok=fread(mg,1,4,f)==4&&!memcmp(mg,"DNN1",4)&&fread(n,sizeof(Net),1,f)==1;fclose(f);if(ok)NN=n;return ok;}
-static float nnraw(const Pos*p){u32 a=p->s>0?p->w:p->b,o=p->s>0?p->b:p->w,k=p->k;v8 h[NH/8];memcpy(h,NN->b,sizeof h);int f=p->s>0?0:31;
+/* DNN2 — katta tarmoq (H = 128..1024): birinchi qatlam butun sonlarda, oxirgi hisoblangan holatdan faqat farqi yangilanadi (har oqimda har rang uchun alohida). Yozuv: "DNN2", H, e[128][H], b[H], w2[4][16][H] (i16), b2[4][16], w3[4][16], b3[4] (float) */
+#define QA 1023
+#define QB 512
+#define HMAX 1024
+typedef i16 s16 __attribute__((vector_size(32),aligned(32),may_alias)); typedef int s32 __attribute__((vector_size(32),may_alias));
+typedef struct{int H;i16*e,*b,*w2;float b2[4][16],w3[4][16],b3[4];}Net2;
+typedef struct{const Net2*n;u32 f[4];i16 h[HMAX] __attribute__((aligned(64)));}Acc;
+static Net2*N2N=NULL;static __thread Acc ACC[2];
+static int loadnn2(FILE*f){int H;if(fread(&H,4,1,f)!=1||H<32||H>HMAX||H%32)return 0;size_t k=(size_t)(128+1+64)*H;Net2*n=calloc(1,sizeof*n);i16*m=aligned_alloc(64,k*2);n->H=H;n->e=m;n->b=m+128*H;n->w2=m+129*H;
+  if(fread(m,2,k,f)!=k||fread(n->b2,sizeof n->b2,1,f)!=1||fread(n->w3,sizeof n->w3,1,f)!=1||fread(n->b3,sizeof n->b3,1,f)!=1){free(m);free(n);return 0;}N2N=n;return 1;}
+static int loadnn(const char*fn){FILE*f=fopen(fn,"rb");if(!f)return 0;NN=NULL;N2N=NULL;char mg[4];int ok=fread(mg,1,4,f)==4;
+  if(ok&&!memcmp(mg,"DNN2",4))ok=loadnn2(f);
+  else if(ok&&!memcmp(mg,"DNN1",4)){Net*n=aligned_alloc(64,(sizeof(Net)+63)/64*64);ok=fread(n,sizeof(Net),1,f)==1;if(ok)NN=n;}else ok=0;
+  fclose(f);return ok;}
+static float nnraw2(const Pos*p){const Net2*n=N2N;int H=n->H,W=H/16,f=p->s>0?0:31;u32 a=p->s>0?p->w:p->b,o=p->s>0?p->b:p->w;u32 F[4]={a&~p->k,a&p->k,o&~p->k,o&p->k};Acc*A=&ACC[p->s>0];s16*h=(s16*)A->h;
+  int dn=99;if(A->n==n){dn=0;for(int t=0;t<4;t++)dn+=PC(F[t]^A->f[t]);}
+  if(dn>=PC(a|o)){A->n=n;memset(A->f,0,sizeof A->f);memcpy(h,n->b,H*2);}
+  const s16*L[32];int nl=0,na=0;{const s16*R[32];int nr=0;for(int t=0;t<4;t++){for(u32 x=F[t]&~A->f[t];x;x&=x-1)L[na++]=(const s16*)(n->e+(size_t)(t*32+(LS(x)^f))*H);for(u32 x=A->f[t]&~F[t];x;x&=x-1)R[nr++]=(const s16*)(n->e+(size_t)(t*32+(LS(x)^f))*H);A->f[t]=F[t];}
+    nl=na;for(int i=0;i<nr&&nl<32;i++)L[nl++]=R[i];}
+  if(nl)for(int j=0;j<W;j+=8){s16 v[8];for(int t=0;t<8&&j+t<W;t++)v[t]=h[j+t];for(int i=0;i<na;i++)for(int t=0;t<8&&j+t<W;t++)v[t]+=L[i][j+t];for(int i=na;i<nl;i++)for(int t=0;t<8&&j+t<W;t++)v[t]-=L[i][j+t];for(int t=0;t<8&&j+t<W;t++)h[j+t]=v[t];}
+  s16 c[HMAX/16];const s16 z={0},M=z+QA;for(int j=0;j<W;j++){s16 v=h[j],g;v&=(s16)(v>z);g=(s16)(v<M);c[j]=(v&g)|(M&~g);}
+  int q=(PC(a|o)-1)/6;if(q>3)q=3;float s=n->b3[q];const i16*w=n->w2+(size_t)q*16*H;
+  for(int i=0;i<16;i++,w+=H){int S=0;
+#ifdef __AVX2__
+    __m256i t=_mm256_setzero_si256(),u=t;for(int j=0;j<W;j+=2){t=_mm256_add_epi32(t,_mm256_madd_epi16((__m256i)c[j],((const __m256i*)w)[j]));u=_mm256_add_epi32(u,_mm256_madd_epi16((__m256i)c[j+1],((const __m256i*)w)[j+1]));}
+    s32 r=(s32)_mm256_add_epi32(t,u);for(int j=0;j<8;j++)S+=r[j];
+#else
+    for(int j=0;j<H;j++)S+=(int)((const i16*)c)[j]*w[j];
+#endif
+    float y=n->b2[q][i]+S*(1.f/(QA*QB));y=y<0?0:y>1?1:y;s+=y*n->w3[q][i];}
+  return s;}
+static float nnraw(const Pos*p){if(N2N)return nnraw2(p);u32 a=p->s>0?p->w:p->b,o=p->s>0?p->b:p->w,k=p->k;v8 h[NH/8];memcpy(h,NN->b,sizeof h);int f=p->s>0?0:31;
   for(u32 x=a;x;x&=x-1){int i=LS(x);const v8*e=NN->e[(k>>i&1)*32+(i^f)];for(int j=0;j<NH/8;j++)h[j]+=e[j];}
   for(u32 x=o;x;x&=x-1){int i=LS(x);const v8*e=NN->e[64+(k>>i&1)*32+(i^f)];for(int j=0;j<NH/8;j++)h[j]+=e[j];}
   const v8 z={0};{float*g=(float*)h;for(int j=0;j<NH;j++){float t=g[j]>0.f?g[j]:0.f;g[j]=t<1.f?t:1.f;}}
@@ -145,7 +178,7 @@ static int evalz(const Pos*p,int lo,int hi){ /* oq nuqtai nazaridan, 100 = dona 
   int x[NX];feats(p,x);for(int i=0;i<11;i++){mg+=XI[i][0]*x[i];eg+=XI[i][1]*x[i];}
   int v=(mg*n+eg*(24-n))/24;                    /* 1/16 */
   v/=16;
-  if(NN&&v>lo-LZM&&v<hi+LZM){float d=nnraw(p)*130;v+=(int)(p->s>0?d:-d);}
+  if((NN||N2N)&&v>lo-LZM&&v<hi+LZM){float d=nnraw(p)*130;v+=(int)(p->s>0?d:-d);}
   int wk=PC(p->w&p->k),bk=PC(p->b&p->k),wn=PC(p->w),bn=PC(p->b);
   if(v>0&&bk&&wn<=3&&(p->b&p->k&road))v/=4;      /* katta yo'ldagi damkaga qarshi 3 ta — durang */
   if(v<0&&wk&&bn<=3&&(p->w&p->k&road))v/=4;
