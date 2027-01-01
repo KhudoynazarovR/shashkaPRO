@@ -1721,7 +1721,7 @@
       try {
         if (!mv || !mv.from || !mv.to || !board || !board[mv.from.r]) return 0;
         var now = performance.now(), w = isWhite(board[mv.from.r][mv.from.c]), cs = mv.captures || [], L = st.ans || (st.ans = []), A = L[L.length - 1], e = A && A.path[A.path.length - 1];
-        if (!A || !cs.length || !A.caps.length || A.w !== w || e.r !== mv.from.r || e.c !== mv.from.c) { L.push(A = { w: w, path: [mv.from], at: [], t: [], caps: [], tm: [], d: RC_ANIM_MS }); while (L.length > 2) rcAnimKill(L[0]); }
+        if (!A || !cs.length || !A.caps.length || A.w !== w || e.r !== mv.from.r || e.c !== mv.from.c) { L.push(A = { w: w, path: [mv.from], at: [], t: [], caps: [], tm: [], d: RC_ANIM_MS }); while (L.length > 2) { rcAnimKill(L[0]); L = st.ans; } }   // rcAnimKill st.ans ni yangi ro'yxatga almashtiradi: eski L ga qarab turish cheksiz aylanish edi
         A.path.push(mv.to); A.at.push(now); if (A.at.length > 1) A.d = RC_CAP_MS;
         for (var k = 0; k < A.at.length; k++) A.t[k] = k ? Math.max(A.at[k], A.t[k - 1] + A.d) : A.at[0];
         cs.forEach(function (q) { var p = board[q.r] && board[q.r][q.c]; if (p) A.caps.push({ r: q.r, c: q.c, p: p, i: A.at.length - 1 }); });
