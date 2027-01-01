@@ -413,6 +413,7 @@
         css += ".rcFlat .pc.b{background:#222!important;border:2px solid #555!important}";
         css += rcmPcCss(); rcmStyle.textContent = css;
         root.classList.toggle("rcFlat", !!rcm.flat);
+        try { elBoard.style.setProperty("--pz", window.SPRcUI.sizeOf(rcm) + "%"); } catch (e) {}
         for (var pi = 1; pi <= 8; pi++) root.classList.remove("rcP" + pi);
         root.classList.remove("rcPS");
         if (rcm.pieces >= 0) { root.classList.add("rcP" + (rcm.pieces + 1)); root.classList.add("rcPS"); }
@@ -1660,14 +1661,15 @@
 
     function applySkin() {
       cloneThemeCss();
-      var th = "edeon", ps = "glossy", km = "\u265B", pz = "80";
+      var th = "edeon", ps = "glossy", km = "\u265B", pz = "90";
       try {
-        if (typeof S === "object" && S) { th = S.th || th; ps = S.ps || ps; km = S.km || km; pz = S.pz || pz; }
+        if (typeof S === "object" && S) { th = S.th || th; ps = S.ps || ps; km = S.km || km; }
       } catch (e) {}
       if (!/^(classic|green|blue|gray|walnut|purple|sand|ocean|rose|olive|photo|edeon)$/.test(th)) th = "edeon";
       elBoard.dataset.th = th;
       elBoard.dataset.ps = ps;
       elBoard.style.setProperty("--km", "'" + km + "'");
+      try { pz = window.SPRcUI.sizeOf(rcm); } catch (e) {}   // o'yindagi Menu → «Tosh o‘lchami»
       elBoard.style.setProperty("--pz", pz + "%");
     }
 
@@ -2602,16 +2604,25 @@
         spAEDraw();
       } catch (e) {}
     }, 250);
-    var _fmKey = -1, _fmT0 = 0, _fmLast = -1;
+    // ⏱ vaqt 0 bo'ldi, natija esa kelmadi (aloqa uzilib qolgan) — holat serverdan qayta so'raladi
+    var _zT = 0, _zS = 0;
+    setInterval(function () {
+      try {
+        var z = st.joined && !st.finished && ((st.clockRunning && remaining(st.turn) <= 0) || (st.arenaFirstDeadline && performance.now() >= st.arenaFirstDeadline)), n = Date.now();
+        if (!z) { _zT = 0; return; } if (!_zT) { _zT = n; return; }
+        if (n - _zT > 900 && n - _zS > 2000) { _zS = n; send({ type: "roomSync", roomId: roomId }); }
+      } catch (e) {}
+    }, 300);
+    var _fmKey = -1, _fmLast = -1;
     setInterval(function () {
       try {
         var ae = document.getElementById("spAE"); if (ae && !st.finished) ae.remove();
         var bar = document.getElementById("spFM");
         var turn = st.turn || (st.moves.length % 2 === 0 ? "white" : "black");
-        var on = !st.finished && st.everJoined && !st.masterSimul && !/^Sm/.test(roomId) && ((st.arena || st.quickFirst) ? !!st.arenaFirstDeadline : st.moves.length < 2 && bothIn() && !st.vsBot);
+        var on = !st.finished && st.everJoined && !st.masterSimul && !/^Sm/.test(roomId) && !!st.arenaFirstDeadline && bothIn() && !st.vsBot;   // muddatni server beradi
         if (!on) { if (bar) bar.remove(); arenaMeta.classList.remove("joy"); _fmKey = -1; _fmLast = -1; return; }
-        if (_fmKey !== st.moves.length) { _fmKey = st.moves.length; _fmT0 = Date.now(); _fmLast = -1; }
-        var left = (st.arena || st.quickFirst) ? Math.max(0, Math.min(st.arena ? 60 : 15, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000))) : Math.max(0, (st.gamesTotal > 1 ? 60 : 15) - Math.floor((Date.now() - _fmT0) / 1000));
+        if (_fmKey !== st.moves.length) { _fmKey = st.moves.length; _fmLast = -1; }
+        var left = Math.max(0, Math.min(st.quickFirst ? 15 : 60, Math.ceil((st.arenaFirstDeadline - performance.now()) / 1000)));
         if (!bar) { bar = document.createElement("div"); bar.id = "spFM"; bar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;width:min(94vw,520px);box-sizing:border-box;border-radius:10px;text-align:center;color:#fff;font:600 15px Arial,sans-serif;padding:7px;box-shadow:0 4px 12px rgba(0,0,0,.25)"; root.appendChild(bar); }   // ekran tepasida (bo'sh joyda): doim ko'rinadi, doska va tugmalarni yopmaydi
         bar.style.background = left <= 5 ? "#cf2a2a" : "#629924";
         // kimning vaqti — o'sha tomonda: pastdagi o'yinchi (odatda siz) — pastki tugmalar ustida, tepadagi (raqib) — ekran tepasida
@@ -2624,7 +2635,8 @@
         if (bar._bot === true && elBar.offsetHeight) { var _bb = elBar.offsetHeight + (elBar.classList.contains("rcIx") ? 2 : 8) + "px"; if (bar.style.bottom !== _bb) bar.style.bottom = _bb; }   // tugmalar balandligiga qarab: kartani yopmaydi
         if (_up) { var _ty = Math.max(2, elTop.offsetTop - 29) + "px"; if (bar.style.top !== _ty) bar.style.top = _ty; bar.style.padding = "5px 7px"; }
         var _pl = bar._bot === false && elZalB.offsetWidth && !rcArenaFlat() ? Math.max(7, elZalB.offsetLeft + elZalB.offsetWidth + 8 - (root.clientWidth - bar.offsetWidth) / 2) + "px" : "7px"; if (bar.style.paddingLeft !== _pl) { bar.style.paddingLeft = _pl; bar.style.whiteSpace = "nowrap"; bar.style.fontSize = _pl === "7px" ? "15px" : "13px"; }   // «O‘yin zali» tugmasi yozuvni yopmasin
-        var msg = left === 0 ? "Natija kutilmoqda…" : ((st.color === turn || st.color === "spectator") ? "" : "Raqib: ") + left + " soniya birinchi yurishga";
+        var _yoq = !st.arena && !st.quickFirst && st.color !== turn && st[turn + "Online"] === false;
+        var msg = left === 0 ? "Vaqt tugadi" : _yoq ? (st.color === "spectator" ? "O‘yinchi hali kirmadi: " : "Raqib hali kirmadi: ") + left + " soniya" : ((st.color === turn || st.color === "spectator") ? "" : "Raqib: ") + left + " soniya birinchi yurishga";
         if (bar.textContent !== msg) bar.textContent = msg;
         if (left <= 5 && left > 0 && left !== _fmLast && st.color === turn) spBeep();
         _fmLast = left;
@@ -2760,6 +2772,8 @@
         if (!st._nl) return; st._nl = null;
         var _lv = (m.list || []).filter(function (g) { return g.id !== roomId; }), _g = _lv.filter(function (g) { return !g.vsBot; })[0] || _lv[0];
         if (_g) spOpenRoom(_g.id); else { st._nlT = Date.now(); render(); setTimeout(function () { try { render(); } catch (e) {} }, 3100); }
+      } else if (m.type === "roomFirst" && m.roomId === roomId) {
+        syncFirstDeadline(m);
       } else if (m.type === "roomMove" && m.roomId === roomId) {
         if(Number.isInteger(m.seq)){if(m.seq<=st.moves.length)return;if(m.seq!==st.moves.length+1){requireRoomSync();render();return;}}
         if(st.needRebuild){requireRoomSync();return;}
@@ -2909,7 +2923,7 @@
       rmPanel.reset();
       ["rcSit","spSL","spDG","spFM","rcFM","rcPreTip"].forEach(function(k){var el=document.getElementById(k);if(el)el.remove();});
       try{window.__coinClear();}catch(e){}
-      lowFlag={white:false,black:false};lastTickSec=0;_fmKey=-1;_fmT0=0;_fmLast=-1;
+      lowFlag={white:false,black:false};lastTickSec=0;_fmKey=-1;_fmLast=-1;
       st=freshRoomState();st.connected=true;st.needRebuild=true;elInput.value="";elMsgs.innerHTML="";renderChat();
       roomId=id;joinFrom=old;joinRetry=0;joinError=false;
       try{var u=new URL(location.href);u.searchParams.set("room",id);history.replaceState(null,"",u.href);}catch(e){}
