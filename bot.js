@@ -226,6 +226,7 @@ async function onMessage(msg) {
   if (name === "/igpost") { if (await require("./igpost.js").cmd(msg, text)) return; }   // 🎬 video xabarlari: holat / sinov / yubor
   if (name === "/igtoken" || name === "/ig") { if (await require("./igsync.js").cmd(msg, text, name)) return; }   // 📸 Instagram API: kalit va holat (admin, shaxsiy chat)
   if (name === "/kesh") { if (await require("./memguard.js").cmd(msg, text)) return; }   // 🧹 xotira va keshlar (admin)
+  if (name === "/kirish") { if (await require("./kuzatuv.js").cmd(msg, text)) return; }   // kirish va qotish kuzatuvi (admin)
   if (name === "/yangila") { if (await require("./mastersend.js").cmd(msg)) return; }   // ♛ guruhdagi eski master-klass e'lonini yangilash (admin, javob qilib)
   if (name === "/elon") { if (await require("./elon.js").cmd(msg, text)) return; }   // 📣 admin e'loni
   if (name === "/xatolar") {   // faqat admin: oxirgi server xatolari

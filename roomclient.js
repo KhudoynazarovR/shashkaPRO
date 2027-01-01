@@ -2909,7 +2909,7 @@
         // New socket has no old room membership; normal authenticated join.
         joinFrom="";requestJoin();render();
       };
-      socket.onmessage=function(ev){if(ws!==socket)return;lastIn=socket._in=performance.now();var m;try{m=JSON.parse(ev.data);}catch(e){return;}onMessage(m);};
+      socket.onmessage=function(ev){if(ws!==socket)return;lastIn=socket._in=performance.now();var m;try{m=JSON.parse(ev.data);}catch(e){return;}if(typeof window!=="undefined"&&window.spIz)window.spIz("x:"+m.type);onMessage(m);};
       socket.onclose=drop;
       socket.onerror=function(){try{socket.close();}catch(e){}};
     }
