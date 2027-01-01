@@ -140,6 +140,28 @@ function ldPonder(b, side, secs) {
 }
 function ldStop() { if (ldCh && !ldCur) try { ldCh.stdin.write("6 1\n"); LDS.stop++; } catch (e) {} }
 
+/* Tahlil taxtasi uchun alohida dvigatel jarayoni: uzoq hisob (10 s gacha) DragonBOT o'yinlari navbatini ushlamaydi, xeshi saqlanib keyingi bosqich chuqurroq ketadi.
+   Javob kengaytirilgan («12 k»): holatlar soni va davomi; anStop — hisobni darhol to'xtatadi, topilgani qaytadi. */
+const AN_TOKEN = Symbol("tahlil taxtasi"), ANL = /^-?\d+( -?\d+)+$/; let anCh = null, anCur = null, anIdle = null;
+function anKill() { const o = anCh; anCh = null; clearTimeout(anIdle); if (o) try { o.kill("SIGKILL"); } catch (e) {} }
+function anFin(err, val) { const c = anCur; if (!c) return; anCur = null; clearTimeout(c.tm); if (err) anKill(); c.cb(err, val); }
+function runAn(input, secs, cb, plies) {
+  if (anCur) return cb("busy");
+  clearTimeout(anIdle); anIdle = setTimeout(() => { if (!anCur) anKill(); }, 300000); if (anIdle.unref) anIdle.unref();
+  try {
+    if (!anCh) {
+      const ch = spawn(BIN, [], { cwd: DIR, stdio: ["pipe", "pipe", "ignore"], env: { ...process.env, DRAGON_HASH: process.env.TAHLIL_HASH || "19" } }); let out = ""; anCh = ch;
+      try { OSM.setPriority(ch.pid, 15); } catch (e) {}
+      const end = e => { if (anCh === ch) { anCh = null; anFin(e); } };
+      ch.on("error", () => end("spawn")); ch.on("close", () => end("noout")); ch.stdin.on("error", () => {});
+      ch.stdout.on("data", d => { if (anCh !== ch) return; out += d; let i; while ((i = out.indexOf("\n")) >= 0) { const l = out.slice(0, i).trim(); out = out.slice(i + 1); if (anCur && ANL.test(l)) anFin(null, l.split(" ").map(Number)); } });
+    }
+    anCur = { cb, tm: setTimeout(() => anFin("timeout"), secs * 1000 + 2500) };
+    anCh.stdin.write("12 " + plies + "\n" + input);
+  } catch (e) { anFin("spawn"); }
+}
+function anStop() { if (anCh && anCur) try { anCh.stdin.write("6 1\n"); } catch (e) {} }
+
 /* doska → dvigatel: kestoai bilan bir xil tartib (y qatorlar, x kamayib) */
 function encode(board, side, secs) {
   const rows = [];
@@ -167,8 +189,8 @@ function move(j, cb) {
   if (!ready) return cb({ error: "notready", code: 503 });
   const b = j && j.board, side = (j && j.side > 0) ? 1 : -1;
   if (!Array.isArray(b) || b.length !== 64 || !b.every(v => Number.isInteger(v) && v >= -2 && v <= 2)) return cb({ error: "bad", code: 400 });
-  const training=j.bookTrain===TRAIN_TOKEN, deep=j.deepRun===DEEP_TOKEN, ld=j.ldRun===LD_TOKEN&&ENGINES[EI].v===2;
-  if(!training&&!deep&&trainingChild)trainingChild.cancel();
+  const training=j.bookTrain===TRAIN_TOKEN, deep=j.deepRun===DEEP_TOKEN, ld=j.ldRun===LD_TOKEN&&ENGINES[EI].v===2, an=j.anRun===AN_TOKEN&&ENGINES[EI].v===2;
+  if(!training&&!deep&&!an&&trainingChild)trainingChild.cancel();
   let profile=null;
   if (!j.workshop && j.eng === 'dragon' && typeof j.dragonMode === 'string') {
     const defaults={Bullet:[40,250],Blits:[44,300],Rapid:[50,500],Klassik:[60,1000]};
@@ -203,7 +225,7 @@ function move(j, cb) {
   if(ENGINES[EI].v===2&&Opening.options(j)){const e=KITOB[b.map(v=>v+2).join("")+(side>0?"w":"b")];if(e){const q=e[0].split("-").map(Number),m=require("./kkrules.js").moves(b,side).find(m=>m.from===q[0]&&m.path.join()===q.slice(1).join());if(m)return cb({from:m.from,to:m.to,jumps:m.caps.length,ev:null,ms:0,book:1,bookSource:"bots",path:m.path,caps:m.caps});}}
   let hint=null;
   if(Opening.options(j)){try{const hit=Opening.pick(b,side,j);if(hit)return cb(hit);hint=Opening.hint(b,side);}catch(e){console.log('[Dragon opening]',e.message);}}
-  if (queue.length >= 12 && !deep && !ld) return cb({ error: "busy", code: 429 });
+  if (queue.length >= 12 && !deep && !ld && !an) return cb({ error: "busy", code: 429 });
   let secs = Math.min(30, Math.max(0.05, Number(j.time) || 1));
   if(profile && Number.isFinite(j.dragonRemaining) && j.dragonRemaining>0){
     const available=Math.max(0.05,j.dragonRemaining-profile.reserve/1000);
@@ -214,7 +236,7 @@ function move(j, cb) {
   const t0=Date.now();
   const depth = Number.isInteger(j.maxDepth) ? Math.max(1, Math.min(60, j.maxDepth)) : profile ? Math.max(1,Math.min(60,Number(profile.depth)||60)) : 60;
   const hintCmd=BOOK_PROTOCOL ? "7 "+(hint?hintIndex(hint.from)*32+hintIndex(hint.to):-1)+"\n" : "";
-  (deep?runDeep:training?runTraining:ld?runLd:run)(((newGame(b)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + (ENGINES[EI].v === 2 ? depth : Math.min(40, depth)) + "\n" + encode(b, side, secs), secs, (err, v) => {
+  (an?runAn:deep?runDeep:training?runTraining:ld?runLd:run)((((newGame(b)&&!an)||training||(j.workshop&&j.freshSearch===true)) ? "9 0\n" : "") + hintCmd + "8 " + (ENGINES[EI].v === 2 ? depth : Math.min(40, depth)) + "\n" + encode(b, side, secs), secs, (err, v) => {
     if (err) return cb({ error: err, code: 500 });
     const from = v[1] * 8 + (7 - v[0]), to = v[3] * 8 + (7 - v[2]);
     if (!(from >= 0 && from < 64 && to >= 0 && to < 64) || (from === to && !(v[4] > 0))) return cb({ error: "nomove", code: 500 });
@@ -223,8 +245,10 @@ function move(j, cb) {
     // bir joydan bir joyga har xil yo'l bilan urish: dvigatel aynan qaysi donalarni urganini aytadi (32 bit)
     if(legal.length>1&&v.length>7)legal=legal.filter(m=>m.caps.reduce((x,c)=>(x|1<<((7-(c>>3))*4+((c&7)>>1)))>>>0,0)===v[7]).slice(0,1);
     if(legal.length!==1)return cb({error:"illegal_or_ambiguous_move",code:422});
-    out.path=legal[0].path;out.caps=legal[0].caps;cb(out);
-  });
+    out.path=legal[0].path;out.caps=legal[0].caps;
+    if(v.length>11){out.nodes=v[8];out.rt=v[9];out.end=v[10];out.pv=[];for(let i=0;i<v[11];i++)out.pv.push([v[12+i*3],v[13+i*3],v[14+i*3]]);}
+    cb(out);
+  },j.anPlies||8);
 }
 
 function selfTest() {
@@ -292,6 +316,7 @@ module.exports = {
   move,
   trainMove:(j,cb)=>BOOK_PROTOCOL?move({...j,bookTrain:TRAIN_TOKEN},cb):cb({error:'training protocol unavailable'}),
   deepMove:(j,cb)=>ENGINES[EI].v===2?move({...j,workshop:true,freshSearch:true,deepRun:DEEP_TOKEN},cb):cb({error:'old engine'}),
+  anMove:(j,cb)=>ENGINES[EI].v===2?move({...j,workshop:true,anRun:AN_TOKEN},cb):move({...j,workshop:true},cb), anStop, _an:{kill:anKill,pid:()=>anCh&&anCh.pid},
   ldMove:(j,cb)=>move({...j,ldRun:LD_TOKEN},cb), ldPonder, ldStop, ldStat:()=>({...LDS,on:!!ldCh}), _ld:{ldThreads,kill:ldKill,pid:()=>ldCh&&ldCh.pid},
   bin: () => ready && ENGINES[EI].v === 2 ? BIN : null,
   isReady: () => ready,

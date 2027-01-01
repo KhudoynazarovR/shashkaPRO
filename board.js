@@ -70,7 +70,7 @@
   function hd() { return { 'Content-Type': 'application/json', 'x-init-data': (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '' }; }
   var S = { t: 2, arrow: true, bar: true, engine: true, mpv: 1, pl: 8, aa: false, abk: true, alm: true };
   try { var _s = JSON.parse(localStorage.getItem('spBdS') || '{}'); for (var _k in _s) if (_k !== "t") S[_k] = _s[_k]; } catch (e) {}
-  try { if (localStorage.getItem('spArrowModeV2') !== '1') { S.mpv = 1; S.aa = false; localStorage.setItem('spArrowModeV2', '1'); } } catch (e) {}
+  try { if (localStorage.getItem('spArrowModeV3') !== '1') { S.mpv = 1; S.aa = true; S.arrow = true; localStorage.setItem('spArrowModeV3', '1'); } } catch (e) {}
   function sv() { try { localStorage.setItem('spBdS', JSON.stringify(S)); } catch (e) {} }
   function ask(h, cb, tries, tm, xo) {
     tries = tries || 0;
@@ -314,88 +314,30 @@
   self.onmessage = function (ev_) { var d = ev_.data; run(d.b, d.side, d.ms, d.maxd); };
 }
 
-  /* ---- Chuqur tahlil: 16 yarim yurish (8 oq + 8 qora), Web Worker ---- */
-  var PVC = {}, PVW = null, PVK = '', PVT = 0, PVREDRAW = null;
+  /* ---- Variantlar: holat → { ev, d, nodes, best, lines, st, n } (server: tahlil.js) ---- */
+  var PVC = {}, PVREDRAW = null;
   function pvFirst(r) {
     if (!r || r.err || !r.pv || !r.pv.length || !(r.done || r.d >= 8)) return null;
     var p = r.pv[0], a = p.path[0], z = p.path[p.path.length - 1];
     return { from: [a >> 3, a & 7], to: [z >> 3, z & 7], cap: p.caps > 0 };
   }
-  function pvKey(r) { var f = pvFirst(r); return f ? f.from + '>' + f.to : ''; }
-  function pvLine(pv, side) {
-    var s = '', t = side, n = 1, i, m, str;
-    for (i = 0; i < pv.length; i++) {
-      m = pv[i];
-      str = m.path.map(function (x) { return sq(x >> 3, x & 7); }).join(m.caps ? ':' : '-');
-      if (t > 0) s += n + '. ';
-      else if (i === 0) s += n + '... ';
-      s += str + ' ';
-      if (t < 0) n++;
-      t = -t;
-    }
-    return s;
-  }
-  function pvBox(k) {
-    var r = PVC[k];
-    if (!r || r.err) return '';
-    if (!r.pv) return '<div style="margin-top:8px;text-align:left;background:#1d1f3a;border-radius:10px;padding:8px 10px;font-size:13px;opacity:.75">🐉 Dragon tahlil qilyapti…</div>';
-    window.__pvT = function () { S.pvc = !S.pvc; sv(); if (PVREDRAW) PVREDRAW(); };
-    var NW = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-    return '<div style="margin-top:8px;text-align:left;background:#1d1f3a;border-radius:10px;padding:6px 10px">' +
-      '<div onclick="window.__pvT()" style="font-size:12.5px;opacity:.8;display:flex;justify-content:space-between;cursor:pointer;padding:2px 0"><span>' + (r.eng === 'KestoG' ? 'KestoG' : '🐉 Dragon') + (r.d ? ' · chuqurlik ' + r.d : '') + '</span><span>' + (S.pvc ? '▶' : '▼') + '</span></div>' + (S.pvc ? '' :
-      (r.lines && r.lines.length > 1 && (S.mpv || 3) > 1 ? r.lines.slice(0, S.mpv || 3).map(function (L, i) { return '<div style="' + NW + 'font-size:13.5px;line-height:1.5;margin-top:4px;border-top:1px solid #2b2f55;padding-top:4px"><b style="display:inline-block;min-width:44px;color:' + (L.ev == null ? '#ccc' : L.ev > 0.3 ? '#9be89b' : L.ev < -0.3 ? '#ff9b9b' : '#ddd') + '">' + (L.ev == null ? '–' : evFmt(L.ev)) + '</b>' + pvLine(L.pv, r.side) + '</div>'; }).join('') : '<div style="' + NW + 'font-size:13.5px;line-height:1.5;margin-top:4px;border-top:1px solid #2b2f55;padding-top:4px"><b style="display:inline-block;min-width:44px">' + (r.sc != null ? r.sc : '') + '</b>' + pvLine(r.pv, r.side) + '</div>')) + '</div>';
-  }
-  function pvStart(h, k) {
-    if (PVW) { try { PVW.terminate(); } catch (e) {} PVW = null; }
-    PVK = k; PVC[k] = { d: 0, done: false };
-    var tok = ++PVT;
-    setTimeout(function () {   // variantlar: avval 1 ta (tez), keyin qolganlari
-      if (tok !== PVT) return;
-      var NN = S.mpv || 1;
-      (function req(n) {
-        dgAsk(h, { time: S.t || 1, plies: S.pl || 8, n: n }, function (j) {
-          if (!document.getElementById('spBd')) return;
-          if (!j || !j.lines || !j.lines.length) { if (!PVC[k] || !PVC[k].pv) PVC[k] = { err: 1, done: true }; }
-          else PVC[k] = { pv: j.lines[0].pv, d: j.depth || 0, eng: j.eng, ev: j.ev, bk: j.bk || null, best: dgRes(j).best, done: true, side: h.t, sc: evFmt(j.ev), lines: j.lines };
-          var el = document.getElementById('spPV');
-          if (el && el.getAttribute('data-k') === k) el.innerHTML = pvBox(k);
-          if (PVREDRAW) PVREDRAW();
-          if (n < NN && tok === PVT && j) req(NN);
-        });
-      })(1);
-    }, 250);
-  }
-  function pvStartWorker(h, k) {   // eski telefon dvigateli — endi ishlatilmaydi
-    var tok = PVT;
-    setTimeout(function () {
-      if (tok !== PVT) return;
-      try {
-        var url = URL.createObjectURL(new Blob(['(' + pvWorkerBody.toString() + ')()'], { type: 'text/javascript' }));
-        var w = PVW = new Worker(url);
-        w.onmessage = function (ev) {
-          var d = ev.data;
-          if (tok !== PVT || !document.getElementById('spBd')) { try { w.terminate(); } catch (e) {} return; }
-          var _ka = pvKey(PVC[k]); PVC[k] = d; var _kb = pvKey(d);
-          var el = document.getElementById('spPV');
-          if (el && el.getAttribute('data-k') === k) el.innerHTML = pvBox(k); if (_ka !== _kb && PVREDRAW) PVREDRAW();
-          if (d.done) { try { w.terminate(); } catch (e) {} if (PVW === w) PVW = null; }
-        };
-        w.onerror = function () { PVC[k] = { err: 1, done: true }; };
-        w.postMessage({ b: toEng(h.b), side: h.t, ms: S.pvMs || 20000, maxd: 24 });
-      } catch (e) { PVC[k] = { err: 1, done: true }; }
-    }, 350);
-  }
-  function pvHtml(h) {
-    if (!h || !h.b) return '';
-    var k = kf(h);
-    if (!PVC[k] || (!PVC[k].done && PVK !== k)) pvStart(h, k);
-    return '<div id="spPV" data-k="' + k + '">' + pvBox(k) + '</div>';
+  function evFmt2(x) { if (x == null) return '–'; if (Math.abs(x) >= 9.9) return 'yutuq'; x = Math.round(x * 100) / 100; return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(2).replace('.', ','); }
+  function ndFmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace('.', ',') + ' mln' : n >= 1e3 ? Math.round(n / 1e3) + ' ming' : String(n); }
+  function pvCss() {
+    if (document.getElementById('spVqCss')) return; var t = document.createElement('style'); t.id = 'spVqCss';
+    t.textContent = '#spBd .vq{background:#1c1d4a;border-top:1px solid #2f3170;padding:6px 0 0;text-align:left;font:14px/1.5 system-ui,Roboto,sans-serif;color:#fff}#spBd .vqH{display:flex;align-items:center;gap:6px;padding:2px 10px 5px}#spBd .vqH>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#c4c0ee}#spBd .vqH b{color:#fff;font-weight:600;font-size:14px}#spBd .vqH em{font-style:normal;min-width:16px;text-align:center;font-weight:600}' +
+      '#spBd .vq button{flex:none;height:34px;min-width:40px;padding:0 12px;border:0;border-radius:8px;background:#343a80;color:#fff;font:600 13px system-ui,Roboto,sans-serif;white-space:nowrap}#spBd .vq button.on{background:#7c6cf0}#spBd .vq button:disabled{opacity:.4}' +
+      '#spBd .vqL{display:flex;gap:7px;padding:5px 8px 5px 10px;border-top:1px solid #33376e;line-height:1.75;cursor:pointer}#spBd .vqL.on{background:#282b62}#spBd .vqL>i{flex:none;width:20px;height:20px;margin-top:2px;border-radius:50%;background:#4c52ac;font:600 12px/20px system-ui,sans-serif;text-align:center}#spBd .vqL.on>i{background:#ffc04d;color:#221a05}#spBd .vqL>b{flex:none;width:44px;font-weight:600}#spBd .vqL>p{flex:1;min-width:0;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#spBd .vqL.sh>p{-webkit-line-clamp:1}#spBd .vqL.op>p{display:block}' +
+      '#spBd .vqL s{text-decoration:none;color:#9b97d6}#spBd .vqL u{text-decoration:none;padding:2px 3px;border-radius:5px;white-space:nowrap}#spBd .vqL u.y{background:#ffc04d;color:#221a05}#spBd .vqL q{quotes:none;color:#9be8b4;font-weight:600;white-space:nowrap}#spBd .vq .vqL button{height:28px;min-width:36px;padding:0}#spBd .vqM{padding:7px 10px;color:#c4c0ee;font-size:13px;border-top:1px solid #33376e}';
+    document.head.appendChild(t);
   }
 
   window.spBoard = function (g) {
     var weekly=!!(g&&g.weekly&&Array.isArray(g.frames)&&g.frames.length), wt=null, wp=false, footer=null;
     var WS = !!(g && g.workshop);   // 🐉 Dragon ustaxonasi: o'z ko'rinishi (ws* funksiyalari), hisob — dragonreview.js
-    var VR = null, RT = null, RW = null;   // variant { h, at } · qayta yechish { i, ok, msg, nb } · partiya tahlili { h, id, done, total, ready, ev, mk, alts, next, lost }
+    S.engine = false; pvCss();   // kirganda doska toza: hisob yashil tugma bilan yoqiladi
+    var VR = null, RT = null, RW = null, AN = { tok: 0 }, PR = null, SEL = null, OPN = null;   // AN — bosqichli hisob · PR — variant ichidagi yurish doskada ko'rilmoqda { k, id, j, pv, B } · SEL/OPN — tanlangan/ochilgan variant (birinchi yurishi)
+    // variant { h, at } · qayta yechish { i, ok, msg, nb } · partiya tahlili { h, id, done, total, ready, ev, mk, alts, next, lost }
     // ♟ o'yin IDF (yoki boshqa) pozitsiyadan boshlangan bo'lsa — o'sha pozitsiyadan (32 belgi: qora kataklar qatorma-qator)
     var b0 = start(), t0 = 1, BAD = 0;
     if (g && g.start && String(g.start).length === 32) { b0 = empty(); var k0 = 0; for (var r0 = 0; r0 < 8; r0++) for (var c0 = 0; c0 < 8; c0++) { if ((r0 + c0) % 2 !== 1) continue; var ch0 = String(g.start).charAt(k0++); b0[r0][c0] = ch0 === 'w' ? 1 : ch0 === 'b' ? 2 : ch0 === 'W' ? 3 : ch0 === 'B' ? 4 : 0; } }
@@ -465,19 +407,101 @@
       if (!L.length) return h.t > 0 ? -9.9 : 9.9;
       return null;
     }
-    function go(i) { RT = null; if (AU.run) auStop('⏸ To‘xtatildi'); cur = Math.max(0, Math.min(hist.length - 1, i)); sel = null; draw(); analyzeCur(); }
+    function go(i) { RT = PR = null;  if (AU.run) auStop('⏸ To‘xtatildi'); cur = Math.max(0, Math.min(hist.length - 1, i)); sel = null; draw(); analyzeCur(); }
     function analyzeCur() {
       if (weekly || (g && g.workshop && ov.dwMatchRunning) || !S.engine || PL || panel === 'edit' || (AU && AU.run)) return;
       var h = hist[cur], k = kf(h);
-      if (EV[k] || busyK[k] || FAIL[k]) return;
-      if (!legal(h.b, h.t).length) return;
-      busyK[k] = 1;
-      if (WS) return wsAsk(h, k);
-      dgAsk(h, { time: 0.25 }, function (r) { delete busyK[k]; r = dgRes(r); if (r) { if (!EV[k]) EV[k] = r; } else FAIL[k] = 1; if (alive()) draw(); });
+      if (FAIL[k] || !legal(h.b, h.t).length) return;
+      anGo(h, k);
+    }
+    // bosqichma-bosqich: 0.3 → 1 → 3 → 6 s, keyin faqat «Chuqurroq» (har bosilganda yana 10 s). Yurish qilinsa yoki o'chirilsa to'xtaydi
+    var STG = [0.3, 1, 3, 6];
+    function lid(L) { return L.pv[0].path.join('-'); }
+    function anOn(tok, k) { return tok === AN.tok && alive() && S.engine && !PL && hist[cur] && kf(hist[cur]) === k; }
+    function anStop() { AN.tok++; AN.k = null; }
+    function anGo(h, k, deep) {
+      var P = PVC[k], tot = legal(h.b, h.t).length, N = Math.min(S.mpv || 1, tot);
+      if (!deep && AN.k === k && AN.n === N) return;
+      if (!deep && P && P.st >= STG.length && P.n >= N) { if (AN.k !== k) anStop(); return; }
+      var tok = ++AN.tok, st = P ? Math.min(P.st || 0, P.n < N ? 1 : 9) : 0, cuts = 0; AN.k = k; AN.n = N; busyK[k] = 1;
+      (function step() {
+        if (!anOn(tok, k)) { if (tok === AN.tok) AN.k = null; delete busyK[k]; return; }
+        if (PR) { setTimeout(step, 400); return; }   // variant ko'rilayotganda ro'yxat o'zgarmaydi
+        var t = deep ? 10 : STG[st];
+        dgAsk(h, { time: t, plies: 8, n: N }, function (j) {
+          (function put() {
+            if (!anOn(tok, k)) { delete busyK[k]; if (j && j.lines && !PVC[k]) anPut(h, k, j, st + 1, N); return; }
+            if (PR) { setTimeout(put, 400); return; }
+            if (!j || !j.best) { delete busyK[k]; AN.k = null; if (!PVC[k]) FAIL[k] = 1; draw(); return; }
+            var cut = j.cut && cuts < 4; if (cut) cuts++; else st++;
+            anPut(h, k, j, cut ? st : deep ? 9 : Math.max(st, (PVC[k] && PVC[k].st) || 0), N);
+            var end = deep ? !cut : st >= STG.length || (PVC[k].tb && PVC[k].n >= N) || j.total === 1;
+            if (end) { AN.k = null; delete busyK[k]; if (!deep) PVC[k].st = Math.max(PVC[k].st, STG.length); if (OPN) anMore(k, OPN, true); }
+            draw(); if (!end) setTimeout(step, cut ? 1200 : 30);
+          })();
+        });
+      })();
+    }
+    function anPut(h, k, j, st, N) {
+      var P = PVC[k], L = (j.lines || []).filter(function (x) { return x.pv && x.pv.length; }); if (!L.length) return;
+      if (P && L.length < P.lines.length) { var id0 = lid(L[0]); L = L.concat(P.lines.filter(function (x) { return lid(x) !== id0; })).slice(0, P.lines.length); }   // shoshilinch bosqich: qolgan variantlar oldingisidan turadi
+      if (P && P.d > (j.depth || 0) && P.lines[0] && !j.tb && lid(P.lines[0]) === lid(L[0])) { L[0] = P.lines[0]; j = Object.assign({}, j, { ev: P.ev, depth: P.d, best: j.best }); }   // chuqurrog'i saqlanadi
+      L = L.slice(0, 1).concat(L.slice(1).map(function (x) { return x.ev != null && h.t * (x.ev - j.ev) > 0 ? Object.assign({}, x, { ev: j.ev }) : x; }).sort(function (a, b) { return h.t * (b.ev - a.ev); }));
+      var R = dgRes(j); PVC[k] = { ev: j.ev, d: j.depth || 0, nodes: (P && P.nodes || 0) + (j.nodes || 0), eng: j.eng, bk: j.bk || null, best: R.best, tb: j.tb, lines: L, pv: L[0].pv, side: h.t, done: true, st: st, n: j.cut && L.length < N ? (P ? P.n : 1) : Math.max(N, P ? P.n : 0), tot: j.total, X: P && P.X || {} };
+      EV[k] = { ev: j.ev, d: j.depth, eng: j.eng, bk: j.bk || null, best: R.best }; delete FAIL[k];
+    }
+    function anMore(k, id, again) {   // variant davomini uzaytirish (ochilganda)
+      var P = PVC[k], h = hist[cur], L = P && P.lines.filter(function (x) { return lid(x) === id; })[0], want = P && P.st >= 9 ? 40 : 30; if (!L || (P.X[id] && P.X[id].busy)) return;
+      if (L.end || L.pv.length >= want) { P.X[id] = { pv: L.pv, end: L.end }; return; }
+      if (P.X[id] && !again && P.X[id].pv) return; var x = P.X[id] = P.X[id] || {}; x.busy = 1;
+      fetch('/api/ai/tahlil', { method: 'POST', headers: hd(), body: JSON.stringify({ board: toEng(h.b), side: h.t, more: L.pv.map(function (m) { return m.path; }), plies: want }) }).then(function (r) { return r.json(); }).then(function (j) { x.busy = 0; if (j && j.pv) { x.pv = j.pv; x.end = j.end; } if (alive() && !PR) draw(); }).catch(function () { x.busy = 0; });
+    }
+    function lineOf(k, i) { var P = PVC[k], L = P && P.lines[i], x = L && P.X[lid(L)]; return !L ? null : lid(L) === OPN && x && x.pv ? { ev: L.ev, pv: x.pv, end: x.end } : L; }
+    // variant ichidagi yurish: doska o'sha holatni ko'rsatadi, partiya o'zgarmaydi
+    function prGo(i, j) {
+      var k = kf(hist[cur]), L = PR && PR.k === k && i == null ? null : lineOf(k, i), pv = L ? L.pv : PR && PR.pv, id = L ? lid(L) : PR && PR.id; if (!pv) return;
+      if (PR && PR.k === k && PR.id === id && PR.j === j && L) { PR = null; draw(); return; }
+      j = Math.max(-1, Math.min(pv.length - 1, j)); if (j < 0) { PR = null; draw(); return; }
+      var h = hist[cur], b = h.b, t = h.t, H = [];
+      for (var q = 0; q <= j; q++) { var p = pv[q].path.map(function (z) { return [z >> 3, z & 7]; }).join('|'), m = legal(b, t).filter(function (x) { return x.path.join('|') === p; })[0]; if (!m) break; b = applyM(b, m); t = -t; H.push({ b: b, t: t, m: m, n: note(m) }); }
+      if (!H.length) return; SEL = id; sel = null; PR = { k: k, id: id, j: H.length - 1, pv: pv, H: H }; draw();
+    }
+    function prPlay() {   // ko'rilayotgan holatdan o'ynash: alohida variant ochiladi
+      if (!PR) return; if (!VR) VR = { h: hist, at: cur }; hist = hist.slice(0, cur + 1).concat(PR.H); cur = hist.length - 1; PR = null; sel = null;
+    }
+    function stTxt(P) { var e = P.ev; return P.tb === 'd' ? 'Durrang' : e >= 9.9 ? 'Oq yutadi' : e <= -9.9 ? 'Qora yutadi' : Math.abs(e) < 0.3 ? 'Teng o‘yin' : (e > 0 ? 'Oq' : 'Qora') + (Math.abs(e) >= 1 ? ' ustun' : ' yaxshiroq'); }
+    function varHtml(h, k) {
+      var P = PVC[k], N = S.mpv || 1, n0 = cur + (hist[0].t < 0 ? 1 : 0), o = '<div class="vq"><div class="vqH"><span>🐉 ' + (P ? (P.eng === 'KestoG' ? 'KestoG' : P.d ? 'Chuqurlik ' + P.d : 'Dragon') + (P.nodes ? ' · ' + ndFmt(P.nodes) + ' holat' : '') : 'Dragon') + '</span><button data-a="tog:arrow" class="' + (S.arrow ? 'on' : '') + '">Strelka</button>' + (WS ? '<button data-a="engp" aria-label="Dvigatel sozlamalari">⚙️</button>' : '') + '</div>';
+      if (!P) return o + '<div class="vqM">' + (FAIL[k] ? 'Baho olinmadi' : 'Hisoblanmoqda…') + '</div></div>';
+      var tot = Math.min(7, P.tot || 7);
+      o += '<div class="vqH"><span><b>' + stTxt(P) + '</b></span><button data-a="vn:-1" aria-label="Variantni kamaytirish"' + (N < 2 ? ' disabled' : '') + '>−</button><em>' + Math.min(N, tot) + '</em><button data-a="vn:1" aria-label="Variant qo‘shish"' + (N >= tot ? ' disabled' : '') + '>+</button></div>';
+      var show = P.lines.slice(0, N), sid = SEL && show.some(function (L) { return lid(L) === SEL; }) ? SEL : show[0] && lid(show[0]);
+      show.forEach(function (L0, i) {
+        var id = lid(L0), L = lineOf(k, i), op = OPN === id, t = h.t, n = n0, x = P.X[id];
+        o += '<div class="vqL' + (id === sid ? ' on' : '') + (op ? ' op' : N > 3 ? ' sh' : '') + '" data-a="vs:' + i + '"><i>' + (i + 1) + '</i><b>' + evFmt2(L0.ev) + '</b><p>' + L.pv.map(function (m, j) {
+          var z = '<span style="white-space:nowrap">' + (t > 0 ? '<s>' + ((n >> 1) + 1) + '.</s> ' : j ? '' : '<s>' + ((n >> 1) + 1) + '…</s> ') + '<u data-a="vm:' + i + ':' + j + '"' + (PR && PR.id === id && PR.j === j ? ' class="y"' : '') + '>' + m.path.map(function (q) { return sq(q >> 3, q & 7); }).join(m.caps ? ':' : '-') + (m.bk ? ' 📖' : '') + '</u></span>'; t = -t; n++; return z; }).join(' ') +
+          (L.end ? ' <q>' + (L.end === 'd' ? 'durrang' : L.end === 'w' ? 'oq yutadi' : L.end === 'b' ? 'qora yutadi' : 'takror') + (L.pv.length > 1 ? ' · ' + (((n - 1) >> 1) + 1) + '-yurishda' : '') + '</q>' : op && x && x.busy ? ' <s>…</s>' : '') + '</p><button data-a="vo:' + i + '" aria-label="' + (op ? 'Yopish' : 'Davomini ochish') + '">' + (op ? '▲' : '…') + '</button></div>';
+      });
+      if (show.length < Math.min(N, tot)) o += '<div class="vqM">Yana hisoblanmoqda…</div>';
+      var eq = show.filter(function (L) { return L.ev != null && Math.abs(L.ev - show[0].ev) <= 0.02; }).length; if (eq > 1) o += '<div class="vqM">' + eq + ' ta yurish teng kuchli</div>';
+      if (PR) o += '<div class="vqH" style="border-top:1px solid #33376e;padding-top:6px"><span>Variant ko‘rilmoqda, partiya o‘zgarmaydi</span><button data-a="vx" class="on">Qaytish</button></div>';
+      else if (!P.tb && P.tot !== 1 && Math.abs(P.ev) < 9.9 && P.eng !== 'KestoG') o += '<div class="vqH" style="border-top:1px solid #33376e;padding-top:6px"><span>' + (AN.k === k ? 'Chuqurlashmoqda…' : 'Hisob tugadi') + '</span>' + (AN.k === k ? '' : '<button data-a="vd">Chuqurroq</button>') + '</div>';
+      return o + '</div>';
+    }
+    // raqamli strelkalar: 1-si yo'g'on sariq, 2–3 ingichka; 4–7 faqat ro'yxatda (qator bosilsa strelkasi ham chiqadi)
+    function numArrows(k) {
+      var P = PVC[k], N = Math.min(S.mpv || 1, S.aa === false ? 1 : 3), A = P ? P.lines.slice(0, S.mpv || 1).map(function (L, i) { return { i: i, id: lid(L), p: L.pv[0].path.map(function (z) { return fl([z >> 3, z & 7]); }) }; }) : [], ss = A.some(function (a) { return a.id === SEL; }) ? SEL : A[0] && A[0].id, o = '';
+      if (!A.length && EV[k] && EV[k].best) { A = [{ i: 0, id: 1, p: [fl(EV[k].best.from), fl(EV[k].best.to)] }]; ss = 1; }
+      A.filter(function (a) { return a.i < N || a.id === ss; }).sort(function (a, b) { return (a.id === ss) - (b.id === ss) || b.i - a.i; }).forEach(function (a) {
+        var on = a.id === ss, c = on ? '#ffb32e' : '#7c6cf0', w = on ? .2 : .12, hd2 = on ? .3 : .22, p = a.p.map(function (q) { return [q[1] + .5, q[0] + .5]; }), z = p.length - 1, dx = p[z][0] - p[z - 1][0], dy = p[z][1] - p[z - 1][1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, tx = p[z][0] - ux * .34, ty = p[z][1] - uy * .34, f0 = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) || 1, mx = p[0][0] + (p[1][0] - p[0][0]) * .5, my = p[0][1] + (p[1][1] - p[0][1]) * .5;
+        var st0 = [p[0][0] + (p[1][0] - p[0][0]) / f0 * .3, p[0][1] + (p[1][1] - p[0][1]) / f0 * .3];
+        o += '<g class="nA" data-n="' + (a.i + 1) + '" opacity=".93"><path d="M' + st0.join(' ') + p.slice(1, -1).map(function (q) { return 'L' + q.join(' '); }).join('') + 'L' + tx + ' ' + ty + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/><path d="M' + (tx - uy * hd2) + ' ' + (ty + ux * hd2) + 'L' + (tx + ux * .42) + ' ' + (ty + uy * .42) + 'L' + (tx + uy * hd2) + ' ' + (ty - ux * hd2) + 'z" fill="' + c + '"/><circle cx="' + mx + '" cy="' + my + '" r=".17" fill="#12122b"/><text x="' + mx + '" y="' + (my + .083) + '" text-anchor="middle" style="font:600 .24px system-ui,sans-serif;fill:#fff">' + (a.i + 1) + '</text></g>';
+      });
+      return o ? '<svg id="spNA" viewBox="0 0 8 8" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none">' + o + '</svg>' : '';
     }
     function runAll() {
       if (WS) return wsReview();
-      if (allRun) return; allRun = true; var i = 0;
+      if (allRun) return; allRun = true; S.engine = true; var i = 0;
       (function nx() {
         if (!alive()) { allRun = false; return; }
         if (i >= hist.length) { allRun = false; prog = ''; draw(); return; }
@@ -516,6 +540,7 @@
         if (tl === 1 && r === 0) tl = 3; if (tl === 2 && r === 7) tl = 4;
         E.b[r][c] = tl; E.msg = ''; draw(); return;
       }
+      if (PR) { var ph = PR.H[PR.H.length - 1], pp = ph.b[r][c]; if (!(pp && own(pp, ph.t))) return; prPlay(); analyzeCur(); }
       var h = hist[cur];
       if (AU.run || (RT && RT.ok === 1)) return;
       if (PL && (h.t !== PL.me || PL.th)) return;
@@ -724,7 +749,7 @@
       kk: function () { panel = 'kk'; KK.msg = ''; KK.pend = null; },
       kkteach: function () { kkTeach(); },
       auto: function () { panel = 'auto'; PL = null; AU.msg = ''; },
-      auon: function () { if (AU.run) return; PL = null; VR = RT = null; hist = hist.slice(0, cur + 1); AU.run = true; AU.msg = ''; setTimeout(auStep, 30); },
+      auon: function () { if (AU.run) return; PL = null; VR = RT = null; hist = hist.slice(0, cur + 1); AU.run = true; AU.msg = ''; S.engine = true; PR = null; setTimeout(auStep, 30); },
       auoff: function () { auStop('⏸ To‘xtatildi — istalgan yurishga qaytib, o‘zingiz davom ettirishingiz mumkin'); return 1; },
       aunew: function () { newPos(start(), 1); panel = 'auto'; AU.run = true; setTimeout(auStep, 30); },
       kkgame: function () { kkGame(); },
@@ -773,7 +798,7 @@
       drw: function () { DR.on = !DR.on; DR.from = null; },
       drclr: function () { delete SH[kf(hist[cur])]; DR.from = null; },
       book: function () { panel = panel === 'book' ? null : 'book'; E = null; },
-      eng: function () { S.engine = !S.engine; sv(); },
+      eng: function () { S.engine = !S.engine; sv(); PR = null; if (!S.engine) anStop(); },
       flip: function () { flip = !flip; },
       edit: function () { var h = hist[cur]; E = { b: cp(h.b), t: h.t, tool: 1, msg: '' }; panel = 'edit'; PL = null; },
       play: function () { panel = 'play'; },
@@ -801,6 +826,12 @@
       else if (n === 'tool') { E.tool = +v; }
       else if (n === 'st') { if (+v > 2 && !window.__prem) { if (window.premGo) window.premGo(); return; } S.t = +v; sv(); }
       else if (n === 'tog') { S[v] = S[v] === false ? true : !S[v]; sv(); }
+      else if (n === 'vn') { var mx = (PVC[kf(hist[cur])] || {}).tot || 7; S.mpv = Math.max(1, Math.min(7, mx, (S.mpv || 1) + +v)); sv(); PR = null; draw(); analyzeCur(); return; }
+      else if (n === 'vs') { var vl = lineOf(kf(hist[cur]), +v); PR = null; SEL = vl ? lid(vl) : null; }
+      else if (n === 'vm') { prGo(+v, +p[2]); return; }
+      else if (n === 'vo') { var vo = lineOf(kf(hist[cur]), +v), vi = vo && lid(vo); OPN = OPN === vi ? null : vi; if (OPN) anMore(kf(hist[cur]), OPN); }
+      else if (n === 'vx') { PR = null; }
+      else if (n === 'vd') { PR = null; anGo(hist[cur], kf(hist[cur]), true); }
       else if (n === 'drc') { DR.col = +v; DR.on = true; }
       else if (n === 'me') {
         PL = { me: +v, th: false, err: false }; panel = null; VR = RT = null;
@@ -836,7 +867,7 @@
       return d.rows.filter(function (x) { return E[x.id] && E[x.id].w > 0 && !E[x.id].sug; }).sort(function (a, b) { var M = { '!!': 3, '!': 2, '!?': 1, '?!': -1, '?': -2, '??': -3 }; return E[b.id].w - E[a.id].w || (M[E[b.id].mk] || 0) - (M[E[a.id].mk] || 0); });
     }
     function repArrows(h) {   // 🦍 Repertuar tabida: strelkalar foiz bo'yicha (eng kattasi yashil)
-      var L = repList(h).slice(0, S.mpv || 3); if (!L.length) return '';
+      var L = repList(h).slice(0, 3); if (!L.length) return '';
       var E = BK.E[kf(h)], top = E[L[0].id].w, MM = { '!!': 3, '!': 2, '!?': 1, '?!': -1, '?': -2, '??': -3 }, m0 = MM[E[L[0].id].mk] || 0, o = '';
       var isTop = function (x) { return E[x.id].w >= top && (MM[E[x.id].mk] || 0) >= m0; };
       L.forEach(function (x, i) { var q = E[x.id].w / 100; o += arrowEl(fl([x.from >> 3, x.from & 7]), fl([x.to >> 3, x.to & 7]), '#3fb950', i === 0 || isTop(x) ? .15 : (0.06 + 0.06 * q).toFixed(3), i === 0 || isTop(x) ? .85 : (0.3 + 0.3 * q).toFixed(2), 'rpAh'); });
@@ -858,7 +889,7 @@
     }
     function bkArrows(h, flip) {
       var d = BK.D[bkKey(h)]; if (!d || !d.rows || !d.rows.length) return '';
-      var NA = S.mpv || 3, rows = d.rows.slice(0, NA), mx = 0;
+      var NA = 3, rows = d.rows.slice(0, NA), mx = 0;
       var EE = BK.src === 'rep' ? (BK.E[kf(h)] || {}) : null; if (EE) rows = d.rows.filter(function (x) { return EE[x.id] && EE[x.id].w > 0; }).sort(function (a, b) { return EE[b.id].w - EE[a.id].w; }).slice(0, NA).map(function (x) { return Object.assign({}, x, { w: EE[x.id].w }); });
       rows.forEach(function (x) { mx = Math.max(mx, BK.src === 'rep' ? (x.w || 0) : (x.n || 1)); });
       var o = '<svg viewBox="0 0 8 8" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"><defs><marker id="bkAh" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="#2f6fd6"/></marker></defs>';
@@ -1004,26 +1035,21 @@
     // ---------- ⚙️ Dvigatel sozlamalari, strelkalar, chizish, FEN/PDN (lichess kabi)
     var DR = { on: false, col: 0, from: null }, SH = {}, DCOL = ['#15781b', '#b0302a', '#2f6fd6', '#e6a700'];
     var TV = [0.5, 1, 2, 3, 5, 10], PLV = [4, 6, 8, 10, 12];
-    function rgTxt(n, v) { return n === 't' ? TV[v] + 's' : n === 'mpv' ? v + ' / 3' : PLV[v] + ''; }
+    function rgTxt(n, v) { return n === 't' ? TV[v] + 's' : n === 'mpv' ? v + ' / 7' : PLV[v] + ''; }
     function rgSet(n, v) {
       if (n === 't') { var t = TV[v]; if (t > 3 && !window.__prem && !window.__isAdmin) { if (window.premGo) window.premGo(); draw(); return; } S.t = t; }
       else if (n === 'mpv') S.mpv = v; else if (n === 'pl') S.pl = PLV[v];
-      sv(); PVC = {}; if (n === 't') EV = {}; draw(); analyzeCur();
+      sv(); draw(); analyzeCur();
     }
     function engHtml(sm) {
       var row = function (lb, inner) { return '<div style="display:flex;align-items:center;gap:10px;margin:9px 0;font-size:14px"><span style="width:118px;flex:none">' + lb + '</span>' + inner + '</div>'; };
-      var rg = function (n, mx, v) { return '<input type="range" data-rg="' + n + '" min="0" max="' + mx + '" step="1" value="' + v + '" style="flex:1;accent-color:#3b82f6"><b style="width:44px;text-align:right">' + rgTxt(n, v) + '</b>'; };
       var tg = function (k2, on) { return '<span data-a="tog:' + k2 + '" style="flex:none;display:inline-block;width:42px;height:24px;border-radius:12px;background:' + (on ? '#6aa22a' : '#555') + ';position:relative;cursor:pointer"><span style="position:absolute;top:3px;' + (on ? 'right:3px' : 'left:3px') + ';width:18px;height:18px;border-radius:50%;background:#fff"></span></span>'; };
-      var ti = Math.max(0, TV.indexOf(S.t)); if (TV.indexOf(S.t) < 0) ti = 2;
       var o = row('Dvigatel', '<span style="flex:1;border:2px solid #3b82f6;border-radius:8px;padding:6px 10px;background:#1d1f3a">🐉 Dragon · server</span>' + tg('engine', S.engine));
-      o += row('Qidiruv vaqti', rg('t', TV.length - 1, ti));
-      o += row('Variantlar soni', '<input type="range" data-rg="mpv" min="1" max="3" step="1" value="' + (S.mpv || 3) + '" style="flex:1;accent-color:#3b82f6"><b style="width:44px;text-align:right">' + (S.mpv || 3) + ' / 3</b>');
-      o += row('Variant uzunligi', rg('pl', PLV.length - 1, Math.max(0, PLV.indexOf(S.pl || 8))));
-      if (!window.__prem && !window.__isAdmin) o += '<div style="font-size:12px;color:#ffd54a">👑 5 va 10 soniya — Premium uchun</div>';
+      o += row('Variantlar soni', '<input type="range" data-rg="mpv" min="1" max="7" step="1" value="' + (S.mpv || 1) + '" style="flex:1;accent-color:#3b82f6"><b style="width:44px;text-align:right">' + (S.mpv || 1) + ' / 7</b>');
       o += '<div style="font-size:12px;opacity:.65;margin:12px 0 2px;letter-spacing:.5px">STRELKALAR</div>';
       o += row('Eng yaxshi yurish', '<span style="flex:1"></span>' + tg('arrow', S.arrow));
-      o += row('2–3-variantlar', '<span style="flex:1;font-size:12px;opacity:.7">xira strelka</span>' + tg('aa', S.aa !== false));
-      o += row('📖 Baza yurishlari', '<span style="flex:1;font-size:12px;opacity:.7">ko‘k, ' + (S.mpv || 3) + ' ta</span>' + tg('bka', !!S.bka));
+      o += row('2–3-variantlar', '<span style="flex:1;font-size:12px;opacity:.7">ingichka strelka</span>' + tg('aa', S.aa !== false));
+      o += row('📖 Baza yurishlari', '<span style="flex:1;font-size:12px;opacity:.7">ko‘k, ' + 3 + ' ta</span>' + tg('bka', !!S.bka));
       o += row('Oxirgi yurish', '<span style="flex:1"></span>' + tg('alm', S.alm !== false));
       o += '<div style="font-size:12px;opacity:.65;margin:12px 0 2px;letter-spacing:.5px">O‘Z STRELKALARIM</div>';
       o += row('✏️ Chizish', '<span style="flex:1;display:flex;gap:8px">' + DCOL.map(function (c, i) { return '<span data-a="drc:' + i + '" style="cursor:pointer;width:26px;height:26px;border-radius:50%;background:' + c + ';' + (DR.on && DR.col === i ? 'outline:3px solid #fff' : '') + '"></span>'; }).join('') + '</span>' + '<span data-a="drw" style="flex:none;display:inline-block;width:42px;height:24px;border-radius:12px;background:' + (DR.on ? '#6aa22a' : '#555') + ';position:relative;cursor:pointer"><span style="position:absolute;top:3px;' + (DR.on ? 'right:3px' : 'left:3px') + ';width:18px;height:18px;border-radius:50%;background:#fff"></span></span>');
@@ -1036,12 +1062,6 @@
     }
     function mkr(id, col) { return '<marker id="' + id + '" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="' + col + '"/></marker>'; }
     function fl(q) { return flip ? [7 - q[0], 7 - q[1]] : q; }
-    function altArrows(r) {
-      if (!r || !r.lines || r.lines.length < 2 || (S.mpv || 3) < 2) return '';
-      var o = '';
-      r.lines.slice(1, S.mpv || 3).forEach(function (L) { var P = L.pv && L.pv[0] && L.pv[0].path; if (!P || P.length < 2) return; o += arrowEl(fl([P[0] >> 3, P[0] & 7]), fl([P[P.length - 1] >> 3, P[P.length - 1] & 7]), '#3fb950', .1, .4, 'bdAh2'); });
-      return o ? '<svg viewBox="0 0 8 8" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"><defs>' + mkr('bdAh2', '#3fb950') + '</defs>' + o + '</svg>' : '';
-    }
     function shapesSvg(k) {
       var L = SH[k] || [], o = '', d = '';
       DCOL.forEach(function (c, i) { d += mkr('drA' + i, c); });
@@ -1205,18 +1225,6 @@
     var toRC = function (i) { return [i >> 3, i & 7]; };
     function wsRes(r) { return r && r.best ? { ev: r.ev, d: r.depth, best: { from: toRC(r.best.from), to: toRC(r.best.to), cap: r.best.caps > 0 } } : null; }
     function askX(h, cb, tries, tm) { if (!WS) return ask(h, cb, tries, tm); wsPos(h, { time: tm || S.t, plies: 0 }, function (r) { cb(wsRes(r)); }); }
-    var wsAt = 0;
-    function wsAsk(h, k) {   // avval tez baho, keyin to'liq vaqt va variant
-      var my = ++wsAt;
-      wsPos(h, { time: 0.2, plies: 0 }, function (q) {
-        if (q && !EV[k]) EV[k] = wsRes(q); if (alive()) draw();
-        if (my !== wsAt || !alive()) { delete busyK[k]; return; }
-        wsPos(h, { time: S.t, plies: S.pl || 8, n: S.mpv || 1 }, function (r) {
-          delete busyK[k]; var z = wsRes(r); if (z) { EV[k] = z; PVC[k] = { d: r.depth || r.lines[0].pv.length, done: true, side: h.t, pv: r.lines[0].pv, sc: evFmt(r.ev), ws: r.lines, lines: r.lines }; } else if (!EV[k]) FAIL[k] = 1;
-          if (alive()) draw();
-        });
-      });
-    }
     function wsReview() {
       var H = VR ? VR.h : hist; if (H.length < 3 || (RW && RW.h === H && !RW.error)) return;
       var W0 = RW = { h: H, done: 0, total: 0, mk: {} };
@@ -1267,7 +1275,6 @@
       if (panel === 'dr') return '<div class="wsN dr">' + b('dw:lid', '🐉', 'Lidraughts', 'v') + b('dw:games', '⚔️', 'Dvigatel match', 'u') + b('dw:samples', '🔬', 'Chuqur tahlil') + b('dw:book', '📖', 'Debyut') + b('dw:mem', '🧠', 'Xotira va statistika') + b('dw:settings', '⚙', 'Vaqt sozlamalari') + '</div>';
       return '<div class="wsN">' + b('flip', '🔄', 'Taxtani aylantirish') + b('edit', '✏️', 'Taxta muharriri') + b('play', '🎯', 'Kompyuter bilan mashq') + b('cont', '♟', 'Shu yerdan davom etish') + b('auto', '🤖', 'Kompyuter vs Kompyuter') + b('learn', '📚', 'O‘rganish') + b('set', '⚙️', 'Sozlamalar') + b('#bdReel', '🎬', 'Video yaratish') + b('#bdA', '📊', 'Hammasini baholash', 'gn') + b('#wsCF', '📋', 'FEN nusxa') + b('#wsCP', '📋', 'PDN nusxa') + b('#bdN', '🗑', 'Yangi o‘yin', 'rd') + '</div><div class="wsF"><input id="fpIn" placeholder="FEN yoki PDN qo‘ying…"><button id="fpLoad">Yuklash</button></div>';
     }
-    function wsLine(pv, side) { var t = side, n = cur + (hist[0].t < 0 ? 1 : 0), o = ''; pv.forEach(function (m, i) { o += (t > 0 ? (n >> 1) + 1 + '. ' : i ? '' : (n >> 1) + 1 + '… ') + m.path.map(function (q) { return sq(q >> 3, q & 7); }).join(m.caps ? ':' : '-') + ' '; t = -t; n++; }); return o; }
     function wsMain(h, k, en, over) {
       var o = '', i = cur - 1, mk = cur && !PL ? mark(i) : '', L = wsKeys(), base = VR ? VR.h : hist, me = RW && RW.h === base ? RW : null, ps = L.indexOf(i);
       if (mk && !VR) o += '<div class="wsV"><b class="' + WK[mk] + '">' + wsNo(i) + ' ' + h.n + ' ' + mk + '</b> <span style="font-weight:700">' + WN[mk] + '</span><div class="wsM">' + wsWhy(i, mk) + '</div>' + (mk.charAt(0) === '?' && RW.alts[i] ? '<div class="wsR"><button class="on" data-a="rt">Qayta yechish</button></div>' : '') + '</div>';
@@ -1275,8 +1282,7 @@
         if (me && me.ready) o += L.length ? '<div class="wsR"><button data-a="rvp">‹ Oldingi lahza</button><button class="go" data-a="rvn">Keyingi lahza' + (ps >= 0 ? ' ' + (ps + 1) + '/' + L.length : ' · ' + L.length + ' ta') + ' ›</button></div>' : '<div class="wsM">Partiya silliq o‘tgan, muhim lahza topilmadi.</div>';
         else o += '<div class="wsR"><button class="go" data-a="rvgo"' + (me && !me.error ? ' disabled' : '') + '>' + (me && !me.error ? 'Dragon partiyani ko‘ryapti' + (me.total ? ' · ' + Math.round(me.done * 100 / me.total) + '%' : '…') : 'Muhim lahzalarni topish') + '</button></div>' + (me && me.error ? '<div class="wsM">' + wsEsc(me.error) + '</div>' : '');
       }
-      var P = PVC[k], e = EV[k];
-      if (en && !over) o += '<div class="wsQ"><div class="sm"><button data-a="tog:arrow" class="' + (S.arrow ? 'on' : '') + '">Strelka</button><button data-a="engp" aria-label="Dvigatel sozlamalari">⚙️</button></div><span style="color:#b9b5ec;font-size:12.5px">🐉 Dragon' + (e && e.d ? ' · chuqurlik ' + e.d : '') + '</span>' + (P && P.ws ? P.ws.map(function (q) { return '<p><b>' + (q.ev != null && Math.abs(q.ev) >= 9.9 ? 'yutuq' : evFmt(q.ev)) + '</b> ' + wsLine(q.pv, h.t) + '</p>'; }).join('') : FAIL[k] ? '<p>Baho olinmadi</p>' : '<p>Hisoblanmoqda…</p>') + '</div>';
+      if (en && !over && !(g && g.workshop && ov.dwMatchRunning)) o += varHtml(h, k); else if (!S.engine && !over && !PL && !AU.run) o += '<div class="wsM">Tahlil uchun tugmani yoqing.</div>';
       if (me && me.ready) o += wsGraph(base) + wsTable(base); else if (base.length < 3 && !PL && !AU.run) o += '<div class="wsM">Doskada yuring, ☰ bo‘limida PDN qo‘ying yoki 🐉 bo‘limidan partiya oching.</div>';
       return o;
     }
@@ -1297,9 +1303,8 @@
     ov.wsStatus = function (t) { ov.wsEng = t; var el = ov.querySelector('#wsEng'); if (el) el.textContent = t; };
     function draw() {
       var st = ov.scrollTop, h = hist[cur], k = kf(h), e = EV[k], ed = panel === 'edit';
-      var _pf = pvFirst(PVC[k]); if (_pf && e && e.best) e = Object.assign({}, e, { best: _pf }); PVREDRAW = draw;
-      if (!WS && PVC[k] && PVC[k].ev != null && !PVC[k].sync) { PVC[k].sync = 1; EV[k] = e = { ev: PVC[k].ev, d: PVC[k].d, eng: PVC[k].eng, bk: PVC[k].bk, best: PVC[k].best }; delete FAIL[k]; }
-      var nb0 = RT && RT.nb, B = ed ? E.b : nb0 ? nb0.b : h.b, ms = ed ? [] : legal(h.b, h.t), over = !ed && !ms.length;
+      if (PR && PR.k !== k) PR = null; PVREDRAW = draw;
+      var nb0 = RT ? RT.nb : PR && !ed ? PR.H[PR.H.length - 1] : null, B = ed ? E.b : nb0 ? nb0.b : h.b, ms = ed ? [] : legal(h.b, h.t), over = !ed && !ms.length;
       var en = !weekly && S.engine && !PL && !ed;
       var x = en ? evOf(cur) : null, pc = 50 + Math.max(-5, Math.min(5, x == null ? 0 : x)) * 10, s = '';
       var bst = 'border:0;border-radius:14px;padding:12px 16px;background:#6b5cf0;color:#fff;font-size:20px';
@@ -1335,17 +1340,10 @@
       s += '</div>';
       if (panel === 'book' && !ed && S.bka) s += bkArrows(h, flip);
       if (!weekly && window.__isAdmin && !ed && !over && !BK.D[kf(h) + '|rep']) bkLoad(h, 'rep', true);
-      var RPA = !weekly && window.__isAdmin && !ed && !over && (!WS || (panel === 'book' && !RT)) ? repArrows(h) : '';
+      var RPA = !weekly && window.__isAdmin && !ed && !over && panel === 'book' && !RT && !PR ? repArrows(h) : '';
       if (RPA) s += RPA;
-      else if (en && S.aa !== false && !over && !ed && !RT) s += altArrows(PVC[k], flip);
+      else if (en && S.arrow && !over && !ed && !RT && !PR) s += numArrows(k);
       if (!weekly && !ed) s += shapesSvg(k, flip);
-      if (en && S.arrow && e && e.best && !over && !RPA && !RT) {
-        var AC = WS ? '#6c5ce7' : '#3fb950';
-        var f = e.best.from, t2 = e.best.to;
-        var x1 = (flip ? 7 - f[1] : f[1]) + .5, y1 = (flip ? 7 - f[0] : f[0]) + .5, x2 = (flip ? 7 - t2[1] : t2[1]) + .5, y2 = (flip ? 7 - t2[0] : t2[0]) + .5;
-        var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy) || 1; x2 -= dx / L * .3; y2 -= dy / L * .3;
-        s += '<svg viewBox="0 0 8 8" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"><defs><marker id="bdAh" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="' + AC + '"/></marker></defs><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + AC + '" stroke-width=".15" stroke-linecap="round" opacity=".8" marker-end="url(#bdAh)"/></svg>';
-      }
       s += WS || UB ? '</div></div>' : '</div>';
       if(weekly){
         s+=wPlayer(flip?-1:1);
@@ -1444,7 +1442,8 @@
       if (WS) { if (!panel && !RT) s += wsMain(h, k, en, over); s += (AU.run && panel !== 'auto' ? '<div class="wsR"><button data-a="auoff" class="st">To‘xtatish</button></div>' : '') + (PL ? '<div class="wsR"><button data-a="stop" class="st">Mashqni to‘xtatish</button></div>' : '') + (FP.msg ? '<div class="wsM">' + FP.msg + '</div>' : '') + '</div>'; s = wsPaint(s); }
       else {
       if (VR) s += '<div style="display:flex;align-items:center;gap:8px;margin:6px -8px 0;padding:7px 10px;border-radius:10px;background:#1d1f3a;font-size:14px"><span style="flex:1;text-align:left"><b>Variant</b> · partiya saqlanib turibdi</span><button data-a="vrx" style="border:0;border-radius:10px;padding:8px 12px;background:#6b5cf0;color:#fff">Partiyaga qaytish</button></div>';
-      if (en && e && e.best && !over) s += '<div style="margin:0 -8px">' + pvHtml(h) + '</div>';
+      if (en && !over && !AU.run) s += '<div style="margin:0 -8px">' + varHtml(h, k) + '</div>';
+      else if (!S.engine && !ed && !PL && !over && !weekly && !panel) s += '<div style="margin:8px 0 0;font-size:13.5px;color:#c4c0ee">Tahlil uchun yashil tugmani yoqing</div>';
       if (!ed && !PL) s += '<button id="bdReel" type="button" style="border:1px solid #655681;border-radius:10px;background:#292343;color:#f0e2ff;font-size:14px;font-weight:700;padding:10px;margin:8px 0 0;width:100%;box-sizing:border-box">🎬 Video yaratish</button>' + fpHtml();
       if (AU.run && panel !== 'auto') s += '<div style="margin-top:8px">🤖 ' + Math.ceil(cur / 2) + '-yurish… <button data-a="auoff" style="' + sm + ';background:#8a2b3a">⏸ To‘xtatish</button></div>';
       if (PL) s += '<div style="margin-top:8px"><button data-a="stop" style="' + sm + ';background:#8a2b3a">⏹ Mashqni to‘xtatish</button></div>';
@@ -1465,8 +1464,8 @@
       if (panel === 'book') bzWire();
       function on(id, f) { var el = ov.querySelector(id); if (el) el.onclick = f; }
       on('#bdX', function () { ov.remove(); if (WS && RW && !RW.ready) wsPost('review', { cancel: 1 }).catch(function () {}); if (g && g.onClose) try { g.onClose(); } catch (e) {} });
-      on('#bd0', function () { go(0); }); on('#bd1', function () { go(cur - 1); });
-      on('#bd2', function () { go(cur + 1); }); on('#bd3', function () { go(hist.length - 1); });
+      on('#bd0', function () { if (PR) prGo(null, -1); else go(0); }); on('#bd1', function () { if (PR) prGo(null, PR.j - 1); else go(cur - 1); });
+      on('#bd2', function () { if (PR) prGo(null, PR.j + 1); else go(cur + 1); }); on('#bd3', function () { if (PR) prGo(null, 99); else go(hist.length - 1); });
       on('#bdA', runAll); on('#bdFull', fullAna); on('#bdReel', function () { if (hist.length < 2) { alert('Avval kamida bitta yurish qiling.'); return; } if (AU.run) auStop('⏸ To‘xtatildi'); var L = window.spVideo && hist.every(function (h, i) { return !i || h.m; }) ? hist : null; if (!L) return analysisReel(); var ch = '', b = hist[0].b; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) if ((r + c) % 2) ch += '.wbWB'.charAt(b[r][c] || 0); window.spVideo({ white: GI && GI.white, black: GI && GI.black, winner: GI && GI.winner, wu: GI && GI.wu, bu: GI && GI.bu, we: GI && GI.we, be: GI && GI.be, start: ch, moves: hist.slice(1).map(function (h) { return h.m; }) }); });
       on('#bdN', function () { newPos(start(), 1); });
       on('#bdRt', function () { delete FAIL[kf(hist[cur])]; analyzeCur(); draw(); });

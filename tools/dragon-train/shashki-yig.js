@@ -1,0 +1,6 @@
+'use strict';
+// shashki-yig.js <papka> — match natijasi: Dragon nuqtai nazaridan yutuq/durang/mag'lubiyat va Elo farqi
+const fs = require('node:fs'), D = process.argv[2], T = { xotirasiz: [0, 0, 0], xotira: [0, 0, 0] }; let er = 0, d = 0, n = 0; const E = {};
+for (const f of fs.readdirSync(D).filter(f => f.endsWith('.jsonl'))) for (const l of fs.readFileSync(D + '/' + f, 'utf8').split('\n').filter(Boolean)) { const g = JSON.parse(l); if (g.xato) { er++; E[g.xato.slice(0, 120)] = 1; continue; } T[g.mem ? 'xotira' : 'xotirasiz'][g.r > 0 ? 0 : g.r < 0 ? 2 : 1]++; d += g.rd; n++; }
+const elo = ([w, x, l]) => { const k = w + x + l; if (!k) return null; const s = (w + x / 2) / k, sd = Math.sqrt((w * (1 - s) ** 2 + x * (.5 - s) ** 2 + l * s ** 2) / k / k), e = p => -400 * Math.log10(1 / Math.min(.999, Math.max(.001, p)) - 1); return { elo: +e(s).toFixed(1), xato: +((e(s + 1.96 * sd) - e(s - 1.96 * sd)) / 2).toFixed(1) }; };
+const all = T.xotirasiz.map((v, i) => v + T.xotira[i]); console.log('NATIJA ' + JSON.stringify({ jami: all, ...elo(all), xotirasiz: T.xotirasiz, e0: elo(T.xotirasiz), xotira: T.xotira, e1: elo(T.xotira), raqibChuqurlik: n ? +(d / n).toFixed(1) : 0, nosoz: er, nosozlar: Object.keys(E).slice(0, 3) }));

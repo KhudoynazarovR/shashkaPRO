@@ -1,0 +1,81 @@
+name: Dragon — 1024 tarmoq + 6 donali baza imtihoni
+on:
+  push:
+    branches: [katta6]
+permissions:
+  contents: read
+concurrency:
+  group: dragon-katta6
+  cancel-in-progress: true
+jobs:
+  eski:   # hozirgi saytdagi Dragonga qarshi
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [t650]
+        k: [1, 2, 3]
+        include:
+          - { v: t100, k: 4 }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: |
+          set -e
+          node engine/mktb5.js; (cd engine; gcc -O3 -march=native -w -pthread -o tb6t.bin tb6t.c -lm; ./tb6t.bin 4 tb6t.wld | tail -2)
+          cp engine/dragon2.w engine/dragon2.nn engine/katta1024.nn engine/tb5.wld engine/tb6t.wld tools/dragon-train/idf.txt .
+          gcc -O3 -march=native -w -pthread tools/dragon-train/mtidf.c -o mtidf -lm; mkdir i
+          for p in 0 1 2; do B6=1 ./mtidf dragon2.w+katta1024.nn dragon2.w+dragon2.nn@B6=0 $(( ${{ matrix.k }} * 10 + p )) 4200 ${{ matrix.v }} idf.txt > i/eski-${{ matrix.v }}-${{ matrix.k }}-$p.txt & done; wait; cat i/*
+      - uses: actions/upload-artifact@v4
+        with: { name: 'e-${{ matrix.v }}-${{ matrix.k }}', path: i }
+  grok:   # oldingi match bilan bir xil shart: 500 boshlanish ikki rangda, 0.65 s
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    strategy:
+      fail-fast: false
+      matrix:
+        b: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: grok-rs/draughts, ref: 35c569b2e2bd62812cd4ff1164e340da5a639db3, path: raqib-kod, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
+      - run: |
+          set -e
+          rustup toolchain install 1.100 --profile minimal && rustup default 1.100
+          cd raqib-kod/shashki && cargo build --release 2>&1 | tail -1 && mkdir -p nets
+          H=https://huggingface.co/dromix/shashki/resolve/main
+          curl -fsSL -o nets/champion.bin $H/champion6.1.bin; curl -fsSL -o nets/champion-endings.bin $H/champion6-endings.bin
+          sha256sum nets/*; target/release/shashki tables build --pieces 5 --out db | tail -1
+      - run: |
+          set -e
+          gcc -O3 -march=native -w -pthread -o engine/dragon2.bin engine/dragon2.c -lm; node engine/mktb5.js
+          (cd engine; gcc -O3 -march=native -w -pthread -o tb6t.bin tb6t.c -lm; ./tb6t.bin 4 tb6t.wld | tail -2; cp katta1024.nn dragon2.nn)
+          mkdir -p natija; K=$PWD/raqib-kod/shashki; set +e
+          for p in 0 1 2 3; do DRAGON_TB6=0 SEK=0.65 MINUTES=90 QADAM=16 TARMOQ=$K/nets/champion.bin BAZA=$K/db node tools/dragon-train/shashki-match.js $K/target/release/shashki $(( ${{ matrix.b }} * 4 + p )) 500 natija/${{ matrix.b }}-$p.jsonl > x$p.log 2>&1 & done
+          sleep 60; for q in $(pgrep dragon2.bin); do echo "dvigatel $q: baza $(grep -c tb6t /proc/$q/maps)"; done
+          wait; tail -n 2 x*.log; node tools/dragon-train/shashki-yig.js natija
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'm${{ matrix.b }}', path: natija }
+  yigish:
+    needs: [eski, grok]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: q, pattern: 'm*', merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { path: e, pattern: 'e-*', merge-multiple: true }
+      - run: |
+          mkdir -p q e; { echo "grok-rs: $(node tools/dragon-train/shashki-yig.js q)"; for v in t650 t100; do echo "hozirgi Dragon $v: $(cat e/eski-$v-* | awk '{w+=$1;d+=$2;l+=$3}END{n=w+d+l;p=(w+d/2)/n;s=sqrt((w*(1-p)^2+d*(.5-p)^2+l*p*p)/n/n);printf "+%d =%d -%d  Elo %.1f ±%.1f",w,d,l,-400*log(1/p-1)/log(10),1.96*s*400/log(10)/(p*(1-p))}')"; done; } | tee q/natija.txt
+          cd q && git init -q && git add -A && git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "1024 tarmoq va 6 donali baza imtihoni"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:katta6-natija

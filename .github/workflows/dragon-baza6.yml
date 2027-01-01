@@ -1,0 +1,35 @@
+name: Dragon — to'liq 6 donali baza
+on:
+  push:
+    branches: [baza6]
+    paths: ['.github/workflows/dragon-baza6.yml']
+permissions:
+  contents: write
+concurrency:
+  group: dragon-baza6
+  cancel-in-progress: true
+jobs:
+  baza:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          node engine/mktb5.js; cd engine; gcc -O3 -march=native -w -pthread -o tb6t.bin tb6t.c -lm
+          ( time ./tb6t.bin 4 tb6t.wld ) 2>&1 | tee ../baza.txt | tail -6; ls -l tb6t.wld | tee -a ../baza.txt; gzip -1 -c tb6t.wld | wc -c | tee -a ../baza.txt
+          gcc -O3 -march=native -w -o tb6gen.bin tb6.c -lm; timeout 20m ./tb6gen.bin tb5.wld tb6.wld || true
+          cat > /tmp/s.c <<'C'
+          #define NOMAIN
+          #include "dragon2.c"
+          int main(){init();inittri();inittb("tb5.wld");inittb6("tb6.wld");inittb7("tb6t.wld");if(!T7)return 1;long n=0,x=0,y=0,z=0;Mv m[128];for(long t=0;t<40000000;t++){Pos p;memset(&p,0,sizeof p);p.s=rnd()&1?1:-1;int big=t&1;while(PC(p.w|p.b)<6){u32 b=1u<<(rnd()&31);if((p.w|p.b)&b)continue;int c=PC(p.w|p.b);if(big?c<4:rnd()&1)p.w|=b;else p.b|=b;if(big&&c>3?1:(rnd()&1))p.k|=b;}if((p.w&~p.k&0xF0000000u)||(p.b&~p.k&15)||!p.w||!p.b)continue;int v=probe7(&p);
+            /* 1) qoida: qiymat bolalarning eng yaxshisi */int g=gen(&p,m),b=-1;Pos q;for(int i=0;i<g;i++){domove(&p,&m[i],&q);int c=PC(q.w|q.b),u=!(q.w&&q.b)?1:c==6?-probe7(&q):-tbprobe(&q);if(u>b)b=u;}n++;if(b!=v)x++;
+            /* 2) eski 4:2 damka bazasi bilan */int st;int d=T6?probe6(&p,&st):-1;if(d>=0){y++;if((d?(st==p.s?1:-1):0)!=v)z++;}}
+           printf("TEKSHIRUV: %ld holat, qoidaga zid %ld; 4:2 bazasi bilan %ld holat, farq %ld\n",n,x,y,z);return x||z;}
+          C
+          gcc -O3 -march=native -w -pthread -I. -o s.bin /tmp/s.c -lm; ./s.bin | tee -a ../baza.txt
+      - run: |
+          cp engine/dragon2.w engine/dragon2.nn engine/tb5.wld tools/dragon-train/idf.txt . ; cp engine/tb6t.wld .; gcc -O3 -march=native -w -pthread tools/dragon-train/mtidf.c -o mtidf -lm
+          for v in t100 t650; do for p in 0 1 2; do B6=1 ./mtidf dragon2.w+dragon2.nn dragon2.w+dragon2.nn@B6=0 $((p+20)) $([ $v = t100 ] && echo 1800 || echo 3600) $v idf.txt > r$v$p & done; wait; echo "$v: $(cat r$v? | awk '{w+=$1;d+=$2;l+=$3}END{print "+"w,"="d,"-"l}')" | tee -a baza.txt; done
+          mkdir x; cp baza.txt x/natija.txt; cd x; git init -q; git add -A; git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "6 donali baza natijasi"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:baza6-natija
