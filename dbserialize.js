@@ -197,21 +197,44 @@ const live=v=>v!==undefined&&typeof v!=='function'&&typeof v!=='symbol';
 const INC={worker:null,busy:false,u:new Map(),s:new Map(),ids:[],at:0,last:null};
 function resetInc() { INC.u.clear(); INC.s.clear(); INC.ids=[]; INC.at=0; }
 function dropWorker() { const w=INC.worker; INC.worker=null; resetInc(); if(w) void w.terminate(); }
-function diff(db) {
+// Server oqimi uzoq band bo'lmasin: har SLICE ms dan keyin navbat boshqalarga (yurishlar, xabarlar) beriladi. Bitta o'yinchi yoki bo'lim doim yaxlit olinadi;
+// ular orasida o'zgargani keyingi saqlashda (10 s) ketadi, chunki har saqlash hamma matnni qaytadan solishtiradi. Yaxlit (eski) yo'l: SP_DB_SLICE=0.
+const SLICE=Number(process.env.SP_DB_SLICE ?? 8);
+function pacer() {
+  let t=performance.now(), max=0, name='';
+  return {
+    async step(k) { const ms=performance.now()-t; if(ms>max) { max=ms; name=k; } if(SLICE>0&&ms>=SLICE) { await new Promise(setImmediate); t=performance.now(); } else if(SLICE<=0) return; },
+    get max() { return max; }, get name() { return name; }
+  };
+}
+async function coParts(db,pace) {   // JSON.stringify(db) bilan bir xil matn, bo'lib-bo'lib
+  const out=[]; let first=true;
+  const add=(k,v)=>{ const r=[], u={t:unit(v,1,k,r),r}; out.push((first?'':',')+JSON.stringify(k)+':'); first=false; unitParts(u,out); };
+  out.push('{');
+  for(const k of Object.keys(db)) {
+    if(!live(db[k])) continue;
+    if(k!=='users'||!plain(db[k])) { add(k,db[k]); await pace.step(k); continue; }
+    out.push((first?'':',')+'"users":{'); first=true;
+    for(const id of Object.keys(db.users)) { if(!live(db.users[id])) continue; add(id,db.users[id]); await pace.step('users'); }
+    out.push('}'); first=false;
+  }
+  out.push('}'); return out;
+}
+async function diff(db,pace) {
   const reset=!INC.at||Date.now()-INC.at>FULL_MS; if(reset) { resetInc(); INC.at=Date.now(); }
   const out=[]; let sent=0;
-  const scan=(o,old,skip)=>{
+  const scan=async(o,old,skip)=>{
     const keys=[]; let first=true;
     for(const k of Object.keys(o)) {
       if(k===skip||!live(o[k])) continue; keys.push(k);
-      const r=[], u={t:unit(o[k],1,k,r),r}; if(sameUnit(old.get(k),u)) continue;
-      old.set(k,u); out.push((first?'':',')+JSON.stringify(k)+':'); first=false; unitParts(u,out); sent++;
+      const r=[], u={t:unit(o[k],1,k,r),r}; if(sameUnit(old.get(k),u)) { await pace.step(skip?k:'users'); continue; }
+      old.set(k,u); out.push((first?'':',')+JSON.stringify(k)+':'); first=false; unitParts(u,out); sent++; await pace.step(skip?k:'users');
     }
     if(old.size!==keys.length) { const now=new Set(keys); for(const k of old.keys()) if(!now.has(k)) old.delete(k); }
     return keys;
   };
-  out.push('{"s":{'); const keys=scan(db,INC.s,'users');
-  out.push('},"u":{'); const ids=scan(db.users,INC.u); out.push('}}');
+  out.push('{"s":{'); const keys=await scan(db,INC.s,'users');
+  out.push('},"u":{'); const ids=await scan(db.users,INC.u); out.push('}}');
   const same=!reset&&ids.length===INC.ids.length&&ids.every((x,i)=>x===INC.ids[i]); INC.ids=ids;
   return {out,sent,extra:{reset,keys,ids:same?null:ids}};
 }
@@ -219,7 +242,7 @@ async function runInc(db,opts={}) {
   if(process.env.SP_DB_INC==='0'||process.env.SP_DB_WORKER==='0'||INC.busy) return run('rows',db,opts);
   INC.busy=true; const start=performance.now();
   try {
-    const d=diff(db), ms=performance.now()-start;
+    const pace=pacer(), d=await diff(db,pace), ms=performance.now()-start;
     const value=await new Promise((resolve,reject)=>{
       let done=false; const w=INC.worker||(INC.worker=new Worker(__filename));
       const finish=(err,v)=>{ if(done) return; done=true; clearTimeout(timer); w.off('message',msg); w.off('error',bad); w.off('exit',bad); w.unref(); err?reject(err):resolve(v); };
@@ -228,8 +251,8 @@ async function runInc(db,opts={}) {
       w.ref(); w.on('message',msg); w.on('error',bad); w.on('exit',bad);
       sendParts(w,d.out,'inc',{...opts,...d.extra},()=>!done).catch(finish);
     });
-    INC.last={sent:d.sent,ms,total:performance.now()-start,reset:d.extra.reset};
-    if(ms>50) console.log('[db-perf] inc capture '+Math.round(ms)+' ms, '+d.sent+' qism');
+    INC.last={sent:d.sent,ms,max:pace.max,total:performance.now()-start,reset:d.extra.reset};
+    if(pace.max>50) console.log('[db-perf] inc eng uzun bo‘lak '+Math.round(pace.max)+' ms ('+pace.name+'), jami '+Math.round(ms)+' ms, '+d.sent+' qism');
     return value;
   } catch(e) {
     dropWorker(); console.log('[db-perf] inc xato, eski yo‘l: '+e.message);
@@ -293,9 +316,11 @@ async function run(kind,db,opts={}){
           if(captureMs>50) console.log('[db-perf] '+kind+' capture '+Math.round(captureMs)+' ms');
           sendChunks(worker,snapshot,kind,opts,()=>!done).catch(e=>finish(e));
         }else if(!process.env.SP_DB_TRANSFER){   // odatiy yo'l; eskisiga qaytish: SP_DB_TRANSFER=split
-          const parts=fastParts(db), ms=performance.now()-t;
-          if(ms>50) console.log('[db-perf] '+kind+' fast capture '+Math.round(ms)+' ms');
-          sendParts(worker,parts,kind,opts,()=>!done).catch(e=>finish(e));
+          const pace=pacer();
+          (SLICE>0&&opts.co?coParts(db,pace):Promise.resolve(fastParts(db))).then(parts=>{
+            if(pace.max>50) console.log('[db-perf] '+kind+' eng uzun bo‘lak '+Math.round(pace.max)+' ms ('+pace.name+')');
+            return sendParts(worker,parts,kind,opts,()=>!done);
+          }).catch(e=>finish(e));
         }else if(process.env.SP_DB_TRANSFER!=='clone' && process.env.SP_DB_TRANSFER!=='json'){
           const json=JSON.stringify(db);
           const encodeMs=performance.now()-t;
@@ -331,4 +356,4 @@ if(!isMainThread&&parentPort){
     catch(e){chunks=null;parentPort.postMessage({ok:false,error:String(e.message)});}
   });
 }
-module.exports={runInc,resetInc,incLast:()=>INC.last,fastParts,packRows,run,bucketOf,capture,jsonParts};
+module.exports={coParts,pacer,runInc,resetInc,incLast:()=>INC.last,fastParts,packRows,run,bucketOf,capture,jsonParts};
