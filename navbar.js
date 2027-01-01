@@ -531,13 +531,11 @@
   $('nvBotsX').onclick = function () { sheet.style.display = 'none'; };
 
   function botRows() {
-    var out = [], seen = {};
-    [].forEach.call(document.querySelectorAll('#lbPl .lbp'), function (row) {
-      var im = row.querySelector('img[src*="/api/av/bot"]'), bt = row.querySelector('[data-a="ch"][data-id^="bot"]');
-      var uid = bt ? bt.getAttribute('data-id') : (im ? decodeURIComponent(((im.getAttribute('src').split('/api/av/')[1] || '').split('?')[0])) : '');
-      if (!uid || seen[uid]) return; seen[uid] = 1;
-      var nm = row.querySelector('.lbinf b'), sm = row.querySelector('.lbinf small');
-      out.push({ uid: uid, name: nm ? nm.textContent.replace(/\s+/g, ' ').trim() : uid, info: sm ? sm.textContent.split('·')[0].trim() : '', busy: !bt });
+    // to'g'ridan-to'g'ri zal holatidan: onlayn ro'yxatda botlar ko'rsatilmaydi, shuning uchun ekrandagi ro'yxatdan olib bo'lmaydi
+    var d = window.lbPlay && window.lbPlay.snap ? window.lbPlay.snap() : {}, out = [], seen = {};
+    (d.players || []).forEach(function (p) {
+      var uid = String(p.uid || ''); if (!/^bot(_|$)/.test(uid) || seen[uid] || (p.adm && !(d.me && d.me.adm) && !window.SP_DGN)) return; seen[uid] = 1;
+      out.push({ uid: uid, name: String(p.name || uid).replace(/\s+/g, ' ').trim(), info: p.elo == null ? 'Reytingsiz' : 'ELO ' + (p.elo || 1000), busy: !!p.busy });
     });
     out.sort(function (a, b) { return (parseInt((a.info.match(/\d+/) || [0])[0], 10)) - (parseInt((b.info.match(/\d+/) || [0])[0], 10)); });
     return out;
@@ -610,11 +608,8 @@
     ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
     q('[data-go]').onclick = function () {
       try { localStorage.setItem('spBotCfg', JSON.stringify(cfg)); } catch (e) {}
-      var real = document.querySelector('#lbPl [data-a="ch"][data-id="' + b.uid + '"]');
-      if (!real) { alert('Bot hozir band, birozdan keyin urinib ko‘ring'); return; }
-      window.__botTc = cfg.t === 'clk' ? cfg.m + '+' + cfg.i : '∞';
-      window.__botColor = cfg.c; window.__botPos = cfg.pos;
-      ov.remove(); real.click();
+      if (!window.lbPlay || !window.lbPlay.bot || !botRows().some(function (x) { return x.uid === b.uid && !x.busy; })) { alert('Bot hozir band, birozdan keyin urinib ko‘ring'); return; }
+      ov.remove(); window.lbPlay.bot(b.uid, cfg.t === 'clk' ? cfg.m + '+' + cfg.i : '∞', cfg.c, cfg.pos);
     };
     upd();
   }
@@ -622,7 +617,7 @@
   function openBots() {
     var L = $('nvBotsL'); L.innerHTML = '';
     var rows = botRows();
-    if (!rows.length) L.innerHTML = '<div style="padding:18px;opacity:.7">Botlar yuklanmoqda…</div>';
+    if (!rows.length) { L.innerHTML = '<div style="padding:18px;opacity:.7">Botlar yuklanmoqda…</div>'; clearTimeout(openBots.t); openBots.t = setTimeout(function () { if (sheet.style.display === 'flex') openBots(); }, 1000); }
     rows.forEach(function (b) {
       var r = document.createElement('div'); r.className = 'r';
       var av = avEl(b.uid); av.style.cursor = 'pointer';

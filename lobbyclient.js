@@ -965,7 +965,7 @@
           if (window.nvUgInvite(id, person && person.name, function (msg) { toast(esc(msg), null, 3500); })) return;
         }
         if (act === "stk") { var _r2 = t.closest(".lbp"), _n2 = _r2 && _r2.querySelector(".lbinf b"); window.lbStakeInvite(id, _n2 ? _n2.textContent.replace(/\s+/g, " ").trim() : "", 50); return; }
-        if (act === "ch" && /^bot_(champ|monster|terminator|kingkong)$/.test(id) && !(S.me && S.me.prem)) { toast("👑 Bu bot faqat Premium uchun", null, 2500); if (window.premGo) window.premGo(); return; }
+        if (act === "ch" && botPrem(id)) return;
         if (act === "ch" && /^bot/.test(id) && !window.__botTc && window.spBotSetup) { var _row = t.closest(".lbp"), _nm = _row && _row.querySelector(".lbinf b"); window.spBotSetup({ uid: id, name: _nm ? _nm.textContent.replace(/\s+/g, " ").trim() : id }); }
         else if (act === "ch") { var _bt = /^bot/.test(id) && window.__botTc ? window.__botTc : null; sendMsg({ type: "lbChallenge", toUid: id, tc: _bt || window.__nvTc || $("lbTc").value, color: _bt ? (window.__botColor || "white") : undefined, pos: _bt && window.__botPos ? window.__botPos : (window.__nvPos || $("lbPos").value), games: _bt ? 1 : Number($("lbGm").value) }); window.__botTc = null; } else if (act === "cx") sendMsg({ type: "lbCancelTo", toUid: id });
         else if (act === "tj") sendMsg({ type: "lbTJoin", tid: id });
@@ -2137,7 +2137,12 @@
       setInterval(tick, 1000);
     })();
     // O'ynash sahifasi (navbar.js) uchun: tanlangan vaqt bilan raqib qidirish / do'stga havola
+    function botPrem(id) {   // Premium botlar: bepul foydalanuvchiga Premium oynasi
+      if (!/^bot_(champ|monster|terminator|kingkong)$/.test(id) || (S.me && S.me.prem)) return false;
+      toast("👑 Bu bot faqat Premium uchun", null, 2500); if (window.premGo) window.premGo(); return true;
+    }
     window.lbPlay = {
+      bot: function (uid, tc, color, pos) { if (!botPrem(uid)) sendMsg({ type: "lbChallenge", toUid: uid, tc: tc, color: color || "white", pos: pos || "std", games: 1 }); },   // «Botlar» oynasidan (navbar.js)
       addBots: function (tid, ids, club) { sendMsg({ type: "lbTAddBots", tid: tid, botIds: ids, club: !!club }); },
       bcast: function (tc) { sendMsg({ type: "lbBroadcast", tc: tc, pos: window.nvPos || "std" }); },
       quick: function (tc, voice) { if (S.inQueue) sendMsg({ type: "lbQuickCancel" }); sendMsg({ type: "lbQuick", tc: tc, pos: window.nvPos || ($("lbPos") || {}).value || "std", games: 1, voice: !!voice }); },
