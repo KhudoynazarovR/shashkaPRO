@@ -93,11 +93,19 @@ function status(){
 }
 function config(j){const d=state();if(typeof j.enabled==='boolean')d.enabled=j.enabled;if(typeof j.auto==='boolean')d.auto=j.auto;store().save();return status();}
 function nextNode(d,now){
- const all=[...lib().nodes.entries(),...Object.entries(d.extra)];
- const valid=all.filter(([k,n])=>!(d.retry[k]>now)&&n.ply<MAX_PLY&&n.b.filter(Boolean).length>6&&R.moves(n.b,n.s).length>0);
- const cmp=(a,b)=>a[1].ply-b[1].ply||a[0].localeCompare(b[0]);
- return valid.filter(([k])=>d.entries[k]?.suspect).sort(cmp)[0]||valid.filter(([k])=>!d.entries[k]).sort(cmp)[0]||valid.filter(([k])=>d.entries[k].depth<14).sort(cmp)[0]||null;
+ // Bir o'tishda: uch navbatning har biridan eng kichigi; yurishi bormi — bir marta hisoblanib eslab qolinadi.
+ const best=[null,null,null],less=(k,n,b)=>!b||n.ply<b[1].ply||(n.ply===b[1].ply&&k.localeCompare(b[0])<0);
+ const see=(k,n)=>{
+   if(d.retry[k]>now||n.ply>=MAX_PLY)return;
+   const e=d.entries[k],q=e?.suspect?0:!e?1:e.depth<14?2:-1;
+   if(q>=0&&less(k,n,best[q])&&playable(n))best[q]=[k,n];
+ };
+ for(const [k,n] of lib().nodes)see(k,n);
+ for(const k in d.extra)see(k,d.extra[k]);
+ return best[0]||best[1]||best[2];
 }
+const PLAY=new WeakMap();
+function playable(n){let v=PLAY.get(n);if(v===undefined){v=n.b.filter(Boolean).length>6&&R.moves(n.b,n.s).length>0;PLAY.set(n,v);}return v;}
 function engineCall(E,n,time,depth){return new Promise(resolve=>(E.trainMove||E.move)({board:n.b,side:n.s,time,maxDepth:depth,workshop:true,openingBook:false},resolve));}
 function validated(n,a,b){
  const m=resolve(n.b,n.s,a),z=resolve(n.b,n.s,b);
@@ -148,7 +156,7 @@ function noteGame(g){
 let timer=null;
 function startWorker(E){
  if(timer)return;
- timer=setInterval(()=>{try{const M=require.cache[require.resolve('./dragonmatch')];if(M?.exports?.state?.().running)return;train(E).catch(e=>{lastError=e.message;});}catch(e){lastError=e.message;}},30000);
+ timer=setInterval(()=>{try{const M=require.cache[require.resolve('./dragonmatch')];if(M?.exports?.state?.().running)return;if(global.__liveGames&&global.__liveGames()>0)return;/* odamlar o'ynayotganda mashq yo'q */train(E).catch(e=>{lastError=e.message;});}catch(e){lastError=e.message;}},30000);
  timer.unref();
 }
-module.exports={compile,parseLibrary,initial,key,resolve,validated,options,hint,pick,status,config,train,noteGame,pairedStart,startWorker};
+module.exports={compile,parseLibrary,initial,key,resolve,validated,options,hint,pick,status,config,train,noteGame,pairedStart,startWorker,nextNode,parseAll:()=>lib().nodes.entries()};

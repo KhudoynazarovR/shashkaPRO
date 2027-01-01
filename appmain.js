@@ -12,7 +12,7 @@ ky:`Жаңы оюн|Артка|Алдыга|Кеңеш|Айландыруу|Ба
 tg:`Бозии нав|Бозгашт|Ба пеш|Маслиҳат|Чарх задан|Таслим|Мусовӣ|Таҳлил|Бозӣ|Танзимот|Муҳаррир|Нусха|Воридот|Содирот|Тоза кардан|Ибтидоӣ|Аз ин ҷо бозӣ|ЗС фикр мекунад…|Сафед мегардад|Сиёҳ мегардад|Сафед бурд|Сиёҳ бурд|Мусовӣ|Боз пахш кунед|Мусовӣ қабул шуд|ЗС рад кард`};
 const T=k=>(L[S.lang]||L.en).split('|')[K.indexOf(k)];
 /* ---------- settings ---------- */
-let S={lang:'uz',lvl:'2',mode:'ai',col:'w',tc:'300+3',th:'edeon',ps:'img',theme:'auto',co:true,dots:true,hl:true,mc:true,snd:true,open:'std',mm:false,km:'♛',bw:'100',pz:'80'};
+let S={lang:'uz',lvl:'2',mode:'ai',col:'w',tc:'300+3',th:'edeon',ps:'img',theme:'auto',co:true,dots:true,hl:true,mc:true,snd:true,open:'std',mm:false,km:'♛',bw:'100',pz:'90'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('sp_s2')||'{}'))}catch(e){}
 if(!/^(classic|green|blue|gray|walnut|purple|sand|ocean|rose|olive|photo|edeon)$/.test(S.th))S.th='edeon';
 const TG=window.Telegram&&Telegram.WebApp;
@@ -24,7 +24,7 @@ if(TG){try{
  if(window.spTgColors)window.spTgColors();else{TG.setHeaderColor&&TG.setHeaderColor('bg_color');TG.setBackgroundColor&&TG.setBackgroundColor('bg_color')}}catch(e){}}
 const hap=t=>{try{TG&&TG.HapticFeedback&&TG.HapticFeedback.impactOccurred(t)}catch(e){}};
 const sv=()=>{try{localStorage.setItem('sp_s2',JSON.stringify(S))}catch(e){}};
-if(!S.v2){S.ps='img';S.pz='90';S.v2=1;sv()}if(!S.v3){S.th='edeon';S.v3=1;sv()}
+if(!S.v2){S.ps='img';S.pz='90';S.v2=1;sv()}if(!S.v3){S.th='edeon';S.v3=1;sv()}if(!(+S.pz>=90)){S.pz='90';sv()}/* tosh kattaligi hamma telefonda bir xil: eski kichik qiymat (60-85) tuzatiladi */
 let ST={w:0,l:0,d:0};try{Object.assign(ST,JSON.parse(localStorage.getItem('sp_st')||'{}'))}catch(e){}
 const svs=()=>{try{localStorage.setItem('sp_st',JSON.stringify(ST))}catch(e){}};
 /* ---------- rules: Russian draughts ---------- */

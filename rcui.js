@@ -285,6 +285,7 @@
         });
       }).catch(function () { note("Toshlar yuklanmadi"); });
     }
+    var SIZES = [[75, "Kichik"], [90, "O‘rta"], [100, "Katta"]];
     function rcmBuild() {
         var box = ctx.box();
         var T = [
@@ -301,6 +302,9 @@
           h += '<label style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.1)">' +
             '<span>' + t[1] + (t[2] ? '<small style="display:block;opacity:.6;font-size:12px;margin-top:2px">' + t[2] + '</small>' : '') + '</span>' +
             '<input type="checkbox" data-k="' + t[0] + '"' + (rcm[t[0]] ? " checked" : "") + ' style="width:22px;height:22px"></label>';
+          // tosh kattaligi: tugmalar (surgich emas — sahifani surayotganda bilmasdan o'zgarib ketmasin)
+          if (t[0] === "flat" && ctx.multi) h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)"><span style="white-space:nowrap">Tosh o‘lchami</span><span style="display:flex;gap:6px">' +
+            SIZES.map(function (z) { var on = z[0] === sizeOf(rcm); return '<button type="button" data-sz="' + z[0] + '" style="border:0;border-radius:9px;padding:8px 9px;font:600 13px Roboto,system-ui,sans-serif;color:#fff;background:' + (on ? "#4c8dff" : "rgba(255,255,255,.14)") + '">' + z[1] + '</button>'; }).join("") + '</span></div>';
         });
         h += '<div style="margin:16px 0 8px">🎨 Doska rangi</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">';
         RCM_BOARDS.forEach(function (b, i) {
@@ -330,6 +334,7 @@
             ctx.save(); ctx.apply(); rcmBuild();
           };
         });
+        Array.prototype.forEach.call(box.querySelectorAll("[data-sz]"), function (el) { el.onclick = function () { rcm.size = +el.getAttribute("data-sz"); ctx.save(); ctx.apply(); rcmBuild(); }; });
         Array.prototype.forEach.call(box.querySelectorAll("[data-b]"), function (el) {
           el.onclick = function () {
             var i = +el.getAttribute("data-b"), b = RCM_BOARDS[i];
@@ -355,5 +360,6 @@
       }
     return { bg: rcBgApply, build: rcmBuild };
   }
-  window.SPRcUI = { ICO: RC_ICO, CSS: CSS, CATS: CATS, BOARDS: RCM_BOARDS, gul: gul, BGS: RC_BGS, result: result, menu: menu };
+  function sizeOf(r) { var v = Number(r && r.size); return v === 75 || v === 100 ? v : 90; }   // tosh kattaligi, katakning foizi
+  window.SPRcUI = { sizeOf: sizeOf, ICO: RC_ICO, CSS: CSS, CATS: CATS, BOARDS: RCM_BOARDS, gul: gul, BGS: RC_BGS, result: result, menu: menu };
 })();
