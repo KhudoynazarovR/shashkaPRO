@@ -322,12 +322,14 @@
         "<div style='font-size:13px;font-weight:700;opacity:.8;margin-bottom:6px'>" + (d.all ? "O‘chirilgan odamlar" : "Yoqilgan odamlar") + " · " + L.length + "</div>";
       h += L.length ? L.map(function (x) { return "<div style='display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #26305a'><span style='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>" + esc(x.name) + " <small style='opacity:.5'>" + esc(x.id) + "</small></span><button data-u='" + esc(x.id) + "' style='border:0;border-radius:10px;padding:7px 10px;font-size:13px;color:#fff;background:#3a3f6b'>" + (d.all ? "Yoqish" : "O‘chirish") + "</button></div>"; }).join("")
         : "<div style='font-size:13px;opacity:.6;padding:6px 2px'>Hech kim yo‘q</div>";
+      h += "<div style='border-top:1px solid #26305a;margin-top:14px;padding-top:14px'><b style='font-size:17px'>Baho ustuni</b><div style='font-size:13px;opacity:.75;margin:4px 0 10px'>Jonli o‘yinlarda doska yonida kim ustun turgani ko‘rinadi. Faqat tomoshabinlarga, o‘ynayotganlarga ko‘rinmaydi.</div><div style='font-size:14px;margin-bottom:8px'>Hozir: <b style='color:" + (d.bar ? "#7ee08a" : "#ff8a8a") + "'>" + (d.bar ? "hammaga yoqilgan" : "hammadan o‘chirilgan") + "</b></div><div style='display:flex;gap:8px'>" + btn("bar1", "Hammaga yoqish", "#2e7d32", d.bar) + btn("bar0", "Hammadan o‘chirish", "#a3263a", !d.bar) + "</div></div>";
       h += "<div style='font-size:12px;opacity:.6;margin-top:12px'>Bitta odamga: o‘yinchi kartasini oching (reyting yoki zaldan) → 🛡 Admin → 🐉 Dragon kuzatuvi.</div>";
       bx.innerHTML = h;
       bx.querySelector("[data-x]").onclick = function () { ov.remove(); };
       [].forEach.call(bx.querySelectorAll("[data-k]"), function (b) {
         b.onclick = function () {
-          var k = b.getAttribute("data-k"); if ((k === "all") === !!d.all && !L.length) return;
+          var k = b.getAttribute("data-k"); if (k.indexOf("bar") === 0) { if ((k === "bar1") === !!d.bar) return; b.disabled = true; post({ act: "bar", on: k === "bar1" }).then(draw).catch(function () { draw(null); }); return; }
+          if ((k === "all") === !!d.all && !L.length) return;
           if (!confirm(k === "all" ? "Dragon kuzatuvi HAMMAGA yoqilsinmi?" : "Dragon kuzatuvi HAMMADAN o‘chirilsinmi? (adminlardan tashqari)")) return;
           b.disabled = true; post({ act: k }).then(draw).catch(function () { draw(null); });
         };
