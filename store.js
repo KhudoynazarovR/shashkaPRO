@@ -183,7 +183,7 @@ async function tgBackup(chatId) {
   const to = chatId ? [String(chatId)] : ADMINS;
   if (!to.length || !process.env.BOT_TOKEN) return false;
   const zlib = require('zlib');
-  const gz = await require('util').promisify(zlib.gzip)(Buffer.from(await dbSerialize.run('snapshot', db)));
+  const gz = await require('util').promisify(zlib.gzip)(Buffer.from(await dbSerialize.run('snapshot', db, {co:1})));
   const day = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
   let ok = false;
   for (const id of to) {
@@ -231,7 +231,7 @@ function writeFileBackground() {
   const generation = ++fileGeneration, tmp = FILE + '.bg.tmp';
   backgroundWrite = (async () => {
     try {
-      const snapshot = await dbSerialize.run('snapshot', db);
+      const snapshot = await dbSerialize.run('snapshot', db, {co:1});
       await fs.promises.mkdir(path.dirname(FILE), { recursive: true });
       await fs.promises.writeFile(tmp, snapshot);
       // A synchronous restore/shutdown snapshot always wins over an older background save.

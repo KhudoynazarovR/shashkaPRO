@@ -24,11 +24,16 @@ test('o‘zgargan qismni saqlash natijasi to‘liq saqlash bilan har safar bir x
  }
  assert.ok(wrote>60);
 });
-test('hech narsa o‘zgarmasa hech qaysi qism yuborilmaydi; nusxa olingandan keyingi o‘zgarish shu saqlashga tushmaydi',async()=>{
- D.resetInc();const db=mk(),o={ub:16,hashes:[],blobs:[]},a=eski(db,o),p=D.runInc(db,o);db.users['1002'].elo=1;db.n=5;
- const r=await p;teng(r,a,'nusxa');const o2={ub:16,hashes:r.rows.map(x=>[x[0],x[2]]),blobs:r.blobs.map(x=>x[0])};
- const r2=await D.runInc(db,o2);assert.equal(D.incLast().sent,2);teng(r2,eski(db,o2),'ikkinchi');
- const o3={...o2,hashes:[...new Map([...o2.hashes,...r2.rows.map(x=>[x[0],x[2]])])]};assert.equal((await D.runInc(db,o3)).rows.length,0);assert.equal(D.incLast().sent,0);
+test('hech narsa o‘zgarmasa hech qaysi qism yuborilmaydi; saqlash paytidagi o‘zgarish yo‘qolmaydi',async()=>{
+ D.resetInc();const db=mk(),o={ub:16,hashes:[],blobs:[]},H=new Map(),B=new Set(),K=new Map(),ol=r=>{for(const [k,v,h] of r.rows){H.set(k,h);K.set(k,v);}for(const b of r.blobs)B.add(b[0]);},opt=()=>({ub:16,hashes:[...H],blobs:[...B]});
+ const p=D.runInc(db,o);db.users['1002'].elo=1;db.n=5;ol(await p);
+ ol(await D.runInc(db,opt()));const t=eski(db,{ub:16,hashes:[],blobs:[...B]});for(const [k,v] of t.rows)assert.equal(K.get(k),v,k);   // ikkinchi saqlashdan keyin baza aynan hozirgi holat
+ assert.equal((await D.runInc(db,opt())).rows.length,0);assert.equal(D.incLast().sent,0);
+});
+test('katta bazada saqlash server oqimini uzoq ushlamaydi; nusxa matni JSON.stringify bilan bir xil',async()=>{
+ D.resetInc();const db={users:{},a:{b:1},t:[1,,2],u0:undefined};for(let i=0;i<9000;i++){const q={};for(let j=0;j<40;j++)q['m'+j]={a:j,b:'x'.repeat(20),c:[1,2,i]};db.users[i]={id:i,name:'o‘y'+i,q};}
+ await D.runInc(db,{ub:16});await D.runInc(db,{ub:16});const L=D.incLast();assert(L.ms>20);assert(L.max<Math.max(40,L.ms/2),'eng uzun bo‘lak '+L.max+' / '+L.ms);
+ const parts=await D.coParts(db,D.pacer());assert.equal(parts.map(x=>typeof x==='string'?x:JSON.stringify(x.s)).join(''),JSON.stringify(db));assert.equal((await D.coParts({users:{},x:1},D.pacer())).join(''),'{"users":{},"x":1}');
 });
 test('uzun to‘xtash sababi yoziladi, taymerlar odatdagidek ishlaydi',async()=>{
  const st=setTimeout,si=setInterval,Q=require('../qotish.js');Q.install();
