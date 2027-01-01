@@ -1,0 +1,68 @@
+name: Dragon 3 — yig'ish va imtihon
+on:
+  push:
+    branches: [dragon-yangi]
+    paths: ['engine/dragon3/manba/**', '.github/workflows/dragon3.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dragon3
+  cancel-in-progress: true
+jobs:
+  yig:   # kutubxonasiz bitta fayl: AVX2 bor har qanday Linux serverda ishlaydi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: |
+          set -e
+          rustup toolchain install 1.100 --profile minimal && rustup default 1.100 && rustup target add x86_64-unknown-linux-musl
+          cd engine/dragon3/manba; RUSTFLAGS="-C target-cpu=x86-64-v3 -C target-feature=+crt-static" cargo build --release --target x86_64-unknown-linux-musl 2>&1 | tail -1
+          cp target/x86_64-unknown-linux-musl/release/shashki ../dragon3; strip ../dragon3; file ../dragon3; ls -l ../dragon3
+          for i in 1 2 3; do ../dragon3 bench 16 --network ../champion.bin --hash 64 | tail -1; done
+      - uses: actions/upload-artifact@v4
+        with: { name: dragon3, path: engine/dragon3/dragon3 }
+      - run: |
+          mkdir x; cp engine/dragon3/dragon3 x/; cd x; git init -q; git add -A; git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "Dragon 3: tayyor fayl"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:dragon3-bin
+  oyna:
+    needs: yig
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: dragon3, path: engine/dragon3 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --ignore-scripts --package-lock=false --no-audit --no-fund
+      - run: |
+          set -e; chmod +x engine/dragon3/dragon3; gcc -O3 -march=native -w -pthread -o engine/dragon2.bin engine/dragon2.c -lm; node engine/mktb5.js
+          (cd engine; ./dragon3/dragon3 tables build --pieces 5 --out dragon3/db | tail -1; gcc -O3 -march=native -w -o tb6gen.bin tb6.c -lm; timeout 15m ./tb6gen.bin tb5.wld tb6.wld || rm -f tb6.wld)
+          S=$([ ${{ matrix.k }} = 3 ] && echo 0.1 || echo 0.65); mkdir -p n
+          for p in 0 1 2 3; do node tools/dragon-train/uch.js engine/dragon3/dragon3 engine/dragon2.bin $(( ${{ matrix.k }} * 4 + p )) 16 45 $S n/$S-${{ matrix.k }}-$p.jsonl | tail -1 & done; wait
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'n${{ matrix.k }}', path: n }
+  yigish:
+    needs: oyna
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: q, pattern: 'n*', merge-multiple: true }
+      - run: |
+          cd q; node -e "const fs=require('fs'),T={};for(const f of fs.readdirSync('.')){const k=f.split('-')[0];for(const l of fs.readFileSync(f,'utf8').split('\n').filter(Boolean)){const r=JSON.parse(l).r;(T[k]=T[k]||[0,0,0])[r>0?0:r<0?2:1]++}}
+          const e=x=>-400*Math.log10(1/x-1);fs.writeFileSync('natija.txt',Object.keys(T).map(k=>{const [w,d,l]=T[k],n=w+d+l,p=(w+d/2)/n,s=Math.sqrt((w*(1-p)**2+d*(.5-p)**2+l*p*p)/n/n);return k+' s: +'+w+' ='+d+' -'+l+'  Elo '+e(p).toFixed(1)+' ±'+((e(p+1.96*s)-e(p-1.96*s))/2).toFixed(1)}).join('\n')+'\n')"
+          cat natija.txt; git init -q; git add -A; git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "Dragon 3 imtihoni"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:dragon3-natija

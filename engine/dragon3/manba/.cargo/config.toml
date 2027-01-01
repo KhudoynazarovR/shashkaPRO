@@ -1,0 +1,5 @@
+# The engine is compiled for the machine it runs on: BMI2 (pext) and AVX2 are
+# what the move generator and the evaluation are written for. Every intrinsic
+# has a portable fallback, so removing this line only costs speed.
+[target.'cfg(any(target_arch = "x86_64", target_arch = "aarch64"))']
+rustflags = ["-C", "target-cpu=native"]

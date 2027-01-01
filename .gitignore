@@ -42,3 +42,6 @@ clubs-data.json
 engine/tb5.wld*
 engine/tb6.wld*
 engine/*.part
+
+engine/dragon3/db/
+engine/dragon3/db.part/

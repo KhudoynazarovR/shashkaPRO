@@ -18,7 +18,7 @@ const MIYA = { n: 0, err: 0 };
 function miyaBin() {
   if (process.env.BOT_MIYA === "0" || Date.now() < dOff) return null;
   const m = require.cache[path.join(__dirname, "dragonai.js")];   // server yonganda o'zi yuklaydi (server.js)
-  try { return m ? m.exports.bin() : null; } catch (e) { return null; }
+  try { return m ? (m.exports.botBin || m.exports.bin)() : null; } catch (e) { return null; }
 }
 function spawnMiya(bin) {
   dbuf = "";
