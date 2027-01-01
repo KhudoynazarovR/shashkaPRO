@@ -1,0 +1,34 @@
+// «Tahlil» taxtasi: kirganda toza, yashil tugma → raqamli strelkalar, variantlar, davomi, yurishni ko'rish, «Chuqurroq» (telefon o'lchami, haqiqiy Dragon). CHROMIUM_PATH=... node tests/variant.browser.cjs
+const { chromium } = require('playwright'), { spawn } = require('node:child_process'), path = require('node:path'), assert = require('node:assert/strict'), crypto = require('node:crypto'), os = require('node:os'), fs = require('node:fs');
+const PORT = 3977, U = 'http://127.0.0.1:' + PORT + '/', TOK = '1:sinov', OUT = process.env.ARTIFACT_DIR || os.tmpdir(), wait = ms => new Promise(r => setTimeout(r, ms));
+const init = id => { const o = { auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'q', user: JSON.stringify({ id, first_name: 'Ali' }) }, s = Object.keys(o).sort().map(k => k + '=' + o[k]).join('\n'), k = crypto.createHmac('sha256', 'WebAppData').update(TOK).digest(); return new URLSearchParams({ ...o, hash: crypto.createHmac('sha256', k).update(s).digest('hex') }).toString(); };
+(async () => {
+  const D = fs.mkdtempSync(path.join(os.tmpdir(), 'vr-')), srv = spawn('node', ['server.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, PORT, ADMIN_IDS: '777', BOT_TOKEN: TOK, DATABASE_URL: '', REQUIRE_TG: '', DB_FILE: path.join(D, 'p.json'), ARCHIVE_DIR: path.join(D, 'a'), DRAGON_TB6: '0', DRAGON_MASHQ: '0' }, stdio: 'ignore' });
+  for (let i = 0; i < 160; i++) { try { const j = await (await fetch(U + 'health')).json(); if (j.ok && j.dragon === 2) break; } catch (e) {} await wait(500); }
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] }), errors = [];
+  try {
+    for (const w of [360, 393]) {
+      const x = await b.newContext({ viewport: { width: w, height: 780 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' }), p = await x.newPage(); p.on('pageerror', e => errors.push(e.message)); p.setDefaultTimeout(25000);
+      await p.addInitScript(i => { try { localStorage.setItem('spLang', 'uz'); } catch (e) {} window.Telegram = { WebApp: { initData: i, initDataUnsafe: { user: { id: 5, first_name: 'Ali' } }, ready() {}, expand() {}, onEvent() {}, offEvent() {}, setHeaderColor() {}, setBackgroundColor() {}, isVersionAtLeast: () => false, platform: 'android', version: '6.0', BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} }, MainButton: { show() {}, hide() {}, onClick() {}, offClick() {}, setText() {} } } }; }, init(5));
+      await x.route(u => u.hostname !== '127.0.0.1', r => r.abort()); let calls = 0; p.on('request', r => { if (/ai\/tahlil/.test(r.url())) calls++; });
+      await p.goto(U + 'board.js?v=s', { waitUntil: 'commit' }); await p.goto(U, { waitUntil: 'domcontentloaded' });
+      await p.evaluate(() => new Promise(ok => { const s = document.createElement('script'); s.src = '/board.js?v=s'; s.onload = ok; document.head.appendChild(s); })); await p.evaluate(() => window.spBoard()); await wait(900);
+      assert.equal(calls, 0, 'kirganda hisob yo‘q'); assert.equal(await p.locator('#spNA,.vq').count(), 0); await p.screenshot({ path: OUT + '/vr-toza.png' });
+      const arrows = () => p.evaluate(() => [...document.querySelectorAll('#spNA .nA')].map(e => e.dataset.n).sort().join()), lines = () => p.locator('#spBd .vqL').count(), fits = async s => assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.vq,.vq button,.vqL')].filter(q => (q.tagName === 'BUTTON' && q.scrollWidth > q.clientWidth + 1) || q.getBoundingClientRect().right > innerWidth).map(q => q.className + ' ' + q.textContent.slice(0, 20) + ' ' + Math.round(q.getBoundingClientRect().right) + ' ' + q.scrollWidth + '/' + q.clientWidth)), [], 'sig‘madi: ' + s);
+      const t0 = Date.now(); await p.click('#spBd [data-a=eng]'); await p.waitForSelector('#spNA .nA'); console.log(w + ': birinchi strelka', Date.now() - t0, 'ms'); assert.equal(await arrows(), '1'); assert.equal(await lines(), 1); await fits('bir');
+      const d0 = await p.innerText('.vqH span'); await p.click('[data-a="vn:1"]'); await p.click('[data-a="vn:1"]'); await p.waitForFunction(() => document.querySelectorAll('#spNA .nA').length === 3); assert.equal(await arrows(), '1,2,3');
+      for (let i = 0; i < 4; i++) await p.click('[data-a="vn:1"]'); await p.waitForFunction(() => document.querySelectorAll('#spBd .vqL').length === 7); assert.equal(await arrows(), '1,2,3', '4–7 strelkasiz'); await fits('yetti');
+      await p.waitForFunction(() => /tugadi/.test(document.querySelector('.vq').innerText), null, { timeout: 60000 }); const d1 = await p.innerText('.vqH span'); console.log(d0, '→', d1, '|', (await p.innerText('.vqH b')), Date.now() - t0, 'ms'); assert.match(d1, /Chuqurlik \d+ · \d+(,\d)? mln holat/); await p.screenshot({ path: OUT + '/vr-yetti-' + w + '.png' });
+      const ord = await p.evaluate(() => [...document.querySelectorAll('.vqL>b')].map(e => +e.textContent.replace('−', '-').replace(',', '.'))); assert(ord.every((v, i) => !i || ord[i - 1] >= v), 'tartib ' + ord);
+      await p.click('[data-a="vo:0"]'); await p.waitForFunction(() => document.querySelectorAll('.vqL.op u').length >= 24, null, { timeout: 15000 }); console.log('davomi:', await p.locator('.vqL.op u').count(), 'yarim yurish'); await p.screenshot({ path: OUT + '/vr-davomi.png' });
+      const bd = () => p.evaluate(() => [...document.querySelectorAll('#spBdB .sq')].map(e => e.querySelector('.pc') ? e.querySelector('.pc').className.replace(/\s+/g, '') : '-').join()), B0 = await bd(); await p.click('[data-a="vm:0:5"]'); assert.notEqual(await bd(), B0); assert.equal(await p.locator('.vqL u.y').count(), 1); assert.equal(await arrows(), ''); await p.click('#bd2'); assert.equal(await p.locator('.vqL u.y[data-a="vm:0:6"]').count(), 1); await p.screenshot({ path: OUT + '/vr-korish.png' });
+      await p.click('[data-a=vx]'); assert.equal(await bd(), B0, 'partiya o‘zgarmadi'); assert.equal(await p.locator('[data-a=vrx]').count(), 0);
+      await p.click('[data-a="vs:5"] i'); assert.equal(await arrows(), '1,2,3,6'); await p.click('[data-a="vo:0"]');
+      await p.click('[data-a="tog:arrow"]'); assert.equal(await arrows(), ''); await p.click('[data-a="tog:arrow"]');
+      await p.click('[data-a=vd]'); await p.waitForFunction(() => /Chuqurlashmoqda/.test(document.querySelector('.vq').innerText)); const c0 = calls;
+      await p.click('#spBd [data-a=eng]'); await wait(600); const c1 = calls; await wait(1500); assert.equal(calls, c1, 'o‘chirilgach to‘xtaydi'); assert.equal(await p.locator('#spNA,.vq').count(), 0); await p.evaluate(() => localStorage.removeItem('spBdS')); await x.close();
+    }
+    assert.deepEqual(errors, []); console.log('OK');
+  } catch (e) { console.log('XATO', e.stack, errors); process.exitCode = 1; }
+  await b.close(); srv.kill(); process.exit();
+})();

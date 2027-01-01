@@ -9,7 +9,7 @@ X.set({ async pos(j) { calls.push(j); most = Math.max(most, ++now); await new Pr
 const post = (j, uid, hd) => new Promise(ok => A.handle({ method: 'POST', headers: {} }, {}, '/api/ai/tahlil', { verifyInitData: () => hd === 0 ? null : { id: uid || 5 }, send: (r, c, x) => ok({ c, ...x }), readBody: (q, n, f) => f(JSON.stringify(j)) }));
 
 test('baho Dragondan, vaqt chegaralangan, takrori keshdan', async () => {
-  reset(); const r = await post({ board: st, side: 1, time: 60, plies: 8 }); assert.equal(r.c, 200); assert.equal(r.eng, 'Dragon'); assert.equal(r.ev, 0.4); assert.equal(r.depth, 20); assert.equal(calls[0].time, 2);
+  reset(); const r = await post({ board: st, side: 1, time: 60, plies: 8 }); assert.equal(r.c, 200); assert.equal(r.eng, 'Dragon'); assert.equal(r.ev, 0.4); assert.equal(r.depth, 20); assert.equal(calls[0].time, 10);
   await post({ board: st, side: 1, time: 60, plies: 8 }, 6); assert.equal(calls.length, 1);
 });
 test('kirmagan va noto‘g‘ri holat rad etiladi', async () => {
@@ -31,5 +31,11 @@ test('belgilar: yutish imkoni qancha kamayganiga qarab', () => {
   const s = fs.readFileSync(path.join(__dirname, '..', 'board.js'), 'utf8'), wc = /function uw\(e\) \{[^\n]*\}/.exec(s)[0], mk = /return loss >= 0\.38 [^\n]*/.exec(s)[0];
   const mark = new Function('t', 'a', 'b', wc + '; var loss = t * (uw(a) - uw(b)); ' + mk);
   assert.equal(mark(1, 3, 2), ''); assert.equal(mark(1, 0, -0.45), '?!'); assert.equal(mark(1, 0, -0.9), '?'); assert.equal(mark(1, 0, -1.6), '??'); assert.equal(mark(1, 9.9, 0), '??'); assert.equal(mark(-1, 0, 0.9), '?'); assert.equal(mark(-1, 0, -0.9), '');
+});
+test('navbat: qisqa so‘rov uzoq hisobni to‘xtatadi, chala javob keshga tushmaydi', async () => {
+  reset(); let stop = 0; X.set({ async pos(j, cut) { const t = Date.now(); while (Date.now() - t < (j.time > 2 ? 3000 : 10) && !(cut && cut())) await new Promise(r => setTimeout(r, 5)); return { ev: 0.1, best: { from: 42, to: 35, caps: 0 }, depth: 9, lines: [{ ev: 0.1, pv: [{ path: [42, 35], caps: 0 }] }], cut: cut() ? 1 : undefined }; }, async more(j) { return { pv: j.more.map(p => ({ path: p, caps: 0 })), end: 'd' }; } }, { isReady: () => true, anStop: () => { stop++; } });
+  const t = Date.now(), L = post({ board: st, side: 1, time: 6, plies: 8, n: 7 }, 11); await new Promise(r => setTimeout(r, 30)); const S = await post({ board: st, side: -1, time: 0.3, plies: 8 }, 12), l = await L;
+  assert(Date.now() - t < 1000); assert.equal(stop, 1); assert.equal(l.cut, 1); assert.equal(S.cut, undefined); assert.equal(X.C.size, 1);
+  const m = await post({ board: st, side: 1, more: [[42, 35]], plies: 30 }, 11); assert.equal(m.c, 200); assert.equal(m.end, 'd');
 });
 test.after(() => setTimeout(() => process.exit(process.exitCode || 0), 50));

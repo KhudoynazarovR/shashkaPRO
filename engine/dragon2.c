@@ -3,6 +3,8 @@
    Protokol eski dragon.c bilan bir xil: "7 h" maslahat, "8 d" chuqurlik, "9 0" yangi o'yin, "<rang> <soniya>" + 32 katak.
    "6 <n>" — n ta oqimda hisoblash (1..8, sukut 1). "10 <soniya>" (oq) / "11 <soniya>" (qora) + 32 katak — raqib vaqtida o'ylash:
    javob yozilmaydi, xesh to'ladi, keyingi buyruq kelishi bilan to'xtaydi.
+   "12 <k>" — keyingi bitta so'rovga (tahlil taxtasi uchun) javob oxiriga qo'shiladi: ko'rilgan holatlar soni, ildizning baza javobi, davomi oxiridagi baza javobi (2 — noma'lum),
+   davomi uzunligi va k tagacha yurish (dan ga urilganlar; 0..31). Shu so'rov yangi buyruq kelishi bilan to'xtab, topganini aytadi.
    Javob: 7-c 7-r (dan) 7-c 7-r (ga) urish baho chuqurlik urilganlar(bit) */
 #include <stdio.h>
 #include <stdlib.h>
@@ -199,10 +201,10 @@ static TE*TT;static u64 TM;static int GEN;
 #define MAXP 100
 /* har oqimning o'zi: NODES, STOP, HS, KL, HI. Umumiy: xesh. QUIT — yordamchi oqimlarni to'xtatadi, PND — raqib vaqtida o'ylash */
 #define TLS static __thread
-TLS u64 NODES;TLS int STOP,HLP;static double TL;static struct timespec T0;static volatile int QUIT;static int PND=0,NTH=1;
+TLS u64 NODES;TLS int STOP,HLP;static double TL;static struct timespec T0;static volatile int QUIT;static int PND=0,XPV=0,NTH=1;
 static int kel(void){struct pollfd f={0,POLLIN,0};return poll(&f,1,0)>0;}
 static u64 NLIM=0;static double el(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec-T0.tv_sec+(t.tv_nsec-T0.tv_nsec)*1e-9;}
-static inline int tick(void){if(!(++NODES&1023)){if(HLP){if(QUIT)STOP=1;}else if((NLIM?NODES>=NLIM:el()>TL)||(PND&&kel()))STOP=1;}return STOP;}
+static inline int tick(void){if(!(++NODES&1023)){if(HLP){if(QUIT)STOP=1;}else if((NLIM?NODES>=NLIM:el()>TL)||((PND||XPV)&&kel()))STOP=1;}return STOP;}
 TLS u64 HS[MAXP+8];TLS u16 KL[MAXP+8][2];TLS int HI[2][32][32];
 static inline u16 chk(const TE*e){return e->mv^(u16)(e->v*31)^(u16)(e->d<<8|e->f);}   /* boshqa oqim yarim yozgan katak ishlatilmaydi */
 static u16 HF,HT;static int HON;
@@ -331,6 +333,13 @@ static Mv think1(Pos*p,double secs,int maxd,int*ev,int*dp){
   }
   *ev=v;return best;
 }
+/* davomi: eng yaxshi yurish, keyin xeshdagi yurishlar (faqat aniq yoki pastki chegara), majburiy yurishlar; bazaga yetsa to'xtaydi. *res — yuradigan tomonga qarab emas, oqqa qarab: 1/0/-1, 2 noma'lum */
+static int tbw(const Pos*p){if(!TB||!p->w||!p->b||PC(p->w|p->b)>TBMAX)return 2;int t=tbprobe(p);return t>1?2:t*p->s;}
+static int pvwalk(const Pos*r,Mv m,Mv*o,int k,int*res){Pos p=*r,q;int n=0;u64 H[70];*res=2;if(k>60)k=60;
+  for(;;){H[n]=p.h;o[n++]=m;domove(&p,&m,&q);p=q;if((*res=tbw(&p))!=2||n>=k)break;for(int i=0;i<n;i++)if(H[i]==p.h)return n;
+    Mv g[128];int c=gen(&p,g),f=-1;if(!c){*res=-p.s;break;}if(c==1)f=0;else{TE*e=&TT[(p.h&TM)*4];u32 ky=p.h>>32;for(int i=0;i<4&&f<0;i++)if(e[i].k==ky&&(e[i].f&3)&&(e[i].f&3)!=2&&e[i].pad==chk(&e[i]))for(int j=0;j<c;j++)if(mid(&g[j])==e[i].mv){f=j;break;}}
+    if(f<0)break;m=g[f];}
+  return n;}
 /* ---------- */
 static Pos fromarr(const int*B,int side){Pos p;memset(&p,0,sizeof p);p.s=side;for(int i=0;i<32;i++){if(B[i]==1||B[i]==2)p.w|=1u<<i;if(B[i]==3||B[i]==4)p.b|=1u<<i;if(B[i]==2||B[i]==4)p.k|=1u<<i;}p.h=hashp(&p);return p;}
 static u64 perft(const Pos*p,int d){Mv m[128];int n=gen(p,m);if(d<=1)return n;u64 s=0;Pos q;for(int i=0;i<n;i++){domove(p,&m[i],&q);if(q.h!=hashp(&q)){fprintf(stderr,"xesh xato\n");exit(1);}s+=perft(&q,d-1);}return s;}
@@ -351,10 +360,13 @@ int main(int argc,char**argv){
     if(c==9){memset(TT,0,(TM+1)*4*sizeof(TE));memset(HI,0,sizeof HI);continue;}
     if(c==6){NTH=t<1?1:t>8?8:(int)t;continue;}
     if(c==10||c==11){int B[32];readwire(B);Pos p=fromarr(B,c==10?1:-1);int ev,d,z;while((z=getchar())!='\n'&&z!=EOF);PND=1;think(&p,t,60,&ev,&d);PND=0;continue;}
-    int B[32];readwire(B);Pos p=fromarr(B,c==1?1:-1);int ev,d=1;Mv m;if(!root6(&p,&m,&ev))m=think(&p,t,md,&ev,&d);
+    if(c==12){XPV=t<0?0:t>60?60:(int)t;continue;}
+    int B[32];readwire(B);Pos p=fromarr(B,c==1?1:-1);int ev,d=1,z;Mv m;if(XPV)while((z=getchar())!='\n'&&z!=EOF);NODES=0;if(!root6(&p,&m,&ev))m=think(&p,t,md,&ev,&d);
     int fr=m.from>>2,fc=(m.from&3)*2+(fr&1),tr=m.to>>2,tc=(m.to&3)*2+(tr&1);
     int out=ev>WIN-500?1000000-(WIN-ev):ev<-WIN+500?-1000000+(WIN+ev):ev*2;
-    printf("%d %d %d %d %d %d %d %u\n",7-fc,7-fr,7-tc,7-tr,m.n,p.s>0?out:-out,d,m.cap);
+    printf("%d %d %d %d %d %d %d %u",7-fc,7-fr,7-tc,7-tr,m.n,p.s>0?out:-out,d,m.cap);
+    if(XPV){Mv g[128],o[64];int r=2,n=gen(&p,g)?pvwalk(&p,m,o,XPV,&r):0;printf(" %llu %d %d %d",(unsigned long long)NODES,tbw(&p),r,n);for(int i=0;i<n;i++)printf(" %d %d %u",o[i].from,o[i].to,o[i].cap);XPV=0;}
+    putchar('\n');
     fprintf(stderr,"d%d n%llu v%d %.2fs\n",d,(unsigned long long)NODES,ev,el());HON=0;
   }
   return 0;

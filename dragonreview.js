@@ -18,14 +18,63 @@ async function mv(b, s, secs, cancel) {
 const evW = (r, s) => { if (!r || typeof r.ev !== 'number') return null; const v = (r.tb ? s : 1) * r.ev / 200; return Math.abs(v) >= 9.9 ? Math.sign(v) * 9.9 : Math.round(v * 100) / 100; };
 const same = (m, r) => m.from === r.from && m.path[m.path.length - 1] === r.to && m.caps.length === (r.jumps || 0) && (!r.path || m.path.join() === r.path.join());
 const okB = b => Array.isArray(b) && b.length === 64 && b.every(v => Number.isInteger(v) && v >= -2 && v <= 2);
-async function line(b, s, m, plies) { const o = []; for (let i = 0; i < plies && m; i++) { o.push({ path: [m.from, ...m.path], caps: m.caps.length }); b = m.board; s = -s; const L = R.moves(b, s); if (!L.length || i + 1 >= plies) break; const r = L.length === 1 ? null : await mv(b, s, 0.05); m = r ? L.find(x => same(x, r)) : L[0]; } return o; }
-async function pos(j) {
+// ---- tahlil taxtasi: bitta pozitsiya, 7 tagacha variant, uzun davom (tahlil.js orqali). Alohida dvigatel jarayonida (dragonai.js anMove)
+async function an(b, s, secs, plies) {
+  const M = E().anMove; if (!M) return mv(b, s, secs);
+  for (let k = 0; k < 20; k++) {
+    const r = await new Promise(q => M({ board: b, side: s, time: secs, book: false, room: 'tahlil', anPlies: plies || 8 }, q));
+    if (r && !r.error) return r; if (r && !/busy|notready/.test(String(r.error))) return null; await wait(200);
+  }
+  return null;
+}
+const n32 = i => (7 - (i >> 3)) * 4 + ((i & 7) >> 1), bits = m => m.caps.reduce((x, c) => (x | 1 << n32(c)) >>> 0, 0), idk = (b, s) => b.join('') + s, cnt = b => b.reduce((a, v) => a + (v ? 1 : 0), 0);
+// Dragon xotirasi: saboqlar, sinalgan yo'llar, litayushi kitobi, usta botlar yo'li — hamma raqibga umumiylari
+function mem(b, s) { if (engine && !engine.anMove) return null; try { const P = require('./dragonpath'); return P.dars(b, s) || P.general(b, s); } catch (e) { return null; } }
+const endOf = v => v === 0 ? 'd' : v > 0 ? 'w' : 'b';
+function walk(b, s) { return { b, s, pv: [], end: null, seen: new Set([idk(b, s)]) }; }
+function push(w, m) {
+  const k = mem(w.b, w.s), o = { path: [m.from, ...m.path], caps: m.caps.length }; if (k && key(k) === key(m)) o.bk = 1; w.pv.push(o); w.b = m.board; w.s = -w.s;
+  if (!R.moves(w.b, w.s).length) w.end = endOf(-w.s); else if (w.seen.has(idk(w.b, w.s))) w.end = 'r'; else w.seen.add(idk(w.b, w.s));
+}
+function feed(w, r, max) {   // dvigatel davomini qo'shish
+  for (const [f, t, c] of r.pv || []) { if (w.end || w.pv.length >= max) return; const m = R.moves(w.b, w.s).find(x => n32(x.from) === f && n32(x.path[x.path.length - 1]) === t && bits(x) === c); if (!m) return; push(w, m); }
+  if (!w.end && r.end !== 2 && r.end != null && r.pv && r.pv.length) w.end = endOf(r.end);
+}
+const tbOf = (r, s) => r.rt != null && r.rt !== 2 ? r.rt : r.tb ? (r.tb === 'draw' ? 0 : r.tb === 'win' ? s : -s) : null;   // oqqa qarab
+async function grow(w, plies, secs, cut) {   // davomi kerakli uzunlikkacha: majburiy yurish → xotira → qisqa qidiruv
+  while (!w.end && w.pv.length < plies && !(cut && cut())) {
+    const L = R.moves(w.b, w.s); if (L.length === 1 && cnt(w.b) > 5) { push(w, L[0]); continue; }
+    const k = mem(w.b, w.s), km = k && L.find(x => key(x) === key(k)); if (km) { push(w, km); continue; }
+    const r = await an(w.b, w.s, secs, 8); if (!r) return; const t = cnt(w.b) <= 5 ? tbOf(r, w.s) : null; if (t != null) { w.end = endOf(t); return; }
+    const n = w.pv.length; if (r.pv) feed(w, r, Math.min(plies, n + 5)); if (w.pv.length === n && !w.end) { const m = L.find(x => same(x, r)); if (!m) return; push(w, m); }
+  }
+}
+const pack = (w, ev, d) => ({ ev, d: d || null, pv: w.pv, end: w.end || undefined });
+async function pos(j, cut) {
   const b = j.board, s = j.side > 0 ? 1 : -1; if (!okB(b)) throw Error('Pozitsiya noto‘g‘ri'); const L = R.moves(b, s); if (!L.length) return { ev: -s * 9.9, over: 1 };
-  const secs = Math.max(0.1, Math.min(10, Number(j.time) || 1)), plies = Math.max(0, Math.min(12, Number.isInteger(j.plies) ? j.plies : 8)), n = Math.max(1, Math.min(3, Number(j.n) || 1));
-  const r = await mv(b, s, secs); if (!r) throw Error('Dvigatel javob bermadi'); const best = L.find(m => same(m, r)) || L[0], ev = evW(r, s), out = { ev, best: { from: best.from, to: best.path[best.path.length - 1], caps: best.caps.length }, depth: r.depth || null };
-  if (plies) { out.lines = [{ ev, pv: await line(b, s, best, plies) }];
-    if (n > 1 && L.length > 1) { const A = []; for (const m of L) if (m !== best) A.push({ m, ev: await after(m, s, 0.1) }); A.sort((x, y) => s * (y.ev - x.ev)); for (const a of A.slice(0, n - 1)) out.lines.push({ ev: a.ev, pv: await line(b, s, a.m, plies) }); } }
-  return out;
+  const secs = Math.max(0.1, Math.min(10, Number(j.time) || 1)), plies = Math.max(0, Math.min(40, Number.isInteger(j.plies) ? j.plies : 8)), n = Math.max(1, Math.min(7, Number(j.n) || 1)), no = () => !!(cut && cut());
+  const r = await an(b, s, secs, 40); if (!r) throw Error('Dvigatel javob bermadi'); const best = L.find(m => same(m, r)) || L[0], ev = evW(r, s); let nodes = r.nodes || 0;
+  const t = tbOf(r, s), out = { ev, best: { from: best.from, to: best.path[best.path.length - 1], caps: best.caps.length }, depth: r.depth || null, tb: t == null ? undefined : endOf(t) };
+  if (plies) {
+    const w = walk(b, s); feed(w, r, 40); if (!w.pv.length) push(w, best); if (w.pv.length < plies) await grow(w, plies, 0.05, no); out.lines = [pack(w, ev, r.depth)];
+    if (n > 1 && L.length > 1) {   // qolgan yurishlar: avval hammasi tez, keyin eng yaxshilari chuqurroq; asosiy yurishdan yaxshi chiqa olmaydi (u chuqurroq tekshirilgan)
+      const lim = v => v == null ? v : s * Math.min(s * v, s * ev), ch = async (m, sec) => { if (!R.moves(m.board, -s).length) return { ev: s * 9.9 }; const q = await an(m.board, -s, sec, 39); if (q) nodes += q.nodes || 0; return { ev: lim(evW(q, -s)), q }; }, A = [];
+      for (const m of L) if (m !== best) { if (no()) { out.cut = 1; break; } A.push({ m, ev: (await ch(m, 0.05)).ev }); }
+      if (!out.cut) {
+        A.sort((x, y) => s * ((y.ev == null ? -99 : y.ev) - (x.ev == null ? -99 : x.ev))); const B = [];
+        for (const a of A.slice(0, n - 1)) { if (no()) { out.cut = 1; break; } const c = await ch(a.m, Math.max(0.1, Math.min(0.8, secs / 4))), q = walk(b, s); push(q, a.m); if (c.q) feed(q, c.q, 40); if (q.pv.length < plies) await grow(q, plies, 0.05, no); B.push(pack(q, c.ev, c.q && c.q.depth ? c.q.depth + 1 : null)); }
+        B.sort((x, y) => s * (y.ev - x.ev)); out.lines.push(...B);
+      }
+    }
+    out.total = L.length;
+  }
+  if (no()) out.cut = 1; out.nodes = nodes || undefined; return out;
+}
+// bitta variantni uzaytirish: j.more — variant yurishlari [[dan, …, ga], …]
+async function more(j, cut) {
+  const b = j.board, s = j.side > 0 ? 1 : -1; if (!okB(b) || !Array.isArray(j.more) || !j.more.length || j.more.length > 40) throw Object.assign(Error('Variant noto‘g‘ri'), { code: 400 });
+  const w = walk(b, s); for (const p of j.more) { const m = Array.isArray(p) && !w.end && R.moves(w.b, w.s).find(x => [x.from, ...x.path].join() === p.join()); if (!m) throw Object.assign(Error('Variant noto‘g‘ri'), { code: 400 }); push(w, m); }
+  await grow(w, Math.max(2, Math.min(40, Number(j.plies) || 30)), 0.15, cut); return { pv: w.pv, end: w.end || undefined, cut: cut && cut() ? 1 : undefined };
 }
 async function after(m, s, secs, cancel) { if (!R.moves(m.board, -s).length) return s * 9.9; return evW(await mv(m.board, -s, secs, cancel), -s); }   // m yurilgandan keyingi baho
 const mat = b => b.reduce((a, v) => a + (Math.abs(v) === 2 ? Math.sign(v) * 3 : v), 0), key = m => m.from + '-' + m.path.join('-');
@@ -69,4 +118,4 @@ function start(j) {
 }
 function view(id) { const J = job; if (!J || J.id !== id) return { gone: 1 }; return J.ready ? { id, ready: 1, ev: J.ev, mk: J.mk, alts: J.alts, next: J.next, lost: J.lost } : { id, done: J.done, total: J.total, error: J.error }; }
 function cancel() { job = null; return {}; }
-module.exports = { pos, start, view, cancel, _t: { T, trace, sacrifice, lost, markOf, evW, setEngine: e => { engine = e; } } };
+module.exports = { pos, more, start, view, cancel, _t: { T, trace, sacrifice, lost, markOf, evW, setEngine: e => { engine = e; } } };
