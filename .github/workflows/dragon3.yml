@@ -1,0 +1,25 @@
+name: Dragon 3 — tezlik
+on:
+  push:
+    branches: [dragon3]
+permissions:
+  contents: write
+concurrency:
+  group: dragon3
+  cancel-in-progress: true
+jobs:
+  tezlik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          rustup toolchain install 1.100 --profile minimal -c llvm-tools && rustup default 1.100
+          lscpu | grep "Model name"; cd dragon3/shashki; mkdir -p nets; H=https://huggingface.co/dromix/shashki/resolve/main
+          curl -fsSL -o nets/champion.bin $H/champion6.1.bin; curl -fsSL -o nets/champion-endings.bin $H/champion6-endings.bin; sha256sum nets/*
+          cargo build --release 2>&1 | tail -1; cp target/release/shashki /tmp/oddiy; /tmp/oddiy help 2>&1 | head -40 || true; /tmp/oddiy bench --help 2>&1 | head -20 || true
+      - run: |
+          mkdir /tmp/t && cp dragon3/shashki/nets/* /tmp/t/ && cd /tmp/t && git init -q && git add -A
+          git -c user.name='ShashkaPRO mashq' -c user.email='mashq@shashkapro.uz' commit -qm "Dragon 3 tarmoqlari (grok-rs/draughts, MIT)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:dragon3-tarmoq
