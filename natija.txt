@@ -1,0 +1,3 @@
+grok-rs: NATIJA {"jami":[0,940,60],"elo":-20.9,"xato":5.1,"xotirasiz":[0,475,25],"e0":{"elo":-17.4,"xato":6.7},"xotira":[0,465,35],"e1":{"elo":-24.4,"xato":7.8},"raqibChuqurlik":28.3,"nosoz":0,"nosozlar":[]}
+hozirgi Dragon t650: +182 =2064 -86  Elo 14.3 ±4.8
+hozirgi Dragon t100: +541 =4009 -244  Elo 21.6 ±3.9
