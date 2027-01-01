@@ -23,9 +23,9 @@ function setUser(uid, on) {
 function setAll(on) { const d = cfg(); d.all = !!on; d.on = {}; d.off = {}; store.save(); }   // hammaga yoqish / hammadan o'chirish — alohida sozlamalar ham tozalanadi
 function view() {
   const d = cfg(), us = store.users(), ids = Object.keys(d.all ? d.off : d.on);
-  return { all: d.all, list: ids.slice(0, 200).map(id => ({ id, name: (us[id] && us[id].name) || id, on: allowed(id) })) };
+  return { all: d.all, bar: require('./dgbar.js').on(), list: ids.slice(0, 200).map(id => ({ id, name: (us[id] && us[id].name) || id, on: allowed(id) })) };
 }
-// HTTP: GET /api/dgw — holat va istisnolar ro'yxati; POST /api/dgw {act:'all'|'none'|'user', uid, on}
+// HTTP: GET /api/dgw — holat va istisnolar ro'yxati; POST /api/dgw {act:'all'|'none'|'user'|'bar', uid, on}
 function handle(req, res, p, h) {
   if (p !== '/api/dgw') return false;
   const tgU = h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
@@ -36,6 +36,7 @@ function handle(req, res, p, h) {
   h.readBody(req, 2000, body => {
     let j = {}; try { j = JSON.parse(body); } catch (e) {}
     if (j.act === 'all' || j.act === 'none') { setAll(j.act === 'all'); return h.send(res, 200, Object.assign({ ok: true }, view())); }
+    if (j.act === 'bar') { require('./dgbar.js').set(!!j.on); return h.send(res, 200, Object.assign({ ok: true }, view())); }   // jonli o'yinlardagi baho ustuni — hammaga
     if (j.act === 'user') {
       const to = String(j.uid || '');
       if (!store.users()[to]) return h.send(res, 404, { error: 'Foydalanuvchi topilmadi' });

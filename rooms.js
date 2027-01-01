@@ -266,14 +266,30 @@ function createRooms({ send, clients, onFinish }) {
   function dgFor(room, cl) {   // shu odamga ko'rsatiladigan holat; null — hech narsa
     if (!cl || !cl.roomUser || !maySee(room, cl)) return null;
     const W = require("./dgwatch.js"), id = String(cl.roomUser.id || ""), adm = require("./mod.js").isAdmin(id) && isSpectator(room, cl);
-    if (!adm && !room.dg) return null;
+    const bar = isSpectator(room, cl) && room._bar && DB.on() ? { auto: 1, key: room._bar.key, ev: room._bar.ev } : null;   // jonli baho ustuni (dgbar.js)
+    if (!adm && !room.dg) return bar;
     const d = dgState(room), cur = d.cur && d.moves === room.moves && room.members.has(d.by) ? d.cur : null;
-    if (adm) return Object.assign({ pub: d.pub, arr: d.arr }, cur);
-    return cur && d.pub && !W.blocked(id) ? Object.assign({ arr: d.arr }, cur) : null;
+    if (adm) return Object.assign({ pub: d.pub, arr: d.arr }, cur || bar);
+    return cur && d.pub && !W.blocked(id) ? Object.assign({ arr: d.arr }, cur) : bar;
   }
   function dgSend(room) {
     for (const id of room.members) { const cl = clients.get(id); if (cl && maySee(room, cl)) send(cl.ws, { type: "roomDg", roomId: room.id, dgv: dgFor(room, cl) }); }
   }
+  // jonli baho ustuni: har yurishdan va tomoshabin kirganda
+  const DB = require("./dgbar.js");
+  function barKick(room) {
+    if (!DB.on() || !room.members.size) return;
+    DB.kick(room, {
+      pos() {
+        if (rooms.get(room.id) !== room || !room.white || !room.black || (room.masterSimul && !room.finished) || ![...room.members].some(id => isSpectator(room, clients.get(id)))) return null;
+        const P = evLine(room), p = P && P[P.length - 1]; if (!p) return null;
+        const b = []; for (const r of p.b) for (const v of r) b.push(v === 1 ? 1 : v === 3 ? 2 : v === 2 ? -1 : v === 4 ? -2 : 0);
+        const s = p.turn === "white" ? 1 : -1; return { key: dgKey(p.b, s), b, s };
+      },
+      put() { dgSend(room); }
+    });
+  }
+  DB.hooks.add(() => { for (const r of rooms.values()) if (r.members.size) { if (!DB.on()) r._bar = null; dgSend(r); barKick(r); } });
   function berserkAllowed(room, color) {
     if (!color || (!room.arena && !room.swissBerserk) || (room.swissBerserk && (!Number.isFinite(room.timeMs) || room.timeMs <= 0 || !require('./swissrules.js').berserkTime(room.tc))) || room.noBerserk || room.finished || !room.white || !room.black || room.berserk[color]) return false;
     if (room.firstMoved && room.firstMoved[color]) return false;
@@ -343,6 +359,7 @@ function createRooms({ send, clients, onFinish }) {
   function pushState(room,exceptId) {
     if(!room.masterTest)try { require('./gcard.js').touch(room); } catch (e) {}
     if (srvBotOn(room)) setImmediate(() => srvBotKick(room));
+    barKick(room);
     for (const id of room.members) {
       if(id===exceptId)continue;
       const cl = clients.get(id);
@@ -829,6 +846,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         drawInfo: dres ? (dres.info || null) : undefined,
         canDraw: DRAW.canOfferDraw(room.dr && room.dr.st)
       });
+      if (!m.keepTurn) barKick(room);
       const endWinner = !m.keepTurn && !room.relay && _vr.ok && rules.winnerOf(_vr.st);   // yurish qolmadi — natijani server o'zi aniqlaydi
       if (endWinner) finish(room, endWinner, "finish");
       else if (dres && dres.draw && !room.relay) {
@@ -997,7 +1015,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       setImmediate(() => {
         if (rooms.get(roomId) === room) {
           if (color) pushState(room, c.id);
-          else pushSpectators(room, c.id);
+          else { pushSpectators(room, c.id); barKick(room); }
         }
         if (previous && rooms.get(previous.id) === previous) {
           if (previousColor) pushState(previous);

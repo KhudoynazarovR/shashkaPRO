@@ -540,7 +540,7 @@
       try {
         function ix(v) { root.classList.toggle("rcIx", v); elBar.classList.toggle("rcIx", v); }
         if (root.classList.contains("rcMasterActive")) { ix(false); if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); } return; }
-        if(rcArenaFlat()){ix(false);root._fitSm=0;root.style.removeProperty("--mdBoardSize");elBoard.style.setProperty("margin-left","0","important");return;}
+        if(rcArenaFlat()){ix(false);root._fitSm=0;if(spDgvOn())root.style.setProperty("--mdBoardSize",Math.floor(Math.min(root.clientWidth,560)-dgW())+"px");else root.style.removeProperty("--mdBoardSize");elBoard.style.setProperty("margin-left",spDgvOn()?dgW()+"px":"0","important");return;}
         function bor() {   // doskaga qolgan balandlik
         var vh = root.clientHeight, used = parseFloat(getComputedStyle(root).paddingTop) || 0;
         ["spSH", "spDG", "rcStatus", "rcDrawInfo", "spPC", "rcTc", "rcTop", "rcBottom", "spMB", "spNE"].concat(root.classList.contains("rcTwo") ? ["spLM", "spNC", "spNB"] : []).forEach(function (id) {
@@ -550,7 +550,7 @@
         var bar = elBar.getClientRects().length ? elBar.offsetHeight : 0;   // fixed elementda offsetParent doim null
         return vh - used - bar - 8;
         }
-        var two = root.classList.contains("rcTwo"), evb = spDgvOn() ? DGW : 0, full = Math.min(root.clientWidth, 560) - evb;
+        var two = root.classList.contains("rcTwo"), evb = spDgvOn() ? dgW() : 0, full = Math.min(root.clientWidth, 560) - evb;
         ix(false); var joy = bor(); if (joy < full && !two) { ix(true); joy = bor(); }   // joy yetmasa kartalar va tugmalar ixchamlashadi (.rcIx, rcui.js), doska katta qoladi
         var size = Math.max(two ? 290 : 220, Math.floor(Math.min(full, joy)));
         if (size >= full && !evb) { if (root._fitSm) { root._fitSm = 0; root.style.removeProperty("--mdBoardSize"); elBoard.style.setProperty("margin-left", "calc(50% - min(50vw, 280px))", "important"); } }
@@ -802,7 +802,7 @@
     }
     function spDgArrows() {   // doskada yashil strelka — navbatdagi tomon uchun Dragonning kuchli yurishi (yurishdan oldin)
       var old = document.getElementById("spDA"); if (old) old.remove();
-      if (spDgvOn() || spNoteOn() || spNoteCur().shapes.length || spNoteView()) return;   // sharh paytida Dragon o'qi aralashmasin
+      if ((spDgvOn() && !spDgvAuto()) || spNoteOn() || spNoteCur().shapes.length || spNoteView()) return;   // sharh paytida Dragon o'qi aralashmasin
       var d = st.dg; if (st.color !== "spectator" || !spDgOn() || !spDgFresh(d) || !d.best || !d.best.path || !d.best.path.length) return;
       spDgArrow("spDA", d.best, "#3fb950");
     }
@@ -825,7 +825,12 @@
     }
     // 🐉 sharhlash oynasidagi baho: chap chetdagi ustun, siyohrang strelka va oxirgi yurish belgisi (admin so'raydi, server hammaga tarqatadi)
     var DGW = 24;
-    function spDgvOn() { return spNoteOn() || !!(st.dgv && st.dgv.key && !spNoteAdm() && spNoteVis() && !root.classList.contains("rcMasterActive") && !rcArenaFlat()); }
+    function dgW() { return spDgvAuto() ? 32 : DGW; }
+    function spDgvAuto() { return !!(st.dgv && st.dgv.auto && !spNoteOn()); }   // jonli baho ustuni: admin sharhisiz, server o'zi yuboradi (dgbar.js)
+    function spDgvOn() {
+      if (spNoteOn()) return true; if (!st.dgv || !st.dgv.key || root.classList.contains("rcMasterActive")) return false;
+      return st.dgv.auto ? st.color === "spectator" && !!st.joined : !spNoteAdm() && spNoteVis() && !rcArenaFlat();
+    }
     function spDgvKey(b, t) { return b.map(function (r) { return r.join(""); }).join("") + (t === WHITE ? "w" : "b"); }
     function spDgvPrev(v) {   // oxirgi yurishdan oldingi o'rin (ko'p olishli urish — bitta yurish)
       if (v.v) return v.prev || null;
@@ -856,18 +861,21 @@
       var on = spDgvOn(), bar = document.getElementById("spEB"), row = document.getElementById("spNE"), old = document.getElementById("spVA"); if (old) old.remove();
       if (root.classList.contains("rcDgv") !== on) { root.classList.toggle("rcDgv", on); rcFitSoon(); }
       if (!on) { if (bar) bar.remove(); if (row) row.remove(); return; }
-      var adm = spNoteAdm(), d = st.dgv || {}, sw = spSwap(), v = sw ? null : spNoteView(), b = v ? v.b : st.board, fl = flipped();
+      var auto = spDgvAuto(); if (root.classList.contains("rcDgvA") !== auto) { root.classList.toggle("rcDgvA", auto); rcFitSoon(); }
+      if (row && row._auto !== auto) { row.remove(); row = null; }
+      var adm = spNoteOn(), d = st.dgv || {}, sw = spSwap(), v = sw ? null : spNoteView(), b = v ? v.b : st.board, fl = flipped();
       var hit = !!d.key && d.key.slice(0, 64) === b.map(function (r) { return r.join(""); }).join("");
-      if (!bar) { bar = document.createElement("div"); bar.id = "spEB"; bar.innerHTML = "<i></i><u></u>"; }
+      if (!bar) { bar = document.createElement("div"); bar.id = "spEB"; bar.innerHTML = '<i></i><u></u><s class="q"></s><s class="o"></s>'; }
       if (bar.parentNode !== elBoard) { if (getComputedStyle(elBoard).position === "static") elBoard.style.position = "relative"; elBoard.appendChild(bar); }
       if (!row) {
-        row = document.createElement("div"); row.id = "spNE"; row.innerHTML = '<b></b><span aria-live="polite"></span>' + (adm ? '<button type="button" data-d="pub"></button><button type="button" data-d="arr">Strelka</button>' : "");
+        row = document.createElement("div"); row.id = "spNE"; row._auto = auto; row.innerHTML = '<b></b><span aria-live="polite"></span>' + (adm ? '<button type="button" data-d="pub"></button><button type="button" data-d="arr">Strelka</button>' : "");
         row.onclick = function (e) {
           var t = e.target.closest("button"), q = {}, g = st.dgv || {}; if (!t) return;
           var k = t.getAttribute("data-d"); q[k] = !g[k]; st.dgv = Object.assign({}, g, q); send(Object.assign({ type: "roomDgSet", roomId: roomId }, q)); render();
         };
       }
       if (elBoard.nextSibling !== row) elBoard.parentNode.insertBefore(row, elBoard.nextSibling);
+      var bor = auto && !!document.getElementById("spDG") && spDgOn(); if (row.hidden !== bor) { row.hidden = bor; row.style.display = bor ? "none" : ""; rcFitSoon(); }   // baho Dragon kartasida turibdi — ikkinchi qator kerak emas
       if (adm) {
         var pb = row.querySelector("[data-d=pub]"), ab = row.querySelector("[data-d=arr]");
         pb.textContent = d.pub ? "Hammaga" : "Faqat menga"; pb.classList.toggle("on", !!d.pub); pb.setAttribute("aria-pressed", !!d.pub);
@@ -875,10 +883,11 @@
       }
       bar.classList.toggle("evF", fl);
       var num = row.querySelector("b"), tx = row.querySelector("span");
+      if (!hit && auto && num.textContent) return;   // yangi baho kelguncha oldingisi turadi, ustun miltillamaydi
       if (!hit) { num.textContent = "…"; tx.textContent = sw ? "Tahlil doskasi kichikda" : (v ? v.forced : st.forced) ? "Urish tugamagan" : "Hisoblanmoqda"; bar.style.opacity = ".5"; return; }
       var x = typeof d.ev === "number" ? d.ev / 200 : null, big = x != null && Math.abs(x) >= 10, m = d.mv, h = "";
       bar.style.opacity = "";
-      bar.firstChild.style.height = (x == null ? 50 : big ? (x > 0 ? 100 : 0) : Math.round(100 / (1 + Math.exp(-0.75 * x)))) + "%";
+      var pc = x == null ? 50 : big ? (x > 0 ? 100 : 0) : Math.round(100 / (1 + Math.exp(-0.75 * x))); bar.firstChild.style.height = pc + "%"; var tq = bar.querySelector(".q"), to = bar.querySelector(".o"); tq.textContent = 100 - pc + "%"; to.textContent = pc + "%"; tq.style.color = pc > 92 ? "#222" : ""; to.style.color = pc < 8 ? "#fff" : "";
       num.textContent = x == null ? "—" : big ? (x > 0 ? "Oq yutadi" : "Qora yutadi") : (x > 0.05 ? "+" : x < -0.05 ? "−" : "") + Math.abs(x).toFixed(1).replace(".", ",");
       if (m) {
         h = spSq(m.f) + (m.c ? ":" : "-") + spSq(m.t);
@@ -1036,7 +1045,7 @@
       var c = document.createElement("style"); c.id = "spNcss";
       c.textContent = ".rcNoteOn #spNC{display:flex;align-items:center;gap:8px;padding:5px 10px!important;margin:3px 0!important}.rcNoteOn #spNC>div:first-child>span:nth-child(3),.rcNoteOn #spNC [data-n=live]{display:none!important}.rcNoteOn #spNC [data-n=text]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".rcNoteOn #spDG,.rcNoteOn #rcBar,.rcNoteOn #rcEx,.rcNoteOn #rcH2H,#rcBar.rcNoteHide{display:none!important}" +
-        ".rcDgv #spDG{display:none!important}.rcDgv #rcBoard{overflow:visible!important;contain:none!important;clip-path:none!important}#spEB{position:absolute;left:-22px;top:0;width:18px;height:100%;box-sizing:border-box;background:#232328;border:1px solid #7a78b8;border-radius:4px;overflow:hidden;pointer-events:none}#spEB i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f4f4;transition:height .6s ease}#spEB.evF i{bottom:auto;top:0}#spEB u{position:absolute;left:0;right:0;top:50%;border-top:2px solid #7c6cf0}@media(prefers-reduced-motion:reduce){#spEB i{transition:none}}#spVA{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:7}" +
+        ".rcDgv:not(.rcDgvA) #spDG{display:none!important}.rcDgv #rcBoard{overflow:visible!important;contain:none!important;clip-path:none!important}#spEB{position:absolute;left:-22px;top:0;width:18px;height:100%;box-sizing:border-box;background:#232328;border:1px solid #7a78b8;border-radius:4px;overflow:hidden;pointer-events:none}#spEB i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f4f4;transition:height .6s ease}#spEB.evF i{bottom:auto;top:0}#spEB s{display:none}.rcDgvA #spEB{left:-32px;width:32px;border:0;border-radius:0}.rcDgvA #spEB s{display:block;position:absolute;left:0;right:0;text-align:center;text-decoration:none;font:600 11px/16px system-ui,sans-serif;z-index:1}#spEB .q{top:2px;color:#fff}#spEB .o{bottom:2px;color:#222}#spEB.evF .q{top:auto;bottom:2px}#spEB.evF .o{bottom:auto;top:2px}#spEB u{position:absolute;left:0;right:0;top:50%;border-top:2px solid #7c6cf0}@media(prefers-reduced-motion:reduce){#spEB i{transition:none}}#spVA{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:7}" +
         "#spNE{width:100%;box-sizing:border-box;flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:3px 8px;margin:3px 0 0;background:#1a1d4a;color:#dcd9ff;font:500 13px/1.25 system-ui,sans-serif}#spNE b{flex:none;color:#fff;font-size:17px;font-weight:600}#spNE span{flex:1;min-width:0}#spNE em{font-style:normal;white-space:nowrap}#spNE .ok{color:#5fd38a}#spNE .mid{color:#ffc857}#spNE .bad{color:#ff8a80}#spNE button{flex:none;height:32px;border:0!important;border-radius:8px;padding:0 9px;background:#343a80!important;color:#fff!important;-webkit-text-fill-color:#fff;font:600 12.5px system-ui,sans-serif;white-space:nowrap}#spNE button.on{background:#7c6cf0!important}" +
         "#spNB{width:100%;box-sizing:border-box;flex:none;padding:6px 8px;margin:4px 0;background:#1a1d4a;font:600 13px system-ui,sans-serif}" +
         "#spNB .rw{display:flex;gap:5px;margin-top:5px;align-items:center}#spNB .rw:first-child{margin-top:0}#spNB .rb{overflow-x:auto}" +
@@ -1946,7 +1955,7 @@
         "@media(prefers-reduced-motion:reduce){.cell.pre{animation:none}}" + "body.rcPlaying #rcZal{display:none!important}"; document.head.appendChild(pcs); }
       if (st.pre && st.finished) st.pre = null;
       runQueuedPre(); runMultiPre();
-      try { var _br = elBoard.getBoundingClientRect(), _want = (document.documentElement.clientWidth - _br.width + (spDgvOn() ? DGW : 0)) / 2, _ml = parseFloat(getComputedStyle(elBoard).marginLeft) || 0; if (Math.abs(_br.left - _want) > 0.5) elBoard.style.setProperty("margin-left", (_ml + _want - _br.left) + "px", "important"); } catch (e) {}
+      try { var _br = elBoard.getBoundingClientRect(), _want = (document.documentElement.clientWidth - _br.width + (spDgvOn() ? dgW() : 0)) / 2, _ml = parseFloat(getComputedStyle(elBoard).marginLeft) || 0; if (Math.abs(_br.left - _want) > 0.5) elBoard.style.setProperty("margin-left", (_ml + _want - _br.left) + "px", "important"); } catch (e) {}
       if (!st.finished && !st.vsBot && st.joined && bothIn() && (st.moves || []).length < 2) { var _fk = st.moves.length + ":" + st.turn; if (st._fmK !== _fk) { st._fmK = _fk; st._fmAt = Date.now(); } } else { st._fmK = null; st._fmAt = 0; }
       if (!st._fmIv) st._fmIv = setInterval(function () {
         var el = document.getElementById("rcFM");
