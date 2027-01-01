@@ -44,6 +44,7 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
         match word.as_str() {
             "--network" => options.network = Some(Arc::new(Network::load(value)?)),
             "--tables" => options.tables = Some(Arc::new(Tables::open(value)?)),
+            "--lazy" => assert!(options.params.set("lazy", number(value)? as i32)),
             "--threads" => options.threads = number(value)?,
             "--hash" => options.hash_kb = number(value)? << 10,
             _ => return Err(USAGE.into()),

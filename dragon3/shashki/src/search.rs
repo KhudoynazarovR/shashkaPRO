@@ -677,6 +677,11 @@ impl<'a, E: Evaluator> Searcher<'a, E> {
         };
         // The stages of an endgame principle are cliffs to the estimate: no pruning by it.
         let careful = self.stubborn || self.memory.eval.careful::<S>(b);
+        if !PV && shallow && !careful && !capturing && excluded == NO_MOVE && !is_decisive(beta) && !has_capture::<S::Opp>(b) {
+            if let Some(score) = self.clear_cut::<S>(b, -INFINITE, beta + rfp_margin * depth) {
+                return score;
+            }
+        }
         if !careful && !capturing && !PV && (shallow || depth >= probcut_depth) {
             estimate = self.evaluate::<S>(b, ply);
             if self.learning {
@@ -945,9 +950,29 @@ impl<'a, E: Evaluator> Searcher<'a, E> {
         } else if self.learning {
             self.recall::<S>(b, clock, ply, alpha, beta)
         } else {
+            if let Some(score) = self.clear_cut::<S>(b, alpha, beta) {
+                return score;
+            }
             let score = self.evaluate::<S>(b, ply);
             self.fade::<S>(b, score, clock)
         }
+    }
+
+    /// Dragon 3: a bound from the cheap evaluation where the window is far from it.
+    #[inline(always)]
+    fn clear_cut<S: Side>(&self, b: &Board, alpha: i32, beta: i32) -> Option<i32> {
+        let margin = self.memory.params.lazy;
+        if margin == 0 || b.kings != 0 || b.piece_count() < 8 {
+            return None;
+        }
+        let rough = Evaluator::evaluate::<S>(&mut crate::eval::hce::Handcrafted, b, 0);
+        if rough - margin >= beta {
+            return Some(rough - margin);
+        }
+        if rough + margin <= alpha {
+            return Some(rough + margin);
+        }
+        None
     }
 
     /// Whether the table has one entry for this board and its mirrors.

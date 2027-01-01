@@ -93,6 +93,9 @@ params! {
     /// check it, see `engine::Second`. 0: none. Where it changes no move, the engine
     /// plays as without it.
     second_look: 0, 0..=100, 5;
+    /// Dragon 3: without kings on the board, where the hand-written evaluation is so far outside
+    /// the window, the network is not asked. 0: always asked.
+    lazy: 0, 0..=1000, 10;
 }
 
 #[cfg(test)]
