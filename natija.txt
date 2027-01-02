@@ -1,0 +1,4 @@
+1024 eskiga qarshi: +66 =978 -42  Elo 7.7 ±6.5
+512 eskiga qarshi: +60 =987 -31  Elo 9.3 ±6.0
+1024 ustozga qarshi: +3 =2935 -92  Elo -10.2 ±2.2
+512 ustozga qarshi: +1 =3189 -102  Elo -10.7 ±2.1

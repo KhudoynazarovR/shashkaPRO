@@ -1,0 +1,36 @@
+m/barg-0.bin.gz: jami 14551690
+m/barg-1.bin.gz: jami 28646899
+m/barg-10.bin.gz: jami 48897233
+m/barg-11.bin.gz: jami 61952733
+m/barg-12.bin.gz: jami 72202355
+m/barg-13.bin.gz: jami 82538130
+m/barg-14.bin.gz: jami 95887756
+m/barg-15.bin.gz: jami 110407148
+m/barg-16.bin.gz: jami 124562962
+m/barg-17.bin.gz: jami 138158305
+m/barg-2.bin.gz: jami 158058119
+m/barg-3.bin.gz: jami 168528966
+m/barg-4.bin.gz: jami 188895368
+m/barg-5.bin.gz: jami 203234922
+m/barg-6.bin.gz: jami 213414493
+m/barg-7.bin.gz: jami 223958050
+m/barg-8.bin.gz: jami 238553461
+m/barg-9.bin.gz: jami 251262393
+boshida (tarmoqsiz) 0.015305, namuna 251262393
+davr 1: o'rgatish 0.007619 tekshiruv 0.006765
+davr 2: o'rgatish 0.006675 tekshiruv 0.006461
+davr 3: o'rgatish 0.006453 tekshiruv 0.006316
+davr 4: o'rgatish 0.006326 tekshiruv 0.006232
+davr 5: o'rgatish 0.006236 tekshiruv 0.006138
+davr 6: o'rgatish 0.006168 tekshiruv 0.006062
+davr 7: o'rgatish 0.006114 tekshiruv 0.006010
+davr 8: o'rgatish 0.006067 tekshiruv 0.005967
+davr 9: o'rgatish 0.006026 tekshiruv 0.005932
+davr 10: o'rgatish 0.005988 tekshiruv 0.005917
+davr 11: o'rgatish 0.005953 tekshiruv 0.005882
+davr 12: o'rgatish 0.005922 tekshiruv 0.005857
+davr 13: o'rgatish 0.005897 tekshiruv 0.005832
+davr 14: o'rgatish 0.005876 tekshiruv 0.005817
+davr 15: o'rgatish 0.005861 tekshiruv 0.005809
+davr 16: o'rgatish 0.005853 tekshiruv 0.005805
+eng katta son 9913 / 32767

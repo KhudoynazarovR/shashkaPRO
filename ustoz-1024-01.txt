@@ -1,0 +1,2 @@
+{"id":"XII-26","me":1,"r":0,"why":"baza"}
+{"id":"XII-26","me":-1,"r":0,"why":"baza"}
