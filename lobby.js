@@ -2499,6 +2499,11 @@ function createLobby({ send, clients, roomsApi }) {
       }
       send(c.ws,{type:'lbTPlayer',tid:String(m.tid),uid:String(m.uid),wins:player.wins||0,draws:player.draws||0,losses:player.losses||0,games});return true;
     }
+    if(m.type==='lbTBoards'){   // Swiss «Jonli»: shu turdagi tugagan o'yinlarning oxirgi holati
+      const rd=Math.floor(Number(m.rd))||0,now=Date.now();if(!t0||t0.type==='arena'||rd<1||t0.hiddenAt&&!economy.isAdmin(uid)||now-(c.lb.boardsAt||0)<400)return true;c.lb.boardsAt=now;
+      require('./swissdoska.js').finals(t0,rd,id=>{const r=roomsApi.get(id);return r&&r.finished?roomsApi.simulView(r):null;}).then(games=>send(c.ws,{type:'lbTBoards',tid:String(t0.id),rd,games})).catch(()=>{});
+      return true;
+    }
     if(m.type==='lbTGame'){
       const player=t0&&t0.players.get(String(m.uid)),ai=m.ai==null?null:Number(m.ai),round=Number(m.round);
       let r=null;
