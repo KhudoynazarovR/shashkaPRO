@@ -96,7 +96,7 @@ test('actual HTML cache separates normal, room, pad, embedded and theme variants
   const base='<html><head><script src="https://telegram.org/js/telegram-web-app.js"></script></head><body></body></html>';
   const fakeFs={existsSync:f=>f===file,readFileSync(f){if(f===file){reads++;return base;}throw Error('missing');}};
   const serve=vm.runInNewContext(section(s,'function serveFile(', 'const server = http.createServer')+'\nserveFile',{
-    fs:fakeFs,path,__dirname:dir,VER:'test',_htmlCache:new Map(),_cr:crypto,BLOCKED:new Set(),BOOT_API:[],Buffer,URL,process:{env:{}},require:()=>({db,swap:h=>h}),fileHash:()=>null,sendSmart:(req,res,h,tag,getBuf)=>({html:getBuf().toString(),tag})
+    fs:fakeFs,path,__dirname:dir,VER:'test',_htmlCache:new Map(),_cr:crypto,BLOCKED:new Set(),BOOT_API:[],Buffer,URL,process:{env:{}},require:()=>({db,swap:h=>h}),fileHash:()=>null,lazyHashes:()=>({}),sendSmart:(req,res,h,tag,getBuf)=>({html:getBuf().toString(),tag})
   });
   const normal=serve({url:'/'},{}), again=serve({url:'/?t=abc'},{});
   assert.equal(normal.tag,again.tag);assert.equal(reads,1);

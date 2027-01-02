@@ -217,6 +217,18 @@ function fileHash(rel) {
   }
   return null;
 }
+// Keyin yuklanadigan skriptlarning mazmun xeshi: yangilanishda faqat o'zgargan fayl qayta yuklanadi (ilgari hammasi qayta kelardi).
+// Ro'yxat — sahifadagi skriptlar ichida "/nom.js" deb tilga olingan, tashqariga ochiq fayllar.
+let _lazyN = null;
+function lazyHashes() {
+  if (!_lazyN) {
+    const seen = new Set(), q = ["index.html", "lobbyclient.js", "homex.js", "navbar.js", "menu.js", "roomclient.js", "rcui.js", "profile.js", "ratings.js", "fonview.js", "videoview.js", "igreels.js"];
+    while (q.length) { const f = q.pop(); if (seen.has(f) || BLOCKED.has(f)) continue; let s; try { s = fs.readFileSync(path.join(__dirname, f), "utf8"); } catch (e) { continue; } seen.add(f); for (const m of s.matchAll(/["'`]\/?([A-Za-z0-9_-]+\.js)(?=[?"'`])/g)) q.push(m[1]); }
+    for (const l of ["ru", "en", "tr", "kk", "ky", "tg", "zh", "ja"]) seen.add("i18n-" + l + ".js");
+    seen.delete("index.html"); _lazyN = [...seen].sort();
+  }
+  const o = {}; for (const f of _lazyN) { const h = fileHash(f); if (h) o[f] = h; } return o;
+}
 function sendSmart(req, res, headers, tag, getBuf) {
   const etag = 'W/"' + tag + '"';
   headers["ETag"] = etag; headers["Vary"] = "Accept-Encoding";
@@ -300,7 +312,7 @@ function serveFile(req, res) {
     }
     // ⚡ keyin yuklanadigan skriptlar (homex.js, dragon.js, tarena.js …) ham telefonda saqlanadi: manziliga &d=<deploy> qo'shiladi,
     // server uni o'zgarmas deb beradi — takroriy ochilishda bu fayllar uchun serverga so'rov ketmaydi. /api/botadmin bir marta so'raladi.
-    if (!html.includes("__spD")) html = html.replace("<head>", '<head><script>(function(){var D=window.__spD="' + VER + '";function fx(u){try{var a=new URL(u,location.href);if(a.origin!==location.origin||!/\\.js$/.test(a.pathname)||a.searchParams.has("h")||a.searchParams.has("d"))return u;a.searchParams.set("d",D);return a.pathname+a.search}catch(e){return u}}try{var P=HTMLScriptElement.prototype,ds=Object.getOwnPropertyDescriptor(P,"src");if(ds&&ds.set)Object.defineProperty(P,"src",{get:ds.get,set:function(v){ds.set.call(this,fx(v))},configurable:true,enumerable:ds.enumerable});var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){if(this.tagName==="SCRIPT"&&String(n).toLowerCase()==="src")v=fx(v);return sa.call(this,n,v)}}catch(e){}try{var F=window.fetch,C={};if(F)window.fetch=function(u,o){if(u==="/api/botadmin"&&!(o&&o.method&&o.method!=="GET")){var p=C[u]||(C[u]=F.call(window,u,o));return p.then(function(r){return r.clone()})}return F.apply(this,arguments)}}catch(e){}})();</script>');
+    if (!html.includes("__spD")) html = html.replace("<head>", '<head><script>(function(){var D=window.__spD="' + VER + '",H=window.__spH=/*spH*/{};function fx(u){try{var a=new URL(u,location.href);if(a.origin!==location.origin||!/\\.js$/.test(a.pathname)||a.searchParams.has("h")||a.searchParams.has("d"))return u;var hh=H[a.pathname.slice(1)];if(hh)a.searchParams.set("h",hh);else a.searchParams.set("d",D);return a.pathname+a.search}catch(e){return u}}try{var P=HTMLScriptElement.prototype,ds=Object.getOwnPropertyDescriptor(P,"src");if(ds&&ds.set)Object.defineProperty(P,"src",{get:ds.get,set:function(v){ds.set.call(this,fx(v))},configurable:true,enumerable:ds.enumerable});var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){if(this.tagName==="SCRIPT"&&String(n).toLowerCase()==="src")v=fx(v);return sa.call(this,n,v)}}catch(e){}try{var F=window.fetch,C={};if(F)window.fetch=function(u,o){if(u==="/api/botadmin"&&!(o&&o.method&&o.method!=="GET")){var p=C[u]||(C[u]=F.call(window,u,o));return p.then(function(r){return r.clone()})}return F.apply(this,arguments)}}catch(e){}})();</script>');
     // ⚡ bosh sahifa ma'lumotlari bitta /api/boot so'rovi bilan, sahifa boshidayoq (Telegram ma'lumoti URL dagi #tgWebAppData dan).
     // Modullar odatdagidek fetch("/api/...") qiladi — birinchi so'rov tayyor javobdan beriladi, keyingilari serverga ketadi.
     if (!html.includes("__spBoot")) html = html.replace("<head>", '<head><script>/*__spBoot*/(function(){try{if(/[?&](emb|pad)=1/.test(location.search))return;var d=new URLSearchParams(location.hash.slice(1)).get("tgWebAppData")||"";if(!d&&!window.TelegramWebviewProxy&&!window.TelegramWebview){try{var a=JSON.parse(localStorage.getItem("spAuth")||"null");if(a&&a.initData&&(a.guest||Date.now()-a.at<23*3600e3))d=a.initData}catch(e){}}if(!d||!window.fetch||!window.Response)return;var L=' + JSON.stringify(BOOT_API) + ';var F=window.fetch,t0=Date.now(),B=null,W=[];function fl(){var w=W;W=[];w.forEach(function(f){f()})}F.call(window,"/api/boot",{headers:{"x-init-data":d}}).then(function(r){return r.ok?r.json():{}}).then(function(j){B=j||{};fl()},function(){B={};fl()});setTimeout(function(){if(!B){B={};fl()}},750);function tk(u){var e=B&&B[u];if(!e)return null;return new Response(JSON.stringify(e.j),{status:e.s||200,headers:{"Content-Type":"application/json"}})}window.fetch=function(u,o){if(typeof u==="string"&&L.indexOf(u)>=0&&!(o&&o.method&&o.method!=="GET")&&Date.now()-t0<2000&&(!(o&&o.signal)||(u==="/api/home"&&o.spBootHome&&!o.signal.aborted))&&new Headers(o&&o.headers||{}).get("x-init-data")===d){var g=arguments;if(B){var r=tk(u);if(r)return Promise.resolve(r)}else return new Promise(function(ok){W.push(function(){var r=tk(u);ok(r||F.apply(window,g))})})}return F.apply(this,arguments)}}catch(e){}})();</script>');
@@ -378,7 +390,7 @@ function serveFile(req, res) {
     // chizilgach, orqa fonda tartib bilan yuklanadi (async=false tartibni saqlaydi).
     // ?pad=1 da bu skriptlar baribir olib tashlangan — u yerga tegmaydi.
     if (!/[?&]pad=1/.test(req.url || "")) {
-      const LAZY = /\/(rcui|roomclient|menu|profile|ratings|weeklyview|sharecard|dailyq|leagueview|tlist|tarena|tform|dragon|daraxt)\.js/;
+      const LAZY = /\/(pairview|videoview|campaign-ui|rcui|roomclient|menu|profile|ratings|weeklyview|sharecard|dailyq|leagueview|tlist|tarena|tform|dragon|daraxt)\.js/;
       const lazy = [];
       html = html.replace(/<script src="(\/[^"]+\.js[^"]*)"[^>]*>\s*<\/script>\s*/g, (m0, src) => {
         if (!LAZY.test(src)) return m0;
@@ -394,6 +406,7 @@ function serveFile(req, res) {
     if (/[?&]emb=1/.test(req.url || "")) html = html.replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<script>try{if(window.parent!==window&&window.parent.Telegram&&window.parent.Telegram.WebApp){window.Telegram=window.parent.Telegram;window.__spEmb=1}}catch(e){}</script>');
     // 📱 telefonda «Desktop versiya»: eng birinchi skript bo'lishi shart (qolganlari yuklanmasidan oldin sahifani almashtiradi)
     if (!html.includes("__spWrap = 1")) { try { const _dp = fs.readFileSync(path.join(__dirname, "deskphone.js"), "utf8"); html = html.replace("<head>", () => "<head><script>" + _dp + "</script>"); } catch (e) {} }
+    html = html.replace("/*spH*/{}", () => JSON.stringify(lazyHashes()));   // oxirida: yuqoridagi html.includes("menu.js") tekshiruvlari adashmasin
     html = require("./tgjs.js").swap(html);   // ⚡ Telegram skripti o'z serverimizdan
     const page = { buf: Buffer.from(html), tag: "h-" + _cr.createHash("md5").update(html).digest("hex"), until: now + 5000 };
     if (_htmlCache.size >= 8 && !_htmlCache.has(cacheKey)) _htmlCache.delete(_htmlCache.keys().next().value);

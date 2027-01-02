@@ -40,6 +40,10 @@ function encoding(ae) {
 }
 function createCompressor(cache, maxEntries = 160, maxBytes = 16 * 1048576) {
   const pending = new Map();
+  // skript va uslublar avval tez siqiladi (4), keyin bo'sh paytda bittadan eng kuchli siqiladi (11): hajmi yana ~18% kamayadi
+  const Z = []; let zt = null;
+  function kuchli() { zt = null; const o = Z.shift(); if (!o) return; zlib.brotliCompress(o.input, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: o.input.length } }, (e, out) => { if (!e && cache.has(o.full) && out.length < cache.get(o.full).length) cache.set(o.full, out); keyin(500); }); }
+  function keyin(ms) { if (!zt && Z.length) { zt = setTimeout(kuchli, ms); if (zt.unref) zt.unref(); } }
   return function compress(key, kind, input) {
     const full = kind + ':' + key;
     if (cache.has(full)) return Promise.resolve(cache.get(full));
@@ -50,7 +54,7 @@ function createCompressor(cache, maxEntries = 160, maxBytes = 16 * 1048576) {
       else zlib.gzip(input, { level: 6 }, done);
     }).then(out => {
       if (out.length <= maxBytes) {
-        cache.set(full, out);
+        cache.set(full, out); if (kind === 'br' && /^(js|css)-/.test(key)) { Z.push({ full, input }); keyin(15000); }
         let bytes = 0;
         for (const value of cache.values()) bytes += value.length;
         while (cache.size > maxEntries || bytes > maxBytes) {

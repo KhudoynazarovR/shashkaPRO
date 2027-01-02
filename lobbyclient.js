@@ -4490,7 +4490,11 @@ it.appendChild(ar);
 })();
 
 /* TARENA — arena turniri lidraughts uslubidagi sahifada (tarena.js) */
-;(function(){var s=document.createElement("script");s.src="/tarena.js?v=jamoa2";document.head.appendChild(s)})();
+/* Turnir va jamoa sahifalari bosh sahifa chizilgach yuklanadi (birinchi kirish yengillashsin); havola orqali kirilsa — darhol */
+;(function(){var L=["tarena.js?v=jamoa2","turko.js?v=1","jamoa.js?v=2","tlist.js?v=jamoa1","tform.js?v=jamoa1"],ok=0,t=0,n=0;
+function go(){if(ok)return;ok=1;clearInterval(t);document.removeEventListener("pointerdown",go,true);L.forEach(function(f){var s=document.createElement("script");s.src="/"+f;s.async=false;document.head.appendChild(s)})}
+if(/[?&#](tgWebAppStartParam|startapp|room)=|start_param/.test(location.href)||document.readyState==="complete")return go();
+document.addEventListener("pointerdown",go,true);t=setInterval(function(){if(window.__spHomeLayoutReady||++n>24)go()},250)})();
 
 ;(function () {
   if (window.__tvAddBots) return; window.__tvAddBots = 1;
@@ -4580,13 +4584,13 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* TURKO — turnir ichidagi fon tanlash va jamoalar tablosi (turko.js) */
-;(function(){var s=document.createElement("script");s.src="/turko.js?v=1";document.head.appendChild(s)})();
+/* yuklanishi yuqorida, tarena.js bilan birga */
 /* JAMOA — klublar, viloyatlar, jamoaviy turnir (jamoa.js) */
-;(function(){var s=document.createElement("script");s.src="/jamoa.js?v=2";document.head.appendChild(s)})();
+/* yuklanishi yuqorida, tarena.js bilan birga */
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
-;(function(){var s=document.createElement("script");s.src="/tlist.js?v=jamoa1";document.head.appendChild(s)})();
+/* yuklanishi yuqorida, tarena.js bilan birga */
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
-;(function(){var s=document.createElement("script");s.src="/tform.js?v=jamoa1";document.head.appendChild(s)})();
+/* yuklanishi yuqorida, tarena.js bilan birga */
 /* HOMEX — bosh sahifa: kunlik masala, reytinglar, o'yinlarim, do'stlar (homex.js) */
 ;(function(){if(document.querySelector('script[src^="/homex.js"]'))return;var s=document.createElement("script");s.src="/homex.js?v=master13";document.head.appendChild(s)})();
 /* DRAGONBOT — «tez kunda» banner va kutayotganlar (dragon.js) */

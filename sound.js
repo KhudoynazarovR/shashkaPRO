@@ -85,7 +85,8 @@
     p.catch(function () { if (RAW[n] === p) RAW[n] = null; });   // keyingi safar qayta urinadi
     return p;
   }
-  setTimeout(function () { if (cfg.on) for (var n in FILES) try { raw(n); } catch (e) {} }, 800);
+  function oldindan() { setTimeout(function () { if (cfg.on) for (var n in FILES) try { raw(n); } catch (e) {} }, 800); }
+  if (document.readyState === "complete" || /[?&]room=/.test(location.search)) oldindan(); else addEventListener("load", oldindan);   // bosh sahifada fayllar skriptlar bilan internetni talashmasin
 
   // yumshoq taxta ovozi (/sounds/move.wav); yuklanmasa eski sintez ovoz ishlaydi
   var moveBuf = null, moveLoading = false;
