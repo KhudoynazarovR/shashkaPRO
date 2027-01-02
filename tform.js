@@ -122,7 +122,7 @@
     var tb = g('lbTtb'), ti = g('lbTti'), inf = g('lbTtcI');
     if (tb && ti && inf) { var tc=window.__tfTc().split('+'),t=window.__tfTimeOK()?frac(tc[0])+'+'+tc[1]+' · '+cat(tc[0],tc[1]):'Vaqt noto‘g‘ri'; if (inf.__t !== t) { inf.__t = t; inf.textContent = '→ ' + t; } }
     // bayroq faqat arena uchun
-    var fr = g('lbTflagr'), k = g('lbTk'); if (fr && k) { var on = k.value === 'arena'; if ((fr.style.display !== 'none') !== on) fr.style.display = on ? '' : 'none'; }
+    var fr = g('lbTflagr'), k = g('lbTk'); if (fr && k) { var on = k.value === 'arena' && !!window.__isAdmin; if (!on && g('lbTflag').value === '1') g('lbTflag').value = '0'; if ((fr.style.display !== 'none') !== on) fr.style.display = on ? '' : 'none'; }
     // bayroqli: mukofot taqsimoti matni (60% g'olib viloyat top-5, 40% individual 50/30/20)
     var pc = g('lbTpzc'), fl = g('lbTflag'), pz = g('lbTpz');
     if (pc && fl && pz && fl.value === '1' && k && k.value === 'arena') { var v = Math.floor(Number(pz.value) || 0), tp = v - Math.floor(v * 0.6); var tx = '🏳️ ' + Math.floor(v * 0.6) + ' — g‘olib viloyatning eng yaxshi 5 o‘yinchisiga (ochkosiga qarab) · 🥇 ' + Math.floor(tp * 0.5) + ' · 🥈 ' + Math.floor(tp * 0.3) + ' · 🥉 ' + Math.floor(tp * 0.2); if (pc.textContent !== tx) pc.textContent = tx; }

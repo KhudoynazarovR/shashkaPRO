@@ -64,6 +64,28 @@ function view(uid) {
   };
 }
 
+// viloyatidan ketgan kapitan kapitanligini yo'qotadi
+function dropCap(uid, reg) { try { const F = require('./flags.js'), k = reg && F.capOf(reg); if (k && String(k.uid) === String(uid)) F.setCap(reg, '', '', 'viloyat almashdi'); } catch (e) {} }
+
+// 🛡 admin o'yinchining viloyatini to'g'rilaydi: 30 kunlik cheklovsiz, jamoasi va shu oygi ochkosi ham ko'chadi
+function adminSet(uid, r, cc, by) {
+  const u = users()[String(uid)], C = require('./flags.js').COUNTRIES;
+  if (!u) return { error: 'Foydalanuvchi topilmadi' };
+  if (!REGIONS.includes(r)) return { error: 'Viloyatni tanlang' };
+  const old = u.region || '', oldC = u.country || '';
+  if (r === 'Chet el' && C[cc]) u.country = cc;
+  if (old === r) { if (oldC !== (u.country || '')) store.save(); return { ok: true, region: r, old, same: oldC === (u.country || '') }; }
+  const R = mon(), x = R.ppl[String(uid)];
+  if (x && x.p > 0) { R.pts[x.r] = Math.max(0, (R.pts[x.r] || 0) - x.p); R.pts[r] = (R.pts[r] || 0) + x.p; x.r = r; }
+  dropCap(uid, old);
+  u.region = r; u.regionAt = Date.now();
+  const L = store.db.regLog = store.db.regLog || []; L.push({ at: Date.now(), uid: String(uid), from: old, to: r, by: String(by) }); if (L.length > 300) store.db.regLog = L.slice(-300);
+  store.save();
+  try { require('./clubs.js').syncRegion(uid, u.name); } catch (e) {}
+  try { dm(uid, 'Viloyatingiz admin tomonidan to‘g‘rilandi: ' + (old ? old + ' → ' : '') + '<b>' + r + '</b>'); } catch (e) {}
+  return { ok: true, region: r, old };
+}
+
 function handle(req, res, p, h) {
   if (p !== '/api/region') return false;
   const t = h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
@@ -78,10 +100,11 @@ function handle(req, res, p, h) {
     if (r === 'Chet el' && C[cc]) { u.country = cc; if (u.region === r) { store.save(); return h.send(res, 200, view(uid)); } }   // 🌍 davlatni istalgan payt o'zgartirish mumkin
     if (u.region === r) return h.send(res, 200, view(uid));
     if (u.region && u.regionAt && Date.now() - u.regionAt < CHANGE_DAYS * 86400e3) return h.send(res, 400, { error: 'Viloyatni ' + CHANGE_DAYS + ' kunda bir marta o‘zgartirish mumkin' });
+    dropCap(uid, u.region);
     u.region = r; u.regionAt = Date.now(); store.save();
     try { require('./clubs.js').syncRegion(uid, u.name); } catch (e) {}   // 🏳️ viloyat jamoasiga avtomatik qo'shish
     h.send(res, 200, view(uid));
   });
   return true;
 }
-module.exports = { REGIONS, onGame, handle, view };
+module.exports = { REGIONS, adminSet, onGame, handle, view };

@@ -24,11 +24,20 @@
         b.onclick = function () {
           var r = b.getAttribute("data-r");
           if (r === "Chet el" && d.countries && d.countries.length) return country(d);   // 🌍 davlatni tanlash
-          if (d.my && r !== d.my && !confirm("Viloyatni «" + r + "» ga o‘zgartirasizmi? Keyingi o‘zgartirish " + d.rules.days + " kundan keyin.")) return;
-          fetch("/api/region", { method: "POST", headers: { "Content-Type": "application/json", "x-init-data": initData() }, body: JSON.stringify({ r: r }) })
-            .then(function (x) { return x.json(); }).then(function (j) { if (j.error) { box.querySelector("#rgE").textContent = j.error; return; } render(j); });
+          if (!d.my) return ask(r, function () { save(r); });   // birinchi tanlov ham tasdiqlanadi: adashib bosilsa 30 kun qulflanib qolardi
+          if (r !== d.my && !confirm("Viloyatni «" + r + "» ga o‘zgartirasizmi? Keyingi o‘zgartirish " + d.rules.days + " kundan keyin.")) return;
+          save(r);
         };
       });
+      function save(r) {
+        fetch("/api/region", { method: "POST", headers: { "Content-Type": "application/json", "x-init-data": initData() }, body: JSON.stringify({ r: r }) })
+          .then(function (x) { return x.json(); }).then(function (j) { if (j.error) { var e = box.querySelector("#rgE"); if (e) e.textContent = j.error; return; } render(j); });
+      }
+      function ask(r, ok) {
+        box.innerHTML = "<div style='padding:14px 6px'><div style='font-size:14px;opacity:.75'>Viloyatingiz</div><b style='font-size:24px;display:block;margin:6px 0 10px'>" + esc(r) + "</b><div style='font-size:14px;line-height:1.5;opacity:.85;margin-bottom:16px'>To‘g‘rimi? Keyin uni " + d.rules.days + " kunda bir marta o‘zgartirish mumkin.</div>" +
+          "<button id='rgOk' style='width:100%;border:0;border-radius:14px;padding:13px;font-size:16px;color:#fff;background:#2e7d32'>Ha, to‘g‘ri</button><button id='rgNo' style='width:100%;margin-top:8px;border:0;border-radius:14px;padding:12px;font-size:15px;color:#fff;background:#3a3f6b'>Boshqasini tanlash</button><div id='rgE' style='color:#ff6b7f;font-size:13px;min-height:18px;margin-top:8px'></div></div>";
+        box.querySelector("#rgOk").onclick = ok; box.querySelector("#rgNo").onclick = function () { pick(d); };
+      }
     }
     function country(d) {
       var h = "<div style='font-size:36px;text-align:center'>🌍</div><b style='font-size:18px;display:block;text-align:center'>Qaysi davlatdasiz?</b><div style='font-size:13px;opacity:.75;margin:6px 0 12px;text-align:center'>Turnirlarda ismingiz yonida bayroq ko‘rinadi</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'>";

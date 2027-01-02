@@ -847,7 +847,7 @@ function createLobby({ send, clients, roomsApi }) {
         .map(x => ({ id: x.id, toUid: x.toUid, tc: x.tc }))
         .concat([...friends.values()].filter(f => f.fromUid === uid && f.toUid && Date.now() - f.at < BINV_TTL).map(f => ({ id: f.id, toUid: f.toUid, tc: f.tc, bot: 1 }))),
       ...clubsPart(c, uid), ...groupCupPart(c,uid),
-      clubOne: c.lb.cview ? clubsApi.one(uid, c.lb.cview) : null   // 🔍 faqat ochib turgan klubning to'liq ma'lumoti
+      clubOne: c.lb.cview ? clubsApi.one(uid, c.lb.cview, c.lb.cviewN) : null   // 🔍 faqat ochib turgan klubning to'liq ma'lumoti
     };
   }
   function groupCupPart(c,uid){let rows=[];try{if(c.lb.tg)rows=require('./gcup.js').publicCups(uid,economy.isAdmin(uid));}catch(e){}const j=JSON.stringify(rows);if(c.lb.gcSent===j)return {};c.lb.gcSent=j;return {groupCups:rows};}
@@ -3319,10 +3319,11 @@ function createLobby({ send, clients, roomsApi }) {
         break;
       }
       case 'lbClubView': {   // 🔍 mijoz klub sahifasini ochdi/yopdi — to'liq ma'lumot faqat shunga yuboriladi
-        c.lb.cview = m.cid ? String(m.cid).slice(0, 40) : '';
+        c.lb.cview = m.cid ? String(m.cid).slice(0, 40) : ''; c.lb.cviewN = Number(m.n) || 60;
         push();
         break;
       }
+      case 'lbClubFind': { send(c.ws, Object.assign({ type: 'lbClubFound' }, clubsApi.find(me.uid, m.q, m.off))); break; }   // 🔍 qidiruv / «Yana ko'rsatish»
       case 'lbClubCreate': case 'lbClubJoin': case 'lbClubLeave': case 'lbClubKick': case 'lbClubDisband': case 'lbClubAccept': case 'lbClubReject': case 'lbClubAdmin': case 'lbClubSet': case 'lbClubImg': case 'lbClubChat': {
         const r = clubsApi.act(me, m);
         if (r && r.error) err(c, r.error);
@@ -3448,19 +3449,20 @@ function createLobby({ send, clients, roomsApi }) {
         break;
       }
       case 'lbClubCall': {   // 📣 kapitan klub a'zolarini turnirga chaqiradi
-        const cl = (clubsApi.list(me.uid) || []).filter(x => String(x.id) === String(m.cid))[0];
+        const cl = clubsApi.callInfo(me.uid, m.cid);
         if (!cl) { err(c, 'Klub topilmadi'); break; }
-        if (!cl.canEdit) { err(c, 'Faqat klub kapitani chaqira oladi'); break; }
+        if (!cl.can) { err(c, 'Faqat klub kapitani chaqira oladi'); break; }
         const t0 = tournaments.get(String(m.tid));
         if (!t0 || t0.status === 'finished') { err(c, 'Turnir topilmadi'); break; }
+        if (t0.clubIds && t0.clubIds.length && !t0.clubIds.includes(cl.id)) { err(c, 'Bu turnirda jamoangiz qatnashmaydi'); break; }
         const last = (callAt.get(String(m.cid)) || 0);
         if (Date.now() - last < 10 * 60000) { err(c, 'Chaqiriq 10 daqiqada bir marta yuboriladi'); break; }
         callAt.set(String(m.cid), Date.now());
         let n = 0;
-        for (const mb of (cl.members || [])) {
-          if (String(mb.uid) === String(me.uid) || !/^\d+$/.test(String(mb.uid))) continue;
-          if (t0.players.has(String(mb.uid))) continue;
-          toast(mb.uid, '📣 ' + cl.name + ': kapitan sizni turnirga chaqirdi — ' + t0.name); n++;
+        for (const mu of cl.members) {
+          if (String(mu) === String(me.uid) || !/^\d+$/.test(String(mu))) continue;
+          if (t0.players.has(String(mu))) continue;
+          toast(mu, '📣 ' + cl.name + ': kapitan sizni turnirga chaqirdi — ' + t0.name); n++;
         }
         toast(me.uid, '📣 Chaqiriq yuborildi: ' + n + ' a‘zoga');
         push();
@@ -3552,8 +3554,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (!appLink) return fail('config');
       const id = String(m.id || '');
       let title, text, prefix, master=null;
-      if (m.kind === 't') {
-        if (!economy.isAdmin(me.uid)) return fail('admin');
+      if (m.kind === 't') {   // turnir havolasini hamma ulasha oladi
         const t = tournaments.get(id);
         if (!t) return fail('notfound');
         prefix = 'lbt_';

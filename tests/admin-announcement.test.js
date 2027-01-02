@@ -30,21 +30,21 @@ test('admin master announcement remains allowed',()=>{
  assert.equal(fn({lb:{uid:'admin',tg:true}},{type:'lbSMAnnounce',sid:'m'}),true);
  assert.equal(sends,1);assert.equal(sm.announce,true);
 });
-test('prepared Telegram tournament and master cards require admin; personal simul still shareable',async()=>{
+test('tournament link is shareable by everyone; prepared master card still requires admin',async()=>{
  const s=src('lobby.js'),a=s.indexOf('  async function handleShare(c, m) {'),b=s.indexOf('\n  }',a);
  const code=s.slice(a,b+4);let replies=[],calls=0;
  const fn=vm.runInNewContext(code+'\nhandleShare',{economy:{isAdmin:id=>id==='1'},send:(ws,msg)=>replies.push(msg),process:{env:{TG_APP_LINK:'https://t.me/test/play'}},shareImageUrl:()=> 'https://example.com/img.jpg',tournaments:new Map([['t',{name:'T',players:new Map(),tc:'3+2'}]]),simuls:new Map([['m',{master:true}],['s',{name:'S',hostName:'H',tc:'3+2'}]]),hex:()=> 'abc',tgCall:async()=>{calls++;return {ok:true,result:{id:'msg'}}},console});
  await fn({lb:{uid:'2',tg:true}},{kind:'t',id:'t'});
  await fn({lb:{uid:'2',tg:true}},{kind:'s',id:'m'});
- assert.deepEqual(replies.map(m=>m.why),['admin','admin']);assert.equal(calls,0);
+ assert.equal(replies[0].type,'lbShareReady');assert.equal(replies[1].why,'admin');assert.equal(calls,1);
  await fn({lb:{uid:'1',tg:true}},{kind:'t',id:'t'});
  await fn({lb:{uid:'2',tg:true}},{kind:'s',id:'s'});
- assert.equal(calls,2);assert.equal(replies[2].type,'lbShareReady');assert.equal(replies[3].type,'lbShareReady');
+ assert.equal(calls,3);assert.equal(replies[2].type,'lbShareReady');assert.equal(replies[3].type,'lbShareReady');
 });
-test('UI hides mass-invite and tournament share controls for ordinary users',()=>{
+test('UI hides mass-invite controls for ordinary users, tournament link is visible to all',()=>{
  const t=src('tlist.js'),a=src('tarena.js'),l=src('lobbyclient.js');
  assert(t.includes("&& St()?.me?.adm ? '<button data-a=\"invite\""));
- assert(t.includes("St()?.me?.adm ? '<button type=\"button\" class=\"shr\" data-share="));
+ assert(!/adm \? '<button type="button" class="shr[^']*data-share=/.test(t));assert(a.includes('spTLink.html(t.id)'));assert(l.includes('spTLink.html(t.id)'));
  assert(a.includes("t.status === 'reg' && St()?.me?.adm) adm += '<button class=\"taJ p\" data-a=\"invite\""));
  assert(l.includes('["lbTAnnList","lbTAnnSend","lbTInvite","lbSMAnnounce"].includes(m.type)'));
  assert(l.includes('else if (m.why !== "admin") ps.fb();'));
