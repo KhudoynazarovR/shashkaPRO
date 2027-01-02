@@ -4575,7 +4575,7 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 })();
 
 /* JAMOA — klublar, viloyatlar, jamoaviy turnir (jamoa.js) */
-;(function(){var s=document.createElement("script");s.src="/jamoa.js?v=1";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/jamoa.js?v=2";document.head.appendChild(s)})();
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
 ;(function(){var s=document.createElement("script");s.src="/tlist.js?v=jamoa1";document.head.appendChild(s)})();
 /* TFORM — turnir yaratish: lidraughts kabi vaqt, bayroqli, tavsif, e'lon, 🔁 doimiy (tform.js) */
