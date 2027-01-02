@@ -74,6 +74,7 @@ Yangi ekran/modul qo'shilsa — shu ro'yxatga bir qator yoz.
 | Vazifa | Fayl |
 |---|---|
 | HTTP + WebSocket, statik fayllar | `server.js` |
+| Kirish tezligi: keyin yuklanadigan skriptlar ro‘yxati `LAZY`, ularning mazmun xeshi `lazyHashes` → `window.__spH` (yangilanishda faqat o‘zgargan fayl qayta yuklanadi); turnir/jamoa skriptlari bosh sahifa chizilgach — `lobbyclient.js` `go()`; skriptlar bo‘sh paytda kuchli siqiladi — `perfcontrol.js` `kuchli`; sinov `tests/kirish.test.js` | `server.js` |
 | Telegram skriptining o‘z nusxasi (`/tg-web-app.js`, sahifa telegram.org ni kutmaydi; har 12 soatda yangilanadi, `data/tg-web-app.js`; o‘chirish `TGJS=0`) | `tgjs.js` |
 | Kirish va qotish kuzatuvi: botda `/kirish` (admin) — necha marta so‘raldi/boshlandi/ochildi, kim qotdi (telefon, ekran, oxirgi 8 iz: bosilgan tugma, xabar turi `spIz`); hisob `data/kuzatuv.json`; o‘chirish `KUZATUV=0`; sinov `tests/kuzatuv.test.js`, `tests/kuzatuv.browser.cjs` | `kuzatuv.js`, telefon tomoni `kuzatview.js` |
 | Deploy va Dragon mashqi kutadigan jonli o‘yinlar: `/health` → `live` (`rooms.js` `liveGames`, `global.__liveGames`); aloqa uzilganda yurishni qayta yuborish: `roomclient.js` `keepMove`/`resendMove`, sinov `tests/moveresend.browser.cjs` | `rooms.js`, `roomclient.js` |

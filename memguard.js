@@ -6,7 +6,7 @@
 const fs = require('fs');
 // konteyner xotira chegarasi (Render tarifi): cgroup dan o'qiladi; avtomatik tozalash chegaraning ~90% ida
 const LIMIT_MB = require('./perfcontrol').memoryLimitMB(require('os').totalmem(), ['/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes'].map(f => { try { return fs.readFileSync(f, 'utf8').trim(); } catch (e) { return null; } }));
-const AUTO_MB = Number(process.env.MEM_AUTO_MB || Math.round(LIMIT_MB * 0.9));
+const AUTO_MB = Math.max(Number(process.env.MEM_AUTO_MB) || 0, Math.round(LIMIT_MB * (process.env.MEM_AUTO_MB ? 0.7 : 0.9)));   // sozlamadagi eski 4096 katta serverda bekorga har 10 daqiqada tozalab, o'yinni to'xtatardi
 const C = new Map();   // nom -> Map
 let GC = null;
 try { require('v8').setFlagsFromString('--expose_gc'); GC = require('vm').runInNewContext('gc'); } catch (e) { GC = typeof global.gc === 'function' ? global.gc : null; }
@@ -42,16 +42,16 @@ function snap() {
   return { rss: m.rss, heap: m.heapUsed, ext: m.external, ab: m.arrayBuffers, jami: T.t || m.rss, dv: T.e, ws: WSS ? WSS.clients.size : 0, rooms, c: caches() };
 }
 function line(s) { return 'ulanish=' + s.ws + (s.rooms ? ' xona=' + s.rooms : '') + ' kesh=' + s.c.map(x => x.n + ':' + x.k + '/' + MB(x.b) + 'MB').join(','); }
-function clear() {
+function clear(gcsiz) {
   let n = 0, b = 0;
   for (const x of caches()) { n += x.k; b += x.b; }
   for (const m of C.values()) try { m.clear(); } catch (e) {}
   try { const s = require('sharp'); s.cache(false); } catch (e) {}
-  if (GC) { try { GC(); } catch (e) {} }
+  if (GC && !gcsiz) { try { GC(); } catch (e) {} }
   return { n, b };
 }
-async function cleanReport() {
-  const a = snap(), r = clear();
+async function cleanReport(gcsiz) {
+  const a = snap(), r = clear(gcsiz);
   await new Promise(res => setTimeout(res, 1500));
   const b = snap();
   return { a, b, r };
@@ -112,7 +112,7 @@ function start() {
     const s = snap();
     if (MB(s.jami) < AUTO_MB || Date.now() - lastAuto < 10 * 60e3) return;
     lastAuto = Date.now();
-    const r = await cleanReport();
+    const r = await cleanReport(true);   // majburiy gc yo'q: u butun serverni ~1 s to'xtatadi
     console.log('[xotira] avtomatik tozalash:', MB(r.a.jami), '→', MB(r.b.jami), 'MB');
     for (const a of ADM()) tg('sendMessage', { chat_id: a, text: '⚠️ Xotira ' + MB(r.a.jami) + ' MB ga yetdi — keshlar avtomatik tozalandi.\n' + done(r), parse_mode: 'HTML', reply_markup: KB });
   }, 60e3).unref();
