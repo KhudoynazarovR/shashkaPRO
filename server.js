@@ -349,7 +349,7 @@ function serveFile(req, res) {
     if (!html.includes("/homepro.js")) html = html.replace("</body>", '<script src="/homepro.js" defer></script>\n</body>');   // bosh sahifaning ko'rinishi (homex.js dan oldin)
     if (!html.includes("/homex.js")) html = html.replace("</body>", '<script src="/homex.js" defer></script>\n</body>');
     if (!html.includes("/ldlive.js")) html = html.replace("</body>", '<script src="/ldlive.js" defer></script>\n</body>');   // 🌐 Lidraughts matchi: bosh sahifadagi jonli karta
-    if (!html.includes("/fonview.js")) html = html.replace("</body>", '<script src="/fonview.js" defer></script>\n</body>');   // «Fon va doska» kartasi va tanlash oynasi
+    if (!html.includes("/fonview.js")) html = html.replace("</body>", '<script src="/fonview.js?v=2" defer></script>\n</body>');   // «Fon va doska» kartasi va tanlash oynasi
     if (!html.includes("/videoview.js")) html = html.replace("</body>", '<script src="/videoview.js" defer></script>\n</body>');   // «Video yaratish»: spVideo(g), sahifasi public/video/video.html
     if (!html.includes("/aksiyaview.js")) html = html.replace("</body>", '<script src="/aksiyaview.js" defer></script>\n</body>');   // «Do‘st olib keling» aksiyasi: bosh sahifa e'loni va oynasi
     if (!html.includes("/guruhview.js")) html = html.replace("</body>", '<script src="/guruhview.js" defer></script>\n</body>');   // Telegram guruhi qatori (bosh sahifa)

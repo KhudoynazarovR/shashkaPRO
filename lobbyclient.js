@@ -2973,7 +2973,7 @@ document.head.appendChild(_as); }
     });
     var pct = Math.min(100, Math.round((t.round || 0) / (t.rounds || 1) * 100));
     var prog = '<div class="tvProg" title="Tur ' + (t.round || 0) + '/' + (t.rounds || 0) + '"><i style="width:' + pct + '%"></i></div>';
-    g('tvTable').innerHTML = (fin?'':prog + ban + podH) + (window.spTLink ? '<div style="padding:0 10px">' + window.spTLink.html(t.id) + '</div>' : '') + (window.spJamoa && (t.flag || (t.clubIds || []).length > 1) ? window.spJamoa.table(t) : '') + bar + (list.length ? h + '</div>' : (ps.length ? '' : '<div class="tvEmpty" style="padding:14px 12px">Hali ishtirokchi yo‘q</div>'));
+    g('tvTable').innerHTML = (fin?'':prog + ban + podH) + (window.spTLink ? '<div style="padding:0 10px">' + window.spTLink.html(t.id) + '</div>' : '') + (window.spJamoa && t.flag ? window.spJamoa.table(t) : '') + bar + (list.length ? h + '</div>' : (ps.length ? '' : '<div class="tvEmpty" style="padding:14px 12px">Hali ishtirokchi yo‘q</div>'));
 
     // «sizning o‘rningiz» — jadval ostida doim ko‘rinib turadi
     try {
@@ -3231,68 +3231,45 @@ document.head.appendChild(_as); }
   function me(){ var s = St(); return s && s.me ? String(s.me.uid) : ''; }
   function ls(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } }
 
-  var css =
-  '#tvChatBtn{position:relative}' +
-  '#tvChatBtn b{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;display:none}' +
-  '#tvChatBtn.has b{display:block}' +
-  '#tvChatDim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}' +
-  '#tvChatDim.on{opacity:1;pointer-events:auto}' +
-  '#tvChatSheet{position:absolute;left:0;right:0;bottom:0;height:72%;z-index:6;display:flex;flex-direction:column;background:linear-gradient(180deg,#0b2a5c,#061634);border-top:1px solid rgba(90,150,255,.45);border-radius:22px 22px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5);transform:translateY(105%);transition:transform .28s ease}' +
-  '#tvChatSheet.on{transform:translateY(0)}' +
-  '#tvChatSheet .shH{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px;font-weight:800;font-size:17px}' +
-  '#tvChatSheet .shH:before{content:"";position:absolute;left:50%;top:6px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:rgba(255,255,255,.25)}' +
-  '#tvChatSheet .shX{background:none!important;border:0!important;color:#9cc2ff!important;font-size:20px;min-height:0!important;padding:0 4px!important}' +
-  '#tvChatSheet .tvSec{flex:1;display:flex;flex-direction:column;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;padding:0 14px calc(14px + env(safe-area-inset-bottom))!important;min-height:0}' +
-  '#tvChatSheet #tvChatH{display:none!important}' +
-  '#tvChatSheet #tvChatBox{display:flex!important;flex-direction:column;flex:1;min-height:0}' +
-  '#tvChatSheet #tvMsgs{flex:1;max-height:none!important;min-height:0}';
+  var css = '#tvChW .tvSec{margin:8px 10px!important;padding:10px 12px!important;border-radius:12px!important;display:block!important}#tvChW #tvChatH{display:none!important}#tvChW #tvChatBox{display:block!important}#tvChW #tvMsgs{max-height:44vh;overflow-y:auto}';
   var st = document.createElement('style'); st.id = 'tvUi2Css'; st.textContent = css; document.head.appendChild(st);
 
-  var sheet = null, dim = null, btn = null;
+  var box = null, btn = null;   // 💬 chat qatori sahifa boshida, bosilsa pastga ochiladi (uslubi turko.js .tkCh/.tkCw)
+  function isOpen(){ return !!btn && btn.getAttribute('aria-expanded') === 'true'; }
   function seenKey(){ return 'tvSeen_' + window.__tvCur; }
   function setup(){
     var P = document.getElementById('tvP'); if (!P) return false;
-    var head = P.querySelector('.tvHead'), ref = document.getElementById('tvRef'), chatH = document.getElementById('tvChatH');
-    if (!head || !chatH) return false;
+    var head = P.querySelector('.tvHead'), ref = document.getElementById('tvRef'), chatH = document.getElementById('tvChatH'), body = document.getElementById('tvBody');
+    if (!head || !chatH || !body) return false;
     if (!btn) {
-      btn = document.createElement('button'); btn.id = 'tvChatBtn'; btn.className = 'tvIc'; btn.type = 'button'; btn.title = 'Chat';
-      btn.innerHTML = 'Chat<b></b>';
-      head.insertBefore(btn, ref || null);
-      btn.onclick = function(){ if(sheet&&sheet.classList.contains('on'))closeChat();else openChat(); };
-    }
-    if (!sheet) {
-      dim = document.createElement('div'); dim.id = 'tvChatDim'; P.appendChild(dim);
-      sheet = document.createElement('div'); sheet.id = 'tvChatSheet';
-      sheet.innerHTML = '<div class="shH"><span>💬 Turnir chati</span><button class="shX" type="button">✕</button></div>';
-      P.appendChild(sheet);
-      sheet.appendChild(chatH.closest('.tvSec'));
-      dim.onclick = closeChat; sheet.querySelector('.shX').onclick = closeChat;
+      var f = document.createElement('button'); f.type = 'button'; f.className = 'tkFb'; f.id = 'tvFon'; f.textContent = 'Fon'; f.setAttribute('data-tk', 'fon'); head.insertBefore(f, ref || null);
+      var w = document.createElement('div'); w.id = 'tvChW';
+      w.innerHTML = '<button id="tvChatBtn" class="tkCh" type="button" aria-expanded="false" aria-controls="tvChG">Turnir chati</button><div class="tkCw" id="tvChG"><div></div></div>';
+      body.insertBefore(w, body.firstChild); btn = w.firstChild; box = w.lastChild; box.firstChild.appendChild(chatH.closest('.tvSec'));
+      btn.onclick = function(){ if (isOpen()) closeChat(); else openChat(); };
     }
     return true;
   }
   function lastAt(t){ var c = t.chat || [], u = me(), n = 0, mx = 0; for (var i = 0; i < c.length; i++) { if (c[i].at > mx) mx = c[i].at; } return mx; }
   function openChat(){
-    if (!sheet) return;
-    sheet.classList.add('on'); dim.classList.add('on');
-    var t = findT(window.__tvCur); if (t) ls(seenKey(), String(lastAt(t)));
+    btn.setAttribute('aria-expanded', 'true'); box.classList.add('on');
     var m = document.getElementById('tvMsgs'); if (m) setTimeout(function(){ m.scrollTop = m.scrollHeight; }, 50);
     upd();
   }
-  function closeChat(){ if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } upd(); }
+  function closeChat(){ if (btn) { btn.setAttribute('aria-expanded', 'false'); box.classList.remove('on'); } upd(); }
   function upd(){
     var P = document.getElementById('tvP');
-    if (!P || !P.classList.contains('on')) { if (sheet && sheet.classList.contains('on')) closeChat(); return; }
+    if (!P || !P.classList.contains('on')) { if (isOpen()) { btn.setAttribute('aria-expanded', 'false'); box.classList.remove('on'); } return; }
     if (!setup()) return;
     var t = findT(window.__tvCur); if (!t) return;
     // Live faqat turnir ketayotganda
     var lv = document.getElementById('tvLive'), sec = lv && lv.closest('.tvSec');
     if (sec) sec.style.display = t.status === 'running' ? '' : 'none';
     // o'qilmagan xabarlar
-    if (sheet.classList.contains('on')) ls(seenKey(), String(lastAt(t)));
+    if (isOpen()) ls(seenKey(), String(lastAt(t)));
     var seen = Number(ls(seenKey()) || 0), u = me(), n = 0, c = t.chat || [];
     for (var i = 0; i < c.length; i++) if (c[i].at > seen && !c[i].sys && String(c[i].uid) !== u) n++;
-    var b = btn.querySelector('b'); b.textContent = n > 9 ? '9+' : String(n);
-    btn.classList.toggle('has', n > 0);
+    if (window.spTurKo) { var bh = window.spTurKo.chat(isOpen() ? '' : window.spTurKo.last(t), isOpen() ? 0 : n > 9 ? '9+' : n); if (btn.__h !== bh) { btn.__h = bh; btn.innerHTML = bh; } }
   }
   setInterval(upd, 700);
 })();
@@ -4485,7 +4462,7 @@ it.appendChild(ar);
 })();
 
 /* TARENA — arena turniri lidraughts uslubidagi sahifada (tarena.js) */
-;(function(){var s=document.createElement("script");s.src="/tarena.js?v=jamoa1";document.head.appendChild(s)})();
+;(function(){var s=document.createElement("script");s.src="/tarena.js?v=jamoa2";document.head.appendChild(s)})();
 
 ;(function () {
   if (window.__tvAddBots) return; window.__tvAddBots = 1;
@@ -4574,6 +4551,8 @@ function init(){fetch('/api/botadmin',{headers:{'x-init-data':ini()}}).then(func
 if(document.readyState==='complete')setTimeout(init,1500);else window.addEventListener('load',function(){setTimeout(init,1500)});
 })();
 
+/* TURKO — turnir ichidagi fon tanlash va jamoalar tablosi (turko.js) */
+;(function(){var s=document.createElement("script");s.src="/turko.js?v=1";document.head.appendChild(s)})();
 /* JAMOA — klublar, viloyatlar, jamoaviy turnir (jamoa.js) */
 ;(function(){var s=document.createElement("script");s.src="/jamoa.js?v=2";document.head.appendChild(s)})();
 /* TLIST — turnirlar ro'yxati chess.com/lichess uslubida (tlist.js) */
@@ -4657,4 +4636,4 @@ if(document.readyState==='complete')setTimeout(init,1500);else window.addEventLi
 ;(function(){var s=document.createElement("script");s.src="/daraxt.js?v=2";document.head.appendChild(s)})();
 
 
-;(function(){var st=document.createElement('style');st.textContent=`html body div#tvP#tvP#tvP .tvHead{background:transparent!important;border-bottom:1px solid #35405f!important;box-shadow:none!important}html body div#tvP#tvP#tvP #tvChatBtn{display:flex!important;align-items:center;justify-content:center;width:auto!important;padding:0 12px!important;background:#6654d8!important;color:#fff!important;font-size:13px!important;font-weight:800!important;border-radius:7px!important;box-shadow:none!important}html body div#tvP#tvP#tvP #tvRef,html body div#tvP#tvP#tvP #tvBell{display:none!important}html body div#tvP#tvP#tvP .tvTit b{font-weight:900!important;font-size:17px!important}html body div#tvP#tvP#tvP .tvSec:not(.spPdW),html body div#tvP#tvP#tvP .tvPr,html body div#tvP#tvP#tvP .tvLc{background:transparent!important;box-shadow:none!important}html body div#tvP#tvP#tvP #tvTabs{margin:5px 0 8px!important;padding:4px!important;gap:4px!important;background:transparent!important}html body div#tvP#tvP#tvP #tvTabs button{background:transparent!important;color:#c4cee8!important;font-weight:800!important;border:1px solid #35405f!important;box-shadow:none!important;transform:none!important}html body div#tvP#tvP#tvP #tvTabs button.on{background:#29334c!important;color:#f3ce81!important;border-color:#d0b06e!important}html body div#tvP#tvP#tvP #tvTabs button[data-tab=l] i{background:#23885c!important}html body div#tvP#tvP#tvP #tvChatSheet{top:0!important;bottom:auto!important;height:min(60%,400px)!important;border-radius:0 0 12px 12px!important;transform:translateY(-105%)!important}html body div#tvP#tvP#tvP #tvChatSheet.on{transform:translateY(0)!important}html body div#tvP#tvP#tvP .tvLg{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}html body div#tvP#tvP#tvP .tvLc{padding:3px!important;border:1px solid #35405f!important;border-radius:6px!important}html body div#tvP#tvP#tvP .tvLc .ln{font-weight:800!important}html body div#tvP#tvP#tvP .lzT .nw{font-weight:800!important}html body div#tvP#tvP#tvP .lzT td{height:35px!important}html body div#tvP#tvP#tvP .lzT td.sc{font-weight:900!important}html body div#tvP#tvP#tvP #tvLead{display:none!important}`;document.head.appendChild(st);})();
+;(function(){var st=document.createElement('style');st.textContent=`html body div#tvP#tvP#tvP .tvHead{background:transparent!important;border-bottom:1px solid #35405f!important;box-shadow:none!important}html body div#tvP#tvP#tvP #tvRef,html body div#tvP#tvP#tvP #tvBell{display:none!important}html body div#tvP#tvP#tvP .tvTit b{font-weight:900!important;font-size:17px!important}html body div#tvP#tvP#tvP .tvSec:not(.spPdW),html body div#tvP#tvP#tvP .tvPr,html body div#tvP#tvP#tvP .tvLc{background:transparent!important;box-shadow:none!important}html body div#tvP#tvP#tvP #tvTabs{margin:5px 0 8px!important;padding:4px!important;gap:4px!important;background:transparent!important}html body div#tvP#tvP#tvP #tvTabs button{background:transparent!important;color:#c4cee8!important;font-weight:800!important;border:1px solid #35405f!important;box-shadow:none!important;transform:none!important}html body div#tvP#tvP#tvP #tvTabs button.on{background:#29334c!important;color:#f3ce81!important;border-color:#d0b06e!important}html body div#tvP#tvP#tvP #tvTabs button[data-tab=l] i{background:#23885c!important}html body div#tvP#tvP#tvP .tvLg{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}html body div#tvP#tvP#tvP .tvLc{padding:3px!important;border:1px solid #35405f!important;border-radius:6px!important}html body div#tvP#tvP#tvP .tvLc .ln{font-weight:800!important}html body div#tvP#tvP#tvP .lzT .nw{font-weight:800!important}html body div#tvP#tvP#tvP .lzT td{height:35px!important}html body div#tvP#tvP#tvP .lzT td.sc{font-weight:900!important}html body div#tvP#tvP#tvP #tvLead{display:none!important}`;document.head.appendChild(st);})();

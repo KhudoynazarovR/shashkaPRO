@@ -36,6 +36,16 @@ for (const kind of ['arena', 'swiss']) test('jamoaviy ' + kind, { timeout: 12000
   A.M.length = 0; A.send({ type: 'lbClubTours', cid: c2, off: 0 }); const h = await A.get(m => m.type === 'lbClubTours'); const r = h.open.find(x => x.id === t.id); assert(r); assert.equal(r.teams.length, 2); assert.equal(r.n, 6);
   A.send({ type: 'lbTOne', tid: t.id }); assert.equal((await A.get(m => m.type === 'lbTOne')).t.id, t.id);
 });
+test('turnir ketayotganda o‘yinchisiga taklif bormaydi; turnir ichidan so‘rov qabul qilinsa turnirga ham yoziladi', { timeout: 60000 }, async () => {
+  const X = await cli(931, 'Xurshid'), Y = await cli(932, 'Yunus'); await wait(700); const t = X.T.find(x => x.name === 'Jang swiss'); assert.equal(t.status, 'running');
+  X.send({ type: 'lbChallenge', toUid: '914', tc: '3+2' }); await X.say(/hozir turnirda/); X.send({ type: 'mgInvite', g: 'mm', to: '914' }); await X.say(/hozir turnirda/);
+  X.send({ type: 'lbChallenge', toUid: '932', tc: '3+2' }); await Y.get(m => m.type === 'lbChallengeIn');
+  P[0].M.length = 0; P[0].send({ type: 'lbTCreate', kind: 'arena', name: 'Kutish', tc: '3+2', duration: 30, startIn: 30, prize: 100, clubIds: [c1, c2], cid: c1 }); const k = await X.tour(x => x.name === 'Kutish').catch(e => { throw Error(JSON.stringify(P[0].M.filter(m => m.type !== 'lbState')).slice(0, 400)); });
+  X.send({ type: 'lbClubJoin', cid: c1, tid: k.id }); await wait(300); assert(!X.T.find(x => x.id === k.id).players.some(p => p.uid === '931')); P[0].send({ type: 'lbClubAccept', cid: c1, uid: '931' }); await X.tour(x => x.id === k.id && x.players.some(p => p.uid === '931' && p.cid === c1));
+  Y.send({ type: 'lbClubJoin', cid: c2, tid: k.id }); await Y.tour(x => x.id === k.id && x.players.some(p => p.uid === '932' && p.cid === c2)); assert.equal((await Y.one(c2)).joined, true);
+  X.send({ type: 'lbClubJoin', cid: c2, tid: k.id }); await wait(300); assert.equal(X.T.find(x => x.id === k.id).players.find(p => p.uid === '931').cid, c1, 'jamoasi almashib qoldi');
+  X.send({ type: 'lbClubLeave', cid: c2 }); X.w.close(); Y.w.close();
+});
 test('viloyat Swissi — faqat admin; oddiy o‘yinchi juftlik va Ugolki turnirini ocha oladi', { timeout: 60000 }, async () => {
   for (const [c, r] of [[P[0], 'Andijon'], [P[3], 'Buxoro']]) await fetch(U + '/api/region', { method: 'POST', headers: { 'x-init-data': c.i, 'Content-Type': 'application/json' }, body: JSON.stringify({ r }) });
   A.send({ type: 'lbTCreate', kind: 'swiss', name: 'Kubok', tc: '3+2', flag: true, startIn: 30, lead: 3 }); let t = await A.tour(x => x.name === 'Kubok'); assert.equal(t.flag, true); for (const c of [P[0], P[3]]) c.send({ type: 'lbTJoin', tid: t.id }); await wait(700); t = await A.tour(x => x.id === t.id && x.regs.length === 2); assert.deepEqual(t.regs.map(x => x.r).sort(), ['Andijon', 'Buxoro']);

@@ -145,6 +145,7 @@ function invEdit(v, line, kb) {
   if (!v.msg) return;
   TG('editMessageText', { chat_id: v.msg.chat, message_id: v.msg.id, parse_mode: 'HTML', text: invText(v) + '\n\n' + line, reply_markup: { inline_keyboard: kb || [] } }).catch(() => {});
 }
+function dropInvites(busy) { for (const v of [...INV.values()]) if (busy(v.to.uid)) { pushUid(v.from.uid, { type: 'mgErr', msg: 'O‘yinchi hozir turnirda' }); invClose(v, 'cancel'); } }   // turnir boshlandi
 function invClose(v, why) {
   if (!INV.has(v.id)) return; INV.delete(v.id); clearTimeout(v.tmr);
   pushUid(v.to.uid, { type: 'mgInviteGone', id: v.id });
@@ -155,6 +156,7 @@ function invite(c, m) {
   const me = String(c.lb.uid), g = String(m.g || ''), to = String(m.to || '');
   if (!GAMES[g]) return send(c, { type: 'mgErr', msg: 'Noma’lum o‘yin' });
   if (!isTg(to) || to === me || !store.users()[to]) return send(c, { type: 'mgErr', msg: 'O‘yinchi topilmadi' });
+  if (global.spLobby && global.spLobby.tourBusy && global.spLobby.tourBusy(to)) return send(c, { type: 'mgErr', msg: 'O‘yinchi hozir turnirda' });
   if (g === 'ug') {
     const busy = busyPlayers();
     if (ugBlocked(me, to) || busy.has(to) || !ugFree(me, busy, c)) {
@@ -523,4 +525,4 @@ function handle(c, m) {
 }
 function onClose(c) { for (const [uid, q] of Q) if (q.c === c) dropQueue(uid); }
 
-module.exports = { busyPlayers, GAMES, ugHall, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, ugResult, ugResultCard, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };
+module.exports = { dropInvites, busyPlayers, GAMES, ugHall, handle, onClose, onCallback, groupCommand, rated, rtView, pub, board, ugResult, ugResultCard, _gad: { GAD, Q, GCMD, gadPublish, gadTick, gadClose, gcmdTick } };
