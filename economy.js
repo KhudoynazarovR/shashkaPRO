@@ -585,7 +585,7 @@ function handle(req, res, url) {
     for (const id of ids) for (const g of (store.users()[id]?.arch || []).slice(0, 5)) recent.set(JSON.stringify([g.id, g.at, g.wu, g.bu]), g);
     const arch = [...recent.values()].sort((a, b) => b.at - a.at).slice(0, 5).map(g => {
       const me = ids.includes(g.wu) ? 'white' : ids.includes(g.bu) ? 'black' : (g.w && g.w === _u.name ? 'white' : g.b && g.b === _u.name ? 'black' : null);
-      return { id: g.id, at: g.at, w: g.w, b: g.b, win: g.win, tc: g.tc, me, oe: me === 'white' ? g.be : me === 'black' ? g.we : null, m: g.m, o: g.o, f: g.f };
+      return { id: g.id, at: g.at, w: g.w, b: g.b, win: g.win, tc: g.tc, me, oe: me === 'white' ? g.be : me === 'black' ? g.we : null, m: g.m, o: g.o, f: g.f, v: g.v };
     });
     if (guests.isGuest(_id)) {
       send(res, 200, { name: _tg.first_name, guest: true, diamonds: null, elo: null, arch, fx: store.db.hxFx !== false, tick: store.db.hxTick !== false });
@@ -650,7 +650,7 @@ function handle(req, res, url) {
       return true;
     }
     const G = require('./glicko.js'); G.ensure();
-    const _q = new URL(req.url, 'http://x').searchParams, cat = G.CATS.includes(_q.get('cat')) ? _q.get('cat') : (_q.get('cat') === 'bots' ? 'bots' : 'blits'), f = _q.get('f') || 'all';
+    const _q = new URL(req.url, 'http://x').searchParams, cat = G.CATS.includes(_q.get('cat')) || _q.get('cat') === 'chk' ? _q.get('cat') : (_q.get('cat') === 'bots' ? 'bots' : 'blits'), f = _q.get('f') || 'all';
     const _id = String(_tg.id), us = store.users(), me = us[_id] || {};
     if (cat === 'bots') {
       let L = []; try { const nm = store.db.botNames || {}; L = Object.keys(G.BOT0).map(id => Object.assign({ id, name: nm[id] || G.BOTN[id], bot: 1, hasAv: !!((store.db.botAv || {})[id]) }, G.botView(id))).sort((a, b) => b.r - a.r); } catch (e) {}

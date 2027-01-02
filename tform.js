@@ -87,16 +87,18 @@
       var sel = g('lbTk'), anchor = sel && sel.closest('.row');
       if (anchor && anchor.parentNode) {
         var games = document.createElement('div'); games.id = 'tfGame'; games.className = 'tlCh';
-        games.innerHTML = '<small>O‘YIN TURI</small><div>' + ['sh','ug','mm','go','gomoku'].map(function(v) {
-          var x = MG.find(function(y){return y[0] === v;});
+        games.innerHTML = '<small>O‘YIN TURI</small><div>' + ['sh','chk','ug','mm','go','gomoku'].map(function(v) {
+          var x = v === 'chk' ? ['chk', '', 'Checkers'] : MG.find(function(y){return y[0] === v;});
           return '<button type="button" data-game="'+v+'" '+(v === 'sh' ? 'class="on"' : '')+'>'+x[1]+' '+x[2]+'</button>';
-        }).join('') + '</div><small style="opacity:.65">Yangi o‘yinlar — Arena sinovi; Berserk hozircha Shashkada</small>';
+        }).join('') + '</div><small style="opacity:.65">Shashka va Checkers — Arena, Swiss; qolganlari Arena sinovi; Berserk hozircha Shashkada</small>';
         games.dataset.game = 'sh';
         games.onclick = function(e) {
           var b = e.target.closest('button[data-game]'); if (!b) return;
-          games.dataset.game = b.dataset.game;
+          var tp = g('lbTp'), chk = b.dataset.game === 'chk';   // Checkers — shashka zali, pozitsiya turi 'chk' (Arena ham, Swiss ham)
+          if (tp && (chk || tp.value === 'chk')) { tp.value = chk ? 'chk' : 'std'; tp.dispatchEvent(new Event('change', {bubbles:true})); }
+          games.dataset.game = chk ? 'sh' : b.dataset.game;
           games.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b); });
-          if (b.dataset.game !== 'sh' && sel.value !== 'arena') {
+          if (!chk && b.dataset.game !== 'sh' && sel.value !== 'arena') {
             sel.value = 'arena'; sel.dispatchEvent(new Event('change', {bubbles:true}));
           }
         };
@@ -104,6 +106,7 @@
       }
     }
     var gameBox = g('tfGame'), kind = g('lbTk');
+    if (gameBox && gameBox.dataset.game === 'sh' && g('lbTp')) { var ck = g('lbTp').value === 'chk'; gameBox.querySelectorAll('button').forEach(function (b) { var v = b.dataset.game; if (v === 'chk' || v === 'sh') b.classList.toggle('on', (v === 'chk') === ck); }); }
     var bz = g('lbTbz');
     if(bz&&kind){var row=g('tfFireRow');if(!row){row=document.createElement('label');row.id='tfFireRow';row.innerHTML='<input type="checkbox" id="tfFire"> 🔥 Olovli o‘yin (ketma-ket 2 g‘alabadan keyin g‘alaba ×2)';var br=g('lbTbzr');if(br)br.parentNode.insertBefore(row,br.nextSibling);}row.style.display=kind.value==='swiss'?'':'none';if(window.__tfTc()==='1+1'&&kind.value==='swiss'){bz.checked=false;}}
     if (bz && gameBox) {

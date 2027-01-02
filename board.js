@@ -9,22 +9,24 @@
   function empty() { var b = [], r; for (r = 0; r < 8; r++) b.push([0, 0, 0, 0, 0, 0, 0, 0]); return b; }
   function sq(r, c) { return 'abcdefgh'[c] + (8 - r); }
   function isDone(d, r, c) { return d.some(function (x) { return x[0] === r && x[1] === c; }); }
+  var CHK = false;   // Checkers partiyasi (chk.js): o'z qoidasi, dvigatel va baza yo'q — faqat ko'rish va variant yurish
   function dfs(b, r, c, king, t, done, path, out) {
     var any = false;
     D.forEach(function (d) {
+      if (CHK && !king && d[0] !== (t > 0 ? -1 : 1)) return;
       var rr = r + d[0], cc = c + d[1];
-      if (king) { while (inb(rr, cc) && b[rr][cc] === 0) { rr += d[0]; cc += d[1]; } }
+      if (king && !CHK) { while (inb(rr, cc) && b[rr][cc] === 0) { rr += d[0]; cc += d[1]; } }
       if (!inb(rr, cc)) return;
       var q = b[rr][cc];
       if (!q || own(q, t) || isDone(done, rr, cc)) return;
       var lr = rr + d[0], lc = cc + d[1], lands = [];
-      while (inb(lr, lc) && b[lr][lc] === 0) { lands.push([lr, lc]); if (!king) break; lr += d[0]; lc += d[1]; }
+      while (inb(lr, lc) && b[lr][lc] === 0) { lands.push([lr, lc]); if (!king || CHK) break; lr += d[0]; lc += d[1]; }
       if (!lands.length) return;
       any = true;
       var nd = done.concat([[rr, cc]]), sub = [], cont = false;
       lands.forEach(function (l) {
         var nk = king || (t > 0 ? l[0] === 0 : l[0] === 7), o = [];
-        var more = dfs(b, l[0], l[1], nk, t, nd, path.concat([l]), o);
+        var more = CHK && nk && !king ? false : dfs(b, l[0], l[1], nk, t, nd, path.concat([l]), o);
         sub.push({ l: l, more: more, o: o, nk: nk });
         if (more) cont = true;
       });
@@ -48,7 +50,7 @@
     for (r = 0; r < 8; r++) for (c = 0; c < 8; c++) {
       p = b[r][c]; if (!p || !own(p, t)) continue;
       if (p > 2) {
-        D.forEach(function (d) { var rr = r + d[0], cc = c + d[1]; while (inb(rr, cc) && b[rr][cc] === 0) { quiet.push({ path: [[r, c], [rr, cc]], caps: [], king: true }); rr += d[0]; cc += d[1]; } });
+        D.forEach(function (d) { var rr = r + d[0], cc = c + d[1]; while (inb(rr, cc) && b[rr][cc] === 0) { quiet.push({ path: [[r, c], [rr, cc]], caps: [], king: true }); if (CHK) break; rr += d[0]; cc += d[1]; } });
       } else {
         var dr = t > 0 ? -1 : 1;
         [-1, 1].forEach(function (dc) { var rr = r + dr, cc = c + dc; if (inb(rr, cc) && b[rr][cc] === 0) quiet.push({ path: [[r, c], [rr, cc]], caps: [], king: t > 0 ? rr === 0 : rr === 7 }); });
@@ -334,6 +336,7 @@
 
   window.spBoard = function (g) {
     var weekly=!!(g&&g.weekly&&Array.isArray(g.frames)&&g.frames.length), wt=null, wp=false, footer=null;
+    CHK = !!(g && (g.rule === 'chk' || g.openingId === 'chk'));
     var WS = !!(g && g.workshop);   // 🐉 Dragon ustaxonasi: o'z ko'rinishi (ws* funksiyalari), hisob — dragonreview.js
     S.engine = false; pvCss();   // kirganda doska toza: hisob yashil tugma bilan yoqiladi
     var VR = null, RT = null, RW = null, AN = { tok: 0 }, PR = null, SEL = null, OPN = null;   // AN — bosqichli hisob · PR — variant ichidagi yurish doskada ko'rilmoqda { k, id, j, pv, B } · SEL/OPN — tanlangan/ochilgan variant (birinchi yurishi)
@@ -1367,6 +1370,7 @@
         info = (h.t > 0 ? '⚪ Oq yuradi' : '⚫ Qora yuradi') + ' · ';
         if (over) info = '🏁 O‘yin tugadi: ' + (h.t > 0 ? '⚫ Qora' : '⚪ Oq') + ' yutdi';
         else if (PL) info += PL.err ? 'Dvigatel javob bermadi <button data-a="retry" style="border:0;border-radius:10px;padding:6px 10px;background:#2e9d6b;color:#fff">Qayta</button>' : PL.th ? '⏳ Dragon o‘ylayapti...' : (h.t === PL.me ? 'Sizning yurishingiz' : '');
+        else if (CHK) info += 'Checkers';
         else if (!S.engine) info += 'Dvigatel o‘chiq';
         else if (e && e.best) info += (WS ? wsBook(h) : e.bk ? '📖 Kitob: <b>' + sq(e.bk.from >> 3, e.bk.from & 7) + '-' + sq(e.bk.to >> 3, e.bk.to & 7) + '</b> · ' : '') + repTop(h) + '🐉 Dragon: <b>' + sq(e.best.from[0], e.best.from[1]) + ((e.best.cap !== undefined ? e.best.cap : (ms[0] && ms[0].caps.length)) ? ':' : '-') + sq(e.best.to[0], e.best.to[1]) + '</b>';
         else if (busyK[k]) info += '⏳ Dvigatel o‘ylayapti...';
@@ -1376,7 +1380,7 @@
       var nb = 'flex:1;border:0;border-radius:6px;padding:9px 0;background:rgba(255,255,255,.09);color:#e6e6e6;font-size:18px';
       if (WS) s += wsNav(x, en); else s += '<div style="display:flex;gap:4px;margin:4px -8px 0"><button id="bd0" style="' + nb + '">⏮</button><button id="bd1" style="' + nb + '">‹</button><button id="bd2" style="' + nb + '">›</button><button id="bd3" style="' + nb + '">⏭</button></div></div>';
       var tg = '<span data-a="eng" style="display:inline-block;width:46px;height:26px;border-radius:13px;background:' + (S.engine ? (panel === 'engp' ? '#2c4a1c' : '#6aa22a') : '#555') + ';position:relative;vertical-align:middle"><span style="position:absolute;top:3px;' + (S.engine ? 'right:3px' : 'left:3px') + ';width:20px;height:20px;border-radius:50%;background:#fff"></span></span>';
-      if (!WS) s += '<div style="display:flex;gap:4px;margin:6px -8px 0"><div data-a="engp" style="cursor:pointer;flex:1;background:' + (panel === 'engp' ? '#6aa22a' : '#2c4a1c') + ';border-radius:10px 10px 0 0;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">' + tg + '<span style="font-size:15px;opacity:.75">⚙️</span><b style="font-size:22px">' + (en ? evFmt(x) : '–') + '</b></div><div data-a="book" style="flex:1;background:' + (panel === 'book' ? '#6aa22a' : '#1d1f3a') + ';border-radius:10px 10px 0 0;padding:8px;font-size:20px;cursor:pointer;text-align:center">📖</div><div data-a="menu" style="flex:1;background:' + (panel && panel !== 'book' && panel !== 'engp' ? '#6aa22a' : '#1d1f3a') + ';border-radius:10px 10px 0 0;padding:8px;font-size:20px;cursor:pointer;text-align:center">☰</div></div>';
+      if (!WS && !CHK) s += '<div style="display:flex;gap:4px;margin:6px -8px 0"><div data-a="engp" style="cursor:pointer;flex:1;background:' + (panel === 'engp' ? '#6aa22a' : '#2c4a1c') + ';border-radius:10px 10px 0 0;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">' + tg + '<span style="font-size:15px;opacity:.75">⚙️</span><b style="font-size:22px">' + (en ? evFmt(x) : '–') + '</b></div><div data-a="book" style="flex:1;background:' + (panel === 'book' ? '#6aa22a' : '#1d1f3a') + ';border-radius:10px 10px 0 0;padding:8px;font-size:20px;cursor:pointer;text-align:center">📖</div><div data-a="menu" style="flex:1;background:' + (panel && panel !== 'book' && panel !== 'engp' ? '#6aa22a' : '#1d1f3a') + ';border-radius:10px 10px 0 0;padding:8px;font-size:20px;cursor:pointer;text-align:center">☰</div></div>';
       if (WS) s += wsState();
       if (WS && (panel === 'menu' || panel === 'dr')) s += wsMenu();
       else if (panel) {
@@ -1444,11 +1448,11 @@
       else {
       if (VR) s += '<div style="display:flex;align-items:center;gap:8px;margin:6px -8px 0;padding:7px 10px;border-radius:10px;background:#1d1f3a;font-size:14px"><span style="flex:1;text-align:left"><b>Variant</b> · partiya saqlanib turibdi</span><button data-a="vrx" style="border:0;border-radius:10px;padding:8px 12px;background:#6b5cf0;color:#fff">Partiyaga qaytish</button></div>';
       if (en && !over && !AU.run) s += '<div style="margin:0 -8px">' + varHtml(h, k) + '</div>';
-      else if (!S.engine && !ed && !PL && !over && !weekly && !panel) s += '<div style="margin:8px 0 0;font-size:13.5px;color:#c4c0ee">Tahlil uchun yashil tugmani yoqing</div>';
-      if (!ed && !PL) s += '<button id="bdReel" type="button" style="border:1px solid #655681;border-radius:10px;background:#292343;color:#f0e2ff;font-size:14px;font-weight:700;padding:10px;margin:8px 0 0;width:100%;box-sizing:border-box">🎬 Video yaratish</button>' + fpHtml();
+      else if (!CHK && !S.engine && !ed && !PL && !over && !weekly && !panel) s += '<div style="margin:8px 0 0;font-size:13.5px;color:#c4c0ee">Tahlil uchun yashil tugmani yoqing</div>';
+      if (!ed && !PL && !CHK) s += '<button id="bdReel" type="button" style="border:1px solid #655681;border-radius:10px;background:#292343;color:#f0e2ff;font-size:14px;font-weight:700;padding:10px;margin:8px 0 0;width:100%;box-sizing:border-box">🎬 Video yaratish</button>' + fpHtml();
       if (AU.run && panel !== 'auto') s += '<div style="margin-top:8px">🤖 ' + Math.ceil(cur / 2) + '-yurish… <button data-a="auoff" style="' + sm + ';background:#8a2b3a">⏸ To‘xtatish</button></div>';
       if (PL) s += '<div style="margin-top:8px"><button data-a="stop" style="' + sm + ';background:#8a2b3a">⏹ Mashqni to‘xtatish</button></div>';
-      if (!ed) s += anaHtml();
+      if (!ed && !CHK) s += anaHtml();
       s += '<div style="margin-top:12px;text-align:left;font-size:15px;line-height:2.2">';
       for (var i = 0; i < hist.length - 1; i++) {
         if (i % 2 === 0) s += '<span style="opacity:.6;margin-left:6px">' + (i / 2 + 1) + '.</span> ';

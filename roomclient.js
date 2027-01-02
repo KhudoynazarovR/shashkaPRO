@@ -142,6 +142,7 @@
       var o = (typeof st !== "undefined" && st) ? st.opening : null;
       var b = initialBoard();
       if (!o || !o.board) return b;
+      if (o.id === "chk") b.chk = 1;
       var k = 0;
       for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
         if ((r + c) % 2 !== 1) { b[r][c] = 0; continue; }
@@ -646,11 +647,11 @@
           else if (b.hasAttribute("data-watch")) send({ type: "roomWatch", roomId: roomId });
         };
       }
-      var idf = !!st.opening, k = String(st.tc) + "|" + (idf ? String(st.opening.id || 1) : "") + "|" + st.gamesTotal + "|" + !!st.adm, mt = st.gamesTotal > 1 ? st.gamesTotal / 2 : 0;
+      var chk = !!window.SP_CHK, idf = !!st.opening && !chk, k = String(st.tc) + "|" + (st.opening ? String(st.opening.id || 1) : "") + "|" + st.gamesTotal + "|" + !!st.adm, mt = st.gamesTotal > 1 ? st.gamesTotal / 2 : 0;
       if (elCfg._k !== k) {
         elCfg._k = k;
         elCfg.innerHTML = '<div class="r"><div class="lb">⏱ Vaqt</div>' + CFG_TC.map(function (v) { return '<button data-tc="' + v + '"' + (v === st.tc ? ' class="on"' : '') + '>' + v + '</button>'; }).join("") + '</div>' +
-          '<div class="r"><div class="lb">♟ Pozitsiya</div><button data-pos="std"' + (idf ? '' : ' class="on"') + '>Standart</button><button data-pos="idf"' + (idf ? ' class="on"' : '') + '>IDF 780</button></div>' +
+          '<div class="r"><div class="lb">♟ Pozitsiya</div><button data-pos="std"' + (idf || chk ? '' : ' class="on"') + '>Standart</button><button data-pos="idf"' + (idf ? ' class="on"' : '') + '>IDF 780</button><button data-pos="chk"' + (chk ? ' class="on"' : '') + '>Checkers</button></div>' +
           [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]].map(function (L, i) { return '<div class="r' + (i ? ' jn' : '') + '"><div class="lb">' + (i ? '' : 'Match') + '</div>' + L.map(function (n) { return '<button data-mt="' + n + '"' + (n === mt ? ' class="on"' : '') + '>' + n + '</button>'; }).join("") + '</div>'; }).join("") +
           '<div class="nt">' + (mt ? mt + " match = " + st.gamesTotal + " o‘yin, oq va qorada bittadan" : "Bitta o‘yin") + '</div>' +
           (st.adm ? '<div class="r"><button data-watch="1">Sharhlovchi bo‘lib kuzatish</button></div>' : '');
@@ -1177,7 +1178,7 @@
     function roomReplayData(){var o=st.opening;return {moves:st.moves.slice(),white:nameLine("white"),black:nameLine("black"),winner:st.winner,start:o&&o.board?String(o.board):undefined,first:o&&o.side==="b"?"black":"white",openingId:o&&o.id?String(o.id):undefined,flip:flipped()};}
     function spAdmAnalyze() {   // 🔬 Dragon kuzatuvi ochiq tomoshabin (va admin): davom etayotgan o'yinni hozirgi pozitsiyadan tahlil taxtasida yurib ko'rish
       if (!st.dgOk) return;
-      try { window.spBoardOpen({ moves: st.moves.slice(), white: nameLine("white"), black: nameLine("black"), start: st.opening && st.opening.board ? st.opening.board : undefined, first: st.opening && st.opening.side === "b" ? "black" : undefined, at: st.moves.length, flip: flipped(), live: !st.finished, winner: st.finished ? st.winner : null }); } catch (e) {}
+      try { window.spBoardOpen({ moves: st.moves.slice(), white: nameLine("white"), black: nameLine("black"), start: st.opening && st.opening.board ? st.opening.board : undefined, first: st.opening && st.opening.side === "b" ? "black" : undefined, openingId: st.opening ? String(st.opening.id) : undefined, at: st.moves.length, flip: flipped(), live: !st.finished, winner: st.finished ? st.winner : null }); } catch (e) {}
     }
     function spSpecUI() {
       var spec = st.color === "spectator" && st.joined;
@@ -1798,6 +1799,7 @@
       var p = b[from.r][from.c], dr = to.r - from.r;
       if (!sameSide(p, myCode()) || sameSide(b[to.r][to.c], myCode())) return false;
       if ((to.r + to.c) % 2 !== 1 || !dr || Math.abs(dr) !== Math.abs(to.c - from.c)) return false;
+      if (window.SP_CHK) { var fw = isWhite(p) ? -1 : 1; return isKing(p) ? Math.abs(dr) < 3 : dr === fw || dr === 2 * fw; }   // Checkers
       if (isKing(p)) return true;
       return Math.abs(dr) === 2 || dr === (isWhite(p) ? -1 : 1);   // oddiy dona: oldinga bir katak yoki urib sakrash
     }
@@ -2039,7 +2041,7 @@
         : "";
       elInfo.style.whiteSpace = "pre-line"; document.body.classList.toggle("rcPlaying", st.color !== "spectator" && !st.finished && (st.moves || []).length > 0);
  if (st.stake && !st.finished) elInfo.textContent = "💰 Bank: " + (st.stake * 2) + " 🪙 · g‘olibga " + Math.floor(st.stake * 1.8) + (elInfo.textContent ? "\n" + elInfo.textContent : "");
-      if (st.opening && !st.etude) elInfo.textContent = "📖 IDF " + st.opening.id + (elInfo.textContent ? "\n" + elInfo.textContent : "");
+      if (st.opening && !st.etude) elInfo.textContent = (window.SP_CHK ? "Checkers" : "📖 IDF " + st.opening.id) + (elInfo.textContent ? "\n" + elInfo.textContent : "");
       if (st.vsBot && st.botEng === 'dragon' && st.botNote) elInfo.textContent += (elInfo.textContent ? "\n" : "") + st.botNote;
     }
 
@@ -2726,7 +2728,7 @@
         st.gamesTotal = m.gamesTotal || 1; st.played = m.played || 0; st.seriesScore = m.seriesScore || null;
         st.seriesDone = !!m.seriesDone; st.matchWalk = !!m.matchWalk; st.matchPaused = !!m.matchPaused; st.nextAt = Date.now() + (m.nextMs || 0); st.cfgLock = !!m.cfgLock; st.nextIn = !!m.nextIn; st.rematch = m.rematch || null; st.casual = !!m.casual; st.rmOk = !!m.rmOk; if (!m.finished) st.eloD = null; st.voice = !!m.voice; st.botUid = m.botUid || null; st.voiceSaid = m.voiceSaid || null; st.vsBot = !!m.vsBot; st.etude = m.etude || null; st.h2h = m.h2h || null; try { var _bk = "spBotRoom:" + roomId; if (st.vsBot) localStorage.setItem(_bk, "1"); else if (localStorage.getItem(_bk) === "1") { localStorage.removeItem(_bk); alert("Server qayta ishga tushdi, bot bilan o‘yin uzildi. Zalga qaytasiz."); rcLeave(); return; } } catch (e) {} try { renderChat(); } catch (e) {} st.botStarted = !!m.botStarted; st.srvBot = !!m.srvBot; st.masterTest=!!m.masterTest; st.botColor = m.botColor || null; st.botSecs = Number(m.botSecs) > 0 ? Number(m.botSecs) : 1.2; st.botBlunder = Number(m.botBlunder) || 0; st.botEng = String(m.botEng || "").slice(0, 12);
         var openNew = (m.opening ? m.opening.id : null) !== (st.opening ? st.opening.id : null);
-        st.opening = m.opening || null;st.masterPaused=!!m.masterPaused;st.masterSimul=!!m.masterSimul||/^Sm/.test(roomId);
+        st.opening = m.opening || null;window.SP_CHK=!!(st.opening&&st.opening.id==="chk");st.masterPaused=!!m.masterPaused;st.masterSimul=!!m.masterSimul||/^Sm/.test(roomId);
         var incoming=m.moves||[];
         var same=!firstState&&!openNew&&st.turn===m.turn&&st.moves.length===incoming.length&&JSON.stringify(st.moves)===JSON.stringify(incoming);
         var keepPending=!!(same&&!st.needRebuild&&!m.finished&&st.pendingMove&&st.pendingMove.seq===incoming.length);

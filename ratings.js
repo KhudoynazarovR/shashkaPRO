@@ -1,8 +1,8 @@
 (function () {
   "use strict";
   var D = null, tab = "blits", flt = "all", q = "", panel = null, loading = false, CACHE = {};
-  var TABS = [["bullet","🚀","Bullet"],["blits","⚡","Blits"],["rapid","⏱","Rapid"],["ug","🏁","Ugolki"],["mm","🧠","Xotira"],["go","⚪","Go 9×9"],["gomoku","⭕","Gomoku"],["puz","🧩","Masalalar"],["bots","🤖","Botlar"]];
-  var MINI = ["ug","mm","go","gomoku"], SH = ["bullet","blits","rapid"], loadSeq=0;
+  var TABS = [["bullet","🚀","Bullet"],["blits","⚡","Blits"],["rapid","⏱","Rapid"],["chk","","Checkers"],["ug","🏁","Ugolki"],["mm","🧠","Xotira"],["go","⚪","Go 9×9"],["gomoku","⭕","Gomoku"],["puz","🧩","Masalalar"],["bots","🤖","Botlar"]];
+  var MINI = ["ug","mm","go","gomoku"], SH = ["bullet","blits","rapid","chk"], loadSeq=0;
   if(window.SP100_ONLINE){TABS.splice(3,0,["intl_bullet","🚀","100 Bullet"],["intl_blits","⚡","100 Blits"],["intl_rapid","⏱","100 Rapid"]);MINI.push("intl_bullet","intl_blits","intl_rapid");}
   // qo'shimcha bo'limlar (server: ratingx.js): [nomi, ustun, qiymat ustuni, tugma tagidagi yozuv]
   var EX = {liga:["Unvonlar","O‘YINCHI","G‘ALABA","100 ta unvon"],clubs:["Klublar","KLUB","REYTING","Reyting bo‘yicha"],rich:["Boyvachcha","O‘YINCHI","TANGA","Eng ko‘p tanga"],most:["Eng ko‘p o‘ynaganlar","O‘YINCHI","O‘YIN","O‘yinlar soni"],art:["Eng chiroyli o‘yinlar","O‘YIN","OVOZ","Ovozlar bo‘yicha"]};

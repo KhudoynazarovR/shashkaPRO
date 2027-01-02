@@ -182,7 +182,7 @@
       var mine = t.host.uid === myId || (t.guest && t.guest.uid === myId), host = t.host.uid === myId, rd = t.ready || [];
       var who = function (p) { return p ? esc(p.name) + " <small>" + p.elo + "</small>" + (rd.indexOf(p.uid) >= 0 ? " ✅" : "") : ""; };
       var _e = t.guest ? Math.round((t.host.elo + t.guest.elo) / 2) : t.host.elo, _c = tCol(_e);
-      var h = "<div class='tb" + (mine ? " my" : "") + "' style='background:linear-gradient(135deg," + _c + "cc," + _c + "55);border-color:" + (mine ? "#fbbf24" : _c) + "'><div class='tt'><b style='color:#fff'>Stol #" + t.no + "</b>" + (t.stake ? "<span class='st'>💰 " + t.stake + " 🪙</span>" : "<span>tikishsiz</span>") + "<span>⏱ " + esc(t.tc) + "</span>" + (t.pos === "idf" ? "<span>IDF 780</span>" : "") + (t.minElo ? "<span>⭐ " + t.minElo + "+</span>" : "") + (t.playing ? "<span style='color:#4ade80'>● o‘ynalmoqda</span>" : "") + "</div>" +
+      var h = "<div class='tb" + (mine ? " my" : "") + "' style='background:linear-gradient(135deg," + _c + "cc," + _c + "55);border-color:" + (mine ? "#fbbf24" : _c) + "'><div class='tt'><b style='color:#fff'>Stol #" + t.no + "</b>" + (t.stake ? "<span class='st'>💰 " + t.stake + " 🪙</span>" : "<span>tikishsiz</span>") + "<span>⏱ " + esc(t.tc) + "</span>" + (t.pos === "idf" ? "<span>IDF 780</span>" : t.pos === "chk" ? "<span>Checkers</span>" : "") + (t.minElo ? "<span>⭐ " + t.minElo + "+</span>" : "") + (t.playing ? "<span style='color:#4ade80'>● o‘ynalmoqda</span>" : "") + "</div>" +
         "<div class='sx'><div class='p'>👑 " + who(t.host) + "</div><b style='opacity:.6'>vs</b><div class='p" + (t.guest ? "" : " e") + "'>" + (t.guest ? who(t.guest) : "bo‘sh joy") + "</div></div>";
       if (t.stake) h += "<div class='lb'>G‘olibga " + Math.floor(t.stake * 1.8) + " 🪙 · durangda tanga qaytadi</div>";
       if (t.waitingOnline) {
@@ -239,7 +239,7 @@
     var FT={form:false,custom:false,tc:"3+2",pos:"std",rated:!window.SP_GUEST,color:"random"};
     try { var savedFT=JSON.parse(localStorage.getItem("freeTableForm")||"{}");
       if (/^\d{1,2}\+\d{1,2}$/.test(savedFT.tc||"")) FT.tc=savedFT.tc;
-      FT.pos=savedFT.pos==="idf"?"idf":"std"; FT.rated=savedFT.rated!==false;
+      FT.pos=savedFT.pos==="idf"||savedFT.pos==="chk"?savedFT.pos:"std"; FT.rated=savedFT.rated!==false;
       if (!FT.rated&&FT.pos==="std"&&["white","black"].includes(savedFT.color)) FT.color=savedFT.color;
     } catch(e){}
     function freeCss(){
@@ -262,15 +262,15 @@
       function chip(k,v,lab,disabled){return "<button data-ft='"+k+":"+v+"'"+(String(FT[k])===String(v)?" class='on'":"")+(disabled?" disabled":"")+">"+lab+"</button>";}
       if(FT.form){
         var p=FT.tc.split("+");
-        h+="<div class='ftCard'><span class='ftLabel'>Shashka turi</span><div class='ftRow'>"+chip("pos","std","Standart")+chip("pos","idf","IDF 780")+"</div><span class='ftLabel'>O‘yin vaqti</span><div class='ftGrid'>"+["1+0","2+1","3+0","3+2","5+0","5+3"].map(function(t){return chip("tc",t,t);}).join("")+"</div><button id='ftCustom' style='width:100%;margin-top:8px'>Maxsus vaqt · "+esc(FT.tc)+"</button>";
+        h+="<div class='ftCard'><span class='ftLabel'>Shashka turi</span><div class='ftRow'>"+chip("pos","std","Standart")+chip("pos","idf","IDF 780")+chip("pos","chk","Checkers")+"</div><span class='ftLabel'>O‘yin vaqti</span><div class='ftGrid'>"+["1+0","2+1","3+0","3+2","5+0","5+3"].map(function(t){return chip("tc",t,t);}).join("")+"</div><button id='ftCustom' style='width:100%;margin-top:8px'>Maxsus vaqt · "+esc(FT.tc)+"</button>";
         if(FT.custom)h+="<span class='ftLabel'>Boshlang‘ich vaqt: <b id='ftMinV'>"+(+p[0])+"</b> daq</span><input aria-label='Boshlang‘ich vaqt' type='range' min='0' max='60' value='"+(+p[0])+"' id='ftMin'><span class='ftLabel'>Har yurishga qo‘shimcha: <b id='ftIncV'>"+(+p[1])+"</b> soniya</span><input aria-label='Qo‘shimcha soniya' type='range' min='0' max='30' value='"+(+p[1])+"' id='ftInc'><button id='ftTimeOk' style='width:100%;margin-top:8px'>Tanlash</button>";
         h+="<span class='ftLabel'>O‘yin turi</span><div class='ftRow'>"+chip("rated","true","Reytingli",window.SP_GUEST)+chip("rated","false","Reytingsiz")+"</div><span class='ftLabel'>Dona rangi</span><div class='ftGrid'>"+[["white","Oq"],["random","Tasodifiy"],["black","Qora"]].map(function(c){return chip("color",c[0],"<i class='ftPiece "+c[0]+"'></i>"+c[1],(FT.rated||FT.pos==="idf")&&c[0]!=="random");}).join("")+"</div><button id='ftCreate' class='ftGo'>Stol yaratish</button></div>";
       } else if(mine){
-        h+="<div class='ftCard'><b>Raqib kutilmoqda…</b><small>"+esc(mine.tc)+" · "+(mine.pos==="idf"?"IDF 780":"Standart")+" · "+(mine.rated?"Reytingli":"Reytingsiz")+"</small><button id='ftLeave' style='width:100%;margin-top:8px'>Stolni yopish</button></div>";
+        h+="<div class='ftCard'><b>Raqib kutilmoqda…</b><small>"+esc(mine.tc)+" · "+(mine.pos==="idf"?"IDF 780":mine.pos==="chk"?"Checkers":"Standart")+" · "+(mine.rated?"Reytingli":"Reytingsiz")+"</small><button id='ftLeave' style='width:100%;margin-top:8px'>Stolni yopish</button></div>";
       }else h+="<button id='ftNew' class='ftGo' style='margin:0 0 8px'>+ Stol yaratish</button>";
       if(!FT.form){
         h+="<span class='ftLabel'>Ochiq stollar · "+list.length+"</span>";
-        list.filter(function(t){return t!==mine;}).forEach(function(t){h+="<div class='ftCard ftRow'><div style='flex:1;min-width:0;overflow-wrap:anywhere'><b>"+esc(t.host.name)+"</b><small>"+esc(String(t.host.elo == null ? "—" : t.host.elo))+" · "+(t.pos==="idf"?"IDF 780":"Standart")+" · "+(t.rated?"Reytingli":"Reytingsiz")+"</small></div><b>"+esc(t.tc)+"</b><button data-ftjoin='"+esc(t.id)+"' style='background:#385d3d;flex:none'"+(mine||window.SP_GUEST&&t.rated?" disabled":"")+">▶</button></div>";});
+        list.filter(function(t){return t!==mine;}).forEach(function(t){h+="<div class='ftCard ftRow'><div style='flex:1;min-width:0;overflow-wrap:anywhere'><b>"+esc(t.host.name)+"</b><small>"+esc(String(t.host.elo == null ? "—" : t.host.elo))+" · "+(t.pos==="idf"?"IDF 780":t.pos==="chk"?"Checkers":"Standart")+" · "+(t.rated?"Reytingli":"Reytingsiz")+"</small></div><b>"+esc(t.tc)+"</b><button data-ftjoin='"+esc(t.id)+"' style='background:#385d3d;flex:none'"+(mine||window.SP_GUEST&&t.rated?" disabled":"")+">▶</button></div>";});
         if(!list.length)h+="<div class='ftCard'><small>Hozir ochiq stol yo‘q.</small></div>";
       }
       if(ftMessage)h+="<div role='status' class='ftCard' style='color:#ffda94'>"+esc(ftMessage)+"</div>";
@@ -863,7 +863,7 @@
         "<div class=\"lbgear\" onclick=\"var e=document.getElementById('lbSet');e.style.display=e.style.display==='none'?'block':'none'\">⚙️</div></div></div>" +
         "<div id=\"lbSet\" style=\"display:none\">" +
         "<div class=\"row\"><span class=\"muted\">Vaqt:</span><select id=\"lbTc\">" + tcOpts + "</select><button id=\"lbQuick\" style=\"flex:1\">⚡ Tezkor o‘yin</button></div>" +
-        "<div class=\"row\"><span class=\"muted\">Pozitsiya:</span><select id=\"lbPos\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option></select>" +
+        "<div class=\"row\"><span class=\"muted\">Pozitsiya:</span><select id=\"lbPos\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option><option value=\"chk\">Checkers</option></select>" +
         "<select id=\"lbGm\" style=\"flex:1\"><option value=\"1\">1 o‘yin</option><option value=\"2\">1 match (2 o‘yin)</option><option value=\"4\">2 match (4 o‘yin)</option></select></div>" +
         "</div>" +
         "<div class=\"tabs\"><button id=\"lbTabPl\">🌐 Online o‘yinchilar</button><button id=\"lbTabT\" style=\"display:none\">🏆 Turnirlar</button><button id=\"lbTabS\" style=\"display:none\">🎭 Sians</button></div>" +
@@ -881,7 +881,7 @@
         "<div class=\"row\"><select id=\"lbTk\"><option value=\"arena\">⚔️ Arena</option><option value=\"swiss\">Swiss</option></select>" +
         "<select id=\"lbTdur\">" + [10, 20, 25, 30, 40, 45, 50, 60, 70, 80, 90, 100, 120].map(function (x) { return "<option value=\"" + x + "\"" + (x === 30 ? " selected" : "") + ">" + x + " daq</option>"; }).join("") + "</select>" +
         "<select id=\"lbTin\" style=\"display:none\"><option value=\"0\">hozir</option><option value=\"2\">2 daq</option><option value=\"5\" selected>5 daq</option><option value=\"10\">10 daq</option><option value=\"30\">30 daq</option></select>" +
-        "<select id=\"lbTp\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option></select></div>" +
+        "<select id=\"lbTp\"><option value=\"std\">Standart</option><option value=\"idf\">IDF 780</option><option value=\"chk\">Checkers</option></select></div>" +
 "<div class=\"row\" style=\"display:none\"><span class=\"muted\">Vaqt:</span><select id=\"lbTtc\">" + tcOpts + "</select></div>" +
 "<div class=\"row\"><span class=\"muted\">Boshlang‘ich vaqt</span><select id=\"lbTtb\">" + [["0.25", "¼"], ["0.5", "½"], ["0.75", "¾"], ["1", "1"], ["1.5", "1½"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["7", "7"], ["10", "10"], ["15", "15"], ["20", "20"], ["30", "30"]].map(function (x) { return "<option value=\"" + x[0] + "\"" + (x[0] === "5" ? " selected" : "") + ">" + x[1] + " daq</option>"; }).join("") + "</select></div>" +
 "<div class=\"row\"><span class=\"muted\">Har yurishga qo‘shimcha</span><select id=\"lbTti\">" + [0, 1, 2, 3, 4, 5, 7, 10, 15].map(function (x) { return "<option value=\"" + x + "\"" + (x === 3 ? " selected" : "") + ">" + x + " s</option>"; }).join("") + "</select></div>" +
@@ -2272,7 +2272,7 @@ document.head.appendChild(_as); }
           var _ms = _a.status === "reg" ? (_a.startAt ? _a.startAt - Date.now() : 0) : (_a.endAt ? _a.endAt - Date.now() : 0), _lt = "";
           if (_ms > 0) { var _m = Math.floor(_ms / 60000), _d = Math.floor(_m / 1440), _h = Math.floor(_m % 1440 / 60); _m = _m % 60; _lt = "<div class='tm'>🕒 " + (_a.status === "reg" ? "Boshlanishiga" : "Qolgan vaqt") + ": <b>" + (_d ? _d + " kun " : "") + (_h || _d ? _h + " soat " : "") + _m + " daqiqa</b></div>"; }
           var _jn = _a.players.some(function (p) { return p.uid === me; });
-          _hb.innerHTML = "<div class='lbhb'><span class='tg'>" + (_a.status === "running" ? "AKTIV TURNIR 🔥" : "RO‘YXAT OCHIQ") + "</span><h3>" + esc(_a.name) + "</h3><p>" + esc(_a.tc) + (_a.pos === "idf" ? " · IDF 780" : "") + " · " + _a.players.length + " o‘yinchi</p>" + _lt +
+          _hb.innerHTML = "<div class='lbhb'><span class='tg'>" + (_a.status === "running" ? "AKTIV TURNIR 🔥" : "RO‘YXAT OCHIQ") + "</span><h3>" + esc(_a.name) + "</h3><p>" + esc(_a.tc) + (_a.pos === "idf" ? " · IDF 780" : _a.pos === "chk" ? " · Checkers" : "") + " · " + _a.players.length + " o‘yinchi</p>" + _lt +
             "<button onclick=\"var e=document.getElementById('lbtc_" + esc(_a.id) + "');if(e)e.scrollIntoView({behavior:'smooth',block:'center'})\">" + (_jn ? "Ko‘rish ›" : "Qo‘shilish ›") + "</button></div>";
         }
       }
@@ -2339,7 +2339,7 @@ document.head.appendChild(_as); }
         var _bs = t.status === "reg" ? "Ro‘yxat ochiq" : (t.status === "running" ? "O‘ynalmoqda" : "Tugagan");
         var _chips = _ex.map(function (x) { return "<span class=\"tkc\">" + x + "</span>"; }).join("");
         h += "<div class=\"card lbtk " + (arena ? "lbta" : "lbts") + "\" id=\"lbtc_" + esc(t.id) + "\">" +
-          "<div class=\"tkh\" onclick=\"lbTog('" + esc(t.id) + "')\"><div class=\"tki\">" + (arena ? "⚔️" : "🏆") + "</div><div class=\"tkn\">" + esc(t.name) + "<small>⏱ " + esc(t.tc) + " · " + (t.pos === "idf" ? "IDF 780" : "♟ Standart") + "</small></div><span class=\"tkb tkb_" + t.status + "\">" + _bs + "</span></div>" +
+          "<div class=\"tkh\" onclick=\"lbTog('" + esc(t.id) + "')\"><div class=\"tki\">" + (arena ? "⚔️" : "🏆") + "</div><div class=\"tkn\">" + esc(t.name) + "<small>⏱ " + esc(t.tc) + " · " + (t.pos === "idf" ? "IDF 780" : t.pos === "chk" ? "Checkers" : "♟ Standart") + "</small></div><span class=\"tkb tkb_" + t.status + "\">" + _bs + "</span></div>" +
           (_st0 ? "<div class=\"tks tks_" + t.status + "\">" + _st0 + "</div>" : "") +
           "<div class=\"tkg\">" + _chips + "</div>" +
           "<div class=\"tkf\"><span>👥 Ishtirokchilar: <b>" + t.players.length + "</b></span><span>👤 Yaratuvchi: <b>" + esc(t.creatorName) + "</b></span></div>" +
@@ -4082,6 +4082,7 @@ document.head.appendChild(_as); }
     if (boardCache[x.id] && boardCache[x.id].k === ck) return boardCache[x.id].b;
     if (typeof window.initialBoard !== 'function' || typeof window.applyStep !== 'function') return null;
     var b = window.initialBoard();
+    if (x.opening && x.opening.id === 'chk') b.chk = 1;
     if (x.opening && x.opening.board) {
       var k = 0;
       for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {

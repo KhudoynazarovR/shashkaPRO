@@ -5,14 +5,14 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { verifyInitData } = require('./rooms');
-const economy = require('./economy');
+const economy = require('./economy'), CHK = require('./chk');
 const guests = require('./guests');
 const clubsApi = require('./clubs');
 const friends = new Map();
 const MIN_REWARD_PLIES = Number(process.env.REWARD_MIN_PLIES || 8);
 function payWin(room, whiteUid, blackUid, tid) {
   if (guests.isGuest(whiteUid) || guests.isGuest(blackUid)) return;
-  if (!room.noshowBoth && room.reason !== 'noshow' && (room.plies || 0) >= MIN_REWARD_PLIES) { if (!room.unrated) { const _d = require('./stats').record(whiteUid, blackUid, room.winner, room.tc); if (_d) room.eloD = _d; } try { require('./cheat.js').onFinish(room); } catch (e) {} }
+  if (!room.noshowBoth && room.reason !== 'noshow' && (room.plies || 0) >= MIN_REWARD_PLIES) { if (!room.unrated) { const _d = require('./stats').record(whiteUid, blackUid, room.winner, CHK.is(room.opening) ? 'chk' : room.tc); if (_d) room.eloD = _d; } try { if (!CHK.is(room.opening)) require('./cheat.js').onFinish(room); } catch (e) {} }
   if (room.noshowBoth || room.reason === 'noshow' || (room.plies || 0) < MIN_REWARD_PLIES) return;
   if((process.env.CAMPAIGN_DEC26_PREVIEW==='1'||process.env.CAMPAIGN_DEC26_LIVE==='1')) { try { require('./campaign-preview').game(room,whiteUid,blackUid); } catch(e) { console.log('[campaign-preview]',e.message); } }
   if (room.winner === 'white') economy.rewardWin(whiteUid, blackUid, tid);
@@ -307,7 +307,7 @@ function createLobby({ send, clients, roomsApi }) {
     try { return ({ bullet:'⚡ Bullet', blits:'⚡ Blits', rapid:'⏱ Rapid' })[require('./glicko.js').catOf(tc)] || '♟ Shashka'; } catch (_) { return '♟ Shashka'; }
   }
   function groupQuickSearchCard(ad, link) {
-    const rating = quickRating(ad.uid, ad.row.tc);
+    const rating = quickRating(ad.uid, ad.row.pos === 'chk' ? 'chk' : ad.row.tc);
     const name = quickName(ad.name).trim() || 'O‘yinchi';
     return { text: '🔍 SHASHKAPRO — RAQIB QIDIRILMOQDA\n\n👤 ' + name +
       '\n🏆 Reyting: ' + (Number.isFinite(rating) ? String(rating) : '—') +
@@ -324,7 +324,7 @@ function createLobby({ send, clients, roomsApi }) {
       const delta = d && d[col], next = d && d[col === 'white' ? 'we' : 'be'];
       return n + ' · ' + (Number.isFinite(next) && Number.isFinite(delta) ? next + ' (' + (delta >= 0 ? '+' : '−') + Math.abs(delta) + ')' : Number.isFinite(rt) ? String(rt) : '—');
     };
-    const label = quickMode(room.tc) + ' · ' + room.tc + (meta.total > 1 ? ' · ' + meta.game + '/' + meta.total : '');
+    const label = (CHK.is(room.opening) ? 'Checkers · ' : '') + quickMode(room.tc) + ' · ' + room.tc + (meta.total > 1 ? ' · ' + meta.game + '/' + meta.total : '');
     if (!finished) return { text: '🔴 SHASHKAPRO — JONLI EFIR\n\n' + label + '\n\n⚪ ' + side(W,'white',meta.we) + '\n⚫ ' + side(B,'black',meta.be) + '\n\n🟢 Raqib topildi!', reply_markup: { inline_keyboard: [[{text:'👁 Tomosha qilish',url:quickAppLink()+'?startapp='+room.id,style:'success'}]] } };
     const cancelled = ['abort','arena_cancel','quick_noshow'].includes(room.reason) || room.noshowBoth;
     const score = cancelled ? '—' : room.winner === 'white' ? '1 : 0' : room.winner === 'black' ? '0 : 1' : '½ : ½';
@@ -963,10 +963,10 @@ function createLobby({ send, clients, roomsApi }) {
 
   function cleanOpts(m) {
     const stake = require('./wager.js').STAKES.includes(Number(m && m.stake)) ? Number(m.stake) : 0;   // 💰 tikish
-    return { pos: m && m.pos === 'idf' ? 'idf' : 'std', games: stake ? 1 : (GAMES_OPTS.includes(Number(m && m.games)) ? Number(m.games) : 1), voice: !!(m && m.voice), stake };
+    return { pos: CHK.pos(m && m.pos), games: stake ? 1 : (GAMES_OPTS.includes(Number(m && m.games)) ? Number(m.games) : 1), voice: !!(m && m.voice), stake };
   }
   function describeOpts(o) {
-    return (o.stake ? ' · 💰 ' + o.stake + ' 🪙' : '') + (o.pos === 'idf' ? ' · IDF 780' : '') + (o.games > 1 ? ' · ' + o.games + ' o‘yin' : '') + (o.voice ? ' · 🎤 ovozli' : '');
+    return (o.stake ? ' · 💰 ' + o.stake + ' 🪙' : '') + (o.pos === 'idf' || o.pos === 'chk' ? ' · ' + CHK.label(o.pos) : '') + (o.games > 1 ? ' · ' + o.games + ' o‘yin' : '') + (o.voice ? ' · 🎤 ovozli' : '');
   }
   const fmtPts = x => String(x);
   function seriesScore(s) {
@@ -1026,14 +1026,14 @@ function createLobby({ send, clients, roomsApi }) {
   global.__lbRematch = function (room) {
     try {
       const a = { uid: String(room.black.uid), name: room.black.name }, b = { uid: String(room.white.uid), name: room.white.name };
-      const s = { id: hex(4), p: [a, b], tc: room.tc || '3+2', pos: room.opening ? 'idf' : 'std', total: 1, voice: false, played: 0, pts: {}, opening: null, reason: 'rematch', stake: 0, tbl: null, unrated: !!room.unrated };
+      const s = { id: hex(4), p: [a, b], tc: room.tc || '3+2', pos: CHK.is(room.opening) ? 'chk' : room.opening ? 'idf' : 'std', total: 1, voice: false, played: 0, pts: {}, opening: null, reason: 'rematch', stake: 0, tbl: null, unrated: !!room.unrated };
       s.pts[a.uid] = 0; s.pts[b.uid] = 0;
       startSeriesGame(s); push();
     } catch (e) { console.log('[revansh]', e.message); }
   };
   function startSeriesGame(s) {
     const g = s.played;                                   // 0 dan boshlanadi
-    if (g % 2 === 0) s.opening = s.pos === 'idf' ? pickOpening() : null;   // har matchga yangi pozitsiya
+    if (g % 2 === 0) s.opening = CHK.open(s.pos, pickOpening);   // har matchga yangi pozitsiya
     const w = g % 2 === 0 ? s.p[0] : s.p[1];
     const k = g % 2 === 0 ? s.p[1] : s.p[0];             // matchning 2-o'yinida ranglar almashadi
     const roomId = 'L' + hex(5);
@@ -1047,7 +1047,7 @@ function createLobby({ send, clients, roomsApi }) {
     }
     if (quickRoom && s.groupAds && s.groupAds.length) {
       quickRoom.quickViewers = new Set();
-      quickRoom.quickMeta = { at: Date.now(), we: quickRating(w.uid,s.tc), be: quickRating(k.uid,s.tc), game:g+1,total:s.total };
+      quickRoom.quickMeta = { at: Date.now(), we: quickRating(w.uid,s.pos === 'chk' ? 'chk' : s.tc), be: quickRating(k.uid,s.pos === 'chk' ? 'chk' : s.tc), game:g+1,total:s.total };
       setGroupQuickCard(s.groupAds, groupQuickCard(quickRoom,false,quickRoom.quickMeta));
     }
     roomToSeries.set(roomId, { s, w: w.uid, k: k.uid });
@@ -1219,7 +1219,7 @@ function createLobby({ send, clients, roomsApi }) {
   function olyOpenBoard(t, b, tcN) {
     const W = t.players.get(b.white), B = t.players.get(b.black);
     if (!W || !B) return;
-    openRoom(b.roomId, tcN, W, B, false, t.pos === 'idf' ? pickOpening() : null);
+    openRoom(b.roomId, tcN, W, B, false, CHK.open(t.pos, pickOpening));
     sendUid(b.white, { type: 'lbGo', roomId: b.roomId, reason: 'tournament', tname: t.name, round: t.round, color: 'white', opponent: B.name, tc: tcN });
     sendUid(b.black, { type: 'lbGo', roomId: b.roomId, reason: 'tournament', tname: t.name, round: t.round, color: 'black', opponent: W.name, tc: tcN });
     roundDm(b.white, B.name, t, tcN); roundDm(b.black, W.name, t, tcN);
@@ -1369,7 +1369,7 @@ function createLobby({ send, clients, roomsApi }) {
         return;
       }
       const tcR = mg ? MIX_G.sh.tc : t.tc;
-      openRoom(roomId, tcR, w, b, false, t.pos === 'idf' ? pickOpening() : null, false, false, !t.mix && (!t.type || t.type === 'swiss') && t.berserk === true);
+      openRoom(roomId, tcR, w, b, false, CHK.open(t.pos, pickOpening), false, false, !t.mix && (!t.type || t.type === 'swiss') && t.berserk === true);
       const board = { board: i + 1, roomId, white: w.uid, black: b.uid, done: false, winner: null };
       t.cur.push(board);
       roomToBoard.set(roomId, { t, b: board });
@@ -1474,7 +1474,7 @@ function createLobby({ send, clients, roomsApi }) {
 
     const adm0 = !!sys || economy.isAdmin(me.uid);
     const cl = clubsApi.check(me.uid, m.clubIds); if (cl.error) return cl.error;
-    if ((mixArena || game !== 'sh') && cl.ids.includes(clubsApi.SYS)) return 'Bu Arena botlarni qo‘llamaydi';
+    if ((mixArena || game !== 'sh' || CHK.pos(m.pos) === 'chk') && cl.ids.includes(clubsApi.SYS)) return 'Bu Arena botlarni qo‘llamaydi';
     if (cl.ids.includes(clubsApi.SYS) && m.kind !== 'arena') return 'Botlar klubi faqat arenada ishlaydi';
     if (!adm0 && [...tournaments.values()].filter(x => x.status !== 'finished').length >= MAX_TOURNAMENTS) return 'Turnirlar soni limitga yetdi';   // tugaganlar (24 soat saqlanadi) hisobga kirmaydi; admin va doimiy turnirlarga limit yo'q
     // (bir vaqtda bitta ochiq turnir cheklovi olib tashlandi)
@@ -1493,7 +1493,7 @@ function createLobby({ send, clients, roomsApi }) {
         creatorUid: me.uid, creatorName: me.name, status: 'reg', created: Date.now(),
         players: new Map(), round: 0, rounds: 0, cur: [], curBye: null, nextAt: 0,
         durationMin: dur, startAt, endAt: startAt + dur * 60000, gameNo: 0, ending: false,
-        pos: m.pos === 'idf' ? 'idf' : 'std', berserk: m.berserk !== false, botIds: (adm && Array.isArray(m.botIds)) ? [...new Set(m.botIds.map(String))].filter(id => botAny(id)).slice(0, 12) : [], prize: m._prize || 0, prizePaid: m._paid || 0,
+        pos: CHK.pos(m.pos), berserk: m.berserk !== false, botIds: (adm && Array.isArray(m.botIds)) ? [...new Set(m.botIds.map(String))].filter(id => botAny(id)).slice(0, 12) : [], prize: m._prize || 0, prizePaid: m._paid || 0,
         places: Math.max(3, Math.min(10, Math.floor(Number(m.places)) || 3)),
         minGames: ARENA_MIN_GAMES.includes(Number(m.minGames)) ? Number(m.minGames) : 0
       }, extra);
@@ -1507,7 +1507,7 @@ function createLobby({ send, clients, roomsApi }) {
       id: hex(3), name: cleanTitle(m.name) || ('Turnir ' + me.name), tc: m.kind==='swiss'?String(m.tc):tcOf(m.tc),
       creatorUid: me.uid, creatorName: me.name, status: 'reg', created: Date.now(),
       players: new Map(), round: 0, rounds: 0, cur: [], curBye: null, nextAt: 0,
-      pos: m.pos === 'idf' ? 'idf' : 'std',
+      pos: CHK.pos(m.pos),
       prize: m._prize || 0, prizePaid: m._paid || 0, places: Math.max(3, Math.min(10, Math.floor(Number(m.places)) || 3)),
       berserk: m.kind === 'swiss' && m.berserk === true && swissRules.berserkTime(String(m.tc)), fire: m.kind === 'swiss' && m.fire === true, bhFirst: m.kind === 'swiss',
       roundsWanted: SWISS_ROUNDS.includes(Number(m.rounds)) ? Number(m.rounds) : 0,
@@ -1741,7 +1741,7 @@ function createLobby({ send, clients, roomsApi }) {
 
   function startArena(t) {
     if (t.status !== 'reg') return;
-    if (t.game && t.game !== 'sh') t.botIds = [];
+    if ((t.game && t.game !== 'sh') || t.pos === 'chk') { t.botIds = []; t.clubIds = (t.clubIds || []).filter(x => x !== clubsApi.SYS); }   // botlar Checkersni bilmaydi
     for (const id of [...(t.botIds || []), ...((t.clubIds || []).includes(clubsApi.SYS) ? clubsApi.sysBots() : [])]) {
       const b = botAny(id); if (!b || t.players.has(b.uid)) continue;
       const p = newArenaPlayer({ uid: b.uid, name: '🤖 ' + b.name }); p.bot = true; t.players.set(b.uid, p);
@@ -1785,10 +1785,10 @@ function createLobby({ send, clients, roomsApi }) {
       return;
     }
     if (w.bot || k.bot) {
-      const bt = botAny((w.bot ? w : k).uid), op = t.pos === 'idf' ? pickOpening() : null;
+      const bt = botAny((w.bot ? w : k).uid), op = CHK.open(t.pos, pickOpening);
       const side = x => x.bot ? { uid: x.uid, name: x.name, clientId: 'ai_' + x.uid } : { uid: x.uid, name: x.name };
       roomsApi.create(roomId, { tc, arena: true, noBerserk: true, vsBot: true, opening: op, botCfg: Object.assign({ id: bt.uid, ponder: !!bt.ponder }, botPow(bt)), white: side(w), black: side(k) });
-    } else openRoom(roomId, tc, w, k, true, t.pos === 'idf' ? pickOpening() : null, t.berserk === false);
+    } else openRoom(roomId, tc, w, k, true, CHK.open(t.pos, pickOpening), t.berserk === false);
     const board = { board: t.gameNo, roomId, white: w.uid, black: k.uid, done: false, winner: null };
     t.cur.push(board);
     roomToBoard.set(roomId, { t, b: board });
@@ -2956,7 +2956,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (tblOf(me.uid)) return tr('Avval mavjud stolingizni yoping');
         if (tables.size >= 150) return tr('Stollar juda ko‘p, keyinroq urinib ko‘ring');
         if (!tcOk(m.tc)) return tr('O‘yin vaqti noto‘g‘ri');
-        const rated = !guests.isGuest(me.uid) && m.rated !== false, pos = m.pos === 'idf' ? 'idf' : 'std';
+        const rated = !guests.isGuest(me.uid) && m.rated !== false, pos = CHK.pos(m.pos);
         const color = !rated && pos === 'std' && ['white','black'].includes(m.color) ? m.color : 'random';
         const t = {id:'t'+hex(4), no:++tblNo, host:{uid:me.uid,name:me.name,elo:guests.isGuest(me.uid) ? null : eloOf(me.uid)}, guest:null,
           tc:String(m.tc), pos, rated, color, simple:true, stake:0, minElo:0, ready:{}, playing:false, roomId:null, games:0, at:Date.now()};
@@ -2985,7 +2985,7 @@ function createLobby({ send, clients, roomsApi }) {
         const stake = require('./wager.js').STAKES.includes(Number(m.stake)) ? Number(m.stake) : 0;
         if (stake) { const e = require('./wager.js').can(me.uid, stake); if (e) return tr(e); }
         const t = { id: 't' + hex(4), no: ++tblNo, host: { uid: me.uid, name: me.name, elo: eloOf(me.uid) }, guest: null, tc: TCS.includes(String(m.tc)) ? String(m.tc) : '3+2',
-          stake, pos: m.pos === 'idf' ? 'idf' : 'std', minElo: TBL_ELO.includes(Number(m.minElo)) ? Number(m.minElo) : 0, ready: {}, playing: false, roomId: null, games: 0, at: Date.now() };
+          stake, pos: CHK.pos(m.pos), minElo: TBL_ELO.includes(Number(m.minElo)) ? Number(m.minElo) : 0, ready: {}, playing: false, roomId: null, games: 0, at: Date.now() };
         tables.set(t.id, t); dropQuick(me.uid);
         push(); break;
       }
@@ -3121,6 +3121,7 @@ function createLobby({ send, clients, roomsApi }) {
         if (!(process.env.ADMIN_IDS || '').split(',').map(x => x.trim()).includes(String(me.uid))) return err(c, 'Faqat admin'), true;
         const t = tournaments.get(String(m.tid));
         if (!t || t.type !== 'arena' || t.status === 'finished') return err(c, 'Arena topilmadi yoki tugagan'), true;
+        if (t.pos === 'chk') return err(c, 'Botlar Checkers o‘ynamaydi'), true;
         if (t.mixArena) return err(c, 'Miks Arenada faqat onlayn ishtirokchilar juftlanadi'), true;
         let ids = Array.isArray(m.botIds) ? m.botIds.map(String) : [];
         if (m.club) { ids = ids.concat(clubsApi.sysBots()); if (t.clubIds && t.clubIds.length && !t.clubIds.includes(clubsApi.SYS)) t.clubIds.push(clubsApi.SYS); }
@@ -3432,7 +3433,7 @@ function createLobby({ send, clients, roomsApi }) {
         // 🔧 boshqa sozlamalar — faqat ro'yxat ochiq paytda
         if (t.status === 'reg') {
           if (typeof m.tc === 'string' && m.tc) t.tc = !t.mix&&(!t.type||t.type==='swiss')?String(m.tc):tcOf(m.tc);
-          if (m.pos != null) t.pos = m.pos === 'idf' ? 'idf' : 'std';
+          if (m.pos != null) t.pos = CHK.pos(m.pos);
           if (m.berserk != null && (t.type === 'arena' || (!t.mix && (!t.type || t.type === 'swiss')))) t.berserk = !!m.berserk;
           if(!t.mix&&(!t.type||t.type==='swiss')){if(!swissRules.berserkTime(t.tc))t.berserk=false;if(typeof m.fire==='boolean')t.fire=m.fire;}
           if (m.rated != null) t.rated = !!m.rated;

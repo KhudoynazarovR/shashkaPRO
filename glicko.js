@@ -9,13 +9,13 @@ const SC = 173.7178, TAU = 0.75, EPS = 1e-6;
 const R0 = 1500, RD0 = 350, V0 = 0.06, RD_MIN = 45, RD_MAX = 350, PROV = 110;
 const C2 = (RD_MAX * RD_MAX - 60 * 60) / 365;   // kuniga rd o'sishi (bir yilda 60 → 350)
 const CATS = ['bullet', 'blits', 'rapid', 'corr'];
-const LBL = { bullet: '🚀 Bullet', blits: '⚡ Blits', rapid: '⏱ Rapid', corr: '📮 Yozishma' };
+const LBL = { bullet: '🚀 Bullet', blits: '⚡ Blits', rapid: '⏱ Rapid', corr: '📮 Yozishma', chk: 'Checkers' };
 // botlarning boshlang'ich kuchi (taxminiy) — «?» bilan, o'yinlarda o'zi to'g'rilanadi
 const BOT0 = { bot_easy: 900, bot_mid: 1150, bot: 1400, bot_pro: 1650, bot_gm: 1850, bot_champ: 2000, bot_monster: 2200, bot_terminator: 2350, bot_kingkong: 2500, bot_dragon: 2550 };
 
 // lichess kabi: '1+1' → bullet (100 s), '2+2'/'3+2'/'5+3' → blits, '10+5' → rapid; '∞' (bot bilan vaqtsiz) → rapid; 'corr' → corr
 function catOf(tc) {
-  if (tc === 'corr') return 'corr';
+  if (tc === 'corr') return 'corr'; if (tc === 'chk') return 'chk';   // Checkers — alohida reyting, asosiy reytingga (main) kirmaydi
   const m = /^(\d+(?:\.\d+)?)(?:\+(\d+))?/.exec(String(tc || ''));
   if (!m) return 'rapid';
   const est = +m[1] * 60 + (+m[2] || 0) * 40;   // lichess kabi: taxminiy o'yin vaqti = boshlang'ich + 40 × qo'shimcha
@@ -134,7 +134,7 @@ function rate(aId, bId, sa, tc) {
 // ko'rsatish uchun: { bullet: {r, prov, n, d (haftalik)}, ... }
 function view(u) {
   const now = Date.now(), wk = weekKey(now), o = {};
-  for (const c of CATS) {
+  for (const c of [...CATS, 'chk']) {
     const p = u && u.rt && u.rt[c], rd = p ? age({ rd: p.rd, at: p.at }, now).rd : RD0;
     const r = p ? Math.round(p.r) : R0;
     const base = u && u.rtW && u.rtW.wk === wk && u.rtW.base[c] != null ? u.rtW.base[c] : null;

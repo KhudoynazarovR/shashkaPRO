@@ -603,7 +603,7 @@
   function askPeek() { if (!feat || !cur || feat.g && feat.g !== 'sh') return; if (!ws) return conn(); if (ws.readyState === 1) try { ws.send(JSON.stringify({ type: 'roomPeek', ids: [feat.roomId] })); } catch (e) {} }
   function boardOf(x) {
     if (typeof window.initialBoard !== 'function' || typeof window.applyStep !== 'function') return null;
-    var b = window.initialBoard();
+    var b = window.initialBoard(); if (x.opening && x.opening.id === 'chk') b.chk = 1;
     if (x.opening && x.opening.board) { var k = 0; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) { if ((r + c) % 2 !== 1) { b[r][c] = 0; continue; } var ch = x.opening.board.charAt(k++); b[r][c] = ch === 'w' ? 1 : ch === 'b' ? 2 : ch === 'W' ? 3 : ch === 'B' ? 4 : 0; } }
     try { for (var i = 0; i < (x.moves || []).length; i++) b = window.applyStep(b, x.moves[i]); } catch (e) {}
     return b;
