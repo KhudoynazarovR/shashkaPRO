@@ -308,6 +308,7 @@ function check(uid, raw) {
 }
 function inAny(uid, ids) { return ids.some(id => { const c = clubs.get(id); return !!c && c.members.has(uid); }); }
 function clubOfIn(uid, ids) { for (const id of ids) { const c = clubs.get(id); if (c && c.members.has(uid)) return id; } return null; }
+function logoOf(id) { const c = clubs.get(String(id)); return { hasImg: !!(c && c.img), iv: (c && c.imgAt) || 0 }; }
 function inside(uid, id) { const c = clubs.get(String(id)); return !!c && c.members.has(String(uid)); }
 function tag(id) { const c = clubs.get(String(id)); if (!c) return null; return { rg: [...String(c.name || '').replace(/^[^\p{L}\p{N}]+/u, '').split(/\s+/).filter(Boolean).slice(0, 2)].map(x => [...x][0]).join('').toUpperCase() || '?', rc: colOf(c), rn: c.name }; }
 function nameOf(id) { const c = clubs.get(id); return c ? c.name : '?'; }
@@ -352,4 +353,4 @@ function award(cs) {
   cs.forEach((x, i) => { const c = clubs.get(x.id); if (!c) return; c.pts = (c.pts || 0) + x.score; if (i === 0 && x.score > 0) c.tw = (c.tw || 0) + 1; });
   save();
 }
-module.exports = { list, find, callInfo, one, imgOf, act, check, inAny, clubOfIn, inside, tag, nameOf, eloOf, award, rate, rateRegions, official, board, syncRegion, syncAllRegions, SYS, sysBots: () => SYS_BOTS.map(b => b[0]) };
+module.exports = { list, find, callInfo, one, imgOf, act, check, inAny, clubOfIn, inside, logoOf, tag, nameOf, eloOf, award, rate, rateRegions, official, board, syncRegion, syncAllRegions, SYS, sysBots: () => SYS_BOTS.map(b => b[0]) };

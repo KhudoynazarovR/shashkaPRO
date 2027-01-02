@@ -115,7 +115,9 @@
   }
 
   // ---- «O‘z rasmim»: surish, kattalashtirish, qoramtirlik; natija telefon ekrani nisbatida kesiladi
-  function pick() {
+  var onOwn = null;   // turnirdan chaqirilsa: rasm saqlanadi, bosh sahifa foni o'zgarmaydi
+  function pick(cb) {
+    onOwn = typeof cb === 'function' ? cb : null;
     var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.style.cssText = 'position:fixed;left:-100px;opacity:0'; document.body.appendChild(i);
     i.onchange = function () { var f = i.files && i.files[0]; i.remove(); if (!f) return; var u = URL.createObjectURL(f), m = new Image(); m.onload = function () { edit(m, u); }; m.onerror = function () { URL.revokeObjectURL(u); alert('Bu rasm ochilmadi, boshqasini tanlang'); }; m.src = u; }; i.click();
   }
@@ -139,13 +141,14 @@
     o.querySelector('[data-z]').oninput = function () { zoom(this.value / 100, W / 2, H / 2); }; o.querySelector('[data-d]').oninput = function () { d = this.value / 100; put1(); };
     function end() { o.remove(); URL.revokeObjectURL(url); }
     o.onclick = function (e) {
-      var t = e.target.closest('button'); if (!t) return; if (t.hasAttribute('data-x')) return end(); if (t.hasAttribute('data-n')) { end(); return pick(); } if (!t.hasAttribute('data-g')) return;
+      var t = e.target.closest('button'); if (!t) return; if (t.hasAttribute('data-x')) return end(); if (t.hasAttribute('data-n')) { end(); return pick(onOwn); } if (!t.hasAttribute('data-g')) return;
       var s = bs * z, k = Math.min(3, 1440 / H, 900 / W), cv = document.createElement('canvas'), c; cv.width = Math.round(W * k); cv.height = Math.round(H * k); c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
       c.drawImage(m, -x / s, -y / s, W / s, H / s, 0, 0, cv.width, cv.height); c.fillStyle = 'rgba(0,0,0,' + d + ')'; c.fillRect(0, 0, cv.width, cv.height);
       var q = .85, u = cv.toDataURL('image/jpeg', q); while (u.length > 395000 && q > .3) { q -= .1; u = cv.toDataURL('image/jpeg', q); }
       if (u.length > 395000) { var c2 = document.createElement('canvas'); c2.width = cv.width >> 1; c2.height = cv.height >> 1; c2.getContext('2d').drawImage(cv, 0, 0, c2.width, c2.height); u = c2.toDataURL('image/jpeg', .7); }
       var a = document.createElement('canvas'); a.width = a.height = 16; a.getContext('2d').drawImage(cv, 0, 0, 16, 16); var g = a.getContext('2d').getImageData(0, 0, 16, 16).data, v = [0, 0, 0]; for (var i = 0; i < g.length; i += 4) { v[0] += g[i]; v[1] += g[i + 1]; v[2] += g[i + 2]; } v = v.map(function (n) { return Math.round(n / 256); });
       if (!F().own(u, v)) return alert('Rasm saqlanmadi, boshqasini tanlang'); end();
+      if (onOwn) { sync({ a: v, img: u.split(',')[1] }); if (F().cur() === 'own') setFon('own'); return onOwn(); }
       var b = O ? O.b : null; close(); if (b != null && b !== curB()) K().set(b); setFon('own'); sync({ k: 'own', a: v, img: u.split(',')[1], b: curB() }); draw(1);
     };
   }
@@ -161,6 +164,7 @@
   }
   // skin.js boshqa oynalarda kerak bo'lganda yuklanadi — bu yerda bosh sahifa chizilgach
   function skin(cb) { if (K()) return cb && cb(); var q = document.createElement('script'); q.src = '/skin.js?v=3'; q.onload = function () { if (cb) cb(); }; document.head.appendChild(q); }
+  window.spFonPick = function (cb) { skin(function () { pick(cb); }); };
   window.spFonOpen = function (t) { skin(function () { open(typeof t === 'number' ? t : 0); }); };
   setTimeout(function () { skin(); }, 1200);
   setTimeout(function () { skin(restore); }, 2500);

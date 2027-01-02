@@ -217,17 +217,18 @@
     mode=mode==='dark'?'dark':'light';
     if(P)P.setAttribute('data-arena-theme',mode);
     var pop=g('taPS');if(pop)pop.setAttribute('data-arena-theme',mode);
-    var btn=g('taTheme');if(btn){btn.textContent=mode==='dark'?'☀':'☾';btn.setAttribute('aria-label',mode==='dark'?'Kunduzgi rejim':'Tungi rejim');btn.title=btn.getAttribute('aria-label');}
     if(save)try{localStorage.setItem(ARENA_THEME_KEY,mode);}catch(e){}
     return mode;
   }
+  function chatShow(on){g('taChatToggle').setAttribute('aria-expanded',String(on));g('taChG').classList.toggle('on',on);if(on){g('taChX').checked=true;g('taChC').classList.remove('cols');g('taCh').scrollTop=g('taCh').scrollHeight;chatSeen();sigChat='';render();}}
+  function chatSeen(){var t=findT(cur),c=t&&t.chat||[];if(c.length)try{localStorage.setItem('tvSeen_'+cur,String(c[c.length-1].at||0));}catch(e){}}
   function build() {
     if (P) return;
     P = document.createElement('div'); P.id = 'taP';
-    P.innerHTML = '<div class="taTop"><button class="taBk" id="taBk">←</button><div class="taTt"><b id="taNm"></b><small id="taSub"></small></div><div class="taCd" id="taCd"></div><button id="taTheme" type="button" aria-label="Turnir rang rejimi">☾</button></div>' +
+    P.innerHTML = '<div class="taTop"><button class="taBk" id="taBk">←</button><div class="taTt"><b id="taNm"></b><small id="taSub"></small></div><div class="taCd" id="taCd"></div><button id="taTheme" class="tkFb" type="button" data-tk="fon">Fon</button></div>' +
       '<div class="taSc" id="taSc"><div id="taPod"></div><div id="taClubs"></div>' +
       '<div class="taBar"><button class="n" data-a="me" title="Meni top">🔍</button><button class="n" data-a="first">⏮</button><button class="n" data-a="prev">◀</button><span class="taPg" id="taPg"></span><button class="n" data-a="next">▶</button><button class="n" data-a="last">⏭</button><span id="taJw" class="taJwIn"></span></div><div id="taMenu" style="display:none"></div>' +
-      '<div id="taWt"></div><div id="taChatTop" style="padding:6px 10px;text-align:right"><button id="taChatToggle" type="button" aria-expanded="false" style="border:0;border-radius:8px;padding:8px 12px;background:var(--at-soft);color:var(--at-ink);font:600 13px system-ui">💬 Turnir chati</button></div><div id="taRows"></div>' +
+      '<div id="taWt"></div><div id="taRows"></div>' +
       '<div class="taCard" id="taInfo"></div>' +
       '<div class="taCard"><details><summary>ℹ️ Arena qoidalari</summary><div class="taRl" id="taRules" style="margin-top:10px">' + RULES + '</div></details></div>' +
       '<div class="taCard" id="taFeatC" style="display:none"><h4>📺 Yetakchi o‘yin</h4><div id="taFeat"></div></div>' +
@@ -235,16 +236,12 @@
       '<div class="taCard" id="taChC"><h4 class="cHd">💬 Chat <span id="taChN"></span><label class="cSw" title="Chatni yoqish/o‘chirish"><input type="checkbox" id="taChX" checked><i></i></label></h4><div class="taCh" id="taCh"></div><div id="taRp" class="cRp" style="display:none"></div><div class="taCi"><input id="taTx" maxlength="200" placeholder="Xabar yozing…"><button id="taSd">➤</button></div><div class="cFt">Chatda odob saqlang!</div></div>' +
       '</div>';
     document.body.appendChild(P);
-    arenaThemeApply(arenaThemeRead(),false);g('taTheme').onclick=function(){arenaThemeApply(P.getAttribute('data-arena-theme')==='dark'?'light':'dark',true);};
-    g('taChatTop').insertAdjacentElement('afterend',g('taChC'));
-    var chatCard=g('taChC'),chatToggle=g('taChatToggle');
-    chatCard.hidden=true;chatCard.style.margin='0 10px 6px';
-    chatToggle.onclick=function(){
-      chatCard.hidden=!chatCard.hidden;chatToggle.setAttribute('aria-expanded',String(!chatCard.hidden));
-      chatToggle.textContent=chatCard.hidden?'💬 Turnir chati':'✕ Chatni yopish';
-      if(!chatCard.hidden){g('taChX').checked=true;chatCard.classList.remove('cols');g('taCh').scrollTop=g('taCh').scrollHeight;}
-    };
-    var chatStyle=document.createElement('style');chatStyle.textContent='#taP #taChC[hidden],#taP #taChatTop[hidden]{display:none!important}';document.head.appendChild(chatStyle);
+    arenaThemeApply(arenaThemeRead(),false);
+    // 💬 chat qatori sahifa boshida: bosilsa pastga ochiladi (uslubi turko.js .tkCh/.tkCw); fon tugmasi ham turko.js da
+    var chW=document.createElement('div');chW.id='taChW';g('taSc').insertBefore(chW,g('taSc').firstChild);
+    chW.innerHTML='<button id="taChatToggle" class="tkCh" type="button" aria-expanded="false" aria-controls="taChG">Turnir chati</button><div class="tkCw" id="taChG"><div></div></div>';
+    chW.lastChild.firstChild.appendChild(g('taChC'));g('taChC').style.margin='8px 10px';
+    g('taChatToggle').onclick=function(){chatShow(this.getAttribute('aria-expanded')!=='true');};
     g('taBk').onclick = close;
     g('taSd').onclick = chat;
     g('taChX').onchange = function () { g('taChC').classList.toggle('cols', !this.checked); };
@@ -425,18 +422,8 @@
       if (gRows || tRow) payCard = '<div class="taCard" style="margin-top:10px"><h4>🪙 Tanga taqsimoti · jamg‘arma ' + fmtC(t.prize) + '</h4>' + gRows + tRow + '</div>';
     }
     // 👥 klublar jangi (lichess Team Battle kabi): har klubning eng yaxshi 5 o'yinchisi ochkolari yig'indisi
-    var cl = t.clubs || [], ch = '';
-    if (cl.length) {
-      var md2 = fin ? ['🥇', '🥈', '🥉'] : [];   // medal faqat turnir tugaganda
-      var fmtN3 = function (n) { return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
-      ch = '<div class="taCard taScC" style="margin-top:10px"><h4>👥 Jamoalar jangi · eng yaxshi ' + (t.lead || 5) + ' o‘yinchi</h4>' + cl.map(function (c, i) {
-        var bk = (c.top || []).slice(0, t.lead || 5).filter(function (x) { return (x.score || x.s || 0) > 0; }).map(function (x) { return x.score || x.s; }).join('+');
-        var cc = ((t.pay || {}).grp || []).filter(function (x) { return (x.name || x.r) === c.name; })[0];
-        var ln = bk + (cc ? ' <b class="g">· 🪙 ' + fmtN3(cc.amt) + '</b>' : ''), pw = c.rsum ? '<span class="p">⚔ ' + fmtN3(c.rsum) + '</span>' : '';
-        return '<div class="taSr"><div class="a"><span class="n">' + (md2[i] || (i + 1)) + '</span><b class="r">' + nm(c.name) + '</b><small class="k">' + (c.players || 0) + ' kishi</small><b class="o">' + (c.score || 0) + '</b></div>' +
-          (ln || pw ? '<div class="z"><span>' + ln + '</span>' + pw + '</div>' : '') + '</div>';
-      }).join('') + '</div>';
-    }
+    var ch = '';
+    // klublar jangi jadvali — turko.js (#taKo): rasm, hisob, a'zolar va qo'shilish so'rovi
     if (t.flag && (t.regs || []).length) {   // 🏳️ viloyatlar hisobi: eng yaxshi 5 o'yinchi
       var R = t.regs, md3 = fin ? ['🥇', '🥈', '🥉'] : [];   // medal faqat turnir tugaganda
       ch = '<div class="taCard taScC" style="margin-top:10px"><h4>🗺 Viloyatlar hisobi · eng yaxshi ' + (t.lead || 5) + ' o‘yinchi</h4>' + R.slice(0, 14).map(function (r, i) {
@@ -574,7 +561,8 @@
 
   function renderChat(t) {
     window.__taLastT = t;
-    var cc0 = g('taChC'); if (cc0) cc0.style.display = t.chatOff ? 'none' : ''; g('taChatTop').hidden=!!t.chatOff;
+    var cc0 = g('taChC'); if (cc0) cc0.style.display = t.chatOff ? 'none' : ''; g('taChW').style.display=t.chatOff?'none':'';
+    (function(){var on=g('taChatToggle').getAttribute('aria-expanded')==='true',sn=0,n=0;if(on)chatSeen();try{sn=Number(localStorage.getItem('tvSeen_'+cur))||0;}catch(e){}(t.chat||[]).forEach(function(m){if(!m.sys&&(m.at||0)>sn&&String(m.uid)!==me())n++;});if(window.spTurKo)setHtml(g('taChatToggle'),window.spTurKo.chat(on?'':window.spTurKo.last(t),on?0:n>9?'9+':n));})();
     var c = t.chat || [], u = me(), box = g('taCh'), isCr = String(t.creatorUid) === u || !!window.__isAdmin;
     g('taChN').textContent = c.length ? '(' + c.length + ')' : '';
     var bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -650,7 +638,7 @@
   function open(id) {
     if(cur)close();
     build(); cur = String(id); pauseGuardUntil=0; hallEpoch=null;hallEnabled=false;hallPaused=false;hallSentAt=0; window.__tvCur = cur; page = -1; sigMain = ''; sigChat = ''; sigFeat = ''; peek = null;
-    g('taChC').hidden=true;g('taChatToggle').textContent='💬 Turnir chati';g('taChatToggle').setAttribute('aria-expanded','false');
+    g('taChatToggle').setAttribute('aria-expanded','false');g('taChG').classList.remove('on');
     GSK = null; document.body.classList.add('taOn'); P.classList.add('on'); g('taSc').scrollTop = 0; render();
     if (timer) clearInterval(timer);
     var k = 0; timer = setInterval(function () { render(); if (++k % 3 === 0) askPeek(); }, 1000);
