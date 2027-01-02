@@ -10,11 +10,11 @@ const clubs = new Map();
 try {
   for (const c of JSON.parse(fs.readFileSync(FILE, 'utf8')))
     clubs.set(c.id, { id: c.id, name: c.name, desc: c.desc || '', reg: c.reg || '', leaderUid: c.leaderUid, leaderName: c.leaderName, created: c.created,
-      open: c.open !== false, img: c.img || '', imgAt: c.imgAt || 0, pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, members: new Map(c.members), pending: new Map(c.pending || []), admins: new Set(c.admins || [c.leaderUid]) });
+      open: c.open !== false, img: c.img || '', imgAt: c.imgAt || 0, pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, chat: Array.isArray(c.chat) ? c.chat : [], members: new Map(c.members), pending: new Map(c.pending || []), admins: new Set(c.admins || [c.leaderUid]) });
 } catch (e) {}
 const toRow = c => ({ ...c, members: [...c.members], pending: [...c.pending], admins: [...c.admins] });
 const fromRow = c => ({ id: c.id, name: c.name, desc: c.desc || '', reg: c.reg || '', leaderUid: c.leaderUid, leaderName: c.leaderName, created: c.created,
-  open: c.open !== false, img: c.img || '', imgAt: c.imgAt || 0, pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, members: new Map(c.members), pending: new Map(c.pending || []), admins: new Set(c.admins || [c.leaderUid]) });
+  open: c.open !== false, img: c.img || '', imgAt: c.imgAt || 0, pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, chat: Array.isArray(c.chat) ? c.chat : [], members: new Map(c.members), pending: new Map(c.pending || []), admins: new Set(c.admins || [c.leaderUid]) });
 let pool = null, ready = false, lastJ = '';
 async function writeDb() {
   if (!pool || !ready) return;
@@ -67,7 +67,7 @@ function ensureSys() {
   return c;
 }
 ensureSys();
-function countOf(uid) { let n = 0; for (const c of clubs.values()) if (c.members.has(uid)) n++; return n; }
+function countOf(uid) { let n = 0; for (const c of clubs.values()) if (c.members.has(uid) && !isReg(c)) n++; return n; }   // viloyat jamoasi hisobga kirmaydi
 
 // 🏳️ viloyat klublari — har viloyat uchun bitta tizim klubi. Faqat o'sha viloyat o'yinchilari kira oladi.
 const REG_PRE = 'reg_';
@@ -125,19 +125,30 @@ function chatPush(c, uid, name, text) {
 
 // ⚡ Yengil ro'yxat: har holat yuborishda hamma mijozga ketadi — rasm, a'zolar va chat bu yerda YO'Q.
 // (Avval 35 klub × 30 a'zo × rasm = bitta mijozga ~500 KB edi; shuning uchun turnirda qotardi.)
-function list(uid) {
+const LIST_N = 60;
+function sorted(uid) {   // o'zi a'zo va viloyat jamoalari doim ro'yxatda, qolgani a'zolar soni bo'yicha
   ensureSys(); ensureRegions();
-  return [...clubs.values()].sort((a, b) => b.members.size - a.members.size).slice(0, 60).map(c => ({
+  const w = c => (isReg(c) ? 2 : 0) + (c.members.has(uid) || c.admins.has(uid) ? 1 : 0);
+  return [...clubs.values()].sort((a, b) => w(b) - w(a) || b.members.size - a.members.size || (a.created || 0) - (b.created || 0));
+}
+function rowOf(c, uid) {
+  return {
     id: c.id, name: c.name, count: c.members.size, joined: c.members.has(uid), open: c.open,
     hasImg: !!c.img, iv: c.imgAt || 0, requested: c.pending.has(uid),
     tw: c.tw || 0, elo: c.elo || 1000, reg: c.reg || '',
     isAdmin: c.admins.has(uid) || (c.id === SYS && isEnvAdm(uid)),
     pendN: (c.admins.has(uid) || (c.id === SYS && isEnvAdm(uid))) ? c.pending.size : 0
-  }));
+  };
+}
+function list(uid) { return sorted(uid).slice(0, LIST_N).map(c => rowOf(c, uid)); }
+// 🔍 qidiruv va «Yana ko'rsatish»: ro'yxatga sig'magan klublar faqat so'ralganda yuboriladi
+function find(uid, q, off) {
+  const s = String(q || '').trim().toLowerCase().slice(0, 40), A = sorted(uid).filter(c => !s || c.name.toLowerCase().includes(s)), o = Math.max(0, Math.floor(Number(off)) || 0);
+  return { q: s, off: o, total: A.length, rows: A.slice(o, o + LIST_N).map(c => rowOf(c, uid)) };
 }
 
 // 🔍 Bitta klubning to'liq ma'lumoti — faqat ochib turgan mijozga yuboriladi
-function one(uid, cid) {
+function one(uid, cid, n) {
   ensureSys(); ensureRegions();
   const c = clubs.get(String(cid || '')); if (!c) return null;
   const adm = c.admins.has(uid) || (c.id === SYS && isEnvAdm(uid));
@@ -148,8 +159,14 @@ function one(uid, cid) {
     cap: capOfClub(c), canEdit: isCap(c, uid) || (isReg(c) && isEnvAdm(uid)) || (!isReg(c) && String(c.leaderUid) === String(uid)),
     chat: c.members.has(uid) ? (c.chat || []).slice(-30) : [],
     pend: adm ? [...c.pending].slice(0, 50).map(([u, n]) => ({ uid: u, name: n })) : [],
-    members: [...c.members].slice(0, 60).map(([u, n]) => ({ uid: u, name: n, admin: c.admins.has(u), elo: eloOfUser(u) }))
+    members: [...c.members].map(([u, nm]) => ({ uid: u, name: nm, admin: c.admins.has(u), elo: eloOfUser(u) })).sort((a, b) => b.elo - a.elo).slice(0, Math.max(60, Math.min(600, Math.floor(Number(n)) || 60)))
   };
+}
+
+// 📣 kimlarni chaqirish mumkin: kapitan, klub rahbari yoki admini (viloyatda — kapitan va bosh admin)
+function callInfo(uid, cid) {
+  const c = clubs.get(String(cid || '')); if (!c || c.id === SYS) return null;
+  return { id: c.id, name: c.name, reg: isReg(c) ? c.reg : '', can: isCap(c, uid) || (isReg(c) ? isEnvAdm(uid) : c.admins.has(uid)), members: [...c.members.keys()] };
 }
 
 // 🖼 klub rasmi — HTTP orqali beriladi (brauzer keshlaydi), holat yuborishda emas
@@ -266,7 +283,8 @@ function check(uid, raw) {
   ensureSys(); ensureRegions();
   for (const id of ids) if (!clubs.has(id)) return { error: 'Klub topilmadi' };
   if (ids.includes(SYS) && !isEnvAdm(uid)) return { error: 'Botlar klubini faqat admin tanlay oladi' };
-  if (!ids.some(id => clubs.get(id).admins.has(uid) || (id === SYS && isEnvAdm(uid)))) return { error: 'Klub turnirini faqat klub admini ocha oladi' };
+  if (!isEnvAdm(uid) && ids.some(id => isReg(clubs.get(id)))) return { error: 'Viloyatlar turnirini faqat admin ochadi' };
+  if (!ids.some(id => (isReg(clubs.get(id)) && isEnvAdm(uid)) || clubs.get(id).admins.has(uid) || (id === SYS && isEnvAdm(uid)))) return { error: 'Klub turnirini faqat klub admini ocha oladi' };
   return { ids };
 }
 function inAny(uid, ids) { return ids.some(id => { const c = clubs.get(id); return !!c && c.members.has(uid); }); }
@@ -313,4 +331,4 @@ function award(cs) {
   cs.forEach((x, i) => { const c = clubs.get(x.id); if (!c) return; c.pts = (c.pts || 0) + x.score; if (i === 0 && x.score > 0) c.tw = (c.tw || 0) + 1; });
   save();
 }
-module.exports = { list, one, imgOf, act, check, inAny, clubOfIn, nameOf, eloOf, award, rate, rateRegions, official, board, syncRegion, syncAllRegions, SYS, sysBots: () => SYS_BOTS.map(b => b[0]) };
+module.exports = { list, find, callInfo, one, imgOf, act, check, inAny, clubOfIn, nameOf, eloOf, award, rate, rateRegions, official, board, syncRegion, syncAllRegions, SYS, sysBots: () => SYS_BOTS.map(b => b[0]) };

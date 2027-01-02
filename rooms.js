@@ -2,7 +2,7 @@
 // Birinchi kirgan = oq (white), ikkinchi = qora (black), qolganlar = tomoshabin.
 const crypto = require("crypto");
 const guests = require("./guests");
-const DRAW = require("./draw-rules"); // IDF durang qoidalari (8.2.3 - 8.2.25)
+const CHK = require("./chk"), DRAW = require("./draw-rules"); // IDF durang qoidalari (8.2.3 - 8.2.25)
 
 const ROOM_RE = /^[A-Za-z0-9_-]{3,64}$/;
 const MAX_MOVES = 1000;
@@ -136,7 +136,7 @@ function createRooms({ send, clients, onFinish }) {
     return c;
   }
 
-  const _rl = (room, k) => { const p = _pi(room[k], room.tc); return room.relay && p ? { ...p, elo: k === 'white' ? room.relay.we : room.relay.be } : p; };   // efirda Lidraughts reytingi ko'rinadi
+  const _rl = (room, k) => { const p = _pi(room[k], CHK.is(room.opening) ? 'chk' : room.tc); return room.relay && p ? { ...p, elo: k === 'white' ? room.relay.we : room.relay.be } : p; };   // efirda Lidraughts reytingi ko'rinadi
   function _pi(seat, tc) {
     try {
       if (!seat || !seat.uid) return null;
@@ -145,7 +145,7 @@ function createRooms({ send, clients, onFinish }) {
       if (isBotUid(seat.uid)) { let be = 0; try { be = G.botView(seat.uid).r; } catch (e) {} return { uid: seat.uid, elo: be || 0, av: !!((require("./store.js").db.botAv || {})[seat.uid]), bot: true }; }   // 🤖 bot rasmi (admin yuklagan) va reytingi
       var u = require("./store.js").users()[String(seat.uid)] || {};
       let el = u.elo || 1000;
-      if (tc) { try { const v = G.view(u)[G.catOf(tc)]; if (v && v.n) el = v.r; } catch (e) {} }   // shu o'yin turidagi reyting (o'ynagan bo'lsa)
+      if (tc) { try { const v = G.view(u)[G.catOf(tc)]; if (v && v.n) el = v.r; else if (tc === 'chk') el = 1500; } catch (e) {} }   // shu o'yin turidagi reyting (o'ynagan bo'lsa)
       return { uid: String(seat.uid), elo: el, av: !!require("./store").avOf(u) };
     } catch (e) { return null; }
   }
@@ -161,7 +161,7 @@ function createRooms({ send, clients, onFinish }) {
     return (_pi(seat) || {}).elo || 1000;
   }
   // 🎯 jonli stol kartasidagi kichik doska: 64 belgi (0 bo'sh, 1 oq, 2 qora, 3 oq damka, 4 qora damka)
-  function roomPosition(r) { try { const v=require('./vrules.js').stateOf(r); return v?{b:v.b,dead:v.dead,forced:v.forced}:null; } catch(e) { console.warn('[room-position]',e.message); return null; } }
+  function roomPosition(r) { try { const v=require('./vrules.js').stateOf(r); return v?{b:v.b,dead:v.dead,forced:v.forced,chk:v.b.chk}:null; } catch(e) { console.warn('[room-position]',e.message); return null; } }
   function _bd64(r) { try { const v = require("./vrules.js").stateOf(r); if (!v || !v.b) return ""; let o = ""; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) o += String(v.b[i][j] || 0); return o; } catch (e) { return ""; } }
   // 👁 tomoshabinlar: ism va rasm (o'yin oynasining tepasida kichik rasmlar)
   // 👁 o'yinchining o'zi (ikkinchi oyna yoki qayta ulanish — boshqa ulanish raqami bilan) tomoshabin emas
@@ -231,11 +231,12 @@ function createRooms({ send, clients, onFinish }) {
     require("./kestoai.js").move({ board: b.slice(), side: s, time: t, tbAlways: true }, r => cb(r && !r.error && typeof r.ev === 'number' ? r.ev : null));
   }
   function evPos(room, i, cb) {   // i-pozitsiya bahosi (oq nuqtai nazaridan) va Dragon yurishi; xona bo'yicha keshlanadi
+    if (CHK.is(room.opening)) return cb(null);   // dvigatel Checkersni bilmaydi
     const P = evLine(room); if (!P || !P[i]) return cb(null);
     evAt(room, P[i].b, P[i].turn === 'white' ? 1 : -1, cb);
   }
   const dgKey = (bd, side) => bd.map(r => r.join("")).join("") + (side > 0 ? "w" : "b");
-  function evAt(room, bd, side, cb) {   // istalgan pozitsiya (jonli o'yin yoki sharhlovchi varianti): bir marta hisoblanadi, natija hammaga ketadi
+  function evAt(room, bd, side, cb) { if (CHK.is(room.opening)) return cb(null);   // istalgan pozitsiya (jonli o'yin yoki sharhlovchi varianti): bir marta hisoblanadi, natija hammaga ketadi
     const C = room._evC || (room._evC = new Map()), key = dgKey(bd, side), h = C.get(key);
     if (h) { if (h.done) return cb(h.r); h.q.push(cb); return; }
     if (EVN >= 3) return cb({ busy: 1 });
@@ -289,7 +290,7 @@ function createRooms({ send, clients, onFinish }) {
   }
   // jonli baho ustuni: har yurishdan va tomoshabin kirganda
   const DB = require("./dgbar.js");
-  function barKick(room) {
+  function barKick(room) { if (CHK.is(room.opening)) return;
     if (!DB.on() || !room.members.size) return;
     DB.kick(room, {
       pos() {
@@ -387,7 +388,7 @@ function createRooms({ send, clients, onFinish }) {
       const t = room.white; room.white = room.black; room.black = t;
       if (!fresh && room.votes) for (const k in room.votes) room.votes[k] = room.votes[k] === 'w' ? 'b' : 'w';   // guruhdagi ovoz o'yinchiga berilgan, rangga emas
     }
-    if (room.opening) {
+    if (room.opening && !CHK.is(room.opening)) {
       if (fresh || (room.played || 0) % 2 === 0) {
         const o = pickIdf();
         if (o && o.board) room.opening = { id: String(o.id), board: String(o.board), side: o.side === "b" ? "b" : "w" };
@@ -490,7 +491,7 @@ function createRooms({ send, clients, onFinish }) {
       room.unrated = true; if (winner === 'draw' && room.reason !== 'abort') room.drawText = 'Durang';
       if (room.moves.length && room.reason !== 'abort') try {
         const A = require('./gamearchive'), g = { id: room.id, at: Date.now(), w: room.white.name, b: room.black.name, wu: room.white.uid, bu: room.black.uid, we: room.relay.we, be: room.relay.be, win: winner || null, why: room.reason || '', tc: room.tc,
-          o: room.opening && room.opening.board ? String(room.opening.board) : undefined, f: room.opening && room.opening.side === 'b' ? 'black' : undefined, m: room.moves.map(m => [m.from.r, m.from.c, m.to.r, m.to.c, (m.captures || []).map(x => [x.r, x.c])]) };
+          o: room.opening && room.opening.board ? String(room.opening.board) : undefined, f: room.opening && room.opening.side === 'b' ? 'black' : undefined, v: CHK.is(room.opening) ? 'chk' : undefined, m: room.moves.map(m => [m.from.r, m.from.c, m.to.r, m.to.c, (m.captures || []).map(x => [x.r, x.c])]) };
         if (A.record(g)) room.archiveKey = A.entryOf(g).key;
       } catch (e) { console.log('[efir] arxiv:', e.message); }
       broadcast(room, { type: "roomFinished", roomId: room.id, winner, reason: room.reason, clock: room.clock, text: room.drawText || undefined });
@@ -548,7 +549,7 @@ function createRooms({ send, clients, onFinish }) {
       if (room.moves.length) {
         const g = {
           id: room.id, at: Date.now(), w: room.white && room.white.name, b: room.black && room.black.name, wu: room.white && String(room.white.uid || ''), bu: room.black && String(room.black.uid || ''), we: _liveElo(room.white), be: _liveElo(room.black),
-          win: winner || null, why: room.reason || '', tc: room.tc, o: room.opening && room.opening.board ? String(room.opening.board) : undefined, f: room.opening && room.opening.side === 'b' ? 'black' : undefined,
+          win: winner || null, why: room.reason || '', tc: room.tc, o: room.opening && room.opening.board ? String(room.opening.board) : undefined, f: room.opening && room.opening.side === 'b' ? 'black' : undefined, v: CHK.is(room.opening) ? 'chk' : undefined,
           m: room.moves.map(m => [m.from.r, m.from.c, m.to.r, m.to.c, (m.captures || []).map(x => [x.r, x.c])])
         };
         const archive = require('./gamearchive');
@@ -561,7 +562,7 @@ function createRooms({ send, clients, onFinish }) {
           if (!u) continue;
           u.arch = u.arch || []; u.arch.unshift(g); if (archived && archive.isMigrated() && u.arch.length > 30) u.arch.length = 30;
         }
-        try { require('./posdb.js').onGame(g); } catch (e) {}
+        try { if (!g.v) require('./posdb.js').onGame(g); } catch (e) {}
         st.save();
       }
     } catch (e) { console.log('Arxiv xatosi:', e.message); }
@@ -780,7 +781,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (!dr) {
         if (room.moves.length > 1) return null; // kuzatuv boshlanmagan (o'yin o'rtasida server yangilangan)
         const b0 = drawStartBoard(room);
-        dr = room.dr = { b: b0, pre: null, from: null, cap: false, st: DRAW.createDrawState(b0, room.first || "white") };
+        dr = room.dr = { b: b0, pre: null, from: null, cap: false, st: DRAW.createDrawState(b0, room.first || "white", CHK.is(room.opening)) };
       }
       if (!dr.pre) { dr.pre = dr.b; dr.from = [mv.from.r, mv.from.c]; dr.cap = false; }
       const nb = dr.b.map(r => r.slice());
@@ -915,7 +916,7 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
         games.push({
           id: r.id, moves: r.moves || [], turn: r.turn, finished: !!r.finished, winner: r.winner || null,
           clock: currentClock(r), running: clockRunning(r),
-          opening: r.opening && r.opening.board ? { board: r.opening.board } : null,
+          opening: r.opening && r.opening.board ? { id: r.opening.id, board: r.opening.board } : null,
           wElo: (_pi(r.white) || {}).elo || 0, bElo: (_pi(r.black) || {}).elo || 0,
           spectators: [...r.members].filter(x => isSpectator(r, clients.get(x))).length
         });
@@ -1236,7 +1237,10 @@ const srvBotOn = room => !!(room && room.vsBot && room.botCfg && (room.masterTes
       if (room.cfgLock) return err(c, "Sozlamalarni admin belgilagan"), true;
       if (!isOwner(room, col)) return err(c, "Pozitsiyani faqat xona egasi tanlaydi"), true;
       if (room.moves.length > 0 || room.finished || room.botStarted) return err(c, "O‘yin boshlangan, pozitsiyani o‘zgartirib bo‘lmaydi"), true;
-      if (m.pos === "idf") {
+      if (m.pos === "chk" && CHK.ON()) {
+        if (room.vsBot) return err(c, "Botlar Checkers o‘ynamaydi"), true;
+        room.opening = Object.assign({}, CHK.START);
+      } else if (m.pos === "idf") {
         const o = pickIdf();
         if (!o || !o.board) return err(c, "IDF pozitsiyalari topilmadi"), true;
         room.opening = { id: String(o.id), board: String(o.board), side: o.side === "b" ? "b" : "w" };

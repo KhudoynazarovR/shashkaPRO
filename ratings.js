@@ -1,8 +1,8 @@
 (function () {
   "use strict";
   var D = null, tab = "blits", flt = "all", q = "", panel = null, loading = false, CACHE = {};
-  var TABS = [["bullet","🚀","Bullet"],["blits","⚡","Blits"],["rapid","⏱","Rapid"],["ug","🏁","Ugolki"],["mm","🧠","Xotira"],["go","⚪","Go 9×9"],["gomoku","⭕","Gomoku"],["puz","🧩","Masalalar"],["bots","🤖","Botlar"]];
-  var MINI = ["ug","mm","go","gomoku"], SH = ["bullet","blits","rapid"], loadSeq=0;
+  var TABS = [["bullet","🚀","Bullet"],["blits","⚡","Blits"],["rapid","⏱","Rapid"],["chk","","Checkers"],["ug","🏁","Ugolki"],["mm","🧠","Xotira"],["go","⚪","Go 9×9"],["gomoku","⭕","Gomoku"],["puz","🧩","Masalalar"],["bots","🤖","Botlar"]];
+  var MINI = ["ug","mm","go","gomoku"], SH = ["bullet","blits","rapid","chk"], loadSeq=0;
   if(window.SP100_ONLINE){TABS.splice(3,0,["intl_bullet","🚀","100 Bullet"],["intl_blits","⚡","100 Blits"],["intl_rapid","⏱","100 Rapid"]);MINI.push("intl_bullet","intl_blits","intl_rapid");}
   // qo'shimcha bo'limlar (server: ratingx.js): [nomi, ustun, qiymat ustuni, tugma tagidagi yozuv]
   var EX = {liga:["Unvonlar","O‘YINCHI","G‘ALABA","100 ta unvon"],clubs:["Klublar","KLUB","REYTING","Reyting bo‘yicha"],rich:["Boyvachcha","O‘YINCHI","TANGA","Eng ko‘p tanga"],most:["Eng ko‘p o‘ynaganlar","O‘YINCHI","O‘YIN","O‘yinlar soni"],art:["Eng chiroyli o‘yinlar","O‘YIN","OVOZ","Ovozlar bo‘yicha"]};
@@ -430,7 +430,8 @@
             w.innerHTML = "<div style=\"font-size:13px;color:#ff9aa8;font-weight:700;margin-bottom:4px\">🛡 Admin</div>" + line("chat", "💬", "Chat") + line("play", "🎮", "O‘yin") + line("av", "🖼", "Rasm") +
               (d.cheat ? "<div style=\"font-size:13px;margin:3px 0\">🕵️ Dragon bilan moslik: <b style=\"color:" + (d.cheat.avg >= 80 ? "#ff6b7f" : "#7ee08a") + "\">" + d.cheat.avg + "%</b> (" + d.cheat.n + " ta g‘alaba tahlili)</div>" : "") +
               "<div style=\"display:flex;gap:6px;margin-top:8px\">" + act("chat", "💬 Chat ⛔", "#8a5a00") + act("play", "🎮 O‘yin ⛔", "#a3263a") + act("undo", "↩️ Bekor", "#3a3f6b") + (d.bhunt && d.bhunt.length ? act("bhunt", "🎖 Ovchi ⛔", "#6b4f00") : "") + "</div>" +
-              "<div style=\"display:flex;gap:6px;margin-top:6px\">" + act("avdel", "Rasmni o‘chirish", "#4b3a8f") + act("av1", "O‘chirib, 1 oy yopish", "#6b2a7a") + act("av0", "O‘chirib, butunlay yopish", "#a3263a") + "</div>";
+              "<div style=\"display:flex;gap:6px;margin-top:6px\">" + act("avdel", "Rasmni o‘chirish", "#4b3a8f") + act("av1", "O‘chirib, 1 oy yopish", "#6b2a7a") + act("av0", "O‘chirib, butunlay yopish", "#a3263a") + "</div>" +
+              (d.regions ? "<div style=\"margin-top:10px;font-size:13px\">Viloyati: <b>" + esc(d.region || "tanlanmagan") + "</b></div><div style=\"display:flex;gap:6px;margin-top:5px\"><select data-rgs aria-label=\"Viloyat\" style=\"flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid #3a3f6b;background:#161a3a;color:#fff;font-size:15px;padding:0 8px\">" + d.regions.map(function (r) { return "<option" + (r === d.region ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select><select data-rgc aria-label=\"Davlat\" style=\"flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid #3a3f6b;background:#161a3a;color:#fff;font-size:15px;padding:0 8px;display:" + (d.region === "Chet el" ? "" : "none") + "\">" + (d.countries || []).map(function (c) { return "<option value=\"" + c[0] + "\"" + (c[0] === (d.country || "XX") ? " selected" : "") + ">" + esc(c[1]) + "</option>"; }).join("") + "</select><button data-rgb style=\"border:0;border-radius:12px;padding:10px 12px;font-size:13px;color:#fff;background:#2e7d32\">O‘zgartirish</button></div>" : "");
             if (d.dgw !== undefined) w.innerHTML += "<div style=\"display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px\"><span style=\"flex:1\">🐉 Dragon kuzatuvi: <b style=\"color:" + (d.dgw ? "#7ee08a" : "#ff6b7f") + "\">" + (d.dgwAdm ? "admin — doim yoniq" : d.dgw ? "yoqiq" : "o‘chiq") + "</b></span>" +
               (d.dgwAdm ? "" : "<button data-dgw=\"1\" style=\"border:0;border-radius:12px;padding:9px 12px;font-size:13px;color:#fff;background:" + (d.dgw ? "#a3263a" : "#2e7d32") + "\">" + (d.dgw ? "O‘chirish" : "Yoqish") + "</button>") + "</div>";   // 🐉 tomoshabin tahlili shu odamga
             var _dgb = w.querySelector("[data-dgw]");
@@ -441,6 +442,18 @@
                 .then(function (j) { if (j.error) { alert(j.error); _dgb.disabled = false; return; } d.dgw = !!j.on; paint(); })
                 .catch(function () { alert("Server bilan aloqa yo‘q"); _dgb.disabled = false; });
             };
+            var _rs = w.querySelector("[data-rgs]"), _rc = w.querySelector("[data-rgc]"), _rb = w.querySelector("[data-rgb]");   // viloyatini to'g'rilash
+            if (_rs) { _rs.onchange = function () { _rc.style.display = _rs.value === "Chet el" ? "" : "none"; };
+              _rb.onclick = function () {
+                var r = _rs.value; if (r === d.region && r !== "Chet el") return alert("Viloyati allaqachon " + r);
+                if (!confirm("“" + d.name + "” viloyati “" + (d.region || "tanlanmagan") + "” dan “" + r + "” ga o‘zgartirilsinmi?")) return;
+                _rb.disabled = true;
+                fetch("/api/mod", { method: "POST", headers: { "Content-Type": "application/json", "x-init-data": (tg && tg.initData) || "" }, body: JSON.stringify({ uid: d.id, act: "region", r: r, c: _rc.value }) })
+                  .then(function (x) { return x.json(); })
+                  .then(function (j) { if (j.error) { alert(j.error); _rb.disabled = false; return; } d.region = j.region; d.country = _rc.value; paint(); })
+                  .catch(function () { alert("Server bilan aloqa yo‘q"); _rb.disabled = false; });
+              };
+            }
             [].forEach.call(w.querySelectorAll("[data-ma]"), function (b) {
               b.onclick = function () {
                 var a = b.getAttribute("data-ma"), reason = "";

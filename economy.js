@@ -540,10 +540,10 @@ function handle(req, res, url) {
       wins: _u.wins || 0, losses: _u.losses || 0, draws: _u.draws || 0, games: _u.games || 0,
       bestStreak: _u.bestStreak || 0, tournWins: _u.tournWins || 0,
       rt: (function () { try { return require('./glicko.js').view(_u); } catch (e) { return null; } })(),
-      bio: (typeof _u.about === 'string' ? _u.about : (typeof _u.bio === 'string' ? _u.bio : '')), vip: isAdmin(String(_id)), hasAv: !!store.avOf(_u), premium: !!store.isPremium(_u), lastSeen: _u.lastSeen || 0, elchi: require('./ref.js').elchi(_u), aks: require('./aksiya.js').rank(_id), region: _u.region || '', titles: (_u.titles || []).slice(-3).reverse().map(x => x.t), bhunt: (_u.bhunt || []).slice(-20).reverse(), ach: (require('./ach.js').sync(_id, { quiet: true }), require('./ach.js').list(_id, false)),
+      bio: (typeof _u.about === 'string' ? _u.about : (typeof _u.bio === 'string' ? _u.bio : '')), vip: isAdmin(String(_id)), hasAv: !!store.avOf(_u), premium: !!store.isPremium(_u), lastSeen: _u.lastSeen || 0, elchi: require('./ref.js').elchi(_u), aks: require('./aksiya.js').rank(_id), region: _u.region || '', country: _u.country || '', titles: (_u.titles || []).slice(-3).reverse().map(x => x.t), bhunt: (_u.bhunt || []).slice(-20).reverse(), ach: (require('./ach.js').sync(_id, { quiet: true }), require('./ach.js').list(_id, false)),
       stones: (() => { const S = store.db.shop || [], eq = _u.equipped === '-' ? '' : (_u.equipped || ((S.find(x => x.def) || {}).id) || ''); return S.filter(x => x.def || (_u.owned || []).includes(x.id)).slice(0, 24).map(x => ({ id: x.id, name: x.name, eq: x.id === eq })); })(),
       myDiamonds: ((store.users()[String(_tg.id)] || {}).diamonds) || 0, giftFee: [require('./gift.js').FEE_PCT, require('./gift.js').FEE_MIN],
-      ...(isAdmin(_tg.id) ? { adm: true, sanc: require('./mod.js').info(_id), cheat: require('./cheat.js').stats(_id), dgw: require('./dgwatch.js').allowed(_id), dgwAdm: require('./dgwatch.js').isAdmin(_id) } : {})
+      ...(isAdmin(_tg.id) ? { adm: true, regions: require('./region.js').REGIONS, countries: Object.entries(require('./flags.js').COUNTRIES).map(([k, v]) => [k, v[1]]), sanc: require('./mod.js').info(_id), cheat: require('./cheat.js').stats(_id), dgw: require('./dgwatch.js').allowed(_id), dgwAdm: require('./dgwatch.js').isAdmin(_id) } : {})
     });
     return true;
   }
@@ -585,7 +585,7 @@ function handle(req, res, url) {
     for (const id of ids) for (const g of (store.users()[id]?.arch || []).slice(0, 5)) recent.set(JSON.stringify([g.id, g.at, g.wu, g.bu]), g);
     const arch = [...recent.values()].sort((a, b) => b.at - a.at).slice(0, 5).map(g => {
       const me = ids.includes(g.wu) ? 'white' : ids.includes(g.bu) ? 'black' : (g.w && g.w === _u.name ? 'white' : g.b && g.b === _u.name ? 'black' : null);
-      return { id: g.id, at: g.at, w: g.w, b: g.b, win: g.win, tc: g.tc, me, oe: me === 'white' ? g.be : me === 'black' ? g.we : null, m: g.m, o: g.o, f: g.f };
+      return { id: g.id, at: g.at, w: g.w, b: g.b, win: g.win, tc: g.tc, me, oe: me === 'white' ? g.be : me === 'black' ? g.we : null, m: g.m, o: g.o, f: g.f, v: g.v };
     });
     if (guests.isGuest(_id)) {
       send(res, 200, { name: _tg.first_name, guest: true, diamonds: null, elo: null, arch, fx: store.db.hxFx !== false, tick: store.db.hxTick !== false });
@@ -650,7 +650,7 @@ function handle(req, res, url) {
       return true;
     }
     const G = require('./glicko.js'); G.ensure();
-    const _q = new URL(req.url, 'http://x').searchParams, cat = G.CATS.includes(_q.get('cat')) ? _q.get('cat') : (_q.get('cat') === 'bots' ? 'bots' : 'blits'), f = _q.get('f') || 'all';
+    const _q = new URL(req.url, 'http://x').searchParams, cat = G.CATS.includes(_q.get('cat')) || _q.get('cat') === 'chk' ? _q.get('cat') : (_q.get('cat') === 'bots' ? 'bots' : 'blits'), f = _q.get('f') || 'all';
     const _id = String(_tg.id), us = store.users(), me = us[_id] || {};
     if (cat === 'bots') {
       let L = []; try { const nm = store.db.botNames || {}; L = Object.keys(G.BOT0).map(id => Object.assign({ id, name: nm[id] || G.BOTN[id], bot: 1, hasAv: !!((store.db.botAv || {})[id]) }, G.botView(id))).sort((a, b) => b.r - a.r); } catch (e) {}

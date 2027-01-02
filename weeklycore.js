@@ -4,7 +4,7 @@ function week(t){const d=new Date(t+OFFSET);d.setUTCHours(0,0,0,0);return d.getT
 function info(g){
  try{
  const h=g.highlight;if(!h||!['white','black'].includes(g.win)||h.side!==g.win)return null;
- let s={b:R.startOf({opening:g.o?{board:g.o}:null}),dead:[],forced:null,turn:g.f==='black'?'black':'white'},first=s.turn,n=0,board=null,ply=0,men=0,kings=0,done=false;
+ if(g.v)return null;let s={b:R.startOf({opening:g.o?{board:g.o}:null}),dead:[],forced:null,turn:g.f==='black'?'black':'white'},first=s.turn,n=0,board=null,ply=0,men=0,kings=0,done=false;
  const frames=[{b:s.b.map(r=>r.slice()),t:s.turn,m:null}],paths=[],caps=[];let turnStart=0;
  const number=p=>Math.floor((p+(first==='black'?1:0))/2)+1;
  for(let i=0;i<g.m.length;i++){

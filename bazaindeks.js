@@ -74,6 +74,7 @@ async function buildArch() {
     for await (const [key, g] of archive()) {
       if (++i % 50 === 0) await wait();
       if (!g || (g.kind && g.kind !== 'sh') || !RES[g.win] || !Array.isArray(g.m) || g.m.length < 4) continue;
+      if (g.v) continue;   // Checkers — boshqa qoida
       const src = /^bot_/.test(g.wu) || /^bot_/.test(g.bu) ? 'dv' : 'sp'; let b; try { b = g.o ? board32(String(g.o)) : START(); } catch (e) { continue; }
       if (trace(O[src], M[src].length, b, g.f === 'black' ? -1 : 1, byHops(g.m))) M[src].push([key, String(g.w || '?').slice(0, 40), String(g.b || '?').slice(0, 40), Math.round(g.we) || 0, Math.round(g.be) || 0, RES[g.win], g.at || 0, '']);
     }

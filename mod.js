@@ -167,6 +167,10 @@ function handle(req, res, p, h) {
     if (!isAdmin(me)) { h.send(res, 403, { error: 'Faqat adminlar uchun' }); return; }
     const to = String(j.uid || '');
     if (!store.users()[to]) { h.send(res, 404, { error: 'Foydalanuvchi topilmadi' }); return; }
+    if (j.act === 'region') {   // viloyatini to'g'rilash
+      const r = require('./region.js').adminSet(to, String(j.r || ''), String(j.c || ''), me);
+      h.send(res, r.error ? 400 : 200, Object.assign(r, { sanc: info(to) })); return;
+    }
     if (j.act === 'undo') { unpunish(to, 'all'); h.send(res, 200, { ok: true, sanc: info(to) }); return; }
     if (j.act === 'bhunt') {   // 🎖 «Botlar ovchisi» nishonini olib tashlash
       const u = store.users()[to], n = (u.bhunt || []).length;

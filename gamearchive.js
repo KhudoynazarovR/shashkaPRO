@@ -12,7 +12,7 @@ function archiveJson(rows) {
     : v);
 }
 function highlight(g) {
-  if (g && (g.kind === 'ug' || g.kind === 'i100')) return null;
+  if (g && (g.kind === 'ug' || g.kind === 'i100' || g.v)) return null;
   try {
     let st = { b: rules.startOf({ opening: g.o ? { board: g.o } : null }), dead: [], forced: null, turn: g.f === 'black' ? 'black' : 'white' };
     let men = 0, kings = 0, start = 0, best = null;
@@ -72,7 +72,7 @@ function isBeautiful(scope){return scope==='beautiful'||scope==='beautiful-games
 function entryOf(g) {
   if (!g || !g.id || !Number.isSafeInteger(g.at) || g.at <= 0 || !Array.isArray(g.m) || !g.m.length || !g.wu || !g.bu) return null;
   const key = crypto.createHash('sha256').update(JSON.stringify([String(g.id), g.at, String(g.wu), String(g.bu)])).digest('hex');
-  const game = { id: String(g.id), at: g.at, w: String(g.w || ''), b: String(g.b || ''), wu: String(g.wu), bu: String(g.bu), we: g.we, be: g.be, win: g.win, why: g.why, tc: g.tc, o: g.o, f: g.f, m: g.m, highlight: highlight(g) };
+  const game = { id: String(g.id), at: g.at, w: String(g.w || ''), b: String(g.b || ''), wu: String(g.wu), bu: String(g.bu), we: g.we, be: g.be, win: g.win, why: g.why, tc: g.tc, o: g.o, f: g.f, v: g.v === 'chk' ? 'chk' : undefined, m: g.m, highlight: highlight(g) };
   if(g.kind==='ug'){const t=ugTrace(g.m);if(!t||(g.preview&&g.preview!==t.preview))return null;game.kind='ug';game.preview=t.preview;game.ugHighlight=t.highlight;}
   if(g.kind==='i100'){const t=i100Trace(g.m);if(!t)return null;game.kind='i100';game.preview=t.preview;}
   return { key, game };

@@ -166,8 +166,10 @@ function posKey(board, side) {
   return s;
 }
 
-function createDrawState(board, sideToMove) {
+function createDrawState(board, sideToMove, chk) {
   const st = {
+    chk: !!chk,       // Checkers (WCDF): faqat uch marta takror va 40 yurish
+    idle: 0,          // olishsiz va oddiy dona yurmagan yarim yurishlar (Checkers)
     rep: {},          // pozitsiya takrori (8.2.3)
     rc: {},           // "qoida|tomon" -> { used }
     kingOnly: 0,      // faqat damka yurishlari (yarim yurish, ply) 8.2.14
@@ -198,7 +200,22 @@ function createDrawState(board, sideToMove) {
  *   mover  - 'white' | 'black'
  *   board1 - yurishdan keyingi doska
  */
+// Checkers, WCDF: bir xil holat (navbat ham) uchinchi marta yoki har tomondan 40 yurishda olish va oddiy dona yurishi bo'lmasa — durang
+const CHK_LIM = 40, CHK_SHOW = 5;
+function updateChk(st, board0, move, mover, board1) {
+  if (st.moves) st.moves[mover]++;
+  const key = posKey(board1, other(mover)), man = !isKing(board0[move.from[0]][move.from[1]]);
+  if (man || (move.captures || []).length) { st.idle = 0; st.rep = {}; } else st.idle = (st.idle || 0) + 1;
+  st.rep[key] = (st.rep[key] || 0) + 1;
+  if (st.rep[key] >= 3) return finish(st, 'Durang: pozitsiya 3 marta takrorlandi', 'rep');
+  if (st.idle >= CHK_LIM * 2) return finish(st, 'Durang: 40 yurishda olish ham, oddiy dona yurishi ham bo\u2018lmadi', '40');
+  const used = Math.floor(st.idle / 2);
+  st.info = used >= CHK_SHOW ? { text: used + '/' + CHK_LIM, used, limit: CHK_LIM, rule: '40', side: null, label: 'Durang sanog\u2018i ' + used + '/' + CHK_LIM } : null;
+  return { draw: false, reason: null, rule: null, info: st.info, repeat: st.rep[key] };
+}
+
 function updateDraw(st, board0, move, mover, board1) {
+  if (st.chk) return updateChk(st, board0, move, mover, board1);
   st.ply++;
   st.moves[mover]++;
 

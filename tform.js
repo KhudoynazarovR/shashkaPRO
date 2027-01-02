@@ -87,16 +87,18 @@
       var sel = g('lbTk'), anchor = sel && sel.closest('.row');
       if (anchor && anchor.parentNode) {
         var games = document.createElement('div'); games.id = 'tfGame'; games.className = 'tlCh';
-        games.innerHTML = '<small>O‘YIN TURI</small><div>' + ['sh','ug','mm','go','gomoku'].map(function(v) {
-          var x = MG.find(function(y){return y[0] === v;});
+        games.innerHTML = '<small>O‘YIN TURI</small><div>' + ['sh','chk','ug','mm','go','gomoku'].map(function(v) {
+          var x = v === 'chk' ? ['chk', '', 'Checkers'] : MG.find(function(y){return y[0] === v;});
           return '<button type="button" data-game="'+v+'" '+(v === 'sh' ? 'class="on"' : '')+'>'+x[1]+' '+x[2]+'</button>';
-        }).join('') + '</div><small style="opacity:.65">Yangi o‘yinlar — Arena sinovi; Berserk hozircha Shashkada</small>';
+        }).join('') + '</div><small style="opacity:.65">Shashka va Checkers — Arena, Swiss; qolganlari Arena sinovi; Berserk hozircha Shashkada</small>';
         games.dataset.game = 'sh';
         games.onclick = function(e) {
           var b = e.target.closest('button[data-game]'); if (!b) return;
-          games.dataset.game = b.dataset.game;
+          var tp = g('lbTp'), chk = b.dataset.game === 'chk';   // Checkers — shashka zali, pozitsiya turi 'chk' (Arena ham, Swiss ham)
+          if (tp && (chk || tp.value === 'chk')) { tp.value = chk ? 'chk' : 'std'; tp.dispatchEvent(new Event('change', {bubbles:true})); }
+          games.dataset.game = chk ? 'sh' : b.dataset.game;
           games.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b); });
-          if (b.dataset.game !== 'sh' && sel.value !== 'arena') {
+          if (!chk && b.dataset.game !== 'sh' && sel.value !== 'arena') {
             sel.value = 'arena'; sel.dispatchEvent(new Event('change', {bubbles:true}));
           }
         };
@@ -104,6 +106,7 @@
       }
     }
     var gameBox = g('tfGame'), kind = g('lbTk');
+    if (gameBox && gameBox.dataset.game === 'sh' && g('lbTp')) { var ck = g('lbTp').value === 'chk'; gameBox.querySelectorAll('button').forEach(function (b) { var v = b.dataset.game; if (v === 'chk' || v === 'sh') b.classList.toggle('on', (v === 'chk') === ck); }); }
     var bz = g('lbTbz');
     if(bz&&kind){var row=g('tfFireRow');if(!row){row=document.createElement('label');row.id='tfFireRow';row.innerHTML='<input type="checkbox" id="tfFire"> 🔥 Olovli o‘yin (ketma-ket 2 g‘alabadan keyin g‘alaba ×2)';var br=g('lbTbzr');if(br)br.parentNode.insertBefore(row,br.nextSibling);}row.style.display=kind.value==='swiss'?'':'none';if(window.__tfTc()==='1+1'&&kind.value==='swiss'){bz.checked=false;}}
     if (bz && gameBox) {
@@ -119,7 +122,7 @@
     var tb = g('lbTtb'), ti = g('lbTti'), inf = g('lbTtcI');
     if (tb && ti && inf) { var tc=window.__tfTc().split('+'),t=window.__tfTimeOK()?frac(tc[0])+'+'+tc[1]+' · '+cat(tc[0],tc[1]):'Vaqt noto‘g‘ri'; if (inf.__t !== t) { inf.__t = t; inf.textContent = '→ ' + t; } }
     // bayroq faqat arena uchun
-    var fr = g('lbTflagr'), k = g('lbTk'); if (fr && k) { var on = k.value === 'arena'; if ((fr.style.display !== 'none') !== on) fr.style.display = on ? '' : 'none'; }
+    var fr = g('lbTflagr'), k = g('lbTk'); if (fr && k) { var on = k.value === 'arena' && !!window.__isAdmin; if (!on && g('lbTflag').value === '1') g('lbTflag').value = '0'; if ((fr.style.display !== 'none') !== on) fr.style.display = on ? '' : 'none'; }
     // bayroqli: mukofot taqsimoti matni (60% g'olib viloyat top-5, 40% individual 50/30/20)
     var pc = g('lbTpzc'), fl = g('lbTflag'), pz = g('lbTpz');
     if (pc && fl && pz && fl.value === '1' && k && k.value === 'arena') { var v = Math.floor(Number(pz.value) || 0), tp = v - Math.floor(v * 0.6); var tx = '🏳️ ' + Math.floor(v * 0.6) + ' — g‘olib viloyatning eng yaxshi 5 o‘yinchisiga (ochkosiga qarab) · 🥇 ' + Math.floor(tp * 0.5) + ' · 🥈 ' + Math.floor(tp * 0.3) + ' · 🥉 ' + Math.floor(tp * 0.2); if (pc.textContent !== tx) pc.textContent = tx; }

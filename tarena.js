@@ -542,6 +542,7 @@
     setHtml(g('taWt'), wt ? '<div class="taWt">' + wt + '</div>' : '');
     // ma'lumot
     var tc = tcInfo(t.tc), inf = '<div class="taInf"><div><b>' + tc.icon + ' ' + tc.txt.replace(/\s+/g, '') + ' · ' + tc.name + ' · Arena · ' + (t.durationMin || 0) + ' daq</b><br>' + (t.rated === false ? 'Reytingsiz' : 'Reytingli') + (t.pos === 'idf' ? ' · IDF pozitsiyalar' : '') + (t.berserk ? ' · ⚡ Berserk' : '') + (t.flag ? ' · 🏳️ Bayroqli' : '') + '</div></div>' + (t.desc ? '<details class="taLn taDesc"><summary>Turnir tavsifi</summary><div>' + esc(t.desc) + '</div></details>' : '');
+    if (window.spTLink) inf += window.spTLink.html(t.id);
     if (t.prize > 0) {
       var aw = (t.awards || []).filter(function (x) { return x.amt > 0; }), mdl = ['🥇', '🥈', '🥉'];
       var hasPay = fin && payCard;
@@ -556,7 +557,7 @@
     }
     if (t.creatorName) inf += '<div class="taLn">👤 Tashkilotchi: ' + nm(t.creatorName) + '</div>';
     g('taRules').innerHTML = t.mixArena ? 'Vaqt beshta teng bo‘lakka bo‘linadi. Partiyadan keyin navbat avtomatik. Boshqa raqib bo‘shamasa, 15 soniyadan keyin avvalgi raqib bilan juftlanishingiz mumkin. Pauza ochkolarni saqlaydi. Har bir g‘alaba 2, durang 1 ochko. Vaqt tugaganda boshlangan partiyalar oxirigacha o‘ynaladi.' : RULES;
-    setHtml(g('taInfo'), t.mixArena ? '<b>Miks Arena · ' + t.durationMin + ' daqiqa</b><div>Xotira → Shashka → Ugolki → Gomoku → Go 9×9</div>' + (t.desc ? '<div>' + esc(t.desc) + '</div>' : '') : inf);
+    setHtml(g('taInfo'), t.mixArena ? (window.spTLink ? window.spTLink.html(t.id) : '') + '<b>Miks Arena · ' + t.durationMin + ' daqiqa</b><div>Xotira → Shashka → Ugolki → Gomoku → Go 9×9</div>' + (t.desc ? '<div>' + esc(t.desc) + '</div>' : '') : inf);
     // TOP o'yinlar (eng yuqori o'rinlar bo'yicha)
     var rk = {}; ps.forEach(function (p, i) { rk[String(p.uid)] = i + 1; });
     var live = (t.boards || []).filter(function (b) { return !b.done; }).map(function (b) { return { b: b, r: Math.min(rk[String(b.white)] || 999, rk[String(b.black)] || 999) }; }).sort(function (a, b) { return (a.b.bb ? 1 : 0) - (b.b.bb ? 1 : 0) || a.r - b.r; });
@@ -603,7 +604,7 @@
   function askPeek() { if (!feat || !cur || feat.g && feat.g !== 'sh') return; if (!ws) return conn(); if (ws.readyState === 1) try { ws.send(JSON.stringify({ type: 'roomPeek', ids: [feat.roomId] })); } catch (e) {} }
   function boardOf(x) {
     if (typeof window.initialBoard !== 'function' || typeof window.applyStep !== 'function') return null;
-    var b = window.initialBoard();
+    var b = window.initialBoard(); if (x.opening && x.opening.id === 'chk') b.chk = 1;
     if (x.opening && x.opening.board) { var k = 0; for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) { if ((r + c) % 2 !== 1) { b[r][c] = 0; continue; } var ch = x.opening.board.charAt(k++); b[r][c] = ch === 'w' ? 1 : ch === 'b' ? 2 : ch === 'W' ? 3 : ch === 'B' ? 4 : 0; } }
     try { for (var i = 0; i < (x.moves || []).length; i++) b = window.applyStep(b, x.moves[i]); } catch (e) {}
     return b;

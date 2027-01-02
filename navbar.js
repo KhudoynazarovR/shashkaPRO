@@ -161,19 +161,20 @@
   var cssC = document.createElement('style');
   cssC.textContent = '#nvPlayBtn{right:116px!important}#nvTcChip{position:fixed;right:16px;width:92px;bottom:calc(68px + env(safe-area-inset-bottom));height:54px;border:0;border-radius:14px;background:#1f2147;color:#fff;font:800 16px system-ui,sans-serif;box-shadow:0 5px 0 #0e0f2a;display:flex;align-items:center;justify-content:center}';
   document.head.appendChild(cssC);
-  var gameOpts = { sh: ['Shashka', ['3+2']], intl: ['100 katakli', ['1+0','1+1','3+0','3+2','5+0','5+3','10+0','10+5','15+10','30+0']], ug: ['Ugolki', ['3+2','5+3','10+0']], mm: ['Xotira', ['30','2+2','3+2','5+3']], gomoku: ['Gomoku', ['1+1','3+2','5+3']], go: ['Go 9×9', ['3+2','5+3','10+5']] };
+  var gameOpts = { sh: ['Shashka', ['3+2']], chk: ['Checkers', ['3+2']], intl: ['100 katakli', ['1+0','1+1','3+0','3+2','5+0','5+3','10+0','10+5','15+10','30+0']], ug: ['Ugolki', ['3+2','5+3','10+0']], mm: ['Xotira', ['30','2+2','3+2','5+3']], gomoku: ['Gomoku', ['1+1','3+2','5+3']], go: ['Go 9×9', ['3+2','5+3','10+5']] };
+  var is64 = function () { return game === 'sh' || game === 'chk'; };   // 64 katak: bitta zal va vaqt oynasi; Checkers — pozitsiya turi sifatida yuboriladi (nvPos = 'chk')
   var game = 'sh', miniLoading = false;
   try { var savedGame = localStorage.getItem('nvGame'); if (Object.prototype.hasOwnProperty.call(gameOpts,savedGame)) game = savedGame; } catch(e) {}
   // Self-contained vector previews: no downloads or extra requests on home.
   function dockGameIcon(g) {
     var h='<svg class="nvGameIcon" viewBox="0 0 80 80" aria-hidden="true" focusable="false">';
     if(g==='intl'){h+='<rect width="80" height="80" rx="5" fill="#684727"/>';for(var z=0;z<100;z++){var xx=z%10,yy=z/10|0,dd=(xx+yy)%2===1;h+='<rect x="'+(2+xx*7.6)+'" y="'+(2+yy*7.6)+'" width="7.6" height="7.6" fill="'+(dd?'#b48761':'#efd9b1')+'"/>';if(dd&&(yy<4||yy>=6))h+='<circle cx="'+(5.8+xx*7.6)+'" cy="'+(5.8+yy*7.6)+'" r="3.2" fill="'+(yy<4?'#242428':'#fffaf2')+'"/>';}}
-    else if(g==='sh'||g==='ug'){
+    else if(g==='sh'||g==='ug'||g==='chk'){
       h+='<rect width="80" height="80" rx="5" fill="#684727"/>';
       for(var i=0;i<64;i++){
         var x=i%8,y=i>>3,dark=(x+y)%2===1;
         h+='<rect x="'+(2+x*9.5)+'" y="'+(2+y*9.5)+'" width="9.5" height="9.5" fill="'+(dark?'#b48761':'#efd9b1')+'"/>';
-        if(g==='sh' ? dark&&(y<3||y>=5) : (y<3&&x<4)||(y>=5&&x>=4)){
+        if(g!=='ug' ? dark&&(y<3||y>=5) : (y<3&&x<4)||(y>=5&&x>=4)){
           var white=g==='ug'?y<3:y>=5,cx=6.75+x*9.5,cy=6.75+y*9.5;
           h+='<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="'+(white?'#fffaf2':'#242428')+'" stroke="'+(white?'#aa9e8f':'#66666b')+'" stroke-width=".6"/><circle cx="'+cx+'" cy="'+cy+'" r="2.5" fill="none" stroke="'+(white?'#d7cfc3':'#535358')+'" stroke-width=".6"/>';
         }
@@ -212,12 +213,12 @@
     var s=st()||{}; if(s.inQueue && window.lbPlay) window.lbPlay.cancel();
     if(window.spMgQuickState && window.spMgQuickState() && window.spMgCancelQuick) window.spMgCancelQuick();
     if(window.sp100QuickState && window.sp100QuickState()) window.sp100CancelQuick();
-    game=g; try{localStorage.setItem('nvGame',g);}catch(e){} chipDraw(); pbDraw();
+    game=g; try{localStorage.setItem('nvGame',g);}catch(e){} window.nvPos=game==='chk'?'chk':POS; chipDraw(); pbDraw();
   }
   window.nvPickGame = selectGame;
-  chip.onclick = function () { if(game==='sh') tcSheet(); else miniSheet(); };
+  chip.onclick = function () { if(is64()) tcSheet(); else miniSheet(); };
   function chipDraw() {
-    try { window.__nvTc = TC; window.__nvPos = POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = POS; } catch (e) {} var _v = game==='sh' ? TC : miniTime(game), _m = parseInt(_v, 10); var t = '<span class="nvClockText">' + (game!=='sh' && _v==='30' ? '30 s' : tcLabel(_v)) + '</span><small>' + (game==='sh' && POS === 'idf' ? 'IDF 780' : game==='sh' || game==='intl' ? (_m < 3 ? 'Bullet' : _m < 10 ? 'Blits' : 'Rapid') : 'Vaqt') + ' <i aria-hidden="true">⌄</i></small>'; if (EM) t = '<span class="nvClockIcon" aria-hidden="true">⏱</span><span class="nvClockText">' + (game==='sh' ? tcLabel(TC) : miniTime(game)==='30' ? '30 s' : tcLabel(miniTime(game))) + ' <i aria-hidden="true">⌄</i></span>' + (game==='sh' && POS === 'idf' ? '<small>IDF 780</small>' : ''); if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }
+    try { window.__nvTc = TC; window.__nvPos = window.nvPos = game === 'chk' ? 'chk' : POS; var _lt = document.getElementById('lbTc'); if (_lt && TC) { if (![].some.call(_lt.options, function (o) { return o.value === TC; })) _lt.add(new Option(TC, TC)); _lt.value = TC; } var _lp = document.getElementById('lbPos'); if (_lp && POS) _lp.value = window.nvPos; } catch (e) {} var _v = is64() ? TC : miniTime(game), _m = parseInt(_v, 10); var t = '<span class="nvClockText">' + (!is64() && _v==='30' ? '30 s' : tcLabel(_v)) + '</span><small>' + (game==='sh' && POS === 'idf' ? 'IDF 780' : is64() || game==='intl' ? (_m < 3 ? 'Bullet' : _m < 10 ? 'Blits' : 'Rapid') : 'Vaqt') + ' <i aria-hidden="true">⌄</i></small>'; if (EM) t = '<span class="nvClockIcon" aria-hidden="true">⏱</span><span class="nvClockText">' + (game==='sh' ? tcLabel(TC) : miniTime(game)==='30' ? '30 s' : tcLabel(miniTime(game))) + ' <i aria-hidden="true">⌄</i></span>' + (game==='sh' && POS === 'idf' ? '<small>IDF 780</small>' : ''); if (chip._h !== t) { chip._h = t; chip.innerHTML = t; }
     var cs = getComputedStyle(pb); chip.style.zIndex = cs.zIndex;
     chip.style.display = (cs.display === 'none' || cs.visibility === 'hidden') ? 'none' : 'flex';
   }
@@ -234,8 +235,8 @@
   function tcName(tc) { var a = +String(tc).split('+')[0]; return a < 3 ? '⚡ Bullet' : a < 10 ? '🔥 Blits' : '⏱ Rapid'; }
   function tcLabel(tc) { var p = String(tc).split('+'); if (+p[0] > 0 && +p[0] < 1) return +p[0] * 60 + ' s' + (p[1] === '0' ? '' : ' + ' + p[1]); return p[1] === '0' ? p[0] + ' daq' : p[0] + ' + ' + p[1]; }
   var TC = '3+2'; try { var _s = localStorage.getItem('nvTc'); if (/^\d{1,2}\+\d{1,2}$/.test(_s || '') && _s !== '0+0') TC = _s; } catch (x) {}
-  var POS = 'std'; try { var _p = localStorage.getItem('nvPos'); if (_p === 'idf') POS = 'idf'; } catch (x) {} window.nvPos = POS;
-  function setPos(p) { POS = p === 'idf' ? 'idf' : 'std'; window.nvPos = POS; try { localStorage.setItem('nvPos', POS); } catch (x) {} try { chipDraw(); } catch (x) {} }
+  var POS = 'std'; try { var _p = localStorage.getItem('nvPos'); if (_p === 'idf') POS = 'idf'; } catch (x) {} window.nvPos = game === 'chk' ? 'chk' : POS;
+  function setPos(p) { POS = p === 'idf' ? 'idf' : 'std'; window.nvPos = game === 'chk' ? 'chk' : POS; try { localStorage.setItem('nvPos', POS); } catch (x) {} try { chipDraw(); } catch (x) {} }
   function setTc(t) { TC = t; try { chipDraw(); } catch (x) {} try { localStorage.setItem('nvTc', t); } catch (x) {} drawPlay(); }
   var css3 = document.createElement('style');
   css3.textContent =
@@ -287,7 +288,7 @@
     var pickTc = function (t) { T0 = t; if (own) setTc(t); else ext.cb(T0, P0); }, pickPos = function (p) { P0 = p === 'idf' ? 'idf' : 'std'; if (own) setPos(P0); else ext.cb(T0, P0); };
     var old = $('nvTcS'); if (old) old.remove();
     var d = document.createElement('div'); d.id = 'nvTcS'; if (!own) d.style.zIndex = '2147483400';
-    var p = T0.split('+'), h = '<div class="hd"><button data-x="1">←</button>Vaqt</div>' + '<h4>♟ Pozitsiya</h4><div class="gr" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-p="std"' + (P0 === 'std' ? ' class="on"' : '') + '>Standart</button><button data-p="idf"' + (P0 === 'idf' ? ' class="on"' : '') + '>IDF 780</button></div>';
+    var p = T0.split('+'), h = '<div class="hd"><button data-x="1">←</button>Vaqt' + (own && game === 'chk' ? ' · Checkers' : '') + '</div>' + (own && game === 'chk' ? '' : '<h4>♟ Pozitsiya</h4><div class="gr" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-p="std"' + (P0 === 'std' ? ' class="on"' : '') + '>Standart</button><button data-p="idf"' + (P0 === 'idf' ? ' class="on"' : '') + '>IDF 780</button></div>');
     var SM = own ? [] : [0.25, 0.5, 0.75], mt = function (i) { i = +i; return own ? i : i < 4 ? i / 4 : i - 3; }, mi = function (m) { m = +m; return own ? m : m < 1 ? m * 4 : m + 3; };   // 15/30/45 soniya — faqat Lidraughts matchi oynasida
     TCG.forEach(function (g, gi) {
       if (!gi && SM.length) g = [g[0], g[1], SM.map(function (m) { return m + '+0'; }).concat(g[2])];
@@ -404,7 +405,7 @@
     miniLoading=true; var sc=document.createElement('script');sc.src='/mghub.js?v=3';sc.onload=go;sc.onerror=function(){miniLoading=false;};document.head.appendChild(sc);
   }
   function pbDraw() {
-    var s = st() || {}, mq=game==='intl'?window.sp100QuickState&&window.sp100QuickState():window.spMgQuickState&&window.spMgQuickState(), q=game==='sh'?!!s.inQueue:!!(mq&&mq.g===game);
+    var s = st() || {}, mq=game==='intl'?window.sp100QuickState&&window.sp100QuickState():window.spMgQuickState&&window.spMgQuickState(), q=is64()?!!s.inQueue:!!(mq&&mq.g===game);
     var t = EM ? (q ? '⏳ Bekor qilish' : '▶ O‘ynash') : q ? 'Bekor qilish' : 'O‘ynash';
     var label=dockGameIcon(game)+'<span class="nvGameName">'+gameOpts[game][0]+' ⌄</span>'; if(mb._label!==label){mb._label=label;mb.innerHTML=label;}
     if (pb.textContent !== t) pb.textContent = t;
@@ -418,7 +419,7 @@
   setInterval(pbDraw, 400);
   pb.onclick = function () {
     if(game==='intl'){if(window.sp100Quick){if(window.sp100QuickState())window.sp100CancelQuick();else window.sp100Quick(miniTime('intl'));pbDraw();}return;}
-    if(game!=='sh'){miniQuick();return;}
+    if(!is64()){miniQuick();return;}
     if(window.spMgQuickState&&window.spMgQuickState()&&window.spMgCancelQuick)window.spMgCancelQuick();
     if (!window.lbPlay) { drawPlay(); po.style.display = 'block'; return; }
     var s = st() || {};
