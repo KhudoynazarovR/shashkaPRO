@@ -344,7 +344,7 @@ function serveFile(req, res) {
     if (!html.includes("lobbyclient.js")) {
       html = html.replace("</body>", '<script src="/lobbyclient.js?v=' + String(process.env.RENDER_GIT_COMMIT || Date.now()).slice(0, 8) + '" defer></script>\n</body>');
     }
-    if (process.env.PAIR_TOURNAMENTS!=="0" && !html.includes("/pairview.js")) html = html.replace("</body>", '<script src="/pairview.js?v=pair-admin-create" defer></script>\n</body>');
+    if (process.env.PAIR_TOURNAMENTS!=="0" && !html.includes("/pairview.js")) html = html.replace("</body>", '<script src="/pairview.js?v=jamoa1" defer></script>\n</body>');
     if (!html.includes("/eskibosh.js")) html = html.replace("</body>", '<script src="/eskibosh.js" defer></script>\n</body>');   // «Eski bosh sahifa» / «Yangi bosh sahifa» tugmasi
     if (!html.includes("/homepro.js")) html = html.replace("</body>", '<script src="/homepro.js" defer></script>\n</body>');   // bosh sahifaning ko'rinishi (homex.js dan oldin)
     if (!html.includes("/homex.js")) html = html.replace("</body>", '<script src="/homex.js" defer></script>\n</body>');

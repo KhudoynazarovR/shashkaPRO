@@ -10,7 +10,7 @@ const SHARE={1:[100],2:[60,40],3:[50,30,20],4:[40,28,20,12],5:[35,25,18,13,9],6:
 function shares(prize,places){return (SHARE[places]||[]).map(p=>Math.floor(prize*p/200));}
 
 function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligible,blocked,available,opening=()=>null,idle=()=>{},now=Date.now,
- ugRooms=null,soon=()=>{},hour=()=>{},online=()=>true,dm=()=>{},pay=()=>true,censor=(u,x)=>({text:x}),announce=()=>{},cancelled=()=>{}}){
+ ugRooms=null,soon=()=>{},hour=()=>{},online=()=>true,dm=()=>{},pay=()=>true,charge=()=>true,refund=()=>{},censor=(u,x)=>({text:x}),announce=()=>{},cancelled=()=>{}}){
  const key='pairToursV1';
  let cache=null;
  const db=()=>{if(!store.isReady())throw Error('Baza hali tayyor emas');return store.db[key]||(store.db[key]=[]);};
@@ -49,7 +49,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   const rows=t.engine?Swiss.standings(t.engine):[...t.teams].sort((a,b)=>b.elo-a.elo),own=new Map(t.teams.map(p=>[p.id,p]));
   const r=current(t),ms=(isArena(t)?liveMatches(t):r?.matches||[]);
   return {id:t.id,name:t.name,type:t.type||'swiss',game:t.game||'sh',rec:t.rec||'',tc:t.tc,pos:t.pos,status:t.status,startAt:t.startAt,firstAt:t.firstAt||0,endAt:t.endAt||0,durationMin:t.durationMin||0,ending:!!t.ending,finishedAt:t.finishedAt||0,rounds:t.rounds,round:isArena(t)?0:t.engine?.history.length||0,nextAt:t.nextAt||0,reason:t.reason||'',
-   prize:t.prize||0,places:t.places||0,berserk:!!t.berserk,fire:!!t.fire,awards:t.awards||[],solo:t.engine?solo(t):isArena(t),
+   by:t.by||'',byN:t.byN||'',prize:t.prize||0,places:t.places||0,berserk:!!t.berserk,fire:!!t.fire,awards:t.awards||[],solo:t.engine?solo(t):isArena(t),
    teams:rows.map(p=>{const o=own.get(p.id)||{};return {id:p.id,players:p.players.map(v=>({uid:v,name:name(v),elo:rating(v),...(p.solo?{pts:p.solo[v].points,n:p.solo[v].played,hot:!!t.fire&&p.solo[v].streak>=2}:{})})),elo:p.elo,points:p.points||0,buchholz:p.buchholz||0,boardPoints:p.boardPoints||0,played:p.played||0,wins:p.wins||0,hot:!p.solo&&!!t.fire&&(p.streak||0)>=2,out:!!o.out,sheet:(p.sheet||[]).slice(-12).map(x=>[x.p,x.hot||0,x.miss?1:x.bye?2:0])};}),
    matches:ms.map(m=>({id:m.id,a:m.a,b:m.b,boards:m.boards.map((b,j)=>({white:name(b.white),black:name(b.black),whiteUid:b.white,blackUid:b.black,roomId:roomId(t,m,j),result:m.results[j]}))}))};
  }
@@ -99,9 +99,16 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
  }
 
  // rec: doimiy turnir andozasidan (lobby.js recTick) — oldingisi tugamagan bo'lsa ham ochiladi
- function create(m,rec){
-  const rows=db();if(!rec&&rows.some(t=>!t.rec&&['reg','running','blocked'].includes(t.status)))throw Error('Avval oldingi juftlik turnirini yakunlang');
+ // by — oddiy o'yinchi ochsa: sovrini kamida 100 tanga, o'zidan yechiladi; bir vaqtda bittadan, hammasi bo'lib 6 tagacha
+ function giveBack(t){if(t.by&&t.paid&&!t.refunded){t.refunded=true;refund(t.by,t.paid);notify(t.by,'Sovrin qaytarildi: +'+t.paid+' tanga');}}
+ function create(m,rec,by){
+  const rows=db(),act=rows.filter(t=>!t.rec&&['reg','running','blocked'].includes(t.status));
+  if(!rec&&!by&&act.some(t=>!t.by))throw Error('Avval oldingi juftlik turnirini yakunlang');
+  if(by&&act.some(t=>t.by===by))throw Error('Avval o‘zingiz ochgan juftlik turniri tugasin');
+  if(by&&act.length>=6)throw Error('Hozir juftlik turnirlari ko‘p, birozdan keyin oching');
+  if(by)m=Object.assign({},m,{places:Number(m.places)||3});
   const t=build(m);if(rec)t.rec=String(rec);
+  if(by){if(t.prize<100)throw Error('Sovrin kamida 100 tanga bo‘lsin');if(!charge(by,t.prize))throw Error('Turnir ochish uchun '+t.prize+' tanga kerak');t.by=by;t.byN=name(by);t.paid=t.prize;}
   rows.push(t);while(rows.length>40){const i=rows.findIndex(x=>['finished','cancelled'].includes(x.status));if(i<0)break;rows.splice(i,1);}save();return t.id;
  }
  // Tekshirilgan yangi turnir (bazaga yozilmaydi): bir martalik va doimiy uchun bir xil shartlar
@@ -156,19 +163,20 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   }
  }
  function action(u,admin,m){
-  const adminOnly=['lbPairCreate','lbPairCancelEvent','lbPairResume','lbPairKick','lbPairUnban'].includes(m.type),read=['lbPairDetail','lbPairRemind'].includes(m.type);
-  if(!read&&!(admin&&(adminOnly||m.type==='lbPairChatDel'))&&!eligible(u))throw Error('Tasdiqlangan hisob kerak');
+  const adminOnly=['lbPairResume','lbPairKick','lbPairUnban'].includes(m.type),read=['lbPairDetail','lbPairRemind'].includes(m.type);
+  if(!read&&!(admin&&(adminOnly||['lbPairChatDel','lbPairCreate','lbPairCancelEvent'].includes(m.type)))&&!eligible(u))throw Error('Tasdiqlangan hisob kerak');
   if(adminOnly&&!admin)throw Error('Faqat admin');
-  if(m.type==='lbPairCreate')return create(m);
+  if(m.type==='lbPairCreate')return create(m,'',admin?'':u);
   const t=find(String(m.tid||''));
   if(m.type==='lbPairDetail')return detail(t,u);
   if(m.type==='lbPairChat'||m.type==='lbPairChatDel'){chatAct(t,u,admin,m);return detail(t,u);}
   if(m.type==='lbPairRemind'){if(t.status!=='reg')throw Error('Turnir boshlangan');t.remind=t.remind||[];const i=t.remind.indexOf(u);if(i>=0)t.remind.splice(i,1);else if(t.remind.length<2000)t.remind.push(u);store.save();return detail(t,u);}
   if(m.type==='lbPairCancelEvent'){
+   if(!admin&&!(t.by&&t.by===u&&t.status==='reg'))throw Error('Faqat admin yoki tashkilotchi bekor qila oladi');
    if(!['reg','blocked'].includes(t.status))throw Error('Faqat admin, ro‘yxat yoki to‘xtatilgan holatda');
    if(t.status==='blocked'&&liveMatches(t).some(m=>m.boards.some((b,j)=>{const r=RM(t).get(roomId(t,m,j));return r&&!r.finished;})))throw Error('Avval jonli doskalar yakunlansin');
    for(const x of new Set([...t.teams.filter(p=>!p.out).flatMap(p=>p.players),...(t.seats||[]).map(s=>s.uid)])){notify(x,'Turnir bekor qilindi: '+t.name);dm(x,'«'+t.name+'» bekor qilindi.',t.id);}
-   t.status='cancelled';t.invites=[];save();cancelled(t);return;
+   t.status='cancelled';t.invites=[];giveBack(t);save();cancelled(t);return;
   }
   if(m.type==='lbPairResume'){
    if(t.status!=='blocked'||!t.engine)throw Error('Faqat admin, to‘xtatilgan turnir uchun');
@@ -292,6 +300,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
      if(amt>0)for(const u of x.players)if(pay(u,amt,'pair_prize_'+(i+1)))notify(u,'🏆 '+(i+1)+'-o‘rin mukofoti: +'+amt+' tanga');
     });
    }
+   if(!rows.length)giveBack(t);
    sys(t,rows[0]?'Turnir tugadi. G‘oliblar: '+teamLabel(rows[0]):'Turnir tugadi');
   }
   save();
@@ -305,7 +314,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
   if(act.length-skip.size<2){
    t.waitSince=t.waitSince||now();if(now()-t.waitSince<EMPTY_MS)return;
    if(t.engine.history.length)return finish(t);
-   t.status='cancelled';t.reason='O‘ynashga tayyor juftliklar yetmadi';save();return;
+   t.status='cancelled';t.reason='O‘ynashga tayyor juftliklar yetmadi';giveBack(t);save();return;
   }
   t.waitSince=0;
   const out=t.teams.filter(p=>p.out).map(p=>p.id),r=Swiss.nextRound(t.engine,[...skip,...out]);
@@ -340,7 +349,7 @@ function createService({store,rooms,notify=()=>{},go=()=>{},changed=()=>{},eligi
  function start(t){
   if(t.teams.length<2){
    if(!t.delayed){t.delayed=true;t.firstAt=t.startAt;t.startAt=now()+DELAY_MS;t.reason='';tell(t,t.name+': juftliklar yetmadi, boshlanish 10 daqiqaga surildi');sys(t,'Boshlanish 10 daqiqaga surildi: kamida 2 juftlik kerak');save();return;}
-   t.status='cancelled';t.reason='Kamida ikki juftlik kerak';t.invites=[];save();cancelled(t);return;
+   t.status='cancelled';t.reason='Kamida ikki juftlik kerak';t.invites=[];giveBack(t);save();cancelled(t);return;
   }
   t.engine=Swiss.create(t.teams,t.rounds,{fire:!!t.fire});t.status='running';t.startedAt=now();t.nextAt=now();
   if(isArena(t)){Swiss.startArena(t.engine);t.endAt=now()+t.durationMin*60000;sys(t,'Arena boshlandi, '+t.durationMin+' daqiqa');}

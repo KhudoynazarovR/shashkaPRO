@@ -429,8 +429,8 @@
     if (cl.length) {
       var md2 = fin ? ['🥇', '🥈', '🥉'] : [];   // medal faqat turnir tugaganda
       var fmtN3 = function (n) { return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
-      ch = '<div class="taCard taScC" style="margin-top:10px"><h4>👥 Klublar jangi · eng yaxshi 5 o‘yinchi</h4>' + cl.map(function (c, i) {
-        var bk = (c.top || []).slice(0, 5).filter(function (x) { return (x.score || x.s || 0) > 0; }).map(function (x) { return x.score || x.s; }).join('+');
+      ch = '<div class="taCard taScC" style="margin-top:10px"><h4>👥 Jamoalar jangi · eng yaxshi ' + (t.lead || 5) + ' o‘yinchi</h4>' + cl.map(function (c, i) {
+        var bk = (c.top || []).slice(0, t.lead || 5).filter(function (x) { return (x.score || x.s || 0) > 0; }).map(function (x) { return x.score || x.s; }).join('+');
         var cc = ((t.pay || {}).grp || []).filter(function (x) { return (x.name || x.r) === c.name; })[0];
         var ln = bk + (cc ? ' <b class="g">· 🪙 ' + fmtN3(cc.amt) + '</b>' : ''), pw = c.rsum ? '<span class="p">⚔ ' + fmtN3(c.rsum) + '</span>' : '';
         return '<div class="taSr"><div class="a"><span class="n">' + (md2[i] || (i + 1)) + '</span><b class="r">' + nm(c.name) + '</b><small class="k">' + (c.players || 0) + ' kishi</small><b class="o">' + (c.score || 0) + '</b></div>' +
@@ -439,11 +439,11 @@
     }
     if (t.flag && (t.regs || []).length) {   // 🏳️ viloyatlar hisobi: eng yaxshi 5 o'yinchi
       var R = t.regs, md3 = fin ? ['🥇', '🥈', '🥉'] : [];   // medal faqat turnir tugaganda
-      ch = '<div class="taCard taScC" style="margin-top:10px"><h4>🗺 Viloyatlar hisobi · eng yaxshi 5 o‘yinchi</h4>' + R.slice(0, 14).map(function (r, i) {
+      ch = '<div class="taCard taScC" style="margin-top:10px"><h4>🗺 Viloyatlar hisobi · eng yaxshi ' + (t.lead || 5) + ' o‘yinchi</h4>' + R.slice(0, 14).map(function (r, i) {
         var fmtN2 = function (n) { return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
         // eng kuchli a'zo — ismi va reytingi; kapitan bo'lsa 👑 bilan
         var bst = r.best, isCap = !!(bst && r.cap && String(r.cap.uid) === String(bst.uid));
-        var brk = (r.top || []).slice(0, 5).filter(function (x) { return (x.score || 0) > 0; }).map(function (x) { return x.score; }).join('+');
+        var brk = (r.top || []).slice(0, t.lead || 5).filter(function (x) { return (x.score || 0) > 0; }).map(function (x) { return x.score; }).join('+');
         var rCoin = ((t.pay || {}).grp || []).filter(function (x) { return x.r === r.r; })[0];
         var lead = brk +
           (bst ? (brk ? ' · ' : '') + (isCap ? '👑 ' : '') + esc(String(bst.name || '').slice(0, 12)) + (bst.elo ? ' <b>' + bst.elo + '</b>' : '')
@@ -468,7 +468,7 @@
         var coinOf = {}; ((t.pay || {}).mem || []).forEach(function (x) { coinOf[String(x.uid)] = x.amt; });
         var gSum = ((t.pay || {}).grp || []).filter(function (x) { return x.r === key; })[0];
         var rows = (R2.top || []).map(function (x, j) {
-          var cn = coinOf[String(x.uid)] || 0, off = j >= 5;   // 6-o'rindan keyingilar jamoa hisobiga kirmaydi
+          var cn = coinOf[String(x.uid)] || 0, off = j >= (t.lead || 5);   // 6-o'rindan keyingilar jamoa hisobiga kirmaydi
           var ini = esc(String(x.name || '?').charAt(0).toUpperCase());
           var avh = '<span style="width:30px;height:30px;flex:none;border-radius:50%;background:#3b3fa8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;overflow:hidden;position:relative">' + ini +
             (x.av ? '<img src="/api/av/' + encodeURIComponent(x.uid) + '" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' : '') + '</span>';
