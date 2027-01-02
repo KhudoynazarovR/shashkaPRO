@@ -314,7 +314,7 @@ function handle(req, res, url) {
   if (p === '/api/telegram-inline-games') return require('./telegraminlinegames').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/daily-quiz-admin') return require('./kanal.js').qadmin(req,res,url,{verifyInitData,send,readBody,isAdmin});
   if (p === '/api/quick-ad-groups') return require('./quickadgroups').handle(req,res,p,{verifyInitData,send,readBody,isAdmin});
-  if (p === '/api/pchat/last' || p === '/api/pchat/img' || p === '/api/pchat/tgav') return require('./pchat').http(req,res,url,{send,verifyInitData});   // 💬 umumiy chat: o'qilmaganlar
+  if (p === '/api/pchat/last' || p === '/api/pchat/img' || p === '/api/pchat/aud' || p === '/api/pchat/up' || p === '/api/pchat/tgav') return require('./pchat').http(req,res,url,{send,verifyInitData,readBody});   // 💬 umumiy chat: o'qilmaganlar
   if (p === '/api/fon' || p === '/api/fon/img') return require('./fon').http(req,res,url,{send,readBody,verifyInitData});   // tanlangan fon, doska va o'z rasmi
   if (p === '/api/aksiya' || p === '/api/aksiya/dragon') return require('./aksiya.js').http(req, res, url, { send, verifyInitData });   // «Do‘st olib keling» aksiyasi
   if (p === '/api/reklama' || p.startsWith('/api/reklama/')) return require('./reklama.js').http(req, res, url, { send, readBody, verifyInitData, isAdmin });   // admin: aksiya va obunachilarga xabar

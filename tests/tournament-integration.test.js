@@ -49,13 +49,12 @@ test('finished results can be hidden by authenticated admin only',()=>{
  assert.equal(fn({lb:{uid:'owner',tg:true}},{type:'lbTHide'}),true);assert.equal(t.hiddenAt,undefined);assert.equal(fn({lb:{uid:'admin',tg:false}},{type:'lbTHide'}),true);assert.equal(t.hiddenAt,undefined);assert.equal(fn({lb:{uid:'admin',tg:true}},{type:'lbTHide'}),true);assert.ok(t.hiddenAt>0);assert.equal(saved,1);assert.equal(denied,2);assert.equal(acks.length,1);assert.equal(acks[0].type,'lbTHidden');assert.equal(acks[0].tid,'t');assert.equal(acks[0].epoch,2);
 });
 
-test('500 player Swiss result grid renders 50 pages of ten, opponent numbers and BH',()=>{
+test('500 player Swiss result grid renders the full list without paging, opponent numbers and BH',()=>{
  const s=src('lobbyclient.js'),a=s.indexOf('  function renderMain(t){'),b=s.indexOf('  function renderChat(t){',a),els={},win={__tvPg:{},spPod(){}};
  const g=id=>els[id]||(els[id]={style:{},innerHTML:'',textContent:'',closest:()=>null,classList:{toggle(){}}});
  const render=vm.runInNewContext(s.slice(a,b)+'\nrenderMain',{g,window:win,esc:v=>String(v??''),meUid:()=> '499',St:()=>({me:{adm:false}}),tvAvS:()=>'',dTxt:String,SV:{},joined:()=>false,hm:String});
  const t={id:'test500',name:'500 players',type:'swiss',status:'finished',tc:'5+3',rounds:9,round:9,players:Array.from({length:500},(_,i)=>({uid:String(i+1),name:'P'+(i+1),elo:2400-i,score:18,buch:90,grid:Array.from({length:9},(_,r)=>({rd:r+1,pts:2,rid:'R'+(i+1)+'_'+r,opp:String((i+13)%500+1),col:'w'}))}))};
- for(let p=0;p<50;p++){win.__tvPg.test500=p;render(t);const h=g('tvTable').innerHTML;assert.equal((h.match(/data-tv="pl" data-uid="/g)||[]).length,10);assert.ok(h.includes((p*10+1)+'-'+(p*10+10)+' / 500'));assert.equal((h.match(/data-round="/g)||[]).length,90);assert.ok(h.includes('>BH<'));assert.ok(h.includes('#'+((p*10+13)%500+1)));}
- assert.equal(win.__tvNav.np,50);assert.equal(win.__tvNav.me,49);
+ const at=Date.now();render(t);const h=g('tvTable').innerHTML;assert.equal((h.match(/data-tv="pl" data-uid="/g)||[]).length,500);assert.ok(h.includes('500 o‘yinchi'));assert.ok(!h.includes('data-pg="next"'));assert.equal((h.match(/data-round="/g)||[]).length,4500);assert.ok(h.includes('>BH<'));assert.ok(h.includes('#14<'));assert.ok(Date.now()-at<1000);
 });
 test('finished tournaments are not removed by age and archive pages omit hidden entries',()=>{
  const s=src('lobby.js'),i=s.indexOf('  function archivedTours('),j=s.indexOf('  function sharedJson()',i);const old={id:'a',status:'finished',type:'swiss',finishedAt:1},hidden={id:'b',status:'finished',type:'swiss',hiddenAt:1},live={id:'c',status:'running',type:'swiss'};

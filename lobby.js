@@ -1663,6 +1663,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (t.daily || t.sched) { const _st = require('./store'); _st.db.dailyFans = _st.db.dailyFans || {}; for (const p of t.players.values()) if (/^\d+$/.test(String(p.uid))) _st.db.dailyFans[p.uid] = Date.now(); _st.save(); }
     }
     const top = st[0] ? st[0].name : '-';
+    try { require('./pchat.js').annEnd('t:' + t.id, st[0] && st[0].score > 0 ? st[0].name : ''); } catch (e) {}
     if (t.clubIds && t.clubIds.length) {
       const cs = clubStandings(t);
       if (cs.length > 1) {
@@ -2020,7 +2021,7 @@ function createLobby({ send, clients, roomsApi }) {
     for (const x of (t.sponsors || [])) if (x.sum > 0) economy.refund(x.uid, x.sum, 'refund_sponsor');
   }
   function dropTour(t, text) {
-    console.log('[turnir] yopildi:', t.id, t.name); tournaments.delete(t.id); refundTour(t);
+    console.log('[turnir] yopildi:', t.id, t.name); tournaments.delete(t.id); try { require('./pchat.js').annEnd('t:' + t.id, ''); } catch (e) {} refundTour(t);
     if (t.announce || t.annSentTo || t.annGrp || t.annMsg) { try { require('./tposter.js').cancelAnn(t); } catch (e) {} }
     for (const p of t.players.values()) toast(p.uid, text);
   }
@@ -2498,6 +2499,11 @@ function createLobby({ send, clients, roomsApi }) {
         games.push({ai:k,v,f:fire?1:0,r,c:x?x.col:'',oid:x?String(x.opp):'',on:o?o.name:(x?'?':''),oe:x&&x.oe?x.oe:(o?olyElo(o.uid):0),pl:x&&x.pl||0,at:x&&x.at||0,g:x&&x.rid?1:0});
       }
       send(c.ws,{type:'lbTPlayer',tid:String(m.tid),uid:String(m.uid),wins:player.wins||0,draws:player.draws||0,losses:player.losses||0,games});return true;
+    }
+    if(m.type==='lbTBoards'){   // Swiss «Jonli»: shu turdagi tugagan o'yinlarning oxirgi holati
+      const rd=Math.floor(Number(m.rd))||0,now=Date.now();if(!t0||t0.type==='arena'||rd<1||t0.hiddenAt&&!economy.isAdmin(uid)||now-(c.lb.boardsAt||0)<400)return true;c.lb.boardsAt=now;
+      require('./swissdoska.js').finals(t0,rd,id=>{const r=roomsApi.get(id);return r&&r.finished?roomsApi.simulView(r):null;}).then(games=>send(c.ws,{type:'lbTBoards',tid:String(t0.id),rd,games})).catch(()=>{});
+      return true;
     }
     if(m.type==='lbTGame'){
       const player=t0&&t0.players.get(String(m.uid)),ai=m.ai==null?null:Number(m.ai),round=Number(m.round);
@@ -3505,7 +3511,7 @@ function createLobby({ send, clients, roomsApi }) {
       case 'lbTCancel': {
         const t = tournaments.get(String(m.tid));
         if (!t || (t.creatorUid !== me.uid && !economy.isAdmin(me.uid)) || t.status !== 'reg') break;
-        console.log('[turnir] bekor qilindi:', t.id, t.name); tournaments.delete(t.id);
+        console.log('[turnir] bekor qilindi:', t.id, t.name); tournaments.delete(t.id); try { require('./pchat.js').annEnd('t:' + t.id, ''); } catch (e) {}
         if (t.announce || t.annSentTo || t.annGrp || t.annMsg) { try { require('./tposter.js').cancelAnn(t); } catch (e) {} }
         for (const p of t.players.values()) toast(p.uid, t.name + ' bekor qilindi');
         push();
