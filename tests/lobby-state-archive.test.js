@@ -12,7 +12,8 @@ test('server: archive goes once per change to new apps, always to old apps',()=>
   assert.equal(fn(c,Object.assign({},p,{arch:'[2,3]',archKey:'B'})),'"tournaments":[1],"tArch":[2,3]');
   assert.equal(fn({lb:{archV:false}},p),'"tournaments":[1,2]');
   assert(s.includes('archV: m.archV === 1'));
-  assert(s.includes("if (c.ws.bufferedAmount > 512 * 1024) { c.lb.archKey = null; continue; }"));
+  assert(s.includes("if (c.ws.bufferedAmount > 512 * 1024) continue;"));   // o'tkazib yuborilganda archKey o'zgarmaydi: arxiv yangilangan bo'lsa keyingi safar ketadi
+  assert(s.includes("c.lb.archKey !== sh.archKey"));
 });
 test('client: announces archV and keeps the saved archive between states',()=>{
   const s=src('lobbyclient.js');

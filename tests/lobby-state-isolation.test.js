@@ -6,7 +6,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'lobby.js'), 'utf8');
 function setup() {
   const start = source.indexOf('  const tourPublishErrors = new WeakMap();');
-  const end = source.indexOf('  function sharedParts()', start);
+  const end = source.indexOf('  const HOLAT = ', start);
   assert(start >= 0 && end > start);
   const logs = [];
   const safe = new Function('console', source.slice(start, end) + '\nreturn safePublicTours;')({error: (...args) => logs.push(args)});

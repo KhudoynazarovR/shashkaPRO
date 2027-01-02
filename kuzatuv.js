@@ -10,7 +10,7 @@ let H = {}, Q = [], dirty = false; const och = new Map(), bir = new Map();
 try { const j = JSON.parse(fs.readFileSync(FILE, 'utf8')); H = j.H || {}; Q = Array.isArray(j.Q) ? j.Q : []; } catch (e) {}
 const soat = t => String(Math.floor(t / 3600e3));
 function qosh(k, n) { const s = soat(Date.now()), o = H[s] = H[s] || {}; o[k] = (o[k] || 0) + (n === undefined ? 1 : n); dirty = true; }
-const toza = (s, n) => String(s == null ? '' : s).replace(/[^\p{L}\p{N} .,:#_\-/=+>()]/gu, '').slice(0, n);
+const toza = (s, n) => String(s == null ? '' : s).replace(/[^\p{L}\p{N} ‘.,:#_\-/=+>()]/gu, '').slice(0, n);
 function tel(ua) {
   ua = String(ua || ''); let m;
   if ((m = /Telegram-Android[^(]*\(([^;)]+)/.exec(ua))) return toza(m[1], 30);
@@ -28,8 +28,9 @@ function qabul(b, ua) {
   const now = Date.now(), tg = b.tg ? 1 : 0;
   if (x === 'b') {
     if (och.has(id) || och.size > 3000) return; qosh('b'); if (tg) qosh('bt');
-    const o = { at: now, tg, tel: tel(ua), t: setTimeout(() => { if (!och.has(id)) return; och.delete(id); qosh('c'); yoz({ x: 'c', at: now, tel: o.tel, tg, iz: '' }); }, CHEK) }; o.t.unref(); och.set(id, o);
+    const o = { at: now, tg, tel: tel(ua), t: setTimeout(() => { if (!och.has(id)) return; och.delete(id); qosh('c'); yoz({ x: 'c', at: now, tel: o.tel, tg, iz: '', e: o.p || 'faqat boshi keldi' }); }, CHEK) }; o.t.unref(); och.set(id, o);
   } else if (x === 'k') { const o = yopil(id); if (!o) return; const ms = Math.max(0, Math.min(120000, +b.ms || 0)); qosh('k'); qosh('ms', ms); if (ms > 10000) qosh('u'); }
+  else if (x === 'p') { const o = och.get(id); if (o) o.p = toza(b.n, 40); }   // qaysi bosqichga yetdi
   else if (x === 'y') { if (yopil(id)) qosh('y'); }   // ochilib bo'lmasdan o'zi yopdi
   else if (x === 'q') { yopil(id); qosh('q'); yoz({ x: 'q', id, at: now, tel: tel(ua), tg, e: toza(b.e, 40), iz: toza(b.iz, 220), s: 8 }); }
   else if (x === 't') { const q = Q.slice().reverse().find(z => z.id === id && z.x === 'q' && !z.ok); if (q) { q.ok = 1; q.s = Math.min(3600, Math.round(+b.s || 8)); dirty = true; } }
@@ -57,7 +58,7 @@ function matn() {
     '\n10 soniyadan uzoq ochildi: ' + o.u + '\nKutmay yopdi: ' + o.y + '\nOchilmay qoldi: ' + o.c + '\nQotdi (8 s dan uzoq): ' + o.q;
   const L = Q.filter(z => Date.now() - z.at < 3 * KUN).slice(-10).reverse();
   return '<b>Kirish va qotish</b>\n\n' + blok('Oxirgi 1–2 soat', jami(3600e3)) + '\n\n' + blok('Oxirgi 24 soat', jami(KUN)) +
-    '\n\n<b>Oxirgi holatlar</b>\n' + (L.length ? L.map(z => vaqt(z.at) + ' · ' + esc(z.tel) + (z.tg ? ' · Telegram' : ' · brauzer') + '\n' + (z.x === 'c' ? 'ilova ochilmay qoldi' : (z.ok ? z.s + ' s qotib, tiklandi' : 'qotdi, tiklanmadi') + ' · ' + esc(z.e || 'bosh') + (z.iz ? '\n<code>' + esc(z.iz) + '</code>' : ''))).join('\n') : 'hozircha yo‘q') + '\n\n/kirish tozala — sanoqni noldan boshlash';
+    '\n\n<b>Oxirgi holatlar</b>\n' + (L.length ? L.map(z => vaqt(z.at) + ' · ' + esc(z.tel) + (z.tg ? ' · Telegram' : ' · brauzer') + '\n' + (z.x === 'c' ? 'ilova ochilmay qoldi' + (z.e ? ' · ' + esc(z.e) : '') : (z.ok ? z.s + ' s qotib, tiklandi' : 'qotdi, tiklanmadi') + ' · ' + esc(z.e || 'bosh') + (z.iz ? '\n<code>' + esc(z.iz) + '</code>' : ''))).join('\n') : 'hozircha yo‘q') + '\n\n/kirish tozala — sanoqni noldan boshlash';
 }
 async function cmd(msg, text) {
   if (!(process.env.ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean).includes(String(msg.from && msg.from.id))) return false;

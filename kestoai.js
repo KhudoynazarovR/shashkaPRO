@@ -76,10 +76,30 @@ function finish(err, val) {
   c.cb(err, val);
   next();
 }
-function next() {
-  if (cur || !queue.length) return;
-  cur = queue.shift();
-  if (queue.length > ENG.qmax) ENG.qmax = queue.length;
+// 🐉 yordamchi dvigatellar: asosiysi band bo'lsa, navbatdagi bot yurishini shular hisoblaydi (protsessor yadrosiga qarab 0–2 ta; BOT_YORDAM=0 — o'chiq).
+// Uzun, bo'lakli o'ylash (slow) va fon ishlari asosiysida qoladi — xesh-jadvali uzilmasin. Xato bo'lsa so'rov asosiy navbatga qaytadi.
+const LANES = Array.from({ length: Math.max(0, Math.min(3, process.env.BOT_YORDAM != null ? Number(process.env.BOT_YORDAM) || 0 : Math.min(2, require("os").cpus().length - 2))) }, () => ({ ch: null, buf: "", it: null }));
+function laneEnd(w, err, val) {
+  const c = w.it; if (!c) return; w.it = null; clearTimeout(c.tm);
+  const d = Date.now() - c.t0; ENG.ms += d; ENG.n++; ENG.yor = (ENG.yor || 0) + 1;
+  if (err) { if (w.ch) { const o = w.ch; w.ch = null; try { o.kill("SIGKILL"); } catch (e) {} } w.off = Date.now() + 30000; MIYA.err++; c.dg = 0; c.secs = Math.min(c.secs, 1); c.pri = 0; queue.unshift(c); return next(); }
+  MIYA.n++; c.cb(null, val); next();
+}
+function laneSpawn(w, bin) {
+  const ch = w.ch = spawn(bin, [], { cwd: DIR, stdio: ["pipe", "pipe", "ignore"] }); w.buf = "";
+  try { require("os").setPriority(ch.pid, 15); } catch (e) {}
+  const end = e => { if (w.ch === ch) { w.ch = null; laneEnd(w, e); } };
+  ch.on("error", () => end("spawn")); ch.on("close", () => end("noout")); ch.stdin.on("error", () => {});
+  ch.stdout.on("data", d => { if (w.ch !== ch) return; w.buf += d; let i; while ((i = w.buf.indexOf("\n")) >= 0) { const l = w.buf.slice(0, i).trim(); w.buf = w.buf.slice(i + 1); if (w.it && /^-?\d+( -?\d+){5,7}$/.test(l)) laneEnd(w, null, l.split(" ").map(Number)); } });
+}
+function lanes() {
+  for (const w of LANES) {
+    if (w.it || (w.off || 0) > Date.now()) continue; const i = queue.findIndex(q => q.dg && !q.low && !q.slow), bin = i < 0 ? null : miyaBin(); if (!bin) return;
+    const c = w.it = queue.splice(i, 1)[0]; shape(c); c.t0 = Date.now(); c.tm = setTimeout(() => laneEnd(w, "timeout"), (c.secs + 2) * 1000);
+    if (!w.ch) laneSpawn(w, bin); w.ch.stdin.write("7 -1\n8 60\n" + c.input);
+  }
+}
+function shape(cur) {
   if (cur.mk) {   // o'ylash vaqti navbatdan chiqqanda hisoblanadi: kutilgan vaqt soatdan ayiriladi
     let s = cur.secs;
     if (cur.due) s = Math.min(s, Math.max(0.08, (cur.due - Date.now()) / 1000));
@@ -88,12 +108,19 @@ function next() {
     if (f < 1 && s > 0.3) { s = Math.max(0.3, s * f); ENG.cut++; }
     cur.secs = s; cur.input = cur.mk(s);
   }
+}
+function next() {
+  if (!queue.length) return;
+  if (cur) return LANES.length ? lanes() : undefined;
+  cur = queue.shift();
+  if (queue.length > ENG.qmax) ENG.qmax = queue.length;
+  shape(cur);
   const db = cur.dg && miyaBin(); if (!db) cur.dg = 0;
   cur.t0 = Date.now();
   cur.tm = setTimeout(() => finish("timeout"), (cur.secs + (cur.dg ? 2 : 8)) * 1000);
-  if (cur.dg) { if (!dch) spawnMiya(db); dch.stdin.write("7 -1\n8 60\n" + cur.input); return; }
-  if (!child) spawnEngine();
-  child.stdin.write(cur.input);
+  if (cur.dg) { if (!dch) spawnMiya(db); dch.stdin.write("7 -1\n8 60\n" + cur.input); }
+  else { if (!child) spawnEngine(); child.stdin.write(cur.input); }
+  if (queue.length && LANES.length) lanes();
 }
 const { backgroundAllowed } = require('./perfcontrol');
 // 📊 dvigatel statistikasi (cpustat.js har daqiqada oladi va nolga qaytaradi)

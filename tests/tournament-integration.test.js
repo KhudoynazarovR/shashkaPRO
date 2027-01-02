@@ -57,7 +57,7 @@ test('500 player Swiss result grid renders the full list without paging, opponen
  const at=Date.now();render(t);const h=g('tvTable').innerHTML;assert.equal((h.match(/data-tv="pl" data-uid="/g)||[]).length,500);assert.ok(h.includes('500 o‘yinchi'));assert.ok(!h.includes('data-pg="next"'));assert.equal((h.match(/data-round="/g)||[]).length,4500);assert.ok(h.includes('>BH<'));assert.ok(h.includes('#14<'));assert.ok(Date.now()-at<1000);
 });
 test('finished tournaments are not removed by age and archive pages omit hidden entries',()=>{
- const s=src('lobby.js'),i=s.indexOf('  function archivedTours('),j=s.indexOf('  function sharedJson()',i);const old={id:'a',status:'finished',type:'swiss',finishedAt:1},hidden={id:'b',status:'finished',type:'swiss',hiddenAt:1},live={id:'c',status:'running',type:'swiss'};
+ const s=src('lobby.js'),i=s.indexOf('  function archivedTours('),j=s.indexOf('\n  }\n',i)+5;const old={id:'a',status:'finished',type:'swiss',finishedAt:1},hidden={id:'b',status:'finished',type:'swiss',hiddenAt:1},live={id:'c',status:'running',type:'swiss'};
  const fn=vm.runInNewContext(s.slice(i,j)+'\narchivedTours',{tournaments:new Map([['a',old],['b',hidden],['c',live]])});
  assert.deepEqual(Array.from(fn('swiss'),x=>x.id),['a']);assert.ok(!s.includes("t.status === 'finished' && now - t.finishedAt > KEEP_FINISHED"));
 });
