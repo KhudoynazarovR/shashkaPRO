@@ -24,6 +24,10 @@
   setInterval(urish, 1000); D.addEventListener('visibilitychange', function () { yashir(D.hidden ? 1 : 0); });
   W.addEventListener('pagehide', function () { yashir(1); if (!tayyor) { tayyor = true; yubor({ x: 'y' }); } }); W.addEventListener('pageshow', function () { yashir(D.hidden ? 1 : 0); });
   yubor({ x: 'b' });
+  // ochilish bosqichlari: ochilmay qolsa, qayergacha yetgani va ekran yopilgani (ilova orqaga olingani) ko'rinadi
+  function qadam(n) { if (!tayyor) yubor({ x: 'p', n: n }); }
+  D.addEventListener('DOMContentLoaded', function () { qadam('sahifa o‘qildi'); }); W.addEventListener('load', function () { qadam('kodlar yuklandi'); });
+  D.addEventListener('visibilitychange', function () { if (D.hidden) qadam('ilova orqaga olindi'); });
   var t0 = setInterval(function () {   // bosh sahifa chizilib, pastki menyu chiqqanda — «ochildi»
     if (tayyor) return clearInterval(t0);
     if (W.__spHomeLayoutReady || D.querySelector('#rcBoard .cell, #nvDuo')) { tayyor = true; clearInterval(t0); yubor({ x: 'k', ms: Math.round(performance.now()) }); }

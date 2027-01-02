@@ -47,7 +47,7 @@ function clear() {
   for (const x of caches()) { n += x.k; b += x.b; }
   for (const m of C.values()) try { m.clear(); } catch (e) {}
   try { const s = require('sharp'); s.cache(false); } catch (e) {}
-  if (GC) { try { GC(); GC(); } catch (e) {} }
+  if (GC) { try { GC(); } catch (e) {} }
   return { n, b };
 }
 async function cleanReport() {

@@ -336,6 +336,32 @@
       var s = JSON.stringify(m);
       if (ws && ws.readyState === 1 && ready) ws.send(s); else outbox.push(s);
     }
+    /*HOLAT*/
+    // Serverdan faqat o'zgargan qism keladi (holat.js): shu yerda to'liq holatga yig'iladi. Har safar yangi obyekt beriladi — ekran kodi uni o'zgartirsa ham asos buzilmaydi.
+    var hBase = null, spHolat = {
+      K: { players: "uid", tables: "id", simuls: "id" },
+      copy: function (r) { return r && typeof r === "object" && !Array.isArray(r) ? Object.assign({}, r) : r; },
+      T: { players: "uid", boards: "roomId", chat: "id" },
+      part: function (m, K, b) { for (var k in m) { if (K[k] && Array.isArray(m[k])) { var L = spHolat.list(m[k], K[k]); if (L) { b.l[k] = L; continue; } } b.f[k] = m[k]; } return b; },
+      tour: function (t) { return spHolat.part(t, spHolat.T, { f: {}, l: {} }); },
+      upd: function (b, f, m) { var k; for (k in f || {}) { b.f[k] = f[k]; delete b.l[k]; } (m.x || []).forEach(function (k) { delete b.f[k]; delete b.l[k]; }); for (k in m.l || {}) { if (!b.l[k]) { b.l[k] = { o: [], r: {} }; delete b.f[k]; } spHolat.rows(b.l[k], m.l[k]); } },
+      obj: function (b, s) { for (var k in b.f) if (k !== "now") s[k] = Array.isArray(b.f[k]) ? b.f[k].slice() : b.f[k]; for (k in b.l) s[k] = spHolat.out(b.l[k]); return s; },
+      base: function (m) {
+        var b = { v: m.v, f: {}, l: {}, to: [], t: {} }, o = Object.assign({}, m); delete o.v; delete o.type; delete o.now; delete o.tArch; delete o.tournaments;
+        (m.tournaments || []).forEach(function (t) { b.to.push(String(t.id)); b.t[t.id] = spHolat.tour(t); }); spHolat.part(o, spHolat.K, b);
+        return b;
+      },
+      list: function (a, id) { var o = [], r = {}; for (var i = 0; i < a.length; i++) { if (!a[i] || a[i][id] == null || r[a[i][id]]) return null; o.push(String(a[i][id])); r[a[i][id]] = a[i]; } return { o: o, r: r }; },
+      rows: function (L, d) { for (var k in d[1]) L.r[k] = d[1][k]; if (d[0]) { var r = {}; d[0].forEach(function (k) { r[k] = L.r[k]; }); L.o = d[0]; L.r = r; } },
+      out: function (L) { return L.o.map(function (k) { return spHolat.copy(L.r[k]); }); },
+      step: function (b, m) {
+        var k, d; spHolat.upd(b, m.c, m);
+        if (m.t) { for (k in m.t[1]) { d = m.t[1][k]; if (d.n) { b.t[k] = spHolat.tour(d.n); continue; } if (!b.t[k]) return null; spHolat.upd(b.t[k], d.f, d); } if (m.t[0]) { var n = {}; for (k = 0; k < m.t[0].length; k++) if (!(n[m.t[0][k]] = b.t[m.t[0][k]])) return null; b.to = m.t[0]; b.t = n; } }
+        for (k in m.me || {}) b.f[k] = m.me[k]; (m.mx || []).forEach(function (k) { delete b.f[k]; }); b.v = m.v;
+        var s = spHolat.obj(b, { type: "lbState" }); s.tournaments = b.to.map(function (k) { return spHolat.obj(b.t[k], {}); }); if (m.tArch) s.tArch = m.tArch; return s;
+      }
+    };
+    /*HOLAT-OXIRI*/
     function connect() {
       var proto = location.protocol === "https:" ? "wss://" : "ws://";
       var socket, deadline = null;
@@ -359,7 +385,7 @@
         // An open transport is not yet a completed lobby handshake.
         if (inRoom) { clearDeadline(); retry = 0; } else watch();
         try {
-          socket.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 2, archV: 1 }));
+          socket.send(JSON.stringify({ type: "lbHello", initData: initData, guestId: gid, name: myName, inRoom: inRoom, presenceV: 2, archV: 1, dv: 1 }));
           ready = true;
           while (outbox.length) { socket.send(outbox[0]); outbox.shift(); }
           if (typeof window !== "undefined" && window.pcReopen) window.pcReopen();   // 💬 qayta ulanganda ochiq chatni tiklash
@@ -369,6 +395,8 @@
         if (ws !== socket) return;
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (typeof window !== "undefined" && window.spIz) window.spIz("z:" + m.type);
+        if (m.type === "lbState" && m.v) hBase = spHolat.base(m);
+        else if (m.type === "lbD") { var hm = hBase && hBase.v === m.b ? spHolat.step(hBase, m) : null; if (!hm) { hBase = null; try { socket.send('{"type":"lbFull"}'); } catch (e) {} return; } m = hm; }
         if (m.type === "lbPresence" && !receivedPresence && deadline !== null) { receivedPresence = true; watch(20000); }
         if (m.type === "lbState") { clearDeadline(); retry = 0; }
         try { onMsg(m); } catch (e) { console.error("[lobby] message", m.type, e); }
@@ -1162,7 +1190,7 @@
         var rating = p.elo === null ? "Reytingsiz" : "ELO " + (p.elo || 1000) + (ES ? " · 🪙 " + (p.gems || 0) : p.busy ? "" : " · <span style=\"white-space:nowrap\"><i class=\"lbco\"></i>" + String(p.gems || 0).replace(/\B(?=(\d{3})+$)/g, "\u00a0") + "</span>"), lp = "lbp";
         if (p.reconnecting) { h += '<div class="' + lp + '">' + avh(p.uid,p.hasAv,p.name,p.prem) + '<div class="lbinf"><b>' + esc(p.name) + '</b><small>Aloqa tekshirilmoqda…</small></div></div>'; return; }
         h += "<div class=\"" + lp + "\">" + avh(p.uid, p.hasAv, p.name, p.prem) +
-          "<div class=\"lbinf\"><b>" + (p.bot ? esc(p.name).replace(/BOT\s*$/, "<span style=\"color:#ff2b2b;text-shadow:0 0 8px #ff0000\">BOT</span>") : esc(p.name)) + (p.prem || (p.bot && /^bot_(champ|monster|terminator|kingkong)$/.test(p.uid)) ? " <span style=\"color:#f5b82e\">👑</span>" : "") + (p.busy ? " " + ({ game: "🎮", arena: "🏆", room: "🟡" }[p.act] || "🟡") : "") + "</b><small>" + rating + (p.busy ? " · " + (p.act === "room" ? "xonada" : p.act === "arena" ? "arenada" : "o‘ynayapti") + (p.opp ? " · " + esc(p.opp) : "") + (p.sec >= 60 ? " · " + Math.floor(p.sec / 60) + " daq" : "") : (p.act === "wait" ? " · arena kutmoqda" : "")) + (p.offline ? "<br>" + (outB[p.uid] ? "bot orqali taklif yuborildi · kutilmoqda" : "oflayn" + (p.ls ? " · " + agoTxt(p.ls) : "")) : "") + "</small></div>" +
+          "<div class=\"lbinf\"><b>" + (p.bot ? esc(p.name).replace(/BOT\s*$/, "<span style=\"color:#ff2b2b;text-shadow:0 0 8px #ff0000\">BOT</span>") : esc(p.name)) + (p.prem || (p.bot && /^bot_(champ|monster|terminator|kingkong)$/.test(p.uid)) ? " <span style=\"color:#f5b82e\">👑</span>" : "") + (p.busy ? " " + ({ game: "🎮", arena: "🏆", room: "🟡" }[p.act] || "🟡") : "") + "</b><small>" + rating + (p.busy ? " · " + (p.act === "room" ? "xonada" : p.act === "arena" ? "arenada" : "o‘ynayapti") + (p.opp ? " · " + esc(p.opp) : "") + ((p.sm = Math.floor((Date.now() + (window.__lbSkew || 0) - (p.sa || Infinity)) / 60000)) >= 1 ? " · " + p.sm + " daq" : "") : (p.act === "wait" ? " · arena kutmoqda" : "")) + (p.offline ? "<br>" + (outB[p.uid] ? "bot orqali taklif yuborildi · kutilmoqda" : "oflayn" + (p.ls ? " · " + agoTxt(p.ls) : "")) : "") + "</small></div>" +
           (fromCache ? (p.uid === me ? "<i class='muted'>Bu siz</i>" : "") : (p.uid === me ? "<i class='muted'>Bu siz</i>" : p.offline ? (out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>") : (fset[p.uid] || /^bot(_|$)/.test(String(p.uid))) ? "" : "") + (p.uid === me || p.offline ? "" : out[p.uid] ? "<button class=\"lbinv\" style=\"background:#8a2b2b\" data-a=\"cx\" data-id=\"" + esc(p.uid) + "\">✕ Bekor</button>" : (p.busy ? (p.room ? '<a class="lbinv" style="background:#3b3f8f;text-decoration:none;color:#fff" href="?room=' + p.room + '">👁 Tomosha</a>' : "") : (/^bot(_|$)/.test(String(p.uid)) || !/^\d+$/.test(String(p.uid)) ? "" : "<button class=\"lbinv\" style=\"background:linear-gradient(90deg,#f59e0b,#ea580c);margin-right:6px;padding-left:10px;padding-right:10px\" data-a=\"stk\" data-id=\"" + esc(p.uid) + "\">💰</button>") + "<button class=\"lbinv\" data-a=\"ch\" data-id=\"" + esc(p.uid) + "\">O‘yinga taklif</button>"))) + "</div>";
       });
       h += '</div>';

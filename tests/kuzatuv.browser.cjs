@@ -9,7 +9,7 @@ const srv = spawn('node', ['server.js'], { cwd: path.resolve(__dirname, '..'), e
     const c = await br.newContext({ viewport: { width: 390, height: 780 } }), p = await c.newPage(), er = []; p.on('pageerror', e => er.push(e.message));
     await c.route(u => u.hostname !== '127.0.0.1', r => r.abort()); c.on('request', r => { if (/api\/kuzatuv/.test(r.url())) try { L.push(JSON.parse(r.postData())); } catch (e) {} });
     await p.goto(U + '/', { waitUntil: 'domcontentloaded' }); await wait(5000);
-    assert.deepEqual(L.map(x => x.x).slice(0, 2), ['b', 'k']); await wait(6000); assert.equal(L.filter(x => x.x === 'q').length, 0, 'bekorga «qotdi» demaydi');
+    assert.deepEqual(L.map(x => x.x).filter(x => x !== 'p').slice(0, 2), ['b', 'k']); await wait(6000); assert.equal(L.filter(x => x.x === 'q').length, 0, 'bekorga «qotdi» demaydi');
     await p.evaluate(() => { spIz('x:sinov'); setTimeout(() => { const t = Date.now(); while (Date.now() - t < 12000); }, 50); }); await wait(14500);
     const q = L.find(x => x.x === 'q'), t = L.find(x => x.x === 't'); assert(q, 'qotish sezilmadi ' + JSON.stringify(L)); assert.match(q.iz, /x:sinov/); assert.equal(q.e, 'bosh'); assert(t && t.s > 11 && t.s < 15, JSON.stringify(t));
     assert.deepEqual(er, []); console.log('OK', JSON.stringify(L));

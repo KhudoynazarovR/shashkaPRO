@@ -207,8 +207,7 @@ function createLobby({ send, clients, roomsApi }) {
       p.act = act;
       if (room) p.room = room;
       if (opp) p.opp = opp;
-      if (plies) p.plies = plies;
-      p.sec = Math.floor((now - _actSince.get(p.uid).since) / 1000);
+      p.sa = _actSince.get(p.uid).since;   // qachondan beri (soniya emas: har soniyada hamma qator «o'zgargan» bo'lib qolmasin)
     }
     const live = new Set(list.map(function (x) { return x.uid; }));
     for (const k of [..._actSince.keys()]) if (!live.has(k)) _actSince.delete(k);
@@ -921,13 +920,13 @@ function createLobby({ send, clients, roomsApi }) {
   // va «Qatnashish»/«Pauza» javobi kechikardi.
   // A broken tournament must never block the shared lobby snapshot.
   const tourPublishErrors = new WeakMap();
-  function safePublicTours(list, publish) {
+  function safePublicTours(list, publish, wrap) {
     const out = [];
     for (const t of list) {
       try {
         const v = publish(t);
-        const json = JSON.stringify(v); // isolate serialization failures as well
-        if (typeof json !== 'string') throw new Error('Invalid tournament snapshot');
+        const json = wrap ? wrap(v) : JSON.stringify(v); // isolate serialization failures as well
+        if (!wrap && typeof json !== 'string') throw new Error('Invalid tournament snapshot');
         out.push(json);
         tourPublishErrors.delete(t);
       } catch (e) {
@@ -941,22 +940,30 @@ function createLobby({ send, clients, roomsApi }) {
     }
     return out;
   }
+  const HOLAT = require('./holat.js'), hChain = HOLAT.chain();
+  let archLast = null;   // tugagan turnirlar matni: ro'yxat o'zgarmagan bo'lsa qayta yasalmaydi
+  function archParts() {
+    const ids = [], L = []; for (const t of ['swiss', 'arena', 'olympic'].flatMap(k => archivedTours(k).slice(0, 10))) { const v = safePart('arch-' + t.id, () => pubArch(t), null); if (v) { L.push(v); ids.push(t); } }
+    if (archLast && archLast.L.length === L.length && L.every((v, i) => v === archLast.L[i])) return archLast;
+    const J = '[' + safePublicTours(ids, t => pubArch(t)).join(',') + ']';
+    return archLast = { L, J, key: require('crypto').createHash('md5').update(J).digest('hex') };
+  }
+  // Umumiy qism: { s — bo'laklangan holat, arch }; to'liq matnlar faqat kerak bo'lganda yasaladi (yangi ulangan yoki eski ilova)
   function sharedParts() {
-    const live = safePublicTours([...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)), pubT);
-    const arch = safePublicTours(['swiss','arena','olympic'].flatMap(k=>archivedTours(k).slice(0,10)), pubArch);
-    const rest = JSON.stringify({
+    const tours = safePublicTours([...tournaments.values()].filter(t => !t.hiddenAt&&t.status!=='finished'&&!(t.rec && t.status === 'reg' && t.startAt > Date.now() + 3600e3)), pubT, HOLAT.tour);
+    const s = HOLAT.snap({
       players: safePart('players', () => playersList(), []), archiveEpoch, groupDirectoryRevision: safePart('groups', () => groupDirectory.revision(), 0),
       promo: safePart('promo', () => promoInfo(), null),
       simuls: safePart('simuls', () => visibleSimuls(false), []),
       tables: safePart('tables', () => [...tables.values()].map(pubTbl), []),
       appLink: process.env.TG_APP_LINK || process.env.APP_LINK || ''
-    }).slice(1, -1);
-    const liveJ = '[' + live.join(',') + ']', archJ = '[' + arch.join(',') + ']';
-    const allJ = !live.length ? archJ : !arch.length ? liveJ : liveJ.slice(0, -1) + ',' + archJ.slice(1);
-    const ugHall = safePart('ug-hall', () => require('./mgplay.js').ugHall(), null);
-    return { ugHall, json: rest + ',"tournaments":' + allJ, live: rest + ',"tournaments":' + liveJ, arch: archJ, archKey: require('crypto').createHash('md5').update(archJ).digest('hex') };
+    }, tours), A = archParts(); let live = null, all = null;
+    return {
+      s, ugHall: safePart('ug-hall', () => require('./mgplay.js').ugHall(), null), arch: A.J, archKey: A.key,
+      get live() { return live || (live = HOLAT.full(s) + ',"tournaments":[' + HOLAT.toursText(s).join(',') + ']'); },
+      get json() { if (all) return all; const L = HOLAT.toursText(s).join(','), R = A.J.slice(1, -1); return all = HOLAT.full(s) + ',"tournaments":[' + L + (L && R ? ',' : '') + R + ']'; }
+    };
   }
-  function sharedJson() { return sharedParts().json; }
   // Tugagan turnir ko'rinishi 5 daqiqa saqlanadi (chat/yashirish/mukofot o'zgarsa darhol yangilanadi):
   // aks holda o'yinchilarning onlayn belgisi va reytingi har o'zgarganda arxiv "yangi" bo'lib qayta ketardi.
   const pubArchCache = new WeakMap();
@@ -982,11 +989,27 @@ function createLobby({ send, clients, roomsApi }) {
     try {
       if (!c || !c.lb || c.isBot || c.lb.inRoom || !c.ws || c.ws.readyState !== 1 || c.ws.bufferedAmount > 512 * 1024) return;
       const now = Date.now();
-      if (!sharedCache || now - sharedCache.at > 2000) sharedCache = Object.assign({ at: now }, sharedParts());
-      const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
-      c.ws.send('{' + JSON.stringify(statePer(c, onSet, sharedCache.ugHall)).slice(1, -1) + ',' + sharedFor(c, sharedCache) + '}');
-    } catch (e) { if (c && c.lb) c.lb.archKey = null; lbFail('stateNow', e); }
+      if (!sharedCache || now - sharedCache.at > 2000) { const sh = sharedParts(); sh.at = now; hChain.push(sh.s); sharedCache = sh; }
+      sendFull(c, statePer(c, onSetOf(), sharedCache.ugHall), sharedCache);
+    } catch (e) { if (c && c.lb) { c.lb.archKey = null; c.lb.dvV = 0; } lbFail('stateNow', e); }
   }
+  const onSetOf = () => new Set(lbClients().map(x => String(x.lb.uid)));
+  function sendFull(c, st, sh) {
+    if (c.lb.dv) { c.lb.dvMe = HOLAT.mine(null, st).now; c.lb.dvV = hChain.v; st.v = hChain.v; }
+    c.ws.send('{' + JSON.stringify(st).slice(1, -1) + ',' + sharedFor(c, sh) + '}');
+  }
+  // Bitta ulanishga: yangi ilova — faqat o'zgargani (holat.js), eski ilova yoki juda orqada qolgani — to'liq holat
+  function sendState(c, onSet, sh) {
+    const st = statePer(c, onSet, sh.ugHall), L = c.lb.dv ? hChain.since(c.lb.dvV) : null;
+    if (!L) return sendFull(c, st, sh);
+    const me = HOLAT.mine(c.lb.dvMe, st); let own = me.text;
+    if (c.lb.archV && c.lb.archKey !== sh.archKey) { c.lb.archKey = sh.archKey; own += (own ? ',' : '') + '"tArch":' + sh.arch; }
+    const last = L.length ? L[L.length - 1] : null;
+    for (const x of L) if (x !== last || !own) c.ws.send(hChain.buf(x), { binary: false });
+    if (own) c.ws.send(hChain.withMe(last, own));
+    c.lb.dvMe = me.now; c.lb.dvV = hChain.v;
+  }
+  let lateTimer = null;
   function push() {
     if (pushTimer) return;
     pushTimer = setTimeout(() => {
@@ -996,12 +1019,14 @@ function createLobby({ send, clients, roomsApi }) {
       if (!L.length) return;
       let sh;
       try { sh = sharedParts(); } catch (e) { console.error('[lobby] shared snapshot failed:', e.stack || e.message); return; }
-      const onSet = new Set(lbClients().map(x => String(x.lb.uid)));
-      sharedCache = Object.assign({ at: t0 }, sh);
-      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) { c.lb.archKey = null; continue; } c.ws.send('{' + JSON.stringify(statePer(c, onSet, sh.ugHall)).slice(1, -1) + ',' + sharedFor(c, sh) + '}'); } catch (e) { if (c.lb) c.lb.archKey = null; lbFail('push-client', e); } }
+      sh.at = t0; hChain.push(sh.s); sharedCache = sh; const onSet = onSetOf();
+      // odam ko'p bo'lsa, o'yin oynasidagi ulanishga holat 4 soniyada bir boradi (u yerda ro'yxat ko'rinmaydi; muhim xabarlar alohida keladi)
+      const slow = L.length > 120; let late = false;
+      for (const c of L) { try { if (c.ws.bufferedAmount > 512 * 1024) continue; if (slow && c.lb.inRoom && c.lb.dvV && t0 - (c.lb.sentAt || 0) < 4000) { late = true; continue; } c.lb.sentAt = t0; sendState(c, onSet, sh); } catch (e) { if (c.lb) { c.lb.archKey = null; c.lb.dvV = 0; } lbFail('push-client', e); } }
+      if (late && !lateTimer) { lateTimer = setTimeout(() => { lateTimer = null; push(); }, 4000); if (lateTimer.unref) lateTimer.unref(); }
       pushMs = Date.now() - t0;
-      if (pushMs > 300) console.log('[lobby] holat yuborish ' + pushMs + ' ms, ' + L.length + ' kishi, jonli ' + Math.round(sh.live.length / 1024) + ' KB, arxiv ' + Math.round(sh.arch.length / 1024) + ' KB');
-    }, pushMs > 150 ? 1500 : pushMs > 50 ? 700 : 250);
+      if (pushMs > 300) console.log('[lobby] holat yuborish ' + pushMs + ' ms, ' + L.length + ' kishi');
+    }, pushMs > 150 ? 1500 : pushMs > 50 || clients.size > 300 ? 1000 : clients.size > 120 ? 600 : 250);
   }
 
   // ---------- xona ochish ----------
@@ -2375,7 +2400,7 @@ function createLobby({ send, clients, roomsApi }) {
       uid = 'g_' + m.guestId;
       name = cleanName(m.name) || 'Mehmon-' + String(m.guestId).slice(0, 3).toUpperCase();
     }
-    c.lb = { uid, name, tg, inRoom: !!m.inRoom, archV: m.archV === 1 };
+    c.lb = { uid, name, tg, inRoom: !!m.inRoom, archV: m.archV === 1, dv: m.dv === 1 && process.env.HOLAT_FARQ !== '0', dvV: 0, dvMe: null };
     if (tg) { try { require('./store').getOrCreate({ id: uid, first_name: name, _campaignStart:campaignStart }, false); } catch (e) {} }
     if ((m.presenceV === 1 || m.presenceV === 2) && !c.lb.inRoom) { try { send(c.ws, initialPresence(c, m.presenceV === 2)); } catch (e) { lbFail('initialPresence', e); } }
     for (const t of tournaments.values()) { try { const p = t.players.get(uid); if (p) p.name = name; } catch (e) { lbFail('hello-name', e); } }
@@ -2823,6 +2848,7 @@ function createLobby({ send, clients, roomsApi }) {
       if(changed)push();
       return true;
     }
+    if (m.type === 'lbFull') { const n = Date.now(); if (n - (c.lb.fullAt || 0) > 1000) { c.lb.fullAt = n; c.lb.dvV = 0; c.lb.archKey = null; c.lb.clSent = null; stateNow(c); } return true; }   // telefon zanjirni yo'qotdi — to'liq holat
     if (m.type === 'lbInRoom') { const v = !!m.v; if(v){c.lb.arenaHall='';c.lb.arenaHallAt=0;} if (c.lb.inRoom !== v) { c.lb.inRoom = v; push(); } if (!v) resumeDraughtsArena(c); return true; }   // 🪟 zal ichida o'yin oynasi ochildi/yopildi (band holati)
     const me = c.lb;
     {   // ⛔ o'yin taqiqi: odamlar bilan o'yin, turnir, simul yopiq (botlar va masalalar ochiq)

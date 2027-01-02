@@ -1,6 +1,7 @@
 'use strict';
 // Botlar miyasi: miya:1 bo'lsa hisobni Dragon qiladi (kestoai.js), Dragon ishlamasa — KestoG
 const test = require('node:test'), assert = require('node:assert'), path = require('path'), fs = require('fs');
+process.env.BOT_YORDAM = '2';   // yordamchi dvigatellar ham tekshirilsin
 const cp = require('child_process'), E = path.join(__dirname, '..', 'engine');
 const did = path.join(__dirname, '..', 'dragonai.js'); let bin = path.join(E, 'dragon2.bin');
 if (!fs.existsSync(bin)) {   // GitHub'da dvigatel yig'ilmagan — vaqtinchalik papkaga yig'amiz

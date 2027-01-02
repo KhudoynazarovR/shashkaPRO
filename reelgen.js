@@ -165,7 +165,7 @@ const ctr = p => [BX + p[1] * C + C / 2, BY + p[0] * C + C / 2];
 const RSS_MAX = Number(process.env.REEL_RSS_MAX || 340) * 1e6;   // server RAMi bundan yuqori bo'lsa video yasalmaydi (kutadi)
 const RSS_MAN = Number(process.env.REEL_RSS_MANUAL || 380) * 1e6;   // admin qo'lda so'raganda (512 MB dan ~130 MB zaxira)
 const ramOk = lim => process.memoryUsage().rss < (lim || RSS_MAX);
-function freeRam() { try { require('./memguard.js').clear(); } catch (e) {} try { if (global.gc) global.gc(); } catch (e) {} }
+// xotirani majburan tozalash olib tashlandi: 1 GB lik xotirada u butun serverni 0.7–1.2 s to'xtatardi va navbatda reel bo'lsa har daqiqada takrorlanardi
 async function make(id, out, lim) {   // id: damki raqami yoki tayyor info (infoPz)
   if (!ramOk(lim)) throw new Error('RAM band (' + Math.round(process.memoryUsage().rss / 1e6) + ' MB) — keyinroq urinib ko‘ring');
   let I, mseed = 0;
@@ -274,10 +274,10 @@ let busy = false, pend = null;
 // Weekly and daily reels share one render lock and memory limit.
 async function makeWeekly(I,out){if(!I?.weekly)throw Error('Haftalik partiya kerak');if(busy||!ramOk(RSS_MAN))return null;busy=true;try{return await make(I,out,RSS_MAN);}finally{busy=false;}}
 // ⏳ RAM band bo'lsa — navbatga: har daqiqada tekshiramiz, bo'shashi bilan yasab yuboramiz
-setInterval(() => { if (!pend || busy) return; freeRam(); if (!ramOk(RSS_MAN)) return; const q = pend; pend = null; produce(q.id, q.to).then(m => { if (m) for (const a of (q.to || ADM())) require('./gcard.js').tg('sendMessage', { chat_id: a, text: m }).catch(() => {}); }); }, 60000).unref();
+setInterval(() => { if (!pend || busy) return; if (!ramOk(RSS_MAN)) return; const q = pend; pend = null; produce(q.id, q.to).then(m => { if (m) for (const a of (q.to || ADM())) require('./gcard.js').tg('sendMessage', { chat_id: a, text: m }).catch(() => {}); }); }, 60000).unref();
 async function produce(id, to) {   // id yo'q bo'lsa — navbatdagisi
   if (busy) return '⏳ Video hozir yasalmoqda, biroz kuting';
-  if (!ramOk(RSS_MAN)) { freeRam(); if (!ramOk(RSS_MAN)) { pend = { id, to }; return '⏳ Server xotirasi band (' + Math.round(process.memoryUsage().rss / 1e6) + ' MB). Reel navbatga qo‘yildi — xotira bo‘shashi bilan yasalib, sizga yuboriladi.'; } }
+  if (!ramOk(RSS_MAN)) { pend = { id, to }; return '⏳ Server xotirasi band (' + Math.round(process.memoryUsage().rss / 1e6) + ' MB). Reel navbatga qo‘yildi — xotira bo‘shashi bilan yasalib, sizga yuboriladi.'; }
   busy = true;
   const s = S(), pid = id || left()[0], fn = 'reel_' + (typeof pid === 'object' ? 'p' + String(pid.id).replace(/[^\w-]/g, '').slice(0, 24) : pid) + '.mp4';
   try {
