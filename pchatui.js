@@ -105,6 +105,7 @@
     if (/t\.me\/Draughts_uz/i.test(u)) return ['Kanal', 'Draughts_uz', 'Ochish'];
     if (sp === 'igr') return ['Instagram', 'Instagram videolari', 'Men ham olaman'];
     if (/^lbt_/.test(sp) || (q && q.searchParams.get('t'))) return ['Turnir', 'ShashkaPRO turniri', 'Qatnashish'];
+    if (/^klub_/.test(sp)) return ['Jamoa', 'ShashkaPRO jamoasi', 'Ochish'];
     if (/^lbs_/.test(sp) || (q && q.searchParams.get('s'))) return ['Master-klass', 'Seans o‘yini', 'Ochish'];
     if (/^(rp_|wg_)/.test(sp) || (q && q.searchParams.get('room')) || (sp && sp !== 'igr' && !/^(ref_|pz_|pzt_|pb_|mm_|ug_|du_|i100_|shop_|prem|pf_|lbf_)/.test(sp))) return ['Partiya', 'O‘yinni ko‘rish', 'Ko‘rish'];
     if (/^(pz_|pzt_)/.test(sp)) return ['Masala', 'Shashka masalasi', 'Yechish'];

@@ -33,25 +33,28 @@ function setCap(reg, uid, name, by) {
 }
 function capsAll() { const o = capStore(), out = {}; for (const k in o) out[k] = { uid: String(o[k].uid), name: o[k].name || '' }; return out; }
 
-function regStandings(players) {
+// viloyat nomidan belgi: turnir boshidagi viloyat (keyin o'zgartirsa ham) shu bilan ko'rsatiladi
+function badgeOf(reg, uid) { if (!REG[reg]) return null; if (reg === 'Chet el') { const b = badge(uid); return b && b.cf ? b : { rg: REG[reg][0], rc: REG[reg][1], rn: reg, cf: 1, reg }; } return { rg: REG[reg][0], rc: REG[reg][1], rn: reg, reg }; }
+// of(uid) — shu turnirdagi viloyati; lead — hisobga nechta eng yaxshi o'yinchi kiradi
+function regStandings(players, of, lead = 5) {
   const by = new Map();
   for (const p of players) {
     if (p.bot || /^bot/.test(String(p.uid))) continue;
-    const b = badge(p.uid); if (!b) continue;
+    const b = of ? badgeOf(of(p.uid), p.uid) : badge(p.uid); if (!b) continue;
     const k = b.reg; if (!by.has(k)) by.set(k, []);
     const su = (store.users() || {})[String(p.uid)] || {};
     by.get(k).push({ uid: p.uid, name: p.name, score: +p.score || 0, elo: +p.elo || (su.elo || 0), av: !!store.avOf(su) });   // av — profil rasmi bormi
   }
   const out = [...by].map(([r, a]) => {
     a.sort((x, y) => y.score - x.score);
-    const top = a.slice(0, 5);
+    const top = a.slice(0, lead);
     const byElo = a.slice().sort((x, y) => (y.elo || 0) - (x.elo || 0));
     const best = byElo[0] || null;                                        // eng yuqori reytingli a'zo
-    const rsum = byElo.slice(0, 5).reduce((s, x) => s + (x.elo || 0), 0);  // eng yaxshi 5 ta reyting yig'indisi
+    const rsum = byElo.slice(0, lead).reduce((s, x) => s + (x.elo || 0), 0);  // eng yaxshi 5 ta reyting yig'indisi
     return { r, k: REG[r][0], c: REG[r][1], n: a.length, score: Math.round(top.reduce((s, x) => s + x.score, 0) * 10) / 10, top, all: a, rsum,
       best: best ? { uid: best.uid, name: best.name, elo: best.elo || 0 } : null, cap: capOf(r) };
   });
   // standart saralash (klublar bilan bir xil): ochko → eng yaxshi 5 reyting yig'indisi → ishtirokchi soni
   return out.sort((x, y) => y.score - x.score || y.rsum - x.rsum || y.n - x.n);
 }
-module.exports = { REG, COUNTRIES, badge, regStandings, capOf, setCap, capsAll };
+module.exports = { REG, COUNTRIES, badge, badgeOf, regStandings, capOf, setCap, capsAll };

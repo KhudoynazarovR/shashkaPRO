@@ -10,11 +10,11 @@ const clubs = new Map();
 try {
   for (const c of JSON.parse(fs.readFileSync(FILE, 'utf8')))
     clubs.set(c.id, { id: c.id, name: c.name, desc: c.desc || '', reg: c.reg || '', leaderUid: c.leaderUid, leaderName: c.leaderName, created: c.created,
-      open: c.open !== false, img: c.img || '', imgAt: c.imgAt || 0, pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, chat: Array.isArray(c.chat) ? c.chat : [], members: new Map(c.members), pending: new Map(c.pending || []), admins: new Set(c.admins || [c.leaderUid]) });
+      open: c.open !== false, img: c.img || '', imgAt: c.imgAt || 0, pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, col: c.col || '', chat: Array.isArray(c.chat) ? c.chat : [], members: new Map(c.members), pending: new Map(c.pending || []), admins: new Set(c.admins || [c.leaderUid]) });
 } catch (e) {}
 const toRow = c => ({ ...c, members: [...c.members], pending: [...c.pending], admins: [...c.admins] });
 const fromRow = c => ({ id: c.id, name: c.name, desc: c.desc || '', reg: c.reg || '', leaderUid: c.leaderUid, leaderName: c.leaderName, created: c.created,
-  open: c.open !== false, img: c.img || '', imgAt: c.imgAt || 0, pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, chat: Array.isArray(c.chat) ? c.chat : [], members: new Map(c.members), pending: new Map(c.pending || []), admins: new Set(c.admins || [c.leaderUid]) });
+  open: c.open !== false, img: c.img || '', imgAt: c.imgAt || 0, pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, col: c.col || '', chat: Array.isArray(c.chat) ? c.chat : [], members: new Map(c.members), pending: new Map(c.pending || []), admins: new Set(c.admins || [c.leaderUid]) });
 let pool = null, ready = false, lastJ = '';
 async function writeDb() {
   if (!pool || !ready) return;
@@ -126,6 +126,11 @@ function chatPush(c, uid, name, text) {
 // ⚡ Yengil ro'yxat: har holat yuborishda hamma mijozga ketadi — rasm, a'zolar va chat bu yerda YO'Q.
 // (Avval 35 klub × 30 a'zo × rasm = bitta mijozga ~500 KB edi; shuning uchun turnirda qotardi.)
 const LIST_N = 60;
+const COLS = ['#a87a22', '#3d5bbf', '#1e7d5e', '#9a3f63', '#7a4bb3', '#a2422b'];
+const colOf = c => { if (isReg(c)) { try { return require('./flags.js').REG[c.reg][1]; } catch (e) {} } if (COLS.includes(c.col)) return c.col; let h = 0; for (const x of String(c.id)) h = (h * 31 + x.charCodeAt(0)) >>> 0; return COLS[h % COLS.length]; };
+const placeOf = c => { const e = c.elo || 1000; let n = 1; for (const x of clubs.values()) if (x.id !== SYS && isReg(x) === isReg(c) && (x.elo || 1000) > e) n++; return n; };
+// 🔔 bot orqali xabar (so'rov, qabul, kapitanlik)
+function dm(uid, text, cid) { if (!/^\d+$/.test(String(uid))) return; try { const link = (process.env.TG_APP_LINK || process.env.APP_LINK || '').replace(/\/$/, ''); Promise.resolve(require('./gcard.js').tg('sendMessage', Object.assign({ _cat: 'ach', chat_id: String(uid), text }, link && cid ? { reply_markup: { inline_keyboard: [[{ text: 'Jamoani ochish', url: link + '?startapp=klub_' + cid }]] } } : {}))).catch(() => {}); } catch (e) {} }
 function sorted(uid) {   // o'zi a'zo va viloyat jamoalari doim ro'yxatda, qolgani a'zolar soni bo'yicha
   ensureSys(); ensureRegions();
   const w = c => (isReg(c) ? 2 : 0) + (c.members.has(uid) || c.admins.has(uid) ? 1 : 0);
@@ -133,7 +138,7 @@ function sorted(uid) {   // o'zi a'zo va viloyat jamoalari doim ro'yxatda, qolga
 }
 function rowOf(c, uid) {
   return {
-    id: c.id, name: c.name, count: c.members.size, joined: c.members.has(uid), open: c.open,
+    col: colOf(c), id: c.id, name: c.name, count: c.members.size, joined: c.members.has(uid), open: c.open,
     hasImg: !!c.img, iv: c.imgAt || 0, requested: c.pending.has(uid),
     tw: c.tw || 0, elo: c.elo || 1000, reg: c.reg || '',
     isAdmin: c.admins.has(uid) || (c.id === SYS && isEnvAdm(uid)),
@@ -153,12 +158,12 @@ function one(uid, cid, n) {
   const c = clubs.get(String(cid || '')); if (!c) return null;
   const adm = c.admins.has(uid) || (c.id === SYS && isEnvAdm(uid));
   return {
-    id: c.id, name: c.name, desc: c.desc, leaderUid: c.leaderUid, leaderName: c.leaderName,
+    place: placeOf(c), col: colOf(c), isMe: isCap(c, uid), id: c.id, name: c.name, desc: c.desc, leaderUid: c.leaderUid, leaderName: c.leaderName,
     count: c.members.size, joined: c.members.has(uid), open: c.open, hasImg: !!c.img, iv: c.imgAt || 0,
     isAdmin: adm, requested: c.pending.has(uid), pts: c.pts || 0, tw: c.tw || 0, elo: c.elo || 1000, tn: c.tn || 0, reg: c.reg || '',
     cap: capOfClub(c), canEdit: isCap(c, uid) || (isReg(c) && isEnvAdm(uid)) || (!isReg(c) && String(c.leaderUid) === String(uid)),
     chat: c.members.has(uid) ? (c.chat || []).slice(-30) : [],
-    pend: adm ? [...c.pending].slice(0, 50).map(([u, n]) => ({ uid: u, name: n })) : [],
+    pend: adm ? [...c.pending].slice(0, 50).map(([u, n]) => ({ uid: u, name: n, elo: eloOfUser(u), reg: regOfUser(u) })) : [],
     members: [...c.members].map(([u, nm]) => ({ uid: u, name: nm, admin: c.admins.has(u), elo: eloOfUser(u) })).sort((a, b) => b.elo - a.elo).slice(0, Math.max(60, Math.min(600, Math.floor(Number(n)) || 60)))
   };
 }
@@ -199,8 +204,8 @@ function act(me, m) {
       if (countOf(uid) >= MAX_PER_USER) return { error: 'Siz eng ko‘pi bilan ' + MAX_PER_USER + ' ta klubda bo‘la olasiz' };
       const id = 'c' + crypto.randomBytes(4).toString('hex');
       clubs.set(id, { id, name: nm, desc: clean(m.desc, 300), leaderUid: uid, leaderName: name, created: Date.now(),
-        open: m.open !== false, img: okImg(m.img) ? m.img : '', imgAt: Date.now(), members: new Map([[uid, name]]), pending: new Map(), admins: new Set([uid]) });
-      save(); return { ok: 1 };
+        col: COLS.includes(m.col) ? m.col : '', open: m.open !== false, img: okImg(m.img) ? m.img : '', imgAt: Date.now(), members: new Map([[uid, name]]), pending: new Map(), admins: new Set([uid]) });
+      save(); return { ok: 1, id };
     }
     case 'lbClubJoin': {
       if (!c) return { error: 'Klub topilmadi' };
@@ -209,9 +214,22 @@ function act(me, m) {
       if (countOf(uid) >= MAX_PER_USER) return { error: 'Siz eng ko‘pi bilan ' + MAX_PER_USER + ' ta klubda bo‘la olasiz' };
       if (!c.open) {
         if (c.pending.size >= MAX_PENDING) return { error: 'So‘rovlar ko‘p, keyinroq urinib ko‘ring' };
+        if (!c.pending.has(uid)) for (const a of new Set([c.leaderUid, ...c.admins])) if (a !== uid) dm(a, name + ' «' + c.name + '» jamoasiga qo‘shilmoqchi.', c.id);
         c.pending.set(uid, name); save(); return { ok: 1 };
       }
       c.members.set(uid, name); save(); return { ok: 1 };
+    }
+    case 'lbClubAcceptAll': {
+      if (!adm) return { error: 'Faqat klub adminlari' };
+      for (const [t, tn] of [...c.pending]) { if (c.members.size >= MAX_MEMBERS) { save(); return { error: 'Klub to‘lgan' }; } c.pending.delete(t); if (countOf(t) >= MAX_PER_USER) continue; c.members.set(t, tn); dm(t, 'Siz «' + c.name + '» jamoasiga qabul qilindingiz.', c.id); }
+      save(); return { ok: 1 };
+    }
+    case 'lbClubCap': {   // 👑 kapitanlikni boshqa a'zoga berish; eski kapitan admin bo'lib qoladi
+      if (!c || String(c.leaderUid) !== String(uid)) return { error: 'Kapitanlikni faqat kapitan bera oladi' };
+      const t = String(m.uid || ''); if (!c.members.has(t)) return { error: 'Bu o‘yinchi jamoada yo‘q' };
+      if (t === uid) return { ok: 1 };
+      c.leaderUid = t; c.leaderName = c.members.get(t); c.admins.add(t); c.admins.add(uid); save();
+      dm(t, 'Siz endi «' + c.name + '» jamoasining kapitanisiz.', c.id); return { ok: 1, toast: c.leaderName + ' endi jamoa kapitani' };
     }
     case 'lbClubAccept': case 'lbClubReject': {
       if (!adm) return { error: 'Faqat klub adminlari' };
@@ -221,7 +239,7 @@ function act(me, m) {
       if (m.type === 'lbClubAccept') {
         if (c.members.size >= MAX_MEMBERS) { save(); return { error: 'Klub to‘lgan' }; }
         if (countOf(t) >= MAX_PER_USER) { save(); return { error: 'Bu o‘yinchi klub limitiga yetgan' }; }
-        c.members.set(t, tn);
+        c.members.set(t, tn); dm(t, 'Siz «' + c.name + '» jamoasiga qabul qilindingiz.', c.id);
       }
       save(); return { ok: 1 };
     }
@@ -229,9 +247,9 @@ function act(me, m) {
       if (!c) return { ok: 1 };
       c.pending.delete(uid);
       if (!c.members.has(uid)) { save(); return { ok: 1 }; }
+      if (String(c.leaderUid) === String(uid) && c.members.size > 1) return { error: 'Avval kapitanlikni boshqa a’zoga bering' };
       c.members.delete(uid); c.admins.delete(uid);
       if (c.members.size === 0) clubs.delete(c.id);
-      else if (c.leaderUid === uid) { const [nu, nn] = c.members.entries().next().value; c.leaderUid = nu; c.leaderName = nn; c.admins.add(nu); }
       save(); return { ok: 1 };
     }
     case 'lbClubKick': {
@@ -256,6 +274,7 @@ function act(me, m) {
         if (nm2.length >= 3 && ![...clubs.values()].some(x => x.id !== c.id && x.name.toLowerCase() === nm2.toLowerCase())) c.name = nm2;
       }
       if (m.open != null && !isReg(c)) c.open = !!m.open;
+      if (COLS.includes(m.col) && !isReg(c)) c.col = m.col;
       save(); return { ok: 1 };
     }
     case 'lbClubChat': {                                                                  // 💬 klub chati
@@ -279,7 +298,7 @@ function act(me, m) {
 
 function check(uid, raw) {
   if (!Array.isArray(raw) || !raw.length) return { ids: [] };
-  const ids = [...new Set(raw.map(String))].slice(0, 6);
+  const ids = [...new Set(raw.map(String))].slice(0, 20);
   ensureSys(); ensureRegions();
   for (const id of ids) if (!clubs.has(id)) return { error: 'Klub topilmadi' };
   if (ids.includes(SYS) && !isEnvAdm(uid)) return { error: 'Botlar klubini faqat admin tanlay oladi' };
@@ -289,6 +308,8 @@ function check(uid, raw) {
 }
 function inAny(uid, ids) { return ids.some(id => { const c = clubs.get(id); return !!c && c.members.has(uid); }); }
 function clubOfIn(uid, ids) { for (const id of ids) { const c = clubs.get(id); if (c && c.members.has(uid)) return id; } return null; }
+function inside(uid, id) { const c = clubs.get(String(id)); return !!c && c.members.has(String(uid)); }
+function tag(id) { const c = clubs.get(String(id)); if (!c) return null; return { rg: [...String(c.name || '').replace(/^[^\p{L}\p{N}]+/u, '').split(/\s+/).filter(Boolean).slice(0, 2)].map(x => [...x][0]).join('').toUpperCase() || '?', rc: colOf(c), rn: c.name }; }
 function nameOf(id) { const c = clubs.get(id); return c ? c.name : '?'; }
 function eloOf(id) { const c = clubs.get(id); return c ? (c.elo || 1000) : 1000; }
 
@@ -331,4 +352,4 @@ function award(cs) {
   cs.forEach((x, i) => { const c = clubs.get(x.id); if (!c) return; c.pts = (c.pts || 0) + x.score; if (i === 0 && x.score > 0) c.tw = (c.tw || 0) + 1; });
   save();
 }
-module.exports = { list, find, callInfo, one, imgOf, act, check, inAny, clubOfIn, nameOf, eloOf, award, rate, rateRegions, official, board, syncRegion, syncAllRegions, SYS, sysBots: () => SYS_BOTS.map(b => b[0]) };
+module.exports = { list, find, callInfo, one, imgOf, act, check, inAny, clubOfIn, inside, tag, nameOf, eloOf, award, rate, rateRegions, official, board, syncRegion, syncAllRegions, SYS, sysBots: () => SYS_BOTS.map(b => b[0]) };

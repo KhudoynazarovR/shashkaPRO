@@ -280,10 +280,11 @@
   function requestArchive(page){if(tab!=='fin'||!['all','admin'].includes(category)||!window.lbSend)return;var s=St(),kind=archiveKind(category),key=kind+'|'+page+'|'+(s&&s.archiveEpoch);if(archiveRequest===key)return;archiveRequest=key;window.lbSend({type:'lbTArchivePage',kind:kind,page:page});setTimeout(function(){if(archiveRequest===key)archiveRequest='';},3000);}
   function adminAllowed(s) { return !!(s && s.me && s.me.adm); }
   function categoryTabs(admin) {
-    return [['swiss','Swiss'],['arena','Arena'],['pair','Juftlik'],['group','Guruh'],['club','Klublar']]   // Swiss / Arena — yaratish; Yangi / Tugagan — ostida (#tlTabs)
+    return [['swiss','Swiss'],['arena','Arena'],['pair','Juftlik'],['group','Guruh'],['club','Jamoalar']]   // Swiss / Arena — yaratish; Yangi / Tugagan — ostida (#tlTabs)
       .concat(admin ? [['admin','Admin']] : []);
   }
   function selectCategory(kind) {
+    if (kind === 'club') { if (window.spJamoa) window.spJamoa.open(); return; }   // jamoalar o'z to'liq sahifasida (jamoa.js)
     if (kind === 'live' || kind === 'fin') {   // Yangi / Tugagan: umumiy ro'yxat (Admin bo'limida — o'sha yerda qoladi)
       if (category !== 'admin' && category !== 'pair') category = 'all';
       tab = kind;
@@ -697,7 +698,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
           selectCategory(kind);
         }
       };
-      g('tlAdd').onclick = function () { typeFixed=false; if(category==='pair'){if(window.spPairNew)window.spPairNew();return;} if(category==='group'){if(groupTab==='directory'&&adminAllowed(St())&&groupAdmin)groupEdit('');else{var gb=g('tlGroupBot');if(gb)gb.click();}return;}if(category==='club'){openCreate('swiss');var cr=g('lbTclD');if(cr)cr.open=true;formMode();return;} typeFixed=true; openCreate('swiss'); formMode(); };
+      g('tlAdd').onclick = function () { typeFixed=false; if(category==='pair'){if(window.spPairNew)window.spPairNew();return;} if(category==='group'){if(groupTab==='directory'&&adminAllowed(St())&&groupAdmin)groupEdit('');else{var gb=g('tlGroupBot');if(gb)gb.click();}return;}typeFixed=true; openCreate('swiss'); formMode(); };
       tb.onclick = function (e) {
         var button = e.target.closest('[data-tb]');
         if (!button) return;
@@ -760,7 +761,7 @@ function swissTime(tc){const m=/^(\d{1,3}(?:\.\d{1,2})?)\+(\d{1,2})$/.exec(Strin
       if (sig !== 'cal|' + ch) { lsE.innerHTML = ch; sig = 'cal|' + ch; } return;
     }
     if(category==='pair'){   // 👥 juftliklar turniri (2×2) — chizish va amallar pairview.js da
-      var pb=g('tlAdd');if(pb)pb.style.display=isAdmin?'':'none';
+      var pb=g('tlAdd');if(pb)pb.style.display='';
       var ph=window.spPairHtml?window.spPairHtml(tab):'<div class="e">Yuklanmoqda…</div>';var pk='pair|'+tab+ph.replace(/(data-left="\d+">)[^<]*/g,'$1');if(sig!==pk){lsE.innerHTML=ph;sig=pk;}return;
     }
     if(category==='group'){

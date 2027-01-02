@@ -29,6 +29,7 @@ const ini = (id, n) => { const o = { auth_date: String(Math.floor(Date.now() / 1
     await yoz(A, 'Eshityapsizmi?'); await yoz(B, 'Ha, zo‘r chiqdi'); await wait(400); await B.evaluate(() => { const l = document.querySelector('#spPcOv [data-au]'); l.scrollIntoView({ block: 'center' }); }); await B.click('#spPcOv [data-au] button'); await wait(1300);
     const w = await B.evaluate(() => document.querySelector('#spPcOv [data-au] i').style.width); assert(parseFloat(w) > 15, 'ovoz yurmadi ' + w); await rasm(B, 'c-chat');
     const id = await B.evaluate(() => document.querySelector('#spPcOv [data-au]').dataset.au), q = await fetch(U + '/api/pchat/aud?id=' + id, { headers: { range: 'bytes=0-99' } }); assert.equal(q.status, 206); assert.equal(q.headers.get('content-type'), 'audio/mp4'); assert.equal((await q.arrayBuffer()).byteLength, 100);
+    await A.waitForFunction(() => /, \d+ onlayn/.test(document.querySelector('#spPcOv').innerText), null, { timeout: 15000 });   // «yozmoqda…» o'chguncha
     const sub = await A.evaluate(() => document.querySelector('#spPcOv').innerText.split('\n').find(x => /onlayn/.test(x))); console.log(sub); assert(/, 2 onlayn/.test(sub), sub);
     await B.evaluate(() => [...document.querySelectorAll('#spPcOv button')].find(b => /Yana 2 ta/.test(b.textContent)).click()); assert.equal(await B.locator('#spPcOv [data-ann]').count(), 5);
     assert.deepEqual(ER, []); console.log('OK');

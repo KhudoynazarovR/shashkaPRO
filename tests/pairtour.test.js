@@ -13,7 +13,7 @@ test('hidden admin can manage tournaments without becoming eligible to play',()=
  assert.throws(()=>s.action('b',false,{type:'lbPairCancelEvent',tid:id}),/Faqat admin/);
  s.action('a',true,{type:'lbPairCancelEvent',tid:id});
  assert.equal(s.snapshot('a').events[0].status,'cancelled');
- assert.throws(()=>s.action('b',false,{type:'lbPairCreate',name:'Not admin'}),/Faqat admin/);
+ assert.throws(()=>s.action('b',false,{type:'lbPairCreate',name:'Not admin',tc:'5+3',rounds:7,delayMinutes:15}),/kamida 100/);
 });
 test('relative start uses server time; malformed delays and duplicate active cups rejected',()=>{
  for(const delay of [5,15,30,60]){
@@ -33,7 +33,7 @@ test('lobby pair replies authenticate admin, acknowledge creation, and surface e
  const handle=vm.runInNewContext('(function(c,m){const uid=c.lb.uid;'+code.slice(a,b)+'})',{pairSvc:f.s,economy:{isAdmin:u=>u==='a'},send:(_ws,m)=>replies.push(m)});
  const m={type:'lbPairCreate',requestId:'r1',name:'Cup',tc:'5+3',rounds:7,delayMinutes:15};
  handle({lb:{uid:'a',tg:false}},m);assert.ok(replies.at(-1).error);assert.equal(f.s.snapshot('a').events.length,0);
- handle({lb:{uid:'b',tg:true}},m);assert.equal(replies.at(-1).error,'Faqat admin');
+ handle({lb:{uid:'b',tg:true}},m);assert.match(replies.at(-1).error,/kamida 100/);
  handle({lb:{uid:'a',tg:true}},m);const r=replies.at(-1);
  assert.equal(r.type,'lbPairResult');assert.equal(r.requestId,'r1');assert.equal(r.tid,r.pairPrivate.events[0].id);
  handle({lb:{uid:'a',tg:true}},m);assert.match(replies.at(-1).error,/Avval oldingi/);

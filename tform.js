@@ -83,14 +83,14 @@
   }
   function tick() {
     var f = g('lbTform'); if (!f) return;
-    if (window.__isAdmin && !g('tfGame')) {
+    if (!g('tfGame')) {
       var sel = g('lbTk'), anchor = sel && sel.closest('.row');
       if (anchor && anchor.parentNode) {
         var games = document.createElement('div'); games.id = 'tfGame'; games.className = 'tlCh';
         games.innerHTML = '<small>O‘YIN TURI</small><div>' + ['sh','chk','ug','mm','go','gomoku'].map(function(v) {
           var x = v === 'chk' ? ['chk', '', 'Checkers'] : MG.find(function(y){return y[0] === v;});
           return '<button type="button" data-game="'+v+'" '+(v === 'sh' ? 'class="on"' : '')+'>'+x[1]+' '+x[2]+'</button>';
-        }).join('') + '</div><small style="opacity:.65">Shashka va Checkers — Arena, Swiss; qolganlari Arena sinovi; Berserk hozircha Shashkada</small>';
+        }).join('') + '</div><small style="opacity:.65">Shashka va Checkers — Arena, Swiss; qolganlari faqat Arena; Berserk faqat Shashkada</small>';
         games.dataset.game = 'sh';
         games.onclick = function(e) {
           var b = e.target.closest('button[data-game]'); if (!b) return;

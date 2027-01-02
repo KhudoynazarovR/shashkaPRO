@@ -145,7 +145,7 @@ window.spPairCards=function(tab){const d=data();if(!d)return [];const fin=['fini
 window.spPairHtml=function(tab){
  const l=window.spPairCards(tab);
  if(!data())return '<div class="pvx"><div class="em">Juftlik turnirlari Telegram orqali kirganda ochiladi.</div></div>';
- return '<div class="pvx">'+(l.map(card).join('')||'<div class="em">'+(tab==='fin'?'Tugagan juftlik turniri hali yo‘q.':'Hozircha juftlik turniri yo‘q.'+(adm()?'<div style="margin-top:12px">'+B('new','Turnir yaratish','g')+'</div>':''))+'</div>')+'</div>';
+ return '<div class="pvx">'+(l.map(card).join('')||'<div class="em">'+(tab==='fin'?'Tugagan juftlik turniri hali yo‘q.':'Hozircha juftlik turniri yo‘q.'+'<div style="margin-top:12px">'+B('new','Turnir yaratish','g')+'</div>')+'</div>')+'</div>';
 };
 
 // ---------- turnir sahifasi
@@ -208,7 +208,7 @@ function pageEv(){
  const d=V.det.id===t.id?V.det:null,reg=t.status==='reg';
  const it=[reg&&['bell',d?.remind?'Eslatmani o‘chirish':'Boshlanishini eslatish'],['share',V.sent?'Havola nusxalandi':'Do‘stlarga ulashish'],
   adm()&&t.joinOpen&&['ann','Guruh va a’zolarga e’lon qilish'],adm()&&t.status==='blocked'&&['resume','Turnirni davom ettirish'],
-  mine(t)&&(reg||t.status==='running'&&!myGame(t))&&['leave',reg?'Juftlikdan chiqish':'Turnirdan chiqish','r'],adm()&&(reg||t.status==='blocked')&&['cancel','Turnirni bekor qilish','r']].filter(Boolean);
+  mine(t)&&(reg||t.status==='running'&&!myGame(t))&&['leave',reg?'Juftlikdan chiqish':'Turnirdan chiqish','r'],(adm()&&(reg||t.status==='blocked')||reg&&t.by===uid())&&['cancel','Turnirni bekor qilish','r']].filter(Boolean);
  let h=(V.menu?'<div class="pvm">'+it.map(x=>B(x[0],x[1],x[2]||'',t.id)).join('')+'</div>':'')+meBox(t);
  h+='<div class="seg">'+seg('tab',[['jad',reg?'Juftliklar':'Jadval'],['nat','Natijalar'],['jon','Jonli'],['chat','Chat']],V.tab)+'</div>'+(V.tab==='nat'?tabResults(t,d):V.tab==='jon'?tabLive(t,d):V.tab==='chat'?tabChat(d):tabTable(t));
  return {top:head(t.name,'','<button type="button" class="b" data-pv="menu" aria-label="Boshqa amallar" aria-expanded="'+!!V.menu+'"><svg width="20" height="6" viewBox="0 0 20 6" fill="#fff" aria-hidden="true"><circle cx="3" cy="3" r="2.2"/><circle cx="10" cy="3" r="2.2"/><circle cx="17" cy="3" r="2.2"/></svg></button>'),body:h,foot:V.tab==='chat'?'<div class="f" style="max-width:596px;margin:0 auto"><input id="pvMsg" class="gr" maxlength="200" placeholder="Xabar yozing" aria-label="Xabar yozing" autocomplete="off">'+B('say','Yuborish','g',t.id)+'</div>':''};
@@ -226,7 +226,7 @@ function prev(){const p=+F.prize,n=+F.places;if(!(Number.isInteger(p)&&p>0&&SHAR
 function pageNew(){
  const inp=(id,k,l,x)=>'<div class="gr"><label for="'+id+'">'+l+'</label><input id="'+id+'" data-f="'+k+'" value="'+E(F[k])+'" '+(x||'inputmode="numeric"')+'></div>',ar=F.kind==='arena',ug=F.game==='ug',rec=F.rep==='1',row=h=>'<div class="f" style="align-items:flex-end">'+h+'</div>';
  const days=Array.from({length:7},(_,i)=>[i,i===0?'Bugun':i===1?'Ertaga':WD[new Date(NOW()+UZ+i*DAY).getUTCDay()]]);
- return {top:head('Yangi juftlik turniri'),body:'<label style="margin-top:2px">O‘yin turi</label><div class="ch">'+seg('set',[['game:sh','Shashka'],['game:ug','Ugolki']],'game:'+F.game)+'</div><label>O‘yin tizimi</label><div class="ch">'+seg('set',[['kind:swiss','Swiss'],['kind:arena','Arena']],'kind:'+F.kind)+'</div>'+(ar?'<div class="m" style="margin-top:6px">Har kim alohida o‘ynaydi, ikki sherikning ochkosi qo‘shiladi.</div>':'')+inp('pvN','name','Nomi','maxlength="60"')+'<label>Takrorlanishi</label><div class="ch">'+seg('set',[['rep:0','Bir marta'],['rep:1','Doimiy']],'rep:'+F.rep)+'</div>'
+ return {top:head('Yangi juftlik turniri'),body:'<label style="margin-top:2px">O‘yin turi</label><div class="ch">'+seg('set',[['game:sh','Shashka'],['game:ug','Ugolki']],'game:'+F.game)+'</div><label>O‘yin tizimi</label><div class="ch">'+seg('set',[['kind:swiss','Swiss'],['kind:arena','Arena']],'kind:'+F.kind)+'</div>'+(ar?'<div class="m" style="margin-top:6px">Har kim alohida o‘ynaydi, ikki sherikning ochkosi qo‘shiladi.</div>':'')+inp('pvN','name','Nomi','maxlength="60"')+(adm()?'<label>Takrorlanishi</label><div class="ch">'+seg('set',[['rep:0','Bir marta'],['rep:1','Doimiy']],'rep:'+F.rep)+'</div>':'')
   +(rec?'<label>Qaysi kunlari</label><div class="ch" style="gap:5px">'+RD.map(d=>'<button type="button" class="b '+(F.days.includes(d)?'on':'')+'" aria-pressed="'+F.days.includes(d)+'" aria-label="'+WD[d]+'" style="flex:1 1 0!important;padding:0!important" data-pv="wd" data-x="'+d+'">'+DS[d]+'</button>').join('')+'</div><div class="ch" style="margin-top:6px">'+seg('wds',[['1234560','Har kuni'],['12345','Ish kunlari'],['60','Dam olish kunlari']],RD.filter(d=>F.days.includes(d)).join(''))+'</div>'
    :'<label>Kuni</label><div class="ch">'+seg('set',days.map(d=>['day:'+d[0],d[1]]),'day:'+F.day)+'</div>')+row(inp('pvT','time','Boshlanish soati (Toshkent)','type="time"')+(ar?inp('pvD','dur','Davomiyligi, daqiqa'):inp('pvR','rounds','Turlar soni (3–11)')))+(ug?'<label>O‘yin vaqti</label><div class="ch">'+seg('set',UTC.map(x=>['ugtc:'+x,x]),'ugtc:'+F.ugtc)+'</div>':row(inp('pvM','min','O‘yin vaqti, daqiqa','inputmode="decimal"')+inp('pvS','sec','Yurishga soniya'))+'<label>Pozitsiya</label><div class="ch">'+seg('set',[['pos:std','Standart'],['pos:idf','IDF 780']],'pos:'+F.pos)+'</div><label>Berserk</label><div class="ch">'+seg('set',[['berserk:0','Yo‘q'],['berserk:1','Bor']],'berserk:'+(+F.berserk))+'</div>')+'<label>Ketma-ket g‘alabaga ikki barobar ochko</label><div class="ch">'+seg('set',[['fire:0','Yo‘q'],['fire:1','Bor']],'fire:'+(+F.fire))+'</div>'+row(inp('pvP','prize','Sovrin, tanga')+inp('pvK','places','Nechta o‘ringa (1–10)'))+'<div id="pvPrev" style="margin-top:6px">'+prev()+'</div><div style="margin-top:14px">'+B('make',V.busy?'Saqlanmoqda…':rec?'Doimiy turnirni saqlash':'Turnirni yaratish','w g')+(rec?'<div class="m" style="margin-top:8px">Har safar boshlanishidan 1 kun oldin ro‘yxat o‘zi ochiladi, guruhlarga e’lon 1 soat oldin ketadi. Nomiga #1, #2 qo‘shiladi.</div>':'')+'</div>'+recList(),foot:''};
 }
@@ -240,7 +240,7 @@ function recList(){
 window.spPairRec=function(l){RL=(l||[]).filter(r=>r.pair);if(V.on&&V.scr==='new'){redraw();}};
 function redraw(){const sc=$('spPair')?.querySelector('.sc'),y=sc?sc.scrollTop:0,a=document.activeElement;if(a?.tagName==='INPUT'&&$('spPair')?.contains(a))return;shown='';render();if(sc)sc.scrollTop=y;}
 function make(){
- if(V.busy||!adm())return;
+ if(V.busy)return;if(!adm())F.rep='0';
  const ug=F.game==='ug',rec=F.rep==='1',tm=/^(\d{1,2}):(\d{2})$/.exec(F.time),day=Math.floor((NOW()+UZ)/DAY)*DAY-UZ+F.day*DAY,startAt=tm?day+(+tm[1]*60+ +tm[2])*60000:0,min=Number(String(F.min).replace(',','.')),sec=+F.sec,n=x=>Number.isInteger(+x)&&String(x).trim()!=='';
  const bad=!F.name.trim()?'Turnir nomini yozing':!tm?'Boshlanish soatini tanlang':rec&&!F.days.length?'Kamida bitta kunni tanlang':!rec&&startAt<NOW()+60000?'Bu vaqt o‘tib ketgan. Keyinroq soatni tanlang':!ug&&!(min>=0&&min<=180&&String(F.min).trim()!=='')?'O‘yin vaqtini 0 dan 180 daqiqagacha yozing':!ug&&!(n(F.sec)&&sec>=0&&sec<=60)?'Qo‘shimcha soniya 0 dan 60 gacha bo‘lsin':F.kind==='swiss'&&!(n(F.rounds)&&+F.rounds>=3&&+F.rounds<=11)?'Turlar soni 3 dan 11 gacha bo‘lsin':F.kind==='arena'&&!(n(F.dur)&&+F.dur>=10&&+F.dur<=300)?'Arena 10 dan 300 daqiqagacha bo‘lsin':!(n(F.prize||'0')&&+F.prize>=0)?'Sovrinni butun son bilan yozing':+F.prize&&!SHARE[+F.places]?'Sovrinli o‘rinlar 1 dan 10 gacha bo‘lsin':'';
  if(bad)return note(bad,true);
@@ -279,7 +279,7 @@ window.spPairOpen=function(id,manage){
  if(manage&&adm()&&!act)return window.spPairNew();
  const t=act||window.spPairCards('fin')[0];if(t)show('ev',t.id,'jad');
 };
-window.spPairNew=function(){if(!adm()||!data())return;F=F||form();if(window.spPairCards().some(x=>!x.rec))F.rep='1';send({type:'lbRecList'});show('new','');}; // bir martalik turnir ketayotganda faqat doimiysi ochiladi (server ham tekshiradi)
+window.spPairNew=function(){if(!data())return;F=F||form();if(!adm()){F.rep='0';if(!(+F.prize>=100))F.prize='100';if(!(+F.places>0))F.places='3';return show('new','');}if(window.spPairCards().some(x=>!x.rec&&!x.by))F.rep='1';send({type:'lbRecList'});show('new','');}; // bir martalik turnir ketayotganda faqat doimiysi ochiladi (server ham tekshiradi)
 window.spPairMsg=function(m){
  if(!m.detail){const ov=$('spPair');for(const n of ov?[ov.querySelector('.bdy'),ov.querySelector('.ft')]:[])if(n.querySelector('button')&&V.scr!=='new'&&V.scr!=='mate')n.__h=null;} // «Yuborilmoqda…» yozuvi qolib ketmasin
  if(m.detail){if(m.tid===V.tid){V.det=m.detail;render();}return;}
