@@ -1663,6 +1663,7 @@ function createLobby({ send, clients, roomsApi }) {
       if (t.daily || t.sched) { const _st = require('./store'); _st.db.dailyFans = _st.db.dailyFans || {}; for (const p of t.players.values()) if (/^\d+$/.test(String(p.uid))) _st.db.dailyFans[p.uid] = Date.now(); _st.save(); }
     }
     const top = st[0] ? st[0].name : '-';
+    try { require('./pchat.js').annEnd('t:' + t.id, st[0] && st[0].score > 0 ? st[0].name : ''); } catch (e) {}
     if (t.clubIds && t.clubIds.length) {
       const cs = clubStandings(t);
       if (cs.length > 1) {
@@ -2020,7 +2021,7 @@ function createLobby({ send, clients, roomsApi }) {
     for (const x of (t.sponsors || [])) if (x.sum > 0) economy.refund(x.uid, x.sum, 'refund_sponsor');
   }
   function dropTour(t, text) {
-    console.log('[turnir] yopildi:', t.id, t.name); tournaments.delete(t.id); refundTour(t);
+    console.log('[turnir] yopildi:', t.id, t.name); tournaments.delete(t.id); try { require('./pchat.js').annEnd('t:' + t.id, ''); } catch (e) {} refundTour(t);
     if (t.announce || t.annSentTo || t.annGrp || t.annMsg) { try { require('./tposter.js').cancelAnn(t); } catch (e) {} }
     for (const p of t.players.values()) toast(p.uid, text);
   }
@@ -3510,7 +3511,7 @@ function createLobby({ send, clients, roomsApi }) {
       case 'lbTCancel': {
         const t = tournaments.get(String(m.tid));
         if (!t || (t.creatorUid !== me.uid && !economy.isAdmin(me.uid)) || t.status !== 'reg') break;
-        console.log('[turnir] bekor qilindi:', t.id, t.name); tournaments.delete(t.id);
+        console.log('[turnir] bekor qilindi:', t.id, t.name); tournaments.delete(t.id); try { require('./pchat.js').annEnd('t:' + t.id, ''); } catch (e) {}
         if (t.announce || t.annSentTo || t.annGrp || t.annMsg) { try { require('./tposter.js').cancelAnn(t); } catch (e) {} }
         for (const p of t.players.values()) toast(p.uid, t.name + ' bekor qilindi');
         push();

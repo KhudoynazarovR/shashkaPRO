@@ -12,7 +12,7 @@ const path = require('path');
 const DIR = process.env.PCHAT_DIR || path.join(__dirname, 'data', 'pchat');
 
 const MEM = 200, PAGE = 50, MAX_TEXT = 1000, SLOW_MS = 5000, TYPING_MS = 2000;
-const DEF_LIMIT = 10, MAX_PINS = 5, LOG_KEEP = 300, MENTION_GAP = 10 * 60e3, EDIT_MS = 48 * 3600e3;
+const DEF_LIMIT = 50, MAX_PINS = 5, LOG_KEEP = 300, MENTION_GAP = 10 * 60e3, EDIT_MS = 48 * 3600e3;
 const RX_KEYS = ['t', 'f', 'h'];   // eski kalitlar: 👍 🔥 😂
 const RX_MAX = 10, IMG_MAX = 600000, DAY_IMGS = 3, ANN_GAP = 2 * 60e3;   // bitta xabarda ko'pi bilan shuncha xil emoji
 // reaksiya kaliti: eski uchtasi yoki bitta emoji (klaviaturadan) — matn, harf, bir nechta belgi o'tmaydi
@@ -45,10 +45,11 @@ function root() {
   if (!Array.isArray(s.log)) s.log = [];
   if (!Array.isArray(s.words)) s.words = [];
   if (!(s.limit >= 0)) s.limit = DEF_LIMIT;
+  if (!s.lim50) { s.lim50 = 1; if (s.limit === 10) s.limit = DEF_LIMIT; }   // eski standart 10 edi; admin o'zi qo'ygan sonlarga tegilmaydi
   if (!s.titles || typeof s.titles !== 'object') s.titles = {};   // 🏷 admin/moderator unvonlari
   if (!(s.slow >= 0)) s.slow = SLOW_MS / 1000;
   if (!s.perm || typeof s.perm !== 'object') s.perm = {};   // 🔑 oddiy a'zolar ruxsatlari
-  for (const k of ['txt', 'img', 'link', 'rx']) if (typeof s.perm[k] !== 'boolean') s.perm[k] = true;
+  for (const k of ['txt', 'img', 'aud', 'link', 'rx']) if (typeof s.perm[k] !== 'boolean') s.perm[k] = true;
   if (!s.welcome || typeof s.welcome !== 'object') s.welcome = { on: false, x: 'Xush kelibsiz, {ism}! Qoidalar bilan tanishib chiqing va birinchi o‘yiningizni boshlang.' };
   if (!['all', 'some', 'off'].includes(s.rxMode)) s.rxMode = 'all';
   if (!Array.isArray(s.rxSet) || !s.rxSet.length) s.rxSet = ['t', 'f', 'h', '❤️', '👏'];   // ⏱ sekin rejim (soniya), admin sozlaydi
@@ -72,7 +73,7 @@ function hidden(uid) { try { return econ().isHidden(String(uid)); } catch (e) { 
 // mijozga ketadigan ko'rinish: rol, Premium, rasm — faqat serverdan (soxta «Admin» ismi belgi bera olmaydi)
 function pub(m) {
   if (m.s) return Object.assign({ id: m.id, t: m.t, s: 1, x: m.x }, m.ju && !hidden(m.ju) ? { ju: m.ju, jn: m.jn || '' } : {});
-  if (m.bot) return Object.assign({ id: m.id, t: m.t, u: '', n: m.n || 'ShashkaPRO', role: 'bot', pr: false, av: false, x: m.del ? '' : m.x, r: {} }, m.del ? { del: 1 } : {});
+  if (m.bot) return Object.assign({ id: m.id, t: m.t, u: '', n: m.n || 'ShashkaPRO', role: 'bot', pr: false, av: false, x: m.del ? '' : m.x, r: {} }, m.del ? { del: 1 } : {}, m.a && !m.del ? { a: m.a } : {}, m.a && m.w !== undefined ? { w: m.w } : {});
   const u = user(m.u), hid = hidden(m.u);
   const o = { id: m.id, t: m.t, u: hid ? '' : m.u, n: hid ? 'Admin' : (m.n || (u && u.name) || '?'), role: roleOf(m.u),
     pr: !!(u && store.isPremium(u)), av: !hid && !!(u && store.avOf(u)) };
@@ -82,6 +83,7 @@ function pub(m) {
   const tl = !hid && root().titles[m.u]; if (tl && o.role) o.tl = tl;
   if (!hid && m.u && m.u === (process.env.ADMIN_IDS || '').split(',')[0].trim()) o.own = 1;
   if (m.img) o.img = m.img;
+  if (m.au) o.au = m.au;
   if (m.poll) o.poll = { q: m.poll.q, o: m.poll.o.map(x => ({ t: x.t, n: x.v.length })) };
   if (m.rp) o.rp = m.rp;
   const r = {}; rxKeys(m).forEach(k => { r[k] = m.r[k].length; });
@@ -196,11 +198,12 @@ function check(o) {
   if (x.length > MAX_TEXT) return { err: 'Xabar juda uzun (ko‘pi bilan ' + MAX_TEXT + ' belgi)' };
   const staff = o.admin || o.mod;
   if (!staff && o.perm) {
-    if (o.perm.txt === false && !(o.img && o.perm.img !== false)) return { err: 'Admin oddiy a’zolarga matnli xabarni yopib qo‘ygan' };
+    if (o.aud && o.perm.aud === false) return { err: 'Admin ovozli xabarni yopib qo‘ygan' };
+    if (o.perm.txt === false && !o.aud && !(o.img && o.perm.img !== false)) return { err: 'Admin oddiy a’zolarga matnli xabarni yopib qo‘ygan' };
     if (o.img && o.perm.img === false) return { err: 'Admin rasm yuborishni yopib qo‘ygan' };
     if (o.perm.link === false && LINK.test(x)) return { err: 'Admin havola yuborishni yopib qo‘ygan' };
   }
-  if (!staff && !o.premium && o.fresh && (LINK.test(x) || o.img)) return { err: 'Yangi a’zolar birinchi 24 soatda havola va rasm yubora olmaydi' };
+  if (!staff && !o.premium && o.fresh && (LINK.test(x) || o.img || o.aud)) return { err: 'Yangi a’zolar birinchi 24 soatda havola, rasm va ovozli xabar yubora olmaydi' };
   if (!o.admin && LINK.test(x.replace(OWN, ' '))) return { err: 'Havola va reklama yuborish mumkin emas' };
   if (!o.admin && badWords(x, o.words)) return { err: 'Xabarda qo‘pol so‘z bor, yuborilmadi' };
   const slowMs = o.slowMs != null ? o.slowMs : SLOW_MS;
@@ -223,7 +226,7 @@ function each(fn) { if (!CL) return; for (const c of CL.values()) if (c.pc && c.
 // chat oynasi yopiq turganlarga faqat «yangi xabar bor» belgisi (bosh ekrandagi ko'k belgidagi raqam uchun)
 function nudge(m) { if (!CL) return; const d = JSON.stringify({ type: 'pcNew', id: m.id, u: hidden(m.u) ? '' : m.u }); for (const c of CL.values()) if (c.lb && !c.pc && c.ws && c.ws.readyState === 1) c.ws.send(d); }
 function bc(data, exceptC) { let p; each(c => { if (c === exceptC) return; if (p === undefined) p = JSON.stringify(data); c.ws.send(p); }); }
-function online() { const s = new Set(); if (CL) for (const c of CL.values()) if (c.lb && c.lb.uid && c.ws && c.ws.readyState === 1) s.add(String(c.lb.uid)); return s; }
+function online() { const s = new Set(); if (CL) for (const c of CL.values()) if (c.lb && c.lb.uid && !/^bot/.test(String(c.lb.uid)) && c.ws && c.ws.readyState === 1) s.add(String(c.lb.uid)); return s; }
 function logAct(by, act, target, x) {
   const s = root(); s.log.push({ t: Date.now(), by: String(by), a: act, u: String(target || ''), x: String(x || '').slice(0, 120) });
   if (s.log.length > LOG_KEEP) s.log = s.log.slice(-LOG_KEEP);
@@ -262,17 +265,49 @@ function saveImg(owner, dataUrl) {
 function imgPath(id) { return /^\d{1,20}_[0-9a-f]{18}\.(jpg|png|webp)$/.test(String(id || '')) ? path.join(IMG_DIR, id) : null; }
 function rmImg(id) { const p = imgPath(id); if (p) fs.promises.unlink(p).catch(() => {}); }
 
+// ⬆ katta rasm va ovoz HTTP orqali keladi: WebSocket bitta xabarda ko'pi bilan 64 KB oladi. Yuklangani 2 daqiqa kutadi, pcSend dagi `up` shuni oladi
+const UP = new Map(), audBusy = new Set();
+function upPut(uid, d) { const now = Date.now(); for (const [k, v] of UP) if (now - v.at > 120000 || v.uid === uid) UP.delete(k); if (UP.size >= 60) return null; const id = require('crypto').randomBytes(9).toString('hex'); UP.set(id, { uid, d, at: now }); return id; }
+function upTake(uid, id) { const v = UP.get(String(id)); if (!v || v.uid !== uid || Date.now() - v.at > 120000) return null; UP.delete(String(id)); return v.d; }
+// 🎤 ovozli xabar: 60 soniyagacha; ffmpeg bo'lsa hamma telefon o'qiydigan m4a ga o'giriladi, bo'lmasa o'zi saqlanadi
+const AUD_DIR = path.join(DIR, 'aud'), AUD_MAX = 900000, AUD_SEC = 60, DAY_AUDS = 20;
+function audPath(id) { return /^\d{1,20}_[0-9a-f]{18}\.(m4a|webm|ogg)$/.test(String(id || '')) ? path.join(AUD_DIR, id) : null; }
+function rmAud(a) { const p = a && audPath(a.id); if (p) fs.promises.unlink(p).catch(() => {}); }
+function saveAud(owner, dataUrl) {
+  const mm = /^data:audio\/(webm|ogg|mp4|m4a|x-m4a|aac)[^,]*;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!mm || dataUrl.length > AUD_MAX) return Promise.reject(Error('Ovozli xabar noto‘g‘ri yoki juda katta'));
+  const buf = Buffer.from(mm[2], 'base64'), sig = buf.slice(0, 12), ext = sig.slice(0, 4).toString('hex') === '1a45dfa3' ? 'webm' : sig.slice(0, 4).toString() === 'OggS' ? 'ogg' : sig.slice(4, 8).toString() === 'ftyp' ? 'm4a' : '';
+  if (!ext) return Promise.reject(Error('Faqat ovoz yuborish mumkin'));
+  const base = String(owner).replace(/\D/g, '').slice(0, 20) + '_' + require('crypto').randomBytes(9).toString('hex');
+  fs.mkdirSync(AUD_DIR, { recursive: true }); const src = path.join(AUD_DIR, base + '.' + ext), tmp = path.join(AUD_DIR, base + '.tmp.m4a'), dst = path.join(AUD_DIR, base + '.m4a'); fs.writeFileSync(src, buf);
+  return new Promise(ok => {
+    let ff = 'ffmpeg'; try { ff = process.env.FFMPEG_PATH || require('ffmpeg-static') || ff; } catch (e) {}
+    require('child_process').execFile(ff, ['-v', 'error', '-y', '-i', src, '-t', String(AUD_SEC), '-vn', '-ac', '1', '-ar', '24000', '-c:a', 'aac', '-b:a', '32k', '-movflags', '+faststart', tmp], { timeout: 15000 }, e => {
+      if (e) { fs.promises.unlink(tmp).catch(() => {}); return ok(base + '.' + ext); }
+      fs.renameSync(tmp, dst); if (src !== dst) fs.promises.unlink(src).catch(() => {}); ok(base + '.m4a');
+    });
+  });
+}
+
 // 📣 bot e'lonlari chatga: turnir boshlandi, jonli efir… (havola karta bo'lib chiqadi). Bir xil kalit 6 soatda bir marta, umuman 2 daqiqada bittadan ko'p emas
 const annSeen = new Map(); let annLast = 0;
 function announce(key, text, url, now = Date.now()) {
   if (!key || now - (annSeen.get(key) || 0) < 6 * 3600e3 || now - annLast < ANN_GAP) return false;
   annSeen.set(key, now); annLast = now;
   ensure().then(() => {
-    const msg = { id: nextId(), t: Date.now(), bot: 1, n: 'ShashkaPRO', x: String(text || '').slice(0, 300) + (url ? '\n' + url : ''), r: {} };
+    const msg = { id: nextId(), t: Date.now(), bot: 1, n: 'ShashkaPRO', x: String(text || '').slice(0, 300) + (url ? '\n' + url : ''), a: key, r: {} };
     msgs.push(msg); if (msgs.length > MEM) msgs = msgs.slice(-MEM); persist(msg);
     bc({ type: 'pcMsg', m: pub(msg) }); nudge(msg);
   }).catch(() => {});
   return true;
+}
+
+// turnir tugadi: e'londagi «Qatnashish» o'rnida g'olib chiqadi (w — ism; bo'sh — bekor qilingan)
+function annEnd(key, w) {
+  ensure().then(() => {
+    const m = msgs.find(x => x.bot && x.a === key); if (!m || m.del || m.w !== undefined) return;
+    m.w = String(w || '').slice(0, 40); persist(m); bc({ type: 'pcMsg', m: pub(m) });
+  }).catch(() => {});
 }
 
 // Bot xabari darhol (aksiya: kim kimni olib keldi) — tezlikni chaqiruvchi o'zi cheklaydi
@@ -319,6 +354,7 @@ function handle(c, m, clients, send) {
   return true;
 
   async function run() {
+    if (m.up) { const d = upTake(uid, m.up); if (!d) return err('Yuklash muddati o‘tdi, qayta yuboring'); if (/^data:audio/.test(d)) m.aud = d; else m.img = d; }
     switch (m.type) {
       case 'pcOpen': {
         c.pc = true;
@@ -339,11 +375,17 @@ function handle(c, m, clients, send) {
       }
       case 'pcSend': {
         const me = meInfo(c), now = Date.now(), u = user(uid);
-        const hasImg = typeof m.img === 'string' && m.img.length > 0;
+        const hasImg = typeof m.img === 'string' && m.img.length > 0, hasAud = !hasImg && typeof m.aud === 'string' && m.aud.length > 0;
         const r = check({ tg: c.lb.tg, guest: me.guest, admin: me.role === 'admin', mod: me.role === 'mod', premium: me.pr, muted: me.muted,
-          used: used(uid), limit: s.limit, lastAt: lastSend.get(uid), now, text: hasImg && !clean(m.x) ? '📷' : m.x, words: s.words, slowMs: s.slow * 1000, img: hasImg, perm: s.perm, fresh: !u || !u.pcJoined || now - u.pcJoined < 864e5 });
+          used: used(uid), limit: s.limit, lastAt: lastSend.get(uid), now, text: hasAud ? 'Ovozli xabar' : hasImg && !clean(m.x) ? '📷' : m.x, words: s.words, slowMs: s.slow * 1000, img: hasImg, aud: hasAud, perm: s.perm, fresh: !u || !u.pcJoined || now - u.pcJoined < 864e5 });
         if (r.err) return err(r.err, { slow: r.slow, limit: r.limit, me });
-        let img = '';
+        let img = '', au = null;
+        if (hasAud) {
+          if (!me.role && !me.pr && (day.aud || {})[uid] >= DAY_AUDS) return err('Bugungi ' + DAY_AUDS + ' ta ovozli xabar limiti tugadi', { me });
+          if (audBusy.has(uid)) return; audBusy.add(uid);
+          try { au = { id: await saveAud(uid, m.aud), s: Math.max(1, Math.min(AUD_SEC, Math.round(Number(m.sec)) || 1)) }; } catch (e) { return err(e.message, { me }); } finally { audBusy.delete(uid); }
+          if (day.d !== today()) day = { d: today(), n: {} }; day.aud = day.aud || {}; day.aud[uid] = (day.aud[uid] || 0) + 1; saveDay();
+        }
         if (hasImg) {
           if (!me.role && (day.img || {})[uid] >= DAY_IMGS) return err('Bugungi ' + DAY_IMGS + ' ta rasm limiti tugadi', { me });
           try { img = saveImg(uid, m.img); } catch (e) { return err(e.message, { me }); }
@@ -358,7 +400,7 @@ function handle(c, m, clients, send) {
           if (s.welcome.on && s.welcome.x) { const w = { id: nextId(now), t: now, bot: 1, n: 'ShashkaPRO', x: s.welcome.x.replace(/\{ism\}/g, '@' + String(u.name || '').replace(/\s+/g, '')).slice(0, 600), r: {} }; msgs.push(w); persist(w); bc({ type: 'pcMsg', m: pub(w) }); }
         }
         const msg = { id: nextId(now), t: now, u: uid, n: String((u && u.name) || c.lb.name || '?').slice(0, 40), x: r.x, r: {} };
-        if (img) msg.img = img;
+        if (img) msg.img = img; if (au) msg.au = au;
         if (m.rp) { const p = await findMsg(m.rp); if (p && !p.s) msg.rp = { id: p.id, n: hidden(p.u) ? 'Admin' : p.n, x: p.del ? 'o‘chirilgan xabar' : String(p.x || '').slice(0, 80) }; }
         msgs.push(msg); if (msgs.length > MEM) msgs = msgs.slice(-MEM); persist(msg);
         if (!me.role && !me.pr) { day.n[uid] = used(uid) + 1; saveDay(); }
@@ -427,7 +469,7 @@ function handle(c, m, clients, send) {
       }
       // ✏️ o'z xabarini tahrirlash (48 soat ichida) — limit sanalmaydi, lekin havola/so'kinish qoidasi amal qiladi
       case 'pcEdit': {
-        const t = await findMsg(m.id); if (!t || t.s || t.del || t.u !== uid) return err('Bu xabarni tahrirlab bo‘lmaydi');
+        const t = await findMsg(m.id); if (!t || t.s || t.del || t.au || t.u !== uid) return err('Bu xabarni tahrirlab bo‘lmaydi');
         if (Date.now() - t.t > EDIT_MS) return err('Xabarni faqat 48 soat ichida tahrirlash mumkin');
         const me = meInfo(c);
         const r = check({ tg: c.lb.tg, guest: me.guest, admin: me.role === 'admin', mod: me.role === 'mod', premium: true, muted: me.muted, used: 0, limit: 1, lastAt: 0, now: Date.now(), text: m.x, words: s.words });
@@ -443,7 +485,7 @@ function handle(c, m, clients, send) {
       case 'pcDel': {
         const t = await findMsg(m.id);
         if (t && !t.del && !t.s && t.u === uid) {
-          t.del = 1; if (t.img) { rmImg(t.img); delete t.img; } persist(t);
+          t.del = 1; if (t.img) { rmImg(t.img); delete t.img; } if (t.au) { rmAud(t.au); delete t.au; } persist(t);
           if (s.pins.some(p => p.id === t.id)) { s.pins = s.pins.filter(p => p.id !== t.id); store.save(); bc({ type: 'pcPins', pins: pinsPub() }); }
           bc({ type: 'pcDel', id: t.id });
           return;
@@ -496,7 +538,7 @@ function handle(c, m, clients, send) {
       case 'pcDel': {
         const t = await findMsg(m.id); if (!t || t.del) return;
         if (t.u && isAdm(t.u) && !admin) return err('Admin xabarini o‘chirib bo‘lmaydi');
-        t.del = 1; if (t.img) { rmImg(t.img); delete t.img; } persist(t);
+        t.del = 1; if (t.img) { rmImg(t.img); delete t.img; } if (t.au) { rmAud(t.au); delete t.au; } persist(t);
         s.pins = s.pins.filter(p => p.id !== t.id);
         logAct(uid, 'del', t.u, t.x); store.save();
         bc({ type: 'pcDel', id: t.id }); bc({ type: 'pcPins', pins: pinsPub() });
@@ -559,7 +601,7 @@ function handle(c, m, clients, send) {
         if (m.limit != null) { const n = Math.round(Number(m.limit)); if (!(n >= 0 && n <= 1000)) return err('Limit 0–1000 oralig‘ida bo‘lsin'); s.limit = n; }
         if (Array.isArray(m.words)) s.words = m.words.map(w => clean(w).toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 300);
         if (m.slow != null) { const n = Math.round(Number(m.slow)); if (!(n >= 0 && n <= 3600)) return err('Sekin rejim 0–3600 soniya oralig‘ida bo‘lsin'); s.slow = n; }
-        if (m.perm && typeof m.perm === 'object') for (const k of ['txt', 'img', 'link', 'rx']) if (typeof m.perm[k] === 'boolean') s.perm[k] = m.perm[k];
+        if (m.perm && typeof m.perm === 'object') for (const k of ['txt', 'img', 'aud', 'link', 'rx']) if (typeof m.perm[k] === 'boolean') s.perm[k] = m.perm[k];
         if (m.welcome && typeof m.welcome === 'object') s.welcome = { on: !!m.welcome.on, x: clean(m.welcome.x).slice(0, 600) || s.welcome.x };
         if (['all', 'some', 'off'].includes(m.rxMode)) s.rxMode = m.rxMode;
         if (Array.isArray(m.rxSet)) { const l = m.rxSet.filter(rxOk).slice(0, 10); if (l.length) s.rxSet = l; }
@@ -641,6 +683,27 @@ function http(req, res, url, h) {
     });
     return true;
   }
+  if (url.pathname === '/api/pchat/up') {
+    const t = req.method === 'POST' && h.verifyInitData(req.headers['x-init-data'] || '', process.env.BOT_TOKEN);
+    if (!t) { h.send(res, 401, { error: 'Telegram orqali kiring' }); return true; }
+    h.readBody(req, AUD_MAX + 100, b => {
+      let d = ''; try { d = String(JSON.parse(b).d || ''); } catch (e) {}
+      if (!/^data:(image|audio)\//.test(d) || d.length > (/^data:audio/.test(d) ? AUD_MAX : IMG_MAX)) return h.send(res, 400, { error: 'Fayl juda katta' });
+      const id = upPut(String(t.id), d); h.send(res, id ? 200 : 429, id ? { id } : { error: 'Birozdan keyin qayta urinib ko‘ring' });
+    });
+    return true;
+  }
+  if (url.pathname === '/api/pchat/aud') {   // ovoz: qismlab ham beriladi (iPhone shuni talab qiladi)
+    const fp = audPath(url.searchParams.get('id'));
+    if (!fp) { h.send(res, 404, { error: 'Topilmadi' }); return true; }
+    fs.readFile(fp, (e, b) => {
+      if (e) return h.send(res, 404, { error: 'O‘chirilgan' });
+      const H = { 'Content-Type': fp.endsWith('.webm') ? 'audio/webm' : fp.endsWith('.ogg') ? 'audio/ogg' : 'audio/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=604800, immutable' }, r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (r && (r[1] || r[2])) { const a = r[1] ? +r[1] : Math.max(0, b.length - +r[2]), z = r[1] && r[2] ? Math.min(+r[2], b.length - 1) : b.length - 1; if (a > z) { res.writeHead(416, { 'Content-Range': 'bytes */' + b.length }); return res.end(); } H['Content-Range'] = 'bytes ' + a + '-' + z + '/' + b.length; res.writeHead(206, H); return res.end(b.subarray(a, z + 1)); }
+      res.writeHead(200, H); res.end(b);
+    });
+    return true;
+  }
   if (url.pathname === '/api/pchat/img') {
     const fp = imgPath(url.searchParams.get('id'));
     if (!fp) { h.send(res, 404, { error: 'Rasm topilmadi' }); return true; }
@@ -662,4 +725,4 @@ function http(req, res, url, h) {
   return true;
 }
 
-module.exports = { announce, say, saveImg, imgPath, handle, http, check, unreadSince, fileTail, DIR, members, pub, root, badWords, lastId, _test: { set(l) { msgs = l; loaded = true; }, get: () => msgs } };
+module.exports = { announce, annEnd, say, saveImg, imgPath, handle, http, check, unreadSince, fileTail, DIR, members, pub, root, badWords, lastId, _test: { set(l) { msgs = l; loaded = true; }, get: () => msgs } };

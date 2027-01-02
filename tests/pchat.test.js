@@ -48,7 +48,7 @@ test('xabar hammaga boradi, limit sanaladi, javob va reaksiya ishlaydi', async (
   const a = client('1'), u = client('2'), p = client('3');
   [a, u, p].forEach((c, i) => clients.set(i, c));
   for (const c of [a, u, p]) await go(c, { type: 'pcOpen' });
-  assert.equal(last(u, 'pcInit').me.left, 10);
+  assert.equal(last(u, 'pcInit').me.left, 50);
   assert.equal(last(p, 'pcInit').me.left, null, 'Premium cheksiz');
   assert.equal(last(a, 'pcInit').me.role, 'admin');
 
@@ -57,7 +57,7 @@ test('xabar hammaga boradi, limit sanaladi, javob va reaksiya ishlaydi', async (
   assert.match(join.m.x, /Akrom chatga qo‘shildi/);
   const msg = a.got.filter(x => x.type === 'pcMsg' && !x.m.s).pop().m;
   assert.equal(msg.n, 'Akrom'); assert.equal(msg.x, 'Bugun arena bo‘ladimi?');
-  assert.equal(last(u, 'pcSent').me.left, 9);
+  assert.equal(last(u, 'pcSent').me.left, 49);
 
   await go(p, { type: 'pcSend', x: 'Ha, 20:00 da', rp: msg.id });
   const rep = u.got.filter(x => x.type === 'pcMsg').pop().m;
@@ -323,4 +323,12 @@ test('ruxsatlar, reaksiya rejimi, salomlashuv, taqiqlanganlar, statistika', asyn
   await go(a, { type: 'pcStats' }); const st = last(a, 'pcStats'); assert.equal(st.days.length, 7); assert.ok(st.top.length >= 1);
   await go(a, { type: 'pcAdmins' }); assert.ok(last(a, 'pcAdmins').list.some(x => x.u === '1' && x.own));
   delete users['2'].sanc; users['3'].premiumUntil = Date.now() + 1e9;
+});
+
+test('turnir e’loni kaliti bilan chiqadi, tugagach g‘olib yoziladi; botlar onlaynga kirmaydi; yuklangan fayl bir marta ishlaydi', async () => {
+  const a = client('1'), b = client('bot_gm'); clients.clear(); clients.set(1, a); clients.set(2, b); await go(a, { type: 'pcOpen' }); assert.equal(last(a, 'pcInit').online, 1);
+  assert.equal(pc.announce('t:abc', '🏆 Kubok boshlandi!', 'https://t.me/DraughtsPRObot/play?startapp=lbt_abc', Date.now() + 9e9), true); await tick(); const m = last(a, 'pcMsg').m; assert.equal(m.a, 't:abc'); assert.equal('w' in m, false);
+  pc.annEnd('t:abc', 'Akrom'); await tick(); const e = last(a, 'pcMsg').m; assert.equal(e.id, m.id); assert.equal(e.w, 'Akrom'); pc.annEnd('t:abc', 'Boshqa'); await tick(); assert.equal(last(a, 'pcMsg').m.w, 'Akrom');
+  await go(a, { type: 'pcSend', x: '', up: 'yoq' }); assert.match(last(a, 'pcErr').error, /muddati/);
+  await go(a, { type: 'pcSend', x: '', aud: 'data:audio/webm;base64,' + Buffer.from('<script>alert(1)</script>').toString('base64'), sec: 3 }); assert.match(last(a, 'pcErr').error, /Faqat ovoz/);
 });
